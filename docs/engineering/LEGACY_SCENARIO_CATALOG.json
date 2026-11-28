@@ -1,6 +1,6 @@
 {
     "generated_at": "2026-11-28T12:11:38+00:00",
-    "nexus_head": "f12950ebe1ef41b743e9d457769cf85fe3e21620",
+    "nexus_head": "9d26dc28be83b3916d486e5072e3f53ea5925ee8",
     "scenarios": [
         {
             "id": "LEG-BRO-00001",
@@ -11318,9 +11318,9 @@
             "legacy_identifier": "test_that_true_is_true",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01034",
@@ -11406,9 +11406,9 @@
             "legacy_identifier": "test_remaining_days_includes_today_and_end_date",
             "legacy_kind": "phpunit",
             "stage": "1-admin-owner",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/SubscriptionPricingTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01042",
@@ -11417,9 +11417,9 @@
             "legacy_identifier": "test_prorates_annual_amount_by_remaining_days",
             "legacy_kind": "phpunit",
             "stage": "1-admin-owner",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/SubscriptionPricingTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01043",
@@ -11428,9 +11428,9 @@
             "legacy_identifier": "test_prorated_amount_never_exceeds_annual_price",
             "legacy_kind": "phpunit",
             "stage": "1-admin-owner",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/SubscriptionPricingTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01044",
@@ -12099,9 +12099,10 @@
             "legacy_identifier": "test_country_quick_store_creates_country",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Nexus IndiaGeographySeeder fixes Country to IN with 36 seeded Indian States/UTs; quick-create endpoints cover States and Cities only.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-PAR-01105",
@@ -12110,9 +12111,10 @@
             "legacy_identifier": "test_country_quick_store_requires_name",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Nexus IndiaGeographySeeder fixes Country to IN with 36 seeded Indian States/UTs; quick-create endpoints cover States and Cities only.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-PAR-01106",
@@ -12121,9 +12123,9 @@
             "legacy_identifier": "test_state_quick_store_creates_state_for_country",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/GeographyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01107",
@@ -12132,9 +12134,9 @@
             "legacy_identifier": "test_city_quick_store_sets_country_from_state",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/GeographyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01108",
@@ -12143,9 +12145,9 @@
             "legacy_identifier": "test_good_quick_store_requires_create_permission",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/GeographyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01109",
@@ -12176,9 +12178,9 @@
             "legacy_identifier": "test_branch_create_auto_creates_settings",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01112",
@@ -12187,9 +12189,9 @@
             "legacy_identifier": "test_branch_settings_update_persists_initials_and_print_config",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01113",
@@ -12198,9 +12200,9 @@
             "legacy_identifier": "test_branch_accessor_reads_document_initial_from_settings",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01114",
@@ -12209,9 +12211,9 @@
             "legacy_identifier": "test_create_page_includes_head_office_branch_id_for_company",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01115",
@@ -12220,9 +12222,9 @@
             "legacy_identifier": "test_edit_page_includes_head_office_branch_id_for_company",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01116",
@@ -12231,9 +12233,9 @@
             "legacy_identifier": "test_cannot_create_second_head_office_for_same_company",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01117",
@@ -12242,9 +12244,9 @@
             "legacy_identifier": "test_existing_head_office_branch_can_remain_head_office_on_update",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01118",
@@ -12385,9 +12387,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_branch_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01131",
@@ -12396,9 +12398,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_branch_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01132",
@@ -12429,9 +12431,10 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_group_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Legacy standalone /groups/{group} master replaced by unified PartyRoleType & Accounting AccountGroup register (accounting/ledgers).",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-PAR-01135",
@@ -12440,9 +12443,10 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_group_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Legacy standalone /groups/{group} master replaced by unified PartyRoleType & Accounting AccountGroup register (accounting/ledgers).",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-PAR-01136",
@@ -12451,9 +12455,9 @@
             "legacy_identifier": "test_master_admin_can_open_role_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01137",
@@ -12462,9 +12466,9 @@
             "legacy_identifier": "test_master_admin_show_flags_system_roles",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01138",
@@ -12473,9 +12477,9 @@
             "legacy_identifier": "test_non_master_admin_cannot_open_role_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01139",
@@ -12495,9 +12499,9 @@
             "legacy_identifier": "test_station_store_creates_company_default_agent_mapping",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/StationDefaultTransporterResolutionTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01141",
@@ -12506,9 +12510,9 @@
             "legacy_identifier": "test_station_update_can_clear_default_agent_mapping",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/StationDefaultTransporterResolutionTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01142",
@@ -12517,9 +12521,9 @@
             "legacy_identifier": "test_default_agent_mapping_is_company_scoped",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/StationDefaultTransporterResolutionTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01143",
@@ -12528,9 +12532,9 @@
             "legacy_identifier": "test_cannot_map_agent_from_another_company",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/StationDefaultTransporterResolutionTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01144",
@@ -12539,9 +12543,9 @@
             "legacy_identifier": "test_stations_index_includes_default_agent_id_for_active_company",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/StationDefaultTransporterResolutionTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01145",
@@ -12550,9 +12554,9 @@
             "legacy_identifier": "test_station_quick_store_creates_company_default_agent_mapping",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/StationDefaultTransporterResolutionTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01146",
@@ -12561,9 +12565,9 @@
             "legacy_identifier": "test_station_quick_form_data_includes_agents_when_company_context_exists",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/StationDefaultTransporterResolutionTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01147",
@@ -12572,9 +12576,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_station_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01148",
@@ -12583,9 +12587,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_station_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01149",
@@ -12594,9 +12598,9 @@
             "legacy_identifier": "test_the_application_returns_a_successful_response",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01150",
@@ -12605,9 +12609,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_bank_account_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01151",
@@ -12616,9 +12620,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_bank_account_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01152",
@@ -12671,9 +12675,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_truck_type_show",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01157",
@@ -12682,9 +12686,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_truck_type_show",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01158",
@@ -12737,9 +12741,9 @@
             "legacy_identifier": "test_goods_template_download",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01163",
@@ -12748,9 +12752,9 @@
             "legacy_identifier": "test_package_types_template_download",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01164",
@@ -12759,9 +12763,9 @@
             "legacy_identifier": "test_truck_types_template_download",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01165",
@@ -12770,9 +12774,9 @@
             "legacy_identifier": "test_goods_bulk_upload_success_and_skips_empty_rows",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01166",
@@ -12781,9 +12785,9 @@
             "legacy_identifier": "test_goods_bulk_upload_validation_and_duplicate_handling",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01167",
@@ -12792,9 +12796,9 @@
             "legacy_identifier": "test_package_types_bulk_upload",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01168",
@@ -12803,9 +12807,9 @@
             "legacy_identifier": "test_truck_types_bulk_upload",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01169",
@@ -12814,9 +12818,9 @@
             "legacy_identifier": "test_bulk_upload_requires_create_permission",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01170",
@@ -12825,9 +12829,9 @@
             "legacy_identifier": "test_bulk_upload_rejects_txt_files",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01171",
@@ -12836,9 +12840,9 @@
             "legacy_identifier": "test_bulk_upload_supports_excel_xlsx_file",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01172",
@@ -12847,9 +12851,9 @@
             "legacy_identifier": "test_bulk_upload_supports_real_csv_file_with_text_plain_mime",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01173",
@@ -12858,9 +12862,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_user_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01174",
@@ -12869,9 +12873,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_user_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01175",
@@ -12880,9 +12884,9 @@
             "legacy_identifier": "test_user_cannot_view_user_outside_company_scope",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01176",
@@ -12891,9 +12895,9 @@
             "legacy_identifier": "test_agent_template_download",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01177",
@@ -12902,9 +12906,9 @@
             "legacy_identifier": "test_agent_bulk_upload_success_with_existing_city",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01178",
@@ -12913,9 +12917,9 @@
             "legacy_identifier": "test_agent_bulk_upload_fails_when_city_does_not_exist_and_does_not_create_city",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01179",
@@ -12924,9 +12928,9 @@
             "legacy_identifier": "test_agent_bulk_upload_fails_when_state_does_not_exist",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01180",
@@ -12935,9 +12939,9 @@
             "legacy_identifier": "test_agent_bulk_upload_validates_mobile_format",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01181",
@@ -12946,9 +12950,9 @@
             "legacy_identifier": "test_agent_bulk_upload_validates_gst_format",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01182",
@@ -12957,9 +12961,9 @@
             "legacy_identifier": "test_agent_bulk_upload_requires_create_agents_permission",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01183",
@@ -12968,9 +12972,9 @@
             "legacy_identifier": "test_agent_bulk_upload_allows_duplicate_names_with_different_mobiles",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01184",
@@ -12979,9 +12983,9 @@
             "legacy_identifier": "test_agent_bulk_upload_detects_duplicate_mobile",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01185",
@@ -12990,9 +12994,9 @@
             "legacy_identifier": "test_party_template_download",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01186",
@@ -13001,9 +13005,9 @@
             "legacy_identifier": "test_party_bulk_upload_success_with_existing_city_and_existing_group",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01187",
@@ -13012,9 +13016,9 @@
             "legacy_identifier": "test_party_bulk_upload_success_with_null_group",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01188",
@@ -13023,9 +13027,9 @@
             "legacy_identifier": "test_party_bulk_upload_fails_when_city_does_not_exist_and_does_not_create_city",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01189",
@@ -13034,9 +13038,9 @@
             "legacy_identifier": "test_party_bulk_upload_fails_when_group_does_not_exist_and_does_not_create_group",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01190",
@@ -13045,9 +13049,9 @@
             "legacy_identifier": "test_party_bulk_upload_validates_mobile_format",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01191",
@@ -13056,9 +13060,9 @@
             "legacy_identifier": "test_party_bulk_upload_validates_gst_format",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01192",
@@ -13067,9 +13071,9 @@
             "legacy_identifier": "test_party_bulk_upload_requires_create_parties_permission",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01193",
@@ -13078,9 +13082,9 @@
             "legacy_identifier": "test_party_bulk_upload_allows_duplicate_names_with_different_mobiles",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01194",
@@ -13089,9 +13093,9 @@
             "legacy_identifier": "test_party_bulk_upload_detects_duplicate_mobile",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01195",
@@ -13100,9 +13104,9 @@
             "legacy_identifier": "test_truck_template_download",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01196",
@@ -13111,9 +13115,9 @@
             "legacy_identifier": "test_truck_bulk_upload_success",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01197",
@@ -13122,9 +13126,9 @@
             "legacy_identifier": "test_truck_bulk_upload_fails_when_city_does_not_exist_and_does_not_create_city",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01198",
@@ -13133,9 +13137,9 @@
             "legacy_identifier": "test_truck_bulk_upload_does_not_create_driver",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01199",
@@ -13144,9 +13148,9 @@
             "legacy_identifier": "test_truck_bulk_upload_detects_duplicate_truck_number",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01200",
@@ -13155,9 +13159,9 @@
             "legacy_identifier": "test_truck_bulk_upload_requires_create_trucks_permission",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "DEFERRED_PHASE_11",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Masters CSV/XLSX template downloads and bulk upload import workflows \u2014 Phase 11 Import Pack (Phases.md \u00a711 / PO-LGC-005; no PhpSpreadsheet dependency)."
         },
         {
             "id": "LEG-PAR-01201",
@@ -13166,9 +13170,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_package_type_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01202",
@@ -13177,9 +13181,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_package_type_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01203",
@@ -13188,9 +13192,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_company_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01204",
@@ -13199,9 +13203,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_company_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01205",
@@ -13221,9 +13225,9 @@
             "legacy_identifier": "test_select_branch_route_redirects_super_admin_to_branches_index",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01207",
@@ -13232,9 +13236,9 @@
             "legacy_identifier": "test_branches_index_exposes_branch_selection_for_super_admin",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01208",
@@ -13243,9 +13247,9 @@
             "legacy_identifier": "test_setup_dashboard_lists_branches_for_one_click_selection",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01209",
@@ -13254,9 +13258,9 @@
             "legacy_identifier": "test_super_admin_can_select_branch_from_session_endpoint",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01210",
@@ -13265,9 +13269,9 @@
             "legacy_identifier": "test_operational_route_without_branch_redirects_to_branches_index",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01211",
@@ -13276,9 +13280,9 @@
             "legacy_identifier": "test_active_trial_subscription_within_ends_on",
             "legacy_kind": "phpunit",
             "stage": "1-admin-owner",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01212",
@@ -13287,9 +13291,9 @@
             "legacy_identifier": "test_expired_subscription_is_not_active",
             "legacy_kind": "phpunit",
             "stage": "1-admin-owner",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01213",
@@ -13298,9 +13302,9 @@
             "legacy_identifier": "test_display_status_shows_expired_when_end_date_passed",
             "legacy_kind": "phpunit",
             "stage": "1-admin-owner",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01214",
@@ -13309,9 +13313,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_good_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01215",
@@ -13320,9 +13324,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_good_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01216",
@@ -13353,9 +13357,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_agent_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01219",
@@ -13364,9 +13368,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_agent_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01220",
@@ -13375,9 +13379,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_party_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01221",
@@ -13386,9 +13390,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_party_show",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01222",
@@ -13397,9 +13401,9 @@
             "legacy_identifier": "test_new_super_admin_without_companies_cannot_see_other_owners_shared_master_data",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01223",
@@ -13408,9 +13412,9 @@
             "legacy_identifier": "test_new_super_admin_without_companies_sees_empty_shared_master_data_when_none_owned",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01224",
@@ -13674,9 +13678,9 @@
             "legacy_identifier": "test_user_with_view_permission_can_open_truck_show",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01248",
@@ -13685,9 +13689,9 @@
             "legacy_identifier": "test_user_without_view_permission_cannot_open_truck_show",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01249",
@@ -13839,9 +13843,10 @@
             "legacy_identifier": "test_company_master_tables_do_not_have_branch_id",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Rules.md \u00a78 intentionally includes nullable branch_id on parties, vehicles, and bank_cash_accounts to enforce company_shared vs branch_isolated data visibility.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-PAR-01263",
@@ -13850,9 +13855,9 @@
             "legacy_identifier": "test_document_tables_still_have_branch_id",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01264",
@@ -13861,9 +13866,9 @@
             "legacy_identifier": "test_cities_by_state_is_a_setup_route",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01265",
@@ -13872,9 +13877,9 @@
             "legacy_identifier": "test_super_admin_can_fetch_cities_by_state_without_branch_context",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-PAR-01266",
@@ -13883,9 +13888,9 @@
             "legacy_identifier": "test_json_requests_that_require_branch_selection_return_json_instead_of_html",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php."
         },
         {
             "id": "LEG-ADM-01267",
@@ -16429,5 +16434,5 @@
     "totals": {
         "scenarios": 1490
     },
-    "scenario_execution_synced_at": "2026-11-28T21:28:33+00:00"
+    "scenario_execution_synced_at": "2026-11-28T21:44:09+00:00"
 }

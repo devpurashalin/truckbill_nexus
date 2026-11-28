@@ -132,6 +132,13 @@ function classifyDeferral(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if (preg_match('#legacy/truckbill_partload/tests/Feature/(Agent|Party|Truck)?BulkUploadTest\.php$#', $legacyFile)) {
+        return [
+            'status' => 'DEFERRED_PHASE_11',
+            'notes' => 'Masters CSV/XLSX template downloads and bulk upload import workflows — Phase 11 Import Pack (Phases.md §11 / PO-LGC-005; no PhpSpreadsheet dependency).',
+        ];
+    }
+
     return null;
 }
 
@@ -405,6 +412,34 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
                 'status' => 'SUPERSEDED_APPROVED',
                 'deviation_id' => 'NX-01',
                 'notes' => 'Rules §15 fixed 15-day first-company trial & verified Razorpay payment rule replace offline payment bypass, trial extensions, and customer quota overrides.',
+            ];
+        }
+    }
+
+    if (str_contains($legacyFile, 'truckbill_partload/tests/Feature/')) {
+        if (str_contains($legacyFile, 'MasterQuickStoreTest.php')
+            && in_array($identifier, ['test_country_quick_store_creates_country', 'test_country_quick_store_requires_name'], true)) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Nexus IndiaGeographySeeder fixes Country to IN with 36 seeded Indian States/UTs; quick-create endpoints cover States and Cities only.',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'GroupShowTest.php')) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Legacy standalone /groups/{group} master replaced by unified PartyRoleType & Accounting AccountGroup register (accounting/ledgers).',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'CompanyMasterBranchIdTest.php')
+            && $identifier === 'test_company_master_tables_do_not_have_branch_id') {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Rules.md §8 intentionally includes nullable branch_id on parties, vehicles, and bank_cash_accounts to enforce company_shared vs branch_isolated data visibility.',
             ];
         }
     }

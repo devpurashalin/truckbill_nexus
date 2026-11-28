@@ -22,10 +22,15 @@ type Row = {
     state: string | null;
     is_active: boolean;
 };
+type TransporterOption = {
+    id: string;
+    name: string;
+};
 type Props = {
     company: { id: string; name: string; status: string };
     branch: { id: string; name: string; status: string };
     canManageOwnerStations: boolean;
+    transporterOptions?: TransporterOption[];
     filters: { q: string };
     stations: {
         data: Row[];
@@ -49,6 +54,7 @@ function geographyLabel(row: Row): string {
 export default function StationsIndex({
     branch,
     canManageOwnerStations,
+    transporterOptions = [],
     filters,
     stations,
     links,
@@ -222,6 +228,7 @@ export default function StationsIndex({
                         onOpenChange={setCreateOpen}
                         storeUrl={links.store}
                         showActiveToggle
+                        transporterOptions={transporterOptions}
                         onCreated={() => {
                             router.reload({ only: ['stations', 'flash'] });
                         }}

@@ -5,6 +5,8 @@ namespace App\Http\Controllers\Branch;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Geography\Concerns\ResolvesAddressGeography;
 use App\Domains\Master\Exceptions\MasterDomainException;
+use App\Domains\Master\Party\Enums\PartyRoleType;
+use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Master\Station\StationService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
@@ -17,6 +19,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -59,6 +62,7 @@ class StationController extends Controller
             'branch' => $this->branchPayload($branch),
             'permissions' => $permissions,
             'canManageOwnerStations' => $permissions['is_owner'],
+            'transporterOptions' => $this->transporterOptions($company, $branch),
             'filters' => ['q' => $request->string('q')->toString()],
             'stations' => [
                 'data' => collect($page->items())->map(function (Station $station) use ($defaults): array {
@@ -105,13 +109,31 @@ class StationController extends Controller
             'name' => ['required', 'string', 'max:255'],
             ...$this->geographyValidationRules(true),
             'is_active' => ['sometimes', 'boolean'],
+            'default_transporter_party_id' => ['nullable', 'uuid'],
+            'default_transporter_scope' => ['nullable', Rule::in(['company', 'branch'])],
             'remark' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $validated = $this->withResolvedGeography($validated);
+        $transporter = $this->resolveDefaultTransporter(
+            $company,
+            $validated['default_transporter_party_id'] ?? null,
+            'default_transporter_party_id',
+        );
 
         try {
             $station = $this->stations->create($actor, $company, $validated, $validated['remark'] ?? 'Create station');
+            if ($transporter !== null) {
+                $scopeBranch = ($validated['default_transporter_scope'] ?? 'company') === 'branch' ? $branch : null;
+                $this->stations->setDefaultTransporter(
+                    $actor,
+                    $station,
+                    $company,
+                    $scopeBranch,
+                    $transporter,
+                    $validated['remark'] ?? 'Set station default transporter',
+                );
+            }
         } catch (MasterDomainException $e) {
             abort(403, $e->getMessage());
         }
@@ -121,6 +143,7 @@ class StationController extends Controller
                 'data' => [
                     'id' => $station->id,
                     'name' => $station->name,
+                    'default_transporter_party_id' => $transporter?->id,
                 ],
             ], 201);
         }
@@ -143,12 +166,16 @@ class StationController extends Controller
         }
 
         $defaultTransporterPartyId = $this->stations->effectiveDefaultTransporter($company, $branch, $station);
+        $defaultTransporterPartyName = $defaultTransporterPartyId !== null
+            ? Party::query()->where('company_id', $company->id)->whereKey($defaultTransporterPartyId)->value('name')
+            : null;
 
         return Inertia::render('branch/masters/stations/show', [
             'company' => $this->companyPayload($company),
             'branch' => $this->branchPayload($branch),
             'permissions' => $permissions,
             'canManageOwnerStations' => $permissions['is_owner'],
+            'transporterOptions' => $this->transporterOptions($company, $branch),
             'station' => [
                 'id' => $station->id,
                 'name' => $station->name,
@@ -158,6 +185,7 @@ class StationController extends Controller
                 'city_id' => $station->city_id,
                 'is_active' => (bool) $station->is_active,
                 'default_transporter_party_id' => $defaultTransporterPartyId,
+                'default_transporter_party_name' => $defaultTransporterPartyName,
             ],
             'links' => [
                 'hub' => route('branch.masters.index'),
@@ -184,6 +212,7 @@ class StationController extends Controller
             'company' => $this->companyPayload($company),
             'branch' => $this->branchPayload($branch),
             'permissions' => $permissions,
+            'transporterOptions' => $this->transporterOptions($company, $branch),
             'mode' => 'edit',
             'station' => [
                 'id' => $station->id,
@@ -193,6 +222,7 @@ class StationController extends Controller
                 'city' => $station->city,
                 'city_id' => $station->city_id,
                 'is_active' => (bool) $station->is_active,
+                'default_transporter_party_id' => $this->stations->effectiveDefaultTransporter($company, $branch, $station),
             ],
             'links' => [
                 'hub' => route('branch.masters.index'),
@@ -208,16 +238,44 @@ class StationController extends Controller
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertStationVisible($company, $station);
 
+        $geoRules = $this->geographyValidationRules(true);
+        if ($station->state_id !== null && $station->city_id !== null) {
+            foreach ($geoRules as $field => $rules) {
+                $geoRules[$field] = ['sometimes', ...$rules];
+            }
+        }
+
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
-            ...$this->geographyValidationRules(true),
+            ...$geoRules,
             'is_active' => ['sometimes', 'boolean'],
+            'default_transporter_party_id' => ['nullable', 'uuid'],
+            'default_transporter_scope' => ['nullable', Rule::in(['company', 'branch'])],
             'remark' => ['required', 'string', 'max:1000'],
         ]);
         $validated = $this->withResolvedGeography($validated);
+        $hasDefaultTransporter = array_key_exists('default_transporter_party_id', $validated);
+        $transporter = $hasDefaultTransporter
+            ? $this->resolveDefaultTransporter(
+                $company,
+                $validated['default_transporter_party_id'] ?? null,
+                'default_transporter_party_id',
+            )
+            : null;
 
         try {
             $this->stations->update($actor, $station, $company, $validated, $validated['remark']);
+            if ($hasDefaultTransporter) {
+                $scopeBranch = ($validated['default_transporter_scope'] ?? 'company') === 'branch' ? $branch : null;
+                $this->stations->setDefaultTransporter(
+                    $actor,
+                    $station,
+                    $company,
+                    $scopeBranch,
+                    $transporter,
+                    $validated['remark'],
+                );
+            }
         } catch (MasterDomainException $e) {
             abort(403, $e->getMessage());
         }
@@ -258,13 +316,11 @@ class StationController extends Controller
             'remark' => ['required', 'string', 'max:1000'],
         ]);
 
-        $transporter = null;
-        if (! empty($validated['transporter_party_id'])) {
-            $transporter = Party::query()
-                ->where('company_id', $company->id)
-                ->whereKey($validated['transporter_party_id'])
-                ->firstOrFail();
-        }
+        $transporter = $this->resolveDefaultTransporter(
+            $company,
+            $validated['transporter_party_id'] ?? null,
+            'transporter_party_id',
+        );
 
         $scopeBranch = $validated['scope'] === 'branch' ? $branch : null;
 
@@ -289,5 +345,45 @@ class StationController extends Controller
         if ((int) $station->owner_user_id !== (int) $company->owner_user_id) {
             abort(404);
         }
+    }
+
+    private function resolveDefaultTransporter(Company $company, ?string $partyId, string $errorField): ?Party
+    {
+        if (! filled($partyId)) {
+            return null;
+        }
+
+        $party = Party::query()
+            ->where('company_id', $company->id)
+            ->whereKey((string) $partyId)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if ($party === null) {
+            throw ValidationException::withMessages([
+                $errorField => 'Selected transporter party does not belong to this company.',
+            ]);
+        }
+
+        return $party;
+    }
+
+    /**
+     * @return list<array{id: string, name: string}>
+     */
+    private function transporterOptions(Company $company, Branch $branch): array
+    {
+        return array_map(
+            static fn (array $option): array => [
+                'id' => (string) $option['id'],
+                'name' => (string) $option['name'],
+            ],
+            app(PartyOptionQuery::class)->forRoles(
+                company: $company,
+                branch: $branch,
+                roles: [PartyRoleType::Transporter],
+                limit: 100,
+            ),
+        );
     }
 }

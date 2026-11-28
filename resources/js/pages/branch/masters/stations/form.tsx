@@ -14,6 +14,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 
+type TransporterOption = {
+    id: string;
+    name: string;
+};
+
 type Station = {
     id: string;
     name: string;
@@ -22,6 +27,7 @@ type Station = {
     state_id?: string | null;
     city_id?: string | null;
     is_active: boolean;
+    default_transporter_party_id?: string | null;
 };
 const STATION_FORM_ID = 'station-form';
 
@@ -35,6 +41,7 @@ type Props = {
     branch: { id: string; name: string; status: string };
     mode: 'create' | 'edit';
     station: Station | null;
+    transporterOptions?: TransporterOption[];
     links: {
         hub: string;
         index: string;
@@ -43,7 +50,12 @@ type Props = {
         show?: string;
     };
 };
-export default function StationForm({ mode, station, links }: Props) {
+export default function StationForm({
+    mode,
+    station,
+    transporterOptions = [],
+    links,
+}: Props) {
     const canQuickCreateGeography = readCanQuickCreateGeography(
         usePage().props,
     );
@@ -52,6 +64,9 @@ export default function StationForm({ mode, station, links }: Props) {
     const [cityId, setCityId] = useState(station?.city_id ?? '');
     const [state, setState] = useState(station?.state ?? '');
     const [city, setCity] = useState(station?.city ?? '');
+    const [defaultTransporterPartyId, setDefaultTransporterPartyId] = useState(
+        station?.default_transporter_party_id ?? '',
+    );
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [review, setReview] = useState<{
@@ -59,6 +74,22 @@ export default function StationForm({ mode, station, links }: Props) {
         isActive: boolean;
         remark: string;
     }>({ name: '', isActive: true, remark: '' });
+
+    const transporterLabel = (partyId: string): string => {
+        if (!partyId) {
+            return 'None';
+        }
+        return (
+            transporterOptions.find((option) => option.id === partyId)?.name ??
+            partyId
+        );
+    };
+
+    const hasCurrentTransporter =
+        !defaultTransporterPartyId ||
+        transporterOptions.some(
+            (option) => option.id === defaultTransporterPartyId,
+        );
 
     const openConfirmation = (): boolean => {
         if (submitAllowed.current) {
@@ -97,18 +128,29 @@ export default function StationForm({ mode, station, links }: Props) {
                       name: station.name,
                       state: station.state ?? '',
                       city: station.city ?? '',
+                      default_transporter_party_id:
+                          station.default_transporter_party_id ?? '',
                       is_active: station.is_active,
                   },
                   {
                       name: review.name,
                       state,
                       city,
+                      default_transporter_party_id: defaultTransporterPartyId,
                       is_active: review.isActive,
                   },
                   [
                       { key: 'name', label: 'Name' },
                       { key: 'state', label: 'State' },
                       { key: 'city', label: 'City' },
+                      {
+                          key: 'default_transporter_party_id',
+                          label: 'Default transporter',
+                          format: (value) =>
+                              transporterLabel(
+                                  typeof value === 'string' ? value : '',
+                              ),
+                      },
                       { key: 'is_active', label: 'Status', format: yesNo },
                   ],
               )
@@ -160,6 +202,49 @@ export default function StationForm({ mode, station, links }: Props) {
                                             defaultValue={station?.name ?? ''}
                                         />
                                         <InputError message={errors.name} />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label htmlFor="default_transporter_party_id">
+                                            Default transporter
+                                        </Label>
+                                        <select
+                                            id="default_transporter_party_id"
+                                            name="default_transporter_party_id"
+                                            value={defaultTransporterPartyId}
+                                            onChange={(event) =>
+                                                setDefaultTransporterPartyId(
+                                                    event.target.value,
+                                                )
+                                            }
+                                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        >
+                                            <option value="">None</option>
+                                            {!hasCurrentTransporter &&
+                                            defaultTransporterPartyId ? (
+                                                <option
+                                                    value={
+                                                        defaultTransporterPartyId
+                                                    }
+                                                >
+                                                    {defaultTransporterPartyId}
+                                                </option>
+                                            ) : null}
+                                            {transporterOptions.map(
+                                                (option) => (
+                                                    <option
+                                                        key={option.id}
+                                                        value={option.id}
+                                                    >
+                                                        {option.name}
+                                                    </option>
+                                                ),
+                                            )}
+                                        </select>
+                                        <InputError
+                                            message={
+                                                errors.default_transporter_party_id
+                                            }
+                                        />
                                     </div>
                                     <div className="md:col-span-2">
                                         <StateCityFields
@@ -257,6 +342,12 @@ export default function StationForm({ mode, station, links }: Props) {
                                 { label: 'Name', value: review.name },
                                 { label: 'State', value: state },
                                 { label: 'City', value: city },
+                                {
+                                    label: 'Default transporter',
+                                    value: transporterLabel(
+                                        defaultTransporterPartyId,
+                                    ),
+                                },
                                 {
                                     label: 'Status',
                                     value: yesNo(review.isActive),

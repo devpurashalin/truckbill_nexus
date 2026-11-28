@@ -23,12 +23,18 @@ export type QuickCreatedStation = {
     name: string;
 };
 
+type TransporterOption = {
+    id: string;
+    name: string;
+};
+
 type Draft = {
     name: string;
     state_id: string;
     city_id: string;
     state: string;
     city: string;
+    default_transporter_party_id: string;
     is_active: boolean;
 };
 
@@ -38,6 +44,7 @@ const EMPTY: Draft = {
     city_id: '',
     state: '',
     city: '',
+    default_transporter_party_id: '',
     is_active: true,
 };
 
@@ -48,6 +55,8 @@ type Props = {
     onCreated: (station: QuickCreatedStation) => void;
     /** Show active toggle (station register). Operational quick-add keeps default active. */
     showActiveToggle?: boolean;
+    /** Optional transporter selector (station register). */
+    transporterOptions?: TransporterOption[];
 };
 
 function parseCreatedStation(json: unknown): QuickCreatedStation | null {
@@ -72,6 +81,7 @@ export function QuickCreateStationSheet({
     storeUrl,
     onCreated,
     showActiveToggle = false,
+    transporterOptions = [],
 }: Props) {
     const canQuickCreateGeography = readCanQuickCreateGeography(
         usePage().props,
@@ -82,11 +92,27 @@ export function QuickCreateStationSheet({
     const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
 
+    const selectedTransporterName = useMemo(
+        () =>
+            transporterOptions.find(
+                (option) => option.id === draft.default_transporter_party_id,
+            )?.name ?? null,
+        [transporterOptions, draft.default_transporter_party_id],
+    );
+
     const reviewFields = useMemo<FieldReview[]>(
         () => [
             { label: 'Name', value: draft.name },
             { label: 'State', value: draft.state || '—' },
             { label: 'City', value: draft.city || '—' },
+            ...(transporterOptions.length > 0
+                ? [
+                      {
+                          label: 'Default transporter',
+                          value: selectedTransporterName || '—',
+                      },
+                  ]
+                : []),
             ...(showActiveToggle
                 ? [
                       {
@@ -96,7 +122,12 @@ export function QuickCreateStationSheet({
                   ]
                 : []),
         ],
-        [draft, showActiveToggle],
+        [
+            draft,
+            selectedTransporterName,
+            showActiveToggle,
+            transporterOptions.length,
+        ],
     );
 
     const reset = () => {
@@ -139,6 +170,10 @@ export function QuickCreateStationSheet({
         }
         if (draft.city_id !== '') {
             payload.city_id = draft.city_id;
+        }
+        if (draft.default_transporter_party_id !== '') {
+            payload.default_transporter_party_id =
+                draft.default_transporter_party_id;
         }
 
         try {
@@ -262,6 +297,41 @@ export function QuickCreateStationSheet({
                                 }))
                             }
                         />
+
+                        {transporterOptions.length > 0 ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="station-default-transporter">
+                                    Default transporter
+                                </Label>
+                                <select
+                                    id="station-default-transporter"
+                                    value={draft.default_transporter_party_id}
+                                    onChange={(event) =>
+                                        setDraft((current) => ({
+                                            ...current,
+                                            default_transporter_party_id:
+                                                event.target.value,
+                                        }))
+                                    }
+                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    <option value="">None</option>
+                                    {transporterOptions.map((option) => (
+                                        <option
+                                            key={option.id}
+                                            value={option.id}
+                                        >
+                                            {option.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError
+                                    message={firstError(
+                                        'default_transporter_party_id',
+                                    )}
+                                />
+                            </div>
+                        ) : null}
 
                         {showActiveToggle ? (
                             <label className="flex items-center gap-2 text-sm">

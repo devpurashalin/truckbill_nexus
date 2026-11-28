@@ -673,6 +673,202 @@
                 "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php"
             ],
             "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/CompanyStationAgentTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+                "tests/Feature/Station/StationQuickCreateTest.php",
+                "tests/Feature/StationDefaultTransporterResolutionTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Unit/ExampleTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Unit/Support/SubscriptionProrationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+                "tests/Feature/SubscriptionPricingTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/MasterQuickStoreTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php",
+                "tests/Feature/GeographyMasterTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/BranchSettingsTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/BranchHeadOfficeTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/BranchShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/RoleShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/StationShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/ExampleTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/BankAccountShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/TruckTypeShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/UserShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/PackageTypeShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/CompanyShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/BranchContextTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/Subscription/CompanySubscriptionTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/GoodShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/AgentShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/PartyShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/SuperAdminOwnerIsolationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/TruckShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/CompanyMasterBranchIdTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file": "legacy/truckbill_partload/tests/Feature/CitiesByStateTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadMastersAndContextParityTest.php"
+            ],
+            "coverage": "complete"
         }
     ],
     "module_nexus_batches": {

@@ -34,6 +34,7 @@ use App\Domains\Geography\GeographyLookupService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyService;
+use App\Domains\Master\Station\StationService;
 use App\Domains\Master\TyreLayout\TyreLayoutService;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
@@ -605,6 +606,18 @@ class LocalDemoWorkspaceSeeder extends Seeder
         $toStation = $companyName === self::COMPANY_A_NAME
             ? $this->ensureStation($owner, 'Nagpur Depot', 'Maharashtra', 'Nagpur')
             : $this->ensureStation($owner, 'Vadodara Yard', 'Gujarat', 'Vadodara');
+
+        $stationService = app(StationService::class);
+        if ($stationService->effectiveDefaultTransporter($company, $head, $fromStation) === null) {
+            $stationService->setDefaultTransporter(
+                $owner,
+                $fromStation,
+                $company,
+                null,
+                $transporterParty,
+                'Seed demo station default transporter',
+            );
+        }
 
         $modules = $companyName === self::COMPANY_A_NAME
             ? ['broker', 'ownfleet', 'partload']
