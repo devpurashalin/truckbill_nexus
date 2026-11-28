@@ -29,7 +29,12 @@ type Props = {
             urls: { show: string | null };
         }>;
     };
-    urls: { index: string; dispatch: string | null; cancel: string | null };
+    urls: {
+        index: string;
+        print?: string | null;
+        dispatch: string | null;
+        cancel: string | null;
+    };
 };
 
 export default function PartloadMainChallanShow({
@@ -48,6 +53,11 @@ export default function PartloadMainChallanShow({
                             <Button asChild variant="outline" size="sm">
                                 <Link href={urls.index}>Register</Link>
                             </Button>
+                            {urls.print ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.print}>Print</Link>
+                                </Button>
+                            ) : null}
                             {urls.dispatch && permissions.can_dispatch ? (
                                 <Button
                                     type="button"

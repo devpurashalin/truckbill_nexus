@@ -298,6 +298,14 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if (str_contains($legacyFile, 'LoadingReportsBackupMigrationTest.php')) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Nexus never created legacy loading_reports/loading_report_details tables and implements ephemeral Loading Reports directly.',
+        ];
+    }
+
     if (str_contains($legacyFile, 'UserManagementTest.php') && $identifier === 'soft-deleted user email can be reused') {
         return [
             'status' => 'SUPERSEDED_APPROVED',

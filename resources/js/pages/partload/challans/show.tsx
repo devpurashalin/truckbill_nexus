@@ -45,6 +45,7 @@ type Props = {
     };
     urls: {
         index: string;
+        print?: string | null;
         dispatch: string | null;
         cancel: string | null;
         create_inward: string | null;
@@ -69,6 +70,11 @@ export default function PartloadChallanShow({
                             <Button asChild variant="outline" size="sm">
                                 <Link href={urls.index}>Register</Link>
                             </Button>
+                            {urls.print ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.print}>Print</Link>
+                                </Button>
+                            ) : null}
                             {permissions.can_dispatch && urls.dispatch ? (
                                 <Button
                                     type="button"

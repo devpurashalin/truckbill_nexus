@@ -276,6 +276,15 @@ export function AppSidebar() {
                   },
               ]
             : []),
+        ...(nav?.partload_loading_reports
+            ? [
+                  {
+                      title: 'Loading Report',
+                      href: '/partload/loading-reports/create',
+                      icon: FileSearch,
+                  },
+              ]
+            : []),
         ...(nav?.partload_in_transit
             ? [
                   {
@@ -291,6 +300,15 @@ export function AppSidebar() {
                       title: 'Pending Delivery',
                       href: '/partload/pending-delivery',
                       icon: ClipboardList,
+                  },
+              ]
+            : []),
+        ...(nav?.partload_delivery_receipts
+            ? [
+                  {
+                      title: 'Delivery Receipts',
+                      href: '/partload/delivery-receipts',
+                      icon: Receipt,
                   },
               ]
             : []),

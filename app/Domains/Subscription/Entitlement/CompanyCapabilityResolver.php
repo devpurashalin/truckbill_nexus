@@ -416,8 +416,10 @@ final class CompanyCapabilityResolver
             'ownfleet_vehicle_drivers' => $capRead(CompanyCapabilities::OWNFLEET_VEHICLE_DRIVERS)
                 && ($perm(PermissionCodes::TRIP_VIEW) || $perm(PermissionCodes::PLATFORM_VIEW)),
             'partload_pending_loading' => $canPartload && $perm(PermissionCodes::LR_VIEW),
+            'partload_loading_reports' => $canPartload && $perm(PermissionCodes::PARTLOAD_CHALLAN_VIEW),
             'partload_in_transit' => $canPartload && $perm(PermissionCodes::PARTLOAD_CHALLAN_VIEW),
             'partload_pending_delivery' => $canPartload && $perm(PermissionCodes::PARTLOAD_INWARD_VIEW),
+            'partload_delivery_receipts' => $canPartload && $perm(PermissionCodes::PARTLOAD_DR_VIEW),
             'partload_challans' => $canPartload && $perm(PermissionCodes::PARTLOAD_CHALLAN_VIEW),
             'partload_main_challans' => $canPartload && $perm(PermissionCodes::PARTLOAD_CHALLAN_VIEW),
             'partload_invoices' => $canPartload

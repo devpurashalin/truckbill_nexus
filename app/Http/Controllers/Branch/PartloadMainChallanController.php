@@ -44,16 +44,56 @@ class PartloadMainChallanController extends Controller
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_CHALLAN_VIEW);
 
+        $search = $request->string('search')->toString() ?: null;
+        $fromDate = $request->string('from_date')->toString() ?: null;
+        $toDate = $request->string('to_date')->toString() ?: null;
+        $vehicleId = $request->string('vehicle_id')->toString() ?: null;
+        $fromStationId = $request->string('from_station_id')->toString() ?: null;
+
+        if (! $request->hasAny(['from_date', 'to_date', 'search', 'status', 'vehicle_id', 'from_station_id', 'all_dates'])) {
+            $fromDate = now()->startOfMonth()->toDateString();
+            $toDate = now()->endOfMonth()->toDateString();
+        }
+
         $page = $this->mainChallans->search(
             company: $company,
             branch: $branch,
             status: $request->string('status')->toString() ?: null,
             perPage: min(100, max(1, (int) $request->input('per_page', 15))),
+            search: $search,
+            fromDate: $fromDate,
+            toDate: $toDate,
+            vehicleId: $vehicleId,
+            fromStationId: $fromStationId,
         );
+
+        $capabilities = app(CompanyCapabilityResolver::class);
 
         return Inertia::render('partload/main-challans/index', [
             'filters' => [
                 'status' => $request->string('status')->toString(),
+                'search' => $search ?? '',
+                'from_date' => $fromDate ?? '',
+                'to_date' => $toDate ?? '',
+                'vehicle_id' => $vehicleId ?? '',
+                'from_station_id' => $fromStationId ?? '',
+            ],
+            'filterOptions' => [
+                'vehicles' => $this->vehicleOptions->forBranch(
+                    $company,
+                    $branch,
+                    ownerships: $capabilities->allowedVehicleOwnerships($company, forMutation: false),
+                ),
+                'stations' => Station::query()
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->where('owner_user_id', $company->owner_user_id)
+                    ->orderBy('name')
+                    ->limit(200)
+                    ->get(['id', 'name'])
+                    ->map(fn (Station $s): array => ['id' => $s->id, 'name' => $s->name])
+                    ->values()
+                    ->all(),
             ],
             'permissions' => $this->permissions($actor, $company, $branch),
             'statusOptions' => collect(PartloadMainChallanStatus::cases())->map(fn (PartloadMainChallanStatus $status): array => [
@@ -195,12 +235,61 @@ class PartloadMainChallanController extends Controller
             'mainChallan' => $this->detailPayload($main),
             'urls' => [
                 'index' => route('branch.partload.main-challans.index', absolute: false),
+                'print' => route('branch.partload.main-challans.print', $main, absolute: false),
                 'dispatch' => $main->status === PartloadMainChallanStatus::Draft
                     ? route('branch.partload.main-challans.dispatch', $main, absolute: false)
                     : null,
                 'cancel' => $main->status === PartloadMainChallanStatus::Draft
                     ? route('branch.partload.main-challans.cancel', $main, absolute: false)
                     : null,
+            ],
+        ]);
+    }
+
+    public function print(Request $request, PartloadMainChallan $partloadMainChallan, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_CHALLAN_VIEW);
+
+        $main = $this->mainChallans->findForBranch($company, $branch, $partloadMainChallan->id);
+
+        $netSettlement = (float) $main->truck_freight
+            + (float) $main->labour_charge
+            + (float) $main->kat
+            + (float) $main->home_delivery_charge
+            + (float) $main->other_charge
+            + (float) $main->cash_paid
+            - (float) $main->to_pay_amount
+            - (float) $main->cash_received;
+
+        return Inertia::render('partload/main-challans/print', [
+            'company' => [
+                'id' => $company->id,
+                'name' => $company->name,
+                'gstin' => $company->gstin,
+                'registered_address' => $company->registered_address,
+                'mobile' => $company->mobile,
+                'logo_url' => $company->logo_file_id !== null
+                    ? route('branch.company.logo', absolute: false)
+                    : null,
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('branch.company.signature', absolute: false)
+                    : null,
+            ],
+            'branch' => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'address' => $branch->address,
+                'contact_number' => $branch->contact_number,
+            ],
+            'mainChallan' => array_merge($this->detailPayload($main), [
+                'dr_cr_label' => $main->toAccountParty !== null
+                    ? ($netSettlement >= 0 ? 'Cr' : 'Dr')
+                    : null,
+                'net_settlement_amount' => number_format(abs($netSettlement), 2, '.', ''),
+            ]),
+            'urls' => [
+                'show' => route('branch.partload.main-challans.show', $main, absolute: false),
             ],
         ]);
     }
@@ -309,6 +398,14 @@ class PartloadMainChallanController extends Controller
                 'from_station_name' => $line->challan?->fromStation?->name,
                 'to_station_name' => $line->challan?->toStation?->name,
                 'vehicle_registration' => $line->challan?->vehicle?->registration_number,
+                'paid_amount' => (string) ($line->challan->paid_amount ?? '0.00'),
+                'to_pay_amount' => (string) ($line->challan->to_pay_amount ?? '0.00'),
+                'labour_charge' => (string) ($line->challan->labour_charge ?? '0.00'),
+                'kat' => (string) ($line->challan->kat ?? '0.00'),
+                'home_delivery_charge' => (string) ($line->challan->home_delivery_charge ?? '0.00'),
+                'crossing_freight' => (string) ($line->challan->crossing_freight ?? '0.00'),
+                'truck_freight' => (string) ($line->challan->truck_freight ?? '0.00'),
+                'total_amount' => (string) ($line->challan->total_amount ?? '0.00'),
                 'urls' => [
                     'show' => $line->challan
                         ? route('branch.partload.challans.show', $line->challan, absolute: false)

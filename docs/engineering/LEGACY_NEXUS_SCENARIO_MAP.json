@@ -622,10 +622,19 @@
             "legacy_ids_prefix": "LEG-PAR-",
             "legacy_file_contains": "legacy/truckbill_partload/tests/Feature/Bilty",
             "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
                 "tests/Feature/Phase4/LorryReceiptServiceTest.php",
                 "tests/Feature/Partload/PartloadPendingLoadingTest.php"
             ],
-            "coverage": "partial"
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file_contains": "legacy/truckbill_partload/tests/Unit/BiltyPrintTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php"
+            ],
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-PAR-",
@@ -692,7 +701,7 @@
             "tests/Feature/TripExpensesWorkspaceTest.php",
             "tests/Feature/EntitlementAndDriverWorkflowTest.php"
         ],
-        "5-partload": ["tests/Feature/Partload"],
+        "5-partload": ["tests/Feature/Partload", "tests/LegacyParity/Partload"],
         "6-accounting": ["tests/Feature/Accounting"]
     }
 }

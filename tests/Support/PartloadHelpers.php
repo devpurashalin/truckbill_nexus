@@ -28,6 +28,8 @@ if (! function_exists('partloadGrantPermissions')) {
             PermissionCodes::PARTLOAD_INWARD_CREATE,
             PermissionCodes::PARTLOAD_DR_VIEW,
             PermissionCodes::PARTLOAD_DR_CREATE,
+            PermissionCodes::PARTLOAD_DR_EDIT,
+            PermissionCodes::PARTLOAD_DR_DELETE,
         ] as $code) {
             tripGrant('customer.admin', $code);
         }

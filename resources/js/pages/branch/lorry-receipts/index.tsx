@@ -88,6 +88,14 @@ type Props = {
         ownership?: string;
         awaiting_trip?: string;
         has_trip?: string;
+        from_date?: string;
+        to_date?: string;
+        consignor_party_id?: string;
+        consignee_party_id?: string;
+    };
+    filterOptions?: {
+        consignors: Array<{ id: string; name: string }>;
+        consignees: Array<{ id: string; name: string }>;
     };
     permissions: {
         can_create: boolean;
@@ -155,6 +163,7 @@ function nextStatusLabel(status: string | null | undefined): string {
 
 export default function LorryReceiptsIndex({
     filters,
+    filterOptions,
     permissions,
     statusOptions,
     createAction,
@@ -168,6 +177,14 @@ export default function LorryReceiptsIndex({
     const [q, setQ] = useState(filters.q);
     const [status, setStatus] = useState(filters.status);
     const [ownership, setOwnership] = useState(filters.ownership ?? '');
+    const [fromDate, setFromDate] = useState(filters.from_date ?? '');
+    const [toDate, setToDate] = useState(filters.to_date ?? '');
+    const [consignorPartyId, setConsignorPartyId] = useState(
+        filters.consignor_party_id ?? '',
+    );
+    const [consigneePartyId, setConsigneePartyId] = useState(
+        filters.consignee_party_id ?? '',
+    );
     const [deleteTarget, setDeleteTarget] = useState<LrRow | null>(null);
     const [deleteRemark, setDeleteRemark] = useState('');
     const [statusTarget, setStatusTarget] = useState<LrRow | null>(null);
@@ -186,6 +203,10 @@ export default function LorryReceiptsIndex({
                 q: q || undefined,
                 status: status || undefined,
                 ownership: ownership || undefined,
+                from_date: fromDate || undefined,
+                to_date: toDate || undefined,
+                consignor_party_id: consignorPartyId || undefined,
+                consignee_party_id: consigneePartyId || undefined,
             },
             { preserveState: true },
         );
@@ -195,6 +216,10 @@ export default function LorryReceiptsIndex({
         setQ('');
         setStatus('');
         setOwnership('');
+        setFromDate('');
+        setToDate('');
+        setConsignorPartyId('');
+        setConsigneePartyId('');
         router.get(urls.index, {}, { preserveState: true });
     };
 
@@ -330,6 +355,66 @@ export default function LorryReceiptsIndex({
                                 <option value="market">Market Vehicle</option>
                             </select>
                         </div>
+                        <div className="space-y-1">
+                            <Label htmlFor="lr-from-date">From Date</Label>
+                            <Input
+                                id="lr-from-date"
+                                type="date"
+                                value={fromDate}
+                                onChange={(e) => setFromDate(e.target.value)}
+                                className="h-9"
+                            />
+                        </div>
+                        <div className="space-y-1">
+                            <Label htmlFor="lr-to-date">To Date</Label>
+                            <Input
+                                id="lr-to-date"
+                                type="date"
+                                value={toDate}
+                                onChange={(e) => setToDate(e.target.value)}
+                                className="h-9"
+                            />
+                        </div>
+                        {filterOptions?.consignors ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="lr-consignor">Consignor</Label>
+                                <select
+                                    id="lr-consignor"
+                                    className={selectClass}
+                                    value={consignorPartyId}
+                                    onChange={(e) =>
+                                        setConsignorPartyId(e.target.value)
+                                    }
+                                >
+                                    <option value="">All</option>
+                                    {filterOptions.consignors.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ) : null}
+                        {filterOptions?.consignees ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="lr-consignee">Consignee</Label>
+                                <select
+                                    id="lr-consignee"
+                                    className={selectClass}
+                                    value={consigneePartyId}
+                                    onChange={(e) =>
+                                        setConsigneePartyId(e.target.value)
+                                    }
+                                >
+                                    <option value="">All</option>
+                                    {filterOptions.consignees.map((c) => (
+                                        <option key={c.id} value={c.id}>
+                                            {c.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ) : null}
                         <div className="flex flex-wrap items-center gap-2">
                             <Button
                                 type="submit"

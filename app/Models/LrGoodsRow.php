@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
 /**
  * @property FreightRateType $freight_rate_type
  * @property FreightRateSemantics|null $rate_semantics
+ * @property-read OwnerCatalogueItem|null $goodsType
+ * @property-read OwnerCatalogueItem|null $packageType
  */
 class LrGoodsRow extends Model
 {

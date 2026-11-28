@@ -172,6 +172,10 @@ final class PermissionCodes
 
     public const PARTLOAD_DR_CREATE = 'partload.delivery_receipt.create';
 
+    public const PARTLOAD_DR_EDIT = 'partload.delivery_receipt.edit';
+
+    public const PARTLOAD_DR_DELETE = 'partload.delivery_receipt.delete';
+
     // Customer Accounting Add-on & Financial Visibility
     public const BRANCH_ACCOUNTING_VIEW = 'branch.accounting.view';
 
@@ -395,6 +399,8 @@ final class PermissionCodes
             self::PARTLOAD_INWARD_CREATE,
             self::PARTLOAD_DR_VIEW,
             self::PARTLOAD_DR_CREATE,
+            self::PARTLOAD_DR_EDIT,
+            self::PARTLOAD_DR_DELETE,
         ];
     }
 

@@ -89,6 +89,10 @@ final class LorryReceiptService
         bool $awaitingTrip = false,
         bool $hasTrip = false,
         int $perPage = 15,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?string $consignorPartyId = null,
+        ?string $consigneePartyId = null,
     ): LengthAwarePaginator {
         $this->ensureTenantMatches($company, $branch);
 
@@ -115,6 +119,22 @@ final class LorryReceiptService
         $q = trim((string) $query);
         if ($q !== '') {
             CaseInsensitiveLike::whereAnyContains($builder, ['lr_number', 'from_text', 'to_text'], $q);
+        }
+
+        if ($fromDate !== null && trim($fromDate) !== '') {
+            $builder->whereDate('lr_date', '>=', trim($fromDate));
+        }
+
+        if ($toDate !== null && trim($toDate) !== '') {
+            $builder->whereDate('lr_date', '<=', trim($toDate));
+        }
+
+        if ($consignorPartyId !== null && trim($consignorPartyId) !== '') {
+            $builder->where('consignor_party_id', trim($consignorPartyId));
+        }
+
+        if ($consigneePartyId !== null && trim($consigneePartyId) !== '') {
+            $builder->where('consignee_party_id', trim($consigneePartyId));
         }
 
         if ($status !== null && $status !== '') {
@@ -200,6 +220,9 @@ final class LorryReceiptService
                     'freight_total' => $normalized['freight_total'],
                     'additional_charges_total' => $normalized['additional_charges_total'],
                     'freight_payment_term' => $normalized['freight_payment_term'],
+                    'gst_liability_by' => $normalized['gst_liability_by'],
+                    'less_advance_received' => $normalized['less_advance_received'],
+                    'advance_payment_mode' => $normalized['advance_payment_mode'],
                     'created_by_user_id' => $actor->id,
                 ]);
                 $lr->save();
@@ -297,6 +320,9 @@ final class LorryReceiptService
                     'freight_total' => $normalized['freight_total'],
                     'additional_charges_total' => $normalized['additional_charges_total'],
                     'freight_payment_term' => $normalized['freight_payment_term'],
+                    'gst_liability_by' => $normalized['gst_liability_by'],
+                    'less_advance_received' => $normalized['less_advance_received'],
+                    'advance_payment_mode' => $normalized['advance_payment_mode'],
                 ])->save();
 
                 $this->replaceGoodsRows($lorryReceipt, $normalized['goods']);
@@ -652,6 +678,7 @@ final class LorryReceiptService
             'freight_total' => number_format((float) $freightTotal, 2, '.', ''),
             'additional_charges_total' => number_format((float) $chargesTotal, 2, '.', ''),
             'freight_payment_term' => $this->normalizeFreightPaymentTerm($payload['freight_payment_term'] ?? null, $context),
+            ...$this->normalizeAdvanceAndGstLiability($payload),
             'goods_value' => $resolvedGoodsValue,
             'external_gr_number' => $this->optionalTrimmedString($payload['external_gr_number'] ?? null, 100),
             'client_invoice_number' => $this->optionalTrimmedString($payload['client_invoice_number'] ?? null, 100),
@@ -1528,6 +1555,51 @@ final class LorryReceiptService
         }
 
         return $term->value;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{
+     *     gst_liability_by: ?string,
+     *     less_advance_received: numeric-string,
+     *     advance_payment_mode: ?string
+     * }
+     */
+    private function normalizeAdvanceAndGstLiability(array $payload): array
+    {
+        $gstLiability = $this->optionalTrimmedString($payload['gst_liability_by'] ?? null, 32);
+
+        $rawAdvance = $payload['less_advance_received'] ?? 0;
+        if ($rawAdvance === '') {
+            $rawAdvance = 0;
+        }
+        if (! is_numeric($rawAdvance) || (float) $rawAdvance < 0) {
+            throw ValidationException::withMessages([
+                'less_advance_received' => 'Less advance received must be zero or a positive amount.',
+            ]);
+        }
+
+        $advanceAmount = number_format((float) $rawAdvance, 2, '.', '');
+        $rawMode = $this->optionalTrimmedString($payload['advance_payment_mode'] ?? null, 16);
+        $normalizedMode = $rawMode !== null ? strtolower($rawMode) : null;
+
+        if ((float) $advanceAmount > 0) {
+            if ($normalizedMode === null || ! in_array($normalizedMode, ['cash', 'bank'], true)) {
+                throw ValidationException::withMessages([
+                    'advance_payment_mode' => 'Advance payment mode (Cash or Bank) is required when advance received is greater than zero.',
+                ]);
+            }
+        } elseif ($normalizedMode !== null && ! in_array($normalizedMode, ['cash', 'bank'], true)) {
+            throw ValidationException::withMessages([
+                'advance_payment_mode' => 'Advance payment mode must be Cash or Bank.',
+            ]);
+        }
+
+        return [
+            'gst_liability_by' => $gstLiability,
+            'less_advance_received' => $advanceAmount,
+            'advance_payment_mode' => $normalizedMode,
+        ];
     }
 
     private function ensureTenantMatches(Company $company, Branch $branch): void

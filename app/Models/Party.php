@@ -43,6 +43,12 @@ class Party extends Model
         'bank_ifsc',
         'bank_short_name',
         'bank_beneficiary_id',
+        'default_bilty_charge',
+        'default_bilty_charge_type',
+        'default_surcharge',
+        'default_surcharge_type',
+        'default_handling_charge',
+        'default_handling_charge_type',
     ];
 
     /** @var list<string> */
@@ -52,6 +58,9 @@ class Party extends Model
     {
         return [
             'is_gst_applicable' => 'boolean',
+            'default_bilty_charge' => 'decimal:2',
+            'default_surcharge' => 'decimal:2',
+            'default_handling_charge' => 'decimal:2',
         ];
     }
 

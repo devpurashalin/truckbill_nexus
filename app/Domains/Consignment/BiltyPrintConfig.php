@@ -1,0 +1,232 @@
+<?php
+
+namespace App\Domains\Consignment;
+
+use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
+
+/**
+ * Normalizes branch-level Bilty print configuration, per-copy visibility, and GST exemption math.
+ */
+final class BiltyPrintConfig
+{
+    /** @var list<string> */
+    public const array COPY_KEYS = ['consignor', 'consignee', 'driver', 'office'];
+
+    /** @var list<string> */
+    public const array BOB_KEYS = ['paid', 'to_pay', 'tbb', 'foc'];
+
+    /** @var array<string, string> */
+    public const array COPY_LABELS = [
+        'consignor' => 'Consignor Copy',
+        'consignee' => 'Consignee Copy',
+        'driver' => 'Driver Copy',
+        'office' => 'Office Copy',
+    ];
+
+    /**
+     * @return array<string, bool>
+     */
+    public static function defaultShowAmountByBob(): array
+    {
+        return [
+            'paid' => true,
+            'to_pay' => true,
+            'tbb' => false,
+            'foc' => false,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     copies: array<string, bool>,
+     *     show_amount_by_bob: array<string, bool>,
+     *     show_amount?: bool
+     * }
+     */
+    public static function defaultConfig(): array
+    {
+        return [
+            'copies' => [
+                'consignor' => true,
+                'consignee' => true,
+                'driver' => true,
+                'office' => true,
+            ],
+            'show_amount_by_bob' => self::defaultShowAmountByBob(),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $config
+     * @return array{
+     *     copies: array<string, bool>,
+     *     show_amount_by_bob: array<string, bool>,
+     *     show_amount?: bool
+     * }
+     */
+    public static function normalizeConfig(?array $config): array
+    {
+        $defaults = self::defaultConfig();
+        $raw = $config ?? [];
+
+        $copies = [];
+        $rawCopies = is_array($raw['copies'] ?? null) ? $raw['copies'] : [];
+        foreach (self::COPY_KEYS as $copyKey) {
+            $copies[$copyKey] = array_key_exists($copyKey, $rawCopies)
+                ? (bool) $rawCopies[$copyKey]
+                : $defaults['copies'][$copyKey];
+        }
+
+        $legacyShowAmount = array_key_exists('show_amount', $raw) ? (bool) $raw['show_amount'] : null;
+        $rawShowByBob = is_array($raw['show_amount_by_bob'] ?? null) ? $raw['show_amount_by_bob'] : [];
+
+        $showByBob = [];
+        foreach (self::BOB_KEYS as $bobKey) {
+            if (array_key_exists($bobKey, $rawShowByBob)) {
+                $showByBob[$bobKey] = (bool) $rawShowByBob[$bobKey];
+            } elseif ($legacyShowAmount !== null) {
+                $showByBob[$bobKey] = $legacyShowAmount;
+            } else {
+                $showByBob[$bobKey] = $defaults['show_amount_by_bob'][$bobKey];
+            }
+        }
+
+        $normalized = [
+            'copies' => $copies,
+            'show_amount_by_bob' => $showByBob,
+        ];
+
+        if ($legacyShowAmount !== null) {
+            $normalized['show_amount'] = $legacyShowAmount;
+        }
+
+        return $normalized;
+    }
+
+    public static function paymentTypeToBobKey(PartloadFreightPaymentTerm|string|null $term): ?string
+    {
+        $value = $term instanceof PartloadFreightPaymentTerm ? $term->value : strtolower(trim((string) $term));
+
+        return match ($value) {
+            'paid', 'p' => 'paid',
+            'to_pay', 'to pay', 'tp' => 'to_pay',
+            'tbb', 'to be billed' => 'tbb',
+            'foc' => 'foc',
+            default => null,
+        };
+    }
+
+    public static function basisOfBookingLabel(PartloadFreightPaymentTerm|string|null $term): string
+    {
+        return match (self::paymentTypeToBobKey($term)) {
+            'paid' => 'Paid',
+            'to_pay' => 'To Pay',
+            'tbb' => 'To Be Billed',
+            'foc' => 'FOC',
+            default => '',
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $config
+     */
+    public static function shouldShowAmount(?array $config, PartloadFreightPaymentTerm|string|null $term): bool
+    {
+        $normalized = self::normalizeConfig($config);
+        $bobKey = self::paymentTypeToBobKey($term);
+
+        if ($bobKey === null) {
+            return true;
+        }
+
+        return $normalized['show_amount_by_bob'][$bobKey] ?? true;
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $config
+     */
+    public static function paymentStampLabel(?array $config, PartloadFreightPaymentTerm|string|null $term): string
+    {
+        $bobKey = self::paymentTypeToBobKey($term);
+
+        if ($bobKey === null) {
+            return '';
+        }
+
+        if ($bobKey === 'to_pay' && ! self::shouldShowAmount($config, $term)) {
+            return 'TBB';
+        }
+
+        return match ($bobKey) {
+            'paid' => 'PAID',
+            'to_pay' => 'TO PAY',
+            'tbb' => 'TBB',
+            'foc' => 'FOC',
+            default => '',
+        };
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $config
+     * @return list<array{key: string, label: string, show_amount: bool, payment_stamp: string}>
+     */
+    public static function copiesToPrint(?array $config, PartloadFreightPaymentTerm|string|null $term): array
+    {
+        $normalized = self::normalizeConfig($config);
+        $showAmount = self::shouldShowAmount($normalized, $term);
+        $stamp = self::paymentStampLabel($normalized, $term);
+
+        $copies = [];
+        foreach (self::COPY_KEYS as $copyKey) {
+            if (! ($normalized['copies'][$copyKey] ?? false)) {
+                continue;
+            }
+
+            $copies[] = [
+                'key' => $copyKey,
+                'label' => self::COPY_LABELS[$copyKey],
+                'show_amount' => $showAmount,
+                'payment_stamp' => $stamp,
+            ];
+        }
+
+        return $copies;
+    }
+
+    /**
+     * Compute print-ready GST visibility & figures respecting branch/company exemption limits.
+     *
+     * @return array{
+     *     gst_rate_percent: float,
+     *     gst_exemption_limit: float,
+     *     exempted: bool,
+     *     gst_amount: float,
+     *     grand_total: float,
+     *     gst_liability_by: string|null,
+     * }
+     */
+    public static function calculatePrintGstSummary(
+        float $subtotalAmount,
+        float $gstRatePercent,
+        float $exemptionLimit,
+        ?string $gstLiabilityBy = null,
+    ): array {
+        $normalizedLiability = $gstLiabilityBy !== null && trim($gstLiabilityBy) !== '' ? trim($gstLiabilityBy) : null;
+        $isExemptedByLiability = $normalizedLiability !== null && strcasecmp($normalizedLiability, 'Exempted') === 0;
+        $isExemptedByLimit = $exemptionLimit > 0 && $subtotalAmount <= $exemptionLimit;
+        $isRateZero = $gstRatePercent <= 0;
+
+        $exempted = $isExemptedByLiability || $isExemptedByLimit || $isRateZero;
+        $gstAmount = $exempted ? 0.0 : round(($subtotalAmount * $gstRatePercent) / 100, 2);
+        $grandTotal = round($subtotalAmount + $gstAmount, 2);
+
+        return [
+            'gst_rate_percent' => $gstRatePercent,
+            'gst_exemption_limit' => round($exemptionLimit, 2),
+            'exempted' => $exempted,
+            'gst_amount' => $gstAmount,
+            'grand_total' => $grandTotal,
+            'gst_liability_by' => $normalizedLiability,
+        ];
+    }
+}

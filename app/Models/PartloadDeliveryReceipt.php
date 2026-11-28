@@ -23,11 +23,12 @@ class PartloadDeliveryReceipt extends Model
 
     protected $fillable = [
         'id', 'company_id', 'branch_id', 'dr_number', 'dr_date',
-        'lorry_receipt_id', 'partload_inward_line_id', 'consignee_party_id',
+        'lorry_receipt_id', 'partload_inward_line_id', 'consignee_party_id', 'haste',
         'payment_mode', 'payment_due_from_party_id', 'bank_cash_account_id',
         'freight', 'handling_charge', 'delivery_charge', 'stationery_charge',
-        'demurrage', 'cartage_charge', 'other_charge', 'gst_amount', 'less_amount',
-        'final_amount', 'status', 'remark', 'created_by_user_id',
+        'demurrage', 'cartage_charge', 'other_charge', 'gst_on', 'gst_rate',
+        'gst_amount', 'gst_pay_by', 'less_amount',
+        'final_amount', 'status', 'remark', 'edit_remark', 'delete_remark', 'created_by_user_id',
     ];
 
     protected function casts(): array
@@ -42,6 +43,7 @@ class PartloadDeliveryReceipt extends Model
             'demurrage' => 'decimal:2',
             'cartage_charge' => 'decimal:2',
             'other_charge' => 'decimal:2',
+            'gst_rate' => 'decimal:4',
             'gst_amount' => 'decimal:2',
             'less_amount' => 'decimal:2',
             'final_amount' => 'decimal:2',

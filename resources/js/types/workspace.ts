@@ -37,8 +37,10 @@ export type WorkspaceNavigation = {
     enquiries: boolean;
     ownfleet_vehicle_drivers: boolean;
     partload_pending_loading: boolean;
+    partload_loading_reports?: boolean;
     partload_in_transit: boolean;
     partload_pending_delivery: boolean;
+    partload_delivery_receipts?: boolean;
     partload_challans: boolean;
     partload_main_challans: boolean;
     partload_invoices?: boolean;

@@ -1,15 +1,15 @@
 {
     "version": 2,
     "description": "Full legacy scenario classification. Rebuild via php scripts/build-legacy-scenario-outcomes.php; preserve explicit PASS rows.",
-    "generated_at": "2026-11-28T20:18:11+00:00",
-    "nexus_head": "e322c30a25db767f7f3bf1760122c44c6aca2b60",
+    "generated_at": "2026-11-28T20:58:28+00:00",
+    "nexus_head": "9ab01a3d0071ec6ae0797c5730cbb7059cd5ac0a",
     "totals": {
         "scenarios": 1490,
-        "SUPERSEDED_APPROVED": 98,
-        "PASS": 524,
+        "SUPERSEDED_APPROVED": 100,
+        "PASS": 590,
         "NOT_APPLICABLE": 1,
         "DEFERRED_PHASE_11": 19,
-        "MAPPED_NOT_EXECUTED": 787,
+        "MAPPED_NOT_EXECUTED": 719,
         "DEFERRED_PHASE_10": 61
     },
     "outcomes": [
@@ -6072,50 +6072,50 @@
         {
             "legacy_scenario_id": "LEG-PAR-01033",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01034",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01035",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01036",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01037",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01038",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01039",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01040",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01041",
@@ -6492,7 +6492,7 @@
         {
             "legacy_scenario_id": "LEG-PAR-01103",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
@@ -6527,285 +6527,285 @@
         },
         {
             "legacy_scenario_id": "LEG-PAR-01109",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01110",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01111",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01112",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01113",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01114",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01115",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01116",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01117",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01118",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01119",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01120",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01121",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01122",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01123",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01124",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01125",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01126",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01127",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01128",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01129",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01130",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01131",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01132",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01133",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01134",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01135",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01136",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01137",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01138",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01139",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01140",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01141",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01142",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01143",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01144",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01145",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01146",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01147",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01148",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01149",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01150",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01151",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01152",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01153",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01154",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01155",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01156",
@@ -6821,224 +6821,224 @@
         },
         {
             "legacy_scenario_id": "LEG-PAR-01158",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01159",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01160",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01161",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01162",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01163",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01164",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01165",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01166",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01167",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01168",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01169",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01170",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01171",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01172",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01173",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01174",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01175",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01176",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01177",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01178",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01179",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01180",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01181",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01182",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01183",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01184",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01185",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01186",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01187",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01188",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01189",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01190",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01191",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01192",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01193",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01194",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
@@ -7080,61 +7080,61 @@
         {
             "legacy_scenario_id": "LEG-PAR-01201",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01202",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01203",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01204",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01205",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01206",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01207",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01208",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01209",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01210",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
@@ -7158,13 +7158,13 @@
         {
             "legacy_scenario_id": "LEG-PAR-01214",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01215",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
@@ -7182,176 +7182,176 @@
         {
             "legacy_scenario_id": "LEG-PAR-01218",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01219",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01220",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01221",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01222",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01223",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01224",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01225",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01226",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01227",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01228",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01229",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01230",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01231",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01232",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01233",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01234",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01235",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01236",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01237",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01238",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01239",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Nexus never created legacy loading_reports/loading_report_details tables and implements ephemeral Loading Reports directly."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01240",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Nexus never created legacy loading_reports/loading_report_details tables and implements ephemeral Loading Reports directly."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01241",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01242",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01243",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01244",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01245",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01246",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01247",
@@ -7367,81 +7367,81 @@
         },
         {
             "legacy_scenario_id": "LEG-PAR-01249",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01250",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01251",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01252",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01253",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01254",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Partload/PartloadPendingLoadingTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01255",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01256",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01257",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01258",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01259",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01260",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01261",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadOperationsParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 60 tests, 60 passed, 602 assertions in LegacyPartloadOperationsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01262",
@@ -7458,19 +7458,19 @@
         {
             "legacy_scenario_id": "LEG-PAR-01264",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01265",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01266",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload",
+            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
             "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
         },
         {

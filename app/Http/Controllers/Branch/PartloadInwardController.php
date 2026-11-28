@@ -74,12 +74,17 @@ class PartloadInwardController extends Controller
                 'inward_number' => $inward->inward_number,
                 'inward_date' => $inward->inward_date?->toDateString(),
                 'challan_number' => $inward->challan?->challan_number,
+                'vehicle_registration' => $inward->challan?->vehicle?->registration_number,
                 'from_station_name' => $inward->fromStation?->name,
                 'to_station_name' => $inward->toStation?->name,
                 'lines' => $inward->lines->map(fn ($line): array => [
                     'id' => $line->id,
                     'lorry_receipt_id' => $line->lorry_receipt_id,
                     'lr_number' => $line->lorryReceipt?->lr_number,
+                    'consignor_name' => $line->lorryReceipt?->consignor?->name,
+                    'consignee_name' => $line->lorryReceipt?->consignee?->name,
+                    'goods_type_name' => $line->lorryReceipt?->goodsRows->first()?->goodsType->name
+                        ?? $line->lorryReceipt?->goodsRows->first()?->goods_description,
                     'packages' => (string) $line->packages,
                     'weight_kg' => (string) $line->weight_kg,
                     'shortage_packages' => (string) ($line->shortage_packages ?? '0.000'),

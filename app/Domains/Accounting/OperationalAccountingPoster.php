@@ -1187,6 +1187,19 @@ final class OperationalAccountingPoster
         );
     }
 
+    public function reversePartloadDeliveryReceipt(PartloadDeliveryReceipt $receipt, User $actor, string $remark): void
+    {
+        $company = Company::query()->findOrFail($receipt->company_id);
+        $this->reverseBySource(
+            $company,
+            PartloadDeliveryReceipt::class,
+            $receipt->id,
+            'partload_delivery_receipt',
+            $actor,
+            $remark,
+        );
+    }
+
     public function postPartloadChallanDispatched(PartloadChallan $challan, User $actor, bool $allowBypass = false): void
     {
         $company = Company::query()->findOrFail($challan->company_id);

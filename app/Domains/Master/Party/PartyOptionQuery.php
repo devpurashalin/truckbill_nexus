@@ -48,7 +48,22 @@ final class PartyOptionQuery
             ->limit($limit);
 
         $parties = $this->search->apply($builder, $query ?? '')
-            ->get(['id', 'name', 'short_name', 'city', 'state', 'city_id', 'state_id', 'contact_number']);
+            ->get([
+                'id',
+                'name',
+                'short_name',
+                'city',
+                'state',
+                'city_id',
+                'state_id',
+                'contact_number',
+                'default_bilty_charge',
+                'default_bilty_charge_type',
+                'default_surcharge',
+                'default_surcharge_type',
+                'default_handling_charge',
+                'default_handling_charge_type',
+            ]);
 
         $options = [];
         $seen = [];
@@ -72,7 +87,22 @@ final class PartyOptionQuery
                         ->whereNull('deleted_at')
                         ->whereNull('deactivated_at');
                 }])
-                ->first(['id', 'name', 'short_name', 'city', 'state', 'city_id', 'state_id', 'contact_number']);
+                ->first([
+                    'id',
+                    'name',
+                    'short_name',
+                    'city',
+                    'state',
+                    'city_id',
+                    'state_id',
+                    'contact_number',
+                    'default_bilty_charge',
+                    'default_bilty_charge_type',
+                    'default_surcharge',
+                    'default_surcharge_type',
+                    'default_handling_charge',
+                    'default_handling_charge_type',
+                ]);
 
             if ($selected !== null) {
                 array_unshift($options, $this->optionPayload($selected, $roleValues));
@@ -109,6 +139,12 @@ final class PartyOptionQuery
             'state_id' => $party->state_id,
             'city_id' => $party->city_id,
             'contact_number' => $party->contact_number,
+            'default_bilty_charge' => $party->default_bilty_charge !== null ? (string) $party->default_bilty_charge : null,
+            'default_bilty_charge_type' => $party->default_bilty_charge_type ?: 'fixed',
+            'default_surcharge' => $party->default_surcharge !== null ? (string) $party->default_surcharge : null,
+            'default_surcharge_type' => $party->default_surcharge_type ?: 'fixed',
+            'default_handling_charge' => $party->default_handling_charge !== null ? (string) $party->default_handling_charge : null,
+            'default_handling_charge_type' => $party->default_handling_charge_type ?: 'fixed',
         ];
 
         if (in_array(PartyRoleType::Transporter->value, $roleValues, true)) {

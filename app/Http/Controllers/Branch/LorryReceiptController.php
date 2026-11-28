@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Branch;
 
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Consignment\BiltyPrintConfig;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
@@ -23,11 +24,13 @@ use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\Master\Vehicle\VehicleOptionQuery;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
 use App\Domains\OwnFleet\Trip\TripService;
+use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
+use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
 use App\Http\Controllers\Controller;
@@ -80,21 +83,37 @@ class LorryReceiptController extends Controller
         $ownership = $request->string('ownership')->toString() ?: null;
         $awaitingTrip = $request->boolean('awaiting_trip');
         $hasTrip = $request->boolean('has_trip');
+        $workflowContext = $request->string('workflow_context')->toString() ?: null;
+        $fromDate = $request->string('from_date')->toString() ?: null;
+        $toDate = $request->string('to_date')->toString() ?: null;
+        $consignorPartyId = $request->string('consignor_party_id')->toString() ?: null;
+        $consigneePartyId = $request->string('consignee_party_id')->toString() ?: null;
+
+        if ($workflowContext === LrWorkflowContext::Partload->value
+            && ! $request->hasAny(['from_date', 'to_date', 'q', 'search', 'status', 'ownership', 'consignor_party_id', 'consignee_party_id', 'all_dates'])) {
+            $fromDate = now()->startOfMonth()->toDateString();
+            $toDate = now()->endOfMonth()->toDateString();
+        }
 
         $page = $this->lorryReceipts->search(
             company: $company,
             branch: $branch,
             query: $request->string('q')->toString() ?: null,
             status: $request->string('status')->toString() ?: null,
-            workflowContext: $request->string('workflow_context')->toString() ?: null,
+            workflowContext: $workflowContext,
             ownership: $ownership,
             awaitingTrip: $awaitingTrip,
             hasTrip: $hasTrip,
             perPage: min(100, max(1, (int) $request->input('per_page', 15))),
+            fromDate: $fromDate,
+            toDate: $toDate,
+            consignorPartyId: $consignorPartyId,
+            consigneePartyId: $consigneePartyId,
         );
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $permissions = $this->lrPermissions($actor, $company, $branch, $maySeeFreight);
+        $partyOptions = app(PartyOptionQuery::class);
 
         return Inertia::render('branch/lorry-receipts/index', [
             'filters' => [
@@ -104,6 +123,18 @@ class LorryReceiptController extends Controller
                 'ownership' => $ownership ?? '',
                 'awaiting_trip' => $awaitingTrip ? '1' : '',
                 'has_trip' => $hasTrip ? '1' : '',
+                'from_date' => $fromDate ?? '',
+                'to_date' => $toDate ?? '',
+                'consignor_party_id' => $consignorPartyId ?? '',
+                'consignee_party_id' => $consigneePartyId ?? '',
+            ],
+            'defaultDateRange' => [
+                'from_date' => now()->startOfMonth()->toDateString(),
+                'to_date' => now()->toDateString(),
+            ],
+            'filterOptions' => [
+                'consignors' => $partyOptions->forRoles($company, $branch, PartyRoleType::Consignor, 300),
+                'consignees' => $partyOptions->forRoles($company, $branch, PartyRoleType::Consignee, 300),
             ],
             'permissions' => $permissions,
             'statusOptions' => collect(LrStatus::cases())
@@ -581,20 +612,47 @@ class LorryReceiptController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_VIEW);
         $this->assertLr($lorryReceipt, $company, $branch);
 
-        $lorryReceipt->load(['goodsRows.goodsType', 'ewayBills', 'additionalCharges', 'consignor', 'consignee', 'fromStation', 'toStation']);
+        $lorryReceipt->load(['goodsRows.goodsType', 'goodsRows.packageType', 'ewayBills', 'additionalCharges', 'consignor', 'consignee', 'billingCustomer', 'fromStation', 'toStation', 'vehicle']);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $effectiveGst = app(EffectiveGstConfigurationResolver::class)->resolve($company, $branch);
+        $gstRatePercent = (float) ($effectiveGst->gstRateSnapshot['rate_percent'] ?? 0);
+        $exemptionLimit = (float) $effectiveGst->gstExemptionLimit;
+        $subtotalAmount = (float) $lorryReceipt->freight_total + (float) $lorryReceipt->additional_charges_total;
+        $gstSummary = BiltyPrintConfig::calculatePrintGstSummary(
+            subtotalAmount: $subtotalAmount,
+            gstRatePercent: $gstRatePercent,
+            exemptionLimit: $exemptionLimit,
+            gstLiabilityBy: $lorryReceipt->gst_liability_by,
+        );
+        $printConfig = BiltyPrintConfig::normalizeConfig($branch->bilty_print_config);
+        $copies = BiltyPrintConfig::copiesToPrint($printConfig, $lorryReceipt->freight_payment_term);
 
         return Inertia::render('branch/lorry-receipts/print', [
             'company' => [
                 'id' => $company->id,
                 'name' => $company->name,
+                'gstin' => $company->gstin,
+                'registered_address' => $company->registered_address,
+                'mobile' => $company->mobile,
+                'logo_url' => $company->logo_file_id !== null
+                    ? route('branch.company.logo', absolute: false)
+                    : null,
                 'signature_url' => $company->signature_file_id !== null
                     ? route('branch.company.signature', absolute: false)
                     : null,
             ],
-            'branch' => ['id' => $branch->id, 'name' => $branch->name],
+            'branch' => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'address' => $branch->address,
+                'gstin' => $effectiveGst->gstin ?? $branch->gstin,
+                'contact_number' => $branch->contact_number,
+            ],
             'lorryReceipt' => $this->detailPayload($lorryReceipt, $maySeeFreight),
+            'biltyPrintConfig' => $printConfig,
+            'copies' => $copies,
+            'gstSummary' => $maySeeFreight ? $gstSummary : null,
             'urls' => [
                 'show' => route('branch.lorry-receipts.show', [$lorryReceipt], absolute: false),
             ],
@@ -711,6 +769,10 @@ class LorryReceiptController extends Controller
             'additional_charges' => ['nullable', 'array'],
             'additional_charges.*.description' => ['required', 'string', 'max:255'],
             'additional_charges.*.amount' => ['required', 'numeric', 'gt:0'],
+            'freight_payment_term' => ['nullable', Rule::enum(PartloadFreightPaymentTerm::class)],
+            'gst_liability_by' => ['nullable', 'string', 'max:32'],
+            'less_advance_received' => ['nullable', 'numeric', 'min:0'],
+            'advance_payment_mode' => ['nullable', 'string', 'max:16'],
         ];
 
         if (! $forUpdate) {
@@ -1126,6 +1188,11 @@ class LorryReceiptController extends Controller
             'reference_by_party_name' => $lr->referenceByParty?->name,
             'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
             'additional_charges_total' => $this->freightPresentation->presentAmount($lr->additional_charges_total, $maySeeFreight),
+            'freight_payment_term' => $lr->freight_payment_term?->value,
+            'freight_payment_term_label' => $lr->freight_payment_term?->label(),
+            'gst_liability_by' => $lr->gst_liability_by,
+            'less_advance_received' => $this->freightPresentation->presentAmount($lr->less_advance_received, $maySeeFreight),
+            'advance_payment_mode' => $lr->advance_payment_mode,
             'delivered_at' => $lr->delivered_at?->toIso8601String(),
             'cancelled_at' => $lr->cancelled_at?->toIso8601String(),
             'cancellation_remark' => $lr->cancellation_remark,
@@ -1159,6 +1226,7 @@ class LorryReceiptController extends Controller
                     'ewb_number' => $bill->ewb_number,
                     'ewb_date' => $bill->ewb_date?->toDateString(),
                     'valid_until' => $bill->valid_until?->toDateString(),
+                    'valid_until_formatted' => $bill->valid_until?->format('d-M-Y'),
                 ];
             })->values()->all(),
             'additional_charges' => $lr->additionalCharges->map(function (LrAdditionalCharge $charge) use ($maySeeFreight): array {

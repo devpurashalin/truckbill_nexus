@@ -42,6 +42,7 @@ final class EffectiveGstConfigurationResolver
                 sourceCompanyId: null,
                 supplierState: $stateName,
                 supplierStateGstCode: $gstCode,
+                gstExemptionLimit: number_format((float) ($branch->gst_exemption_limit ?? $company->gst_exemption_limit ?? 0), 2, '.', ''),
             );
         }
 
@@ -63,6 +64,7 @@ final class EffectiveGstConfigurationResolver
             sourceCompanyId: $company->id,
             supplierState: $stateName,
             supplierStateGstCode: $gstCode,
+            gstExemptionLimit: number_format((float) ($branch->gst_exemption_limit ?? $company->gst_exemption_limit ?? 0), 2, '.', ''),
         );
     }
 

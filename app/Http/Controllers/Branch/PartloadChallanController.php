@@ -44,16 +44,56 @@ class PartloadChallanController extends Controller
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_CHALLAN_VIEW);
 
+        $search = $request->string('search')->toString() ?: null;
+        $fromDate = $request->string('from_date')->toString() ?: null;
+        $toDate = $request->string('to_date')->toString() ?: null;
+        $vehicleId = $request->string('vehicle_id')->toString() ?: null;
+        $fromStationId = $request->string('from_station_id')->toString() ?: null;
+
+        if (! $request->hasAny(['from_date', 'to_date', 'search', 'status', 'vehicle_id', 'from_station_id', 'all_dates'])) {
+            $fromDate = now()->startOfMonth()->toDateString();
+            $toDate = now()->endOfMonth()->toDateString();
+        }
+
         $page = $this->challans->search(
             company: $company,
             branch: $branch,
             status: $request->string('status')->toString() ?: null,
             perPage: min(100, max(1, (int) $request->input('per_page', 15))),
+            search: $search,
+            fromDate: $fromDate,
+            toDate: $toDate,
+            vehicleId: $vehicleId,
+            fromStationId: $fromStationId,
         );
+
+        $capabilities = app(CompanyCapabilityResolver::class);
 
         return Inertia::render('partload/challans/index', [
             'filters' => [
                 'status' => $request->string('status')->toString(),
+                'search' => $search ?? '',
+                'from_date' => $fromDate ?? '',
+                'to_date' => $toDate ?? '',
+                'vehicle_id' => $vehicleId ?? '',
+                'from_station_id' => $fromStationId ?? '',
+            ],
+            'filterOptions' => [
+                'vehicles' => $this->vehicleOptions->forBranch(
+                    $company,
+                    $branch,
+                    ownerships: $capabilities->allowedVehicleOwnerships($company, forMutation: false),
+                ),
+                'stations' => Station::query()
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->where('owner_user_id', $company->owner_user_id)
+                    ->orderBy('name')
+                    ->limit(200)
+                    ->get(['id', 'name'])
+                    ->map(fn (Station $s): array => ['id' => $s->id, 'name' => $s->name])
+                    ->values()
+                    ->all(),
             ],
             'permissions' => $this->permissions($actor, $company, $branch),
             'statusOptions' => collect(PartloadChallanStatus::cases())->map(fn (PartloadChallanStatus $status): array => [
@@ -201,6 +241,7 @@ class PartloadChallanController extends Controller
             'challan' => $this->detailPayload($challan),
             'urls' => [
                 'index' => route('branch.partload.challans.index', absolute: false),
+                'print' => route('branch.partload.challans.print', $challan, absolute: false),
                 'dispatch' => $challan->status === PartloadChallanStatus::Draft
                     && blank($challan->partload_main_challan_id)
                     ? route('branch.partload.challans.dispatch', $challan, absolute: false)
@@ -211,6 +252,40 @@ class PartloadChallanController extends Controller
                 'create_inward' => $challan->status === PartloadChallanStatus::Dispatched
                     ? route('branch.partload.inwards.store', absolute: false)
                     : null,
+            ],
+        ]);
+    }
+
+    public function print(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_CHALLAN_VIEW);
+
+        $challan = $this->challans->findForBranch($company, $branch, $partloadChallan->id);
+
+        return Inertia::render('partload/challans/print', [
+            'company' => [
+                'id' => $company->id,
+                'name' => $company->name,
+                'gstin' => $company->gstin,
+                'registered_address' => $company->registered_address,
+                'mobile' => $company->mobile,
+                'logo_url' => $company->logo_file_id !== null
+                    ? route('branch.company.logo', absolute: false)
+                    : null,
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('branch.company.signature', absolute: false)
+                    : null,
+            ],
+            'branch' => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'address' => $branch->address,
+                'contact_number' => $branch->contact_number,
+            ],
+            'challan' => $this->detailPayload($challan),
+            'urls' => [
+                'show' => route('branch.partload.challans.show', $challan, absolute: false),
             ],
         ]);
     }
@@ -315,6 +390,7 @@ class PartloadChallanController extends Controller
                 'lorry_receipt_id' => $line->lorry_receipt_id,
                 'lr_number' => $line->lorryReceipt?->lr_number,
                 'billing_customer_name' => $line->lorryReceipt?->billingCustomer?->name,
+                'consignee_name' => $line->lorryReceipt?->consignee?->name,
                 'to_station_name' => $line->toStation?->name,
                 'packages' => (string) $line->packages,
                 'weight_kg' => (string) $line->weight_kg,

@@ -96,4 +96,35 @@ class BranchSettingsController extends Controller
             abort(404, 'Company digital signature file unavailable.');
         }
     }
+
+    public function logo(Request $request, Company $company, Branch $branch): StreamedResponse
+    {
+        if ($branch->company_id !== $company->id) {
+            abort(404);
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+
+        try {
+            $this->access->activateContext($user, $company, $branch);
+        } catch (CompanyAccessException) {
+            abort(403, 'Branch Panel access denied.');
+        }
+
+        if ($company->logo_file_id === null) {
+            abort(404, 'Company logo is not configured.');
+        }
+
+        $file = StoredFile::query()->find($company->logo_file_id);
+        if ($file === null || $file->company_id !== $company->id) {
+            abort(404, 'Company logo file not found.');
+        }
+
+        try {
+            return $this->files->streamCompanyFile($file, $company->id);
+        } catch (FileNotAvailableException) {
+            abort(404, 'Company logo file unavailable.');
+        }
+    }
 }

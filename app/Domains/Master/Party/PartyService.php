@@ -3,6 +3,7 @@
 namespace App\Domains\Master\Party;
 
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Consignment\Enums\PartloadChargeType;
 use App\Domains\Geography\Concerns\ResolvesAddressGeography;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\Exceptions\PartyDomainException;
@@ -12,6 +13,7 @@ use App\Domains\Tax\Exceptions\TaxDomainException;
 use App\Domains\Tax\TransporterTdsCalculationResult;
 use App\Domains\Tax\TransporterTdsCalculationService;
 use App\Models\Branch;
+use App\Models\BranchRoleAssignment;
 use App\Models\Company;
 use App\Models\Party;
 use App\Models\PartyRole;
@@ -57,6 +59,22 @@ final class PartyService
         'bank_ifsc',
         'bank_short_name',
         'bank_beneficiary_id',
+        'default_bilty_charge',
+        'default_bilty_charge_type',
+        'default_surcharge',
+        'default_surcharge_type',
+        'default_handling_charge',
+        'default_handling_charge_type',
+    ];
+
+    /** @var list<string> */
+    private const CHARGE_DEFAULT_FIELDS = [
+        'default_bilty_charge',
+        'default_bilty_charge_type',
+        'default_surcharge',
+        'default_surcharge_type',
+        'default_handling_charge',
+        'default_handling_charge_type',
     ];
 
     use ResolvesAddressGeography;
@@ -95,6 +113,7 @@ final class PartyService
         }
 
         $attributes = $this->withResolvedGeography($attributes);
+        $attributes = $this->sanitizeDefaultChargeAttributes($actor, $company, $branch, $attributes);
         $normalizedRoles = $this->normalizeRolePayloads($roles, $attributes);
         $this->roleAttributes->validatePartyAttributes(
             $attributes,
@@ -157,6 +176,13 @@ final class PartyService
         $this->assertCanMutate($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
 
         $attributes = $this->withResolvedGeography($attributes);
+        $attributes = $this->sanitizeDefaultChargeAttributes(
+            $actor,
+            $company,
+            $branch ?? $this->resolveActorBranch($actor, $company),
+            $attributes,
+            isUpdate: true,
+        );
 
         $mergedPartyAttributes = array_merge(
             $party->only(self::PARTY_FIELDS),
@@ -723,6 +749,140 @@ final class PartyService
         ]);
 
         return $needsGstRoles !== [];
+    }
+
+    public function canManageDefaultCharges(User $actor, Company $company, ?Branch $branch): bool
+    {
+        if ($this->access->isCompanyOwner($actor, $company)) {
+            return true;
+        }
+
+        $query = BranchRoleAssignment::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deactivated_at')
+            ->whereNull('deleted_at')
+            ->whereHas('membership', function ($q) use ($actor): void {
+                $q->where('user_id', $actor->id)
+                    ->whereNull('deactivated_at')
+                    ->whereNull('deleted_at');
+            })
+            ->whereHas('branchAssignment', function ($q): void {
+                $q->whereNull('deactivated_at')->whereNull('deleted_at');
+            })
+            ->whereHas('role', function ($q): void {
+                $q->where('slug', 'customer.admin')
+                    ->whereNull('deactivated_at')
+                    ->whereNull('deleted_at');
+            });
+
+        if ($branch !== null) {
+            $query->where('branch_id', $branch->id);
+        }
+
+        return $query->exists();
+    }
+
+    /**
+     * Only Company Owners and Customer Admins may configure Partload party default charges.
+     * Non-admin users silently retain null on create or existing stored values on update.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return array<string, mixed>
+     */
+    private function sanitizeDefaultChargeAttributes(
+        User $actor,
+        Company $company,
+        ?Branch $branch,
+        array $attributes,
+        bool $isUpdate = false,
+    ): array {
+        $aliasMap = [
+            'bilty_charge' => 'default_bilty_charge',
+            'bilty_charge_type' => 'default_bilty_charge_type',
+            'surcharge' => 'default_surcharge',
+            'surcharge_type' => 'default_surcharge_type',
+            'handling_charge' => 'default_handling_charge',
+            'handling_charge_type' => 'default_handling_charge_type',
+        ];
+        foreach ($aliasMap as $alias => $canonical) {
+            if (array_key_exists($alias, $attributes) && ! array_key_exists($canonical, $attributes)) {
+                $attributes[$canonical] = $attributes[$alias];
+            }
+            unset($attributes[$alias]);
+        }
+
+        if (! $this->canManageDefaultCharges($actor, $company, $branch)) {
+            foreach (self::CHARGE_DEFAULT_FIELDS as $field) {
+                if ($isUpdate) {
+                    unset($attributes[$field]);
+                } else {
+                    $attributes[$field] = str_ends_with($field, '_type') ? 'fixed' : null;
+                }
+            }
+
+            return $attributes;
+        }
+
+        $triples = [
+            ['default_bilty_charge', 'default_bilty_charge_type', 'Default bilty charge'],
+            ['default_surcharge', 'default_surcharge_type', 'Default surcharge'],
+            ['default_handling_charge', 'default_handling_charge_type', 'Default handling charge'],
+        ];
+
+        $errors = [];
+        foreach ($triples as [$amountKey, $typeKey, $label]) {
+            $hasAmount = array_key_exists($amountKey, $attributes);
+            $hasType = array_key_exists($typeKey, $attributes);
+            if (! $hasAmount && ! $hasType) {
+                continue;
+            }
+
+            $typeRaw = $attributes[$typeKey] ?? PartloadChargeType::Fixed->value;
+            $typeStr = is_string($typeRaw) ? strtolower(trim($typeRaw)) : '';
+            if ($typeStr === '') {
+                $typeStr = PartloadChargeType::Fixed->value;
+            }
+            $typeEnum = PartloadChargeType::tryFrom($typeStr);
+            if ($typeEnum === null) {
+                $errors[$typeKey] = "{$label} type must be Fixed or Percentage.";
+
+                continue;
+            }
+            $attributes[$typeKey] = $typeEnum->value;
+
+            if (! $hasAmount || $attributes[$amountKey] === null || $attributes[$amountKey] === '') {
+                $attributes[$amountKey] = null;
+
+                continue;
+            }
+
+            if (! is_numeric($attributes[$amountKey])) {
+                $errors[$amountKey] = "{$label} must be a valid number.";
+
+                continue;
+            }
+
+            $numericValue = (float) $attributes[$amountKey];
+            if ($numericValue < 0) {
+                $errors[$amountKey] = "{$label} cannot be negative.";
+
+                continue;
+            }
+
+            if ($typeEnum === PartloadChargeType::Percentage && $numericValue > 100) {
+                $errors[$amountKey] = "{$label} percentage cannot exceed 100%.";
+
+                continue;
+            }
+
+            $attributes[$amountKey] = number_format($numericValue, 2, '.', '');
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        return $attributes;
     }
 
     /**

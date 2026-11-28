@@ -63,6 +63,7 @@ class OwnerSettingsController extends Controller
                 'tax_liability' => $company->tax_liability?->value,
                 'gstin' => $company->gstin,
                 'gst_rate_id' => $company->gst_rate_id,
+                'gst_exemption_limit' => (string) ($company->gst_exemption_limit ?? '0.00'),
                 'data_visibility' => $company->data_visibility?->value,
                 'timezone' => $company->timezone ?? 'Asia/Kolkata',
                 'signature_url' => $company->signature_file_id !== null
@@ -147,6 +148,7 @@ class OwnerSettingsController extends Controller
             'remark' => ['required', 'string', 'max:1000'],
             'signature_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
             'remove_signature' => ['sometimes', 'boolean'],
+            'gst_exemption_limit' => ['nullable', 'numeric', 'min:0'],
         ];
 
         if ($profileSubmitted || filled($company->pan)) {
@@ -171,6 +173,9 @@ class OwnerSettingsController extends Controller
         $validated = $request->validate($rules);
 
         $profilePayload = ($profileSubmitted || filled($company->pan)) ? $validated : [];
+        if (array_key_exists('gst_exemption_limit', $validated) && $validated['gst_exemption_limit'] !== null) {
+            $profilePayload['gst_exemption_limit'] = $validated['gst_exemption_limit'];
+        }
 
         if ($request->hasFile('signature_file')) {
             try {

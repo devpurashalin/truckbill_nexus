@@ -6,6 +6,7 @@ import {
 } from '@/components/app-index-page';
 import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 type ChallanRow = {
@@ -25,7 +26,22 @@ type ChallanRow = {
 };
 
 type Props = {
-    filters: { status: string };
+    filters: {
+        status: string;
+        search?: string;
+        from_date?: string;
+        to_date?: string;
+        vehicle_id?: string;
+        from_station_id?: string;
+    };
+    filterOptions?: {
+        vehicles: Array<{
+            id: string;
+            label?: string;
+            registration_number?: string;
+        }>;
+        stations: Array<{ id: string; name: string }>;
+    };
     permissions: { can_view: boolean; can_create: boolean };
     statusOptions: Array<{ value: string; label: string }>;
     challans: {
@@ -42,6 +58,7 @@ type Props = {
 
 export default function PartloadChallansIndex({
     filters,
+    filterOptions,
     permissions,
     statusOptions,
     challans,
@@ -68,18 +85,93 @@ export default function PartloadChallansIndex({
                         onSubmit={(event) => {
                             event.preventDefault();
                             const form = event.currentTarget;
-                            const status = (
-                                form.elements.namedItem(
-                                    'status',
-                                ) as HTMLSelectElement
-                            ).value;
+                            const val = (name: string) =>
+                                (
+                                    form.elements.namedItem(name) as
+                                        | HTMLInputElement
+                                        | HTMLSelectElement
+                                        | null
+                                )?.value ?? '';
                             router.get(
                                 urls.index,
-                                { status: status || undefined },
+                                {
+                                    status: val('status') || undefined,
+                                    search: val('search') || undefined,
+                                    from_date: val('from_date') || undefined,
+                                    to_date: val('to_date') || undefined,
+                                    vehicle_id: val('vehicle_id') || undefined,
+                                    from_station_id:
+                                        val('from_station_id') || undefined,
+                                },
                                 { preserveState: true },
                             );
                         }}
                     >
+                        <div className="space-y-1">
+                            <Label htmlFor="search">Search</Label>
+                            <Input
+                                id="search"
+                                name="search"
+                                defaultValue={filters.search ?? ''}
+                                placeholder="Challan#, Vehicle, Driver"
+                            />
+                        </div>
+                        <div className="space-y-1">
+                            <Label htmlFor="from_date">From</Label>
+                            <Input
+                                id="from_date"
+                                name="from_date"
+                                type="date"
+                                defaultValue={filters.from_date ?? ''}
+                            />
+                        </div>
+                        <div className="space-y-1">
+                            <Label htmlFor="to_date">To</Label>
+                            <Input
+                                id="to_date"
+                                name="to_date"
+                                type="date"
+                                defaultValue={filters.to_date ?? ''}
+                            />
+                        </div>
+                        {filterOptions?.vehicles ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="vehicle_id">Vehicle</Label>
+                                <select
+                                    id="vehicle_id"
+                                    name="vehicle_id"
+                                    defaultValue={filters.vehicle_id ?? ''}
+                                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                >
+                                    <option value="">All</option>
+                                    {filterOptions.vehicles.map((v) => (
+                                        <option key={v.id} value={v.id}>
+                                            {v.label ?? v.registration_number}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ) : null}
+                        {filterOptions?.stations ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="from_station_id">
+                                    From Station
+                                </Label>
+                                <select
+                                    id="from_station_id"
+                                    name="from_station_id"
+                                    defaultValue={filters.from_station_id ?? ''}
+                                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                >
+                                    <option value="">All</option>
+                                    {filterOptions.stations.map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                            {s.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ) : null}
                         <div className="space-y-1">
                             <Label htmlFor="status">Status</Label>
                             <select

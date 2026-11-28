@@ -50,6 +50,12 @@ type Party = {
     bank_ifsc: string | null;
     bank_short_name: string | null;
     bank_beneficiary_id: string | null;
+    default_bilty_charge?: string | null;
+    default_bilty_charge_type?: string | null;
+    default_surcharge?: string | null;
+    default_surcharge_type?: string | null;
+    default_handling_charge?: string | null;
+    default_handling_charge_type?: string | null;
     state: string | null;
     city: string | null;
     state_id?: string | null;
@@ -62,6 +68,7 @@ type Party = {
 type Props = {
     mode: 'create' | 'edit';
     party: Party | null;
+    canEditDefaultCharges?: boolean;
     roleOptions: { value: string; label: string }[];
     defaultRoles?: string[] | null;
     defaultDriverType?: 'permanent' | 'market';
@@ -132,6 +139,7 @@ function initialRoles(
 export default function PartyForm({
     mode,
     party,
+    canEditDefaultCharges = false,
     roleOptions,
     defaultRoles,
     defaultDriverType = 'permanent',
@@ -346,6 +354,117 @@ export default function PartyForm({
                             !fieldModel.needsTransporter &&
                             pan !== '' ? (
                                 <input type="hidden" name="pan" value={pan} />
+                            ) : null}
+
+                            {canEditDefaultCharges && !driverMasterContext ? (
+                                <AppFormCard>
+                                    <AppFormSection
+                                        title="Partload Default Charges"
+                                        description="Admin-only defaults prefilled when booking Partload Bilties."
+                                    >
+                                        <div className="grid gap-4 md:grid-cols-3">
+                                            <div className="space-y-1">
+                                                <Label htmlFor="default_bilty_charge">
+                                                    Bilty Charge
+                                                </Label>
+                                                <div className="flex gap-2">
+                                                    <Input
+                                                        id="default_bilty_charge"
+                                                        name="default_bilty_charge"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        defaultValue={
+                                                            party?.default_bilty_charge ??
+                                                            ''
+                                                        }
+                                                    />
+                                                    <select
+                                                        name="default_bilty_charge_type"
+                                                        defaultValue={
+                                                            party?.default_bilty_charge_type ??
+                                                            'fixed'
+                                                        }
+                                                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                                    >
+                                                        <option value="fixed">
+                                                            Fixed
+                                                        </option>
+                                                        <option value="percentage">
+                                                            %
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="default_surcharge">
+                                                    Surcharge
+                                                </Label>
+                                                <div className="flex gap-2">
+                                                    <Input
+                                                        id="default_surcharge"
+                                                        name="default_surcharge"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        defaultValue={
+                                                            party?.default_surcharge ??
+                                                            ''
+                                                        }
+                                                    />
+                                                    <select
+                                                        name="default_surcharge_type"
+                                                        defaultValue={
+                                                            party?.default_surcharge_type ??
+                                                            'fixed'
+                                                        }
+                                                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                                    >
+                                                        <option value="fixed">
+                                                            Fixed
+                                                        </option>
+                                                        <option value="percentage">
+                                                            %
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="default_handling_charge">
+                                                    Handling Charge
+                                                </Label>
+                                                <div className="flex gap-2">
+                                                    <Input
+                                                        id="default_handling_charge"
+                                                        name="default_handling_charge"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        defaultValue={
+                                                            party?.default_handling_charge ??
+                                                            ''
+                                                        }
+                                                    />
+                                                    <select
+                                                        name="default_handling_charge_type"
+                                                        defaultValue={
+                                                            party?.default_handling_charge_type ??
+                                                            'fixed'
+                                                        }
+                                                        className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                                    >
+                                                        <option value="fixed">
+                                                            Fixed
+                                                        </option>
+                                                        <option value="percentage">
+                                                            %
+                                                        </option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </AppFormSection>
+                                </AppFormCard>
                             ) : null}
 
                             {mode === 'edit' ? (

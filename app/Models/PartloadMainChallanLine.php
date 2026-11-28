@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
+/**
+ * @property-read PartloadChallan|null $challan
+ */
 class PartloadMainChallanLine extends Model
 {
     use SoftDeletes;

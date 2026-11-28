@@ -54,7 +54,14 @@ final class PartloadInwardService
             ->where('company_id', $company->id)
             ->where('branch_id', $branch->id)
             ->whereNull('deleted_at')
-            ->with(['challan', 'fromStation', 'toStation', 'lines.lorryReceipt'])
+            ->with([
+                'challan.vehicle',
+                'fromStation',
+                'toStation',
+                'lines.lorryReceipt.consignor',
+                'lines.lorryReceipt.consignee',
+                'lines.lorryReceipt.goodsRows.goodsType',
+            ])
             ->find($inwardId);
 
         if ($inward === null) {

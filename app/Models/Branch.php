@@ -33,6 +33,8 @@ use Illuminate\Support\Str;
  * @property string|null $gstin
  * @property string|null $gst_rate_id
  * @property array<string, mixed>|null $gst_rate_snapshot
+ * @property string|null $gst_exemption_limit
+ * @property array<string, mixed>|null $bilty_print_config
  * @property Carbon|null $deactivated_at
  * @property Carbon|null $deleted_at
  */
@@ -65,6 +67,8 @@ class Branch extends Model
         'gstin',
         'gst_rate_id',
         'gst_rate_snapshot',
+        'gst_exemption_limit',
+        'bilty_print_config',
         'deactivated_at',
     ];
 
@@ -79,6 +83,8 @@ class Branch extends Model
             'gst_registration_type' => GstRegistrationType::class,
             'tax_liability' => TaxLiability::class,
             'gst_rate_snapshot' => 'array',
+            'gst_exemption_limit' => 'decimal:2',
+            'bilty_print_config' => 'array',
             'deactivated_at' => 'datetime',
             'deleted_at' => 'datetime',
         ];

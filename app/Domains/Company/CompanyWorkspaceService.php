@@ -6,6 +6,7 @@ use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Company\Enums\BranchGstMode;
 use App\Domains\Company\Enums\DataVisibility;
 use App\Domains\Company\Exceptions\CompanyDomainException;
+use App\Domains\Consignment\BiltyPrintConfig;
 use App\Domains\Geography\GeographyLookupService;
 use App\Domains\Master\BankCash\BankCashAccountService;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
@@ -210,6 +211,9 @@ final class CompanyWorkspaceService
                     if (array_key_exists('signature_file_id', $profile)) {
                         $payload['signature_file_id'] = $profile['signature_file_id'] !== null && $profile['signature_file_id'] !== '' ? (string) $profile['signature_file_id'] : null;
                     }
+                }
+                if (array_key_exists('gst_exemption_limit', $profile)) {
+                    $payload['gst_exemption_limit'] = number_format((float) ($profile['gst_exemption_limit'] ?? 0), 2, '.', '');
                 }
                 $company->forceFill($payload)->save();
 
@@ -659,6 +663,19 @@ final class CompanyWorkspaceService
 
         if (($normalized['is_head_office'] ?? false) === true) {
             $this->assertNoConflictingHeadOffice($company, $exceptBranchId);
+        }
+
+        if (array_key_exists('gst_exemption_limit', $attributes)) {
+            $rawLimit = $attributes['gst_exemption_limit'];
+            $normalized['gst_exemption_limit'] = ($rawLimit === null || $rawLimit === '')
+                ? null
+                : number_format((float) $rawLimit, 2, '.', '');
+        }
+
+        if (array_key_exists('bilty_print_config', $attributes)) {
+            $normalized['bilty_print_config'] = is_array($attributes['bilty_print_config'])
+                ? BiltyPrintConfig::normalizeConfig($attributes['bilty_print_config'])
+                : null;
         }
 
         return $normalized;

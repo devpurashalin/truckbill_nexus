@@ -187,6 +187,8 @@ class PartloadInvoiceController extends Controller
                     'id' => $line->id,
                     'description' => $line->description,
                     'lr_number' => $line->lorryReceipt?->lr_number,
+                    'from_station_name' => $line->lorryReceipt?->fromStation->name ?? $line->lorryReceipt?->from_text,
+                    'to_station_name' => $line->lorryReceipt?->toStation->name ?? $line->lorryReceipt?->to_text,
                     'freight_amount' => $this->freightPresentation->presentAmount($line->freight_amount, $maySeeFreight),
                     'charges_amount' => $this->freightPresentation->presentAmount($line->charges_amount, $maySeeFreight),
                     'line_total' => $this->freightPresentation->presentAmount($line->line_total, $maySeeFreight),

@@ -88,6 +88,7 @@ class PartloadPendingLoadingController extends Controller
                 'index' => route('branch.partload.pending-loading.index', absolute: false),
                 'create_challan' => route('branch.partload.challans.create', absolute: false),
                 'create_challan_filtered' => route('branch.partload.challans.create', $createQuery, absolute: false),
+                'loading_report' => route('branch.partload.loading-reports.create', $createQuery, absolute: false),
                 'booking_register' => route('branch.lorry-receipts.index', [
                     'workflow_context' => 'partload',
                 ], absolute: false),

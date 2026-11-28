@@ -91,7 +91,13 @@ final class PartloadInvoiceService
             ->where('company_id', $company->id)
             ->where('branch_id', $branch->id)
             ->whereNull('deleted_at')
-            ->with(['billingCustomer', 'lines.lorryReceipt', 'lines.deliveryReceipt', 'payments'])
+            ->with([
+                'billingCustomer',
+                'lines.lorryReceipt.fromStation',
+                'lines.lorryReceipt.toStation',
+                'lines.deliveryReceipt',
+                'payments',
+            ])
             ->find($invoiceId);
 
         if ($invoice === null) {

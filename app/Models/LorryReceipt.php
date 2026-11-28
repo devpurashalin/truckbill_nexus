@@ -24,6 +24,10 @@ use Illuminate\Support\Str;
  * @property PartloadFreightPaymentTerm|null $freight_payment_term
  * @property-read PartloadDeliveryReceipt|null $partloadDeliveryReceipt
  * @property-read Party|null $billingCustomer
+ * @property-read Party|null $consignor
+ * @property-read Party|null $consignee
+ * @property-read Station|null $fromStation
+ * @property-read Station|null $toStation
  */
 class LorryReceipt extends Model
 {
@@ -43,7 +47,9 @@ class LorryReceipt extends Model
         'intended_payee_type', 'intended_payee_party_id',
         'billing_customer_party_id',
         'status', 'goods_value',
-        'freight_total', 'additional_charges_total', 'freight_payment_term', 'created_by_user_id',
+        'freight_total', 'additional_charges_total', 'freight_payment_term',
+        'gst_liability_by', 'less_advance_received', 'advance_payment_mode',
+        'created_by_user_id',
         'delivered_at', 'cancelled_at', 'cancellation_remark',
     ];
 
@@ -57,6 +63,7 @@ class LorryReceipt extends Model
             'goods_value' => 'decimal:2',
             'freight_total' => 'decimal:2',
             'additional_charges_total' => 'decimal:2',
+            'less_advance_received' => 'decimal:2',
             'delivered_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
         ];
@@ -158,7 +165,7 @@ class LorryReceipt extends Model
     /** @return HasMany<LrEwayBill, $this> */
     public function ewayBills(): HasMany
     {
-        return $this->hasMany(LrEwayBill::class);
+        return $this->hasMany(LrEwayBill::class)->orderBy('valid_until')->orderBy('ewb_number');
     }
 
     /** @return HasMany<LrAdditionalCharge, $this> */

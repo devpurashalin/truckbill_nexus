@@ -9,13 +9,21 @@ use App\Domains\Partload\Delivery\PartloadDeliveryReceiptService;
 use App\Domains\Partload\Enums\PartloadDeliveryPaymentMode;
 use App\Domains\Partload\Exceptions\PartloadAuthorizationException;
 use App\Domains\Partload\Exceptions\PartloadConflictException;
+use App\Domains\Partload\Exceptions\PartloadDomainException;
 use App\Domains\Rbac\PermissionAuthorizer;
+use App\Domains\Rbac\PermissionCodes;
+use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
+use App\Models\AccountingPostingLink;
+use App\Models\AccountingVoucher;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LorryReceipt;
+use App\Models\PartloadDeliveryReceipt;
+use App\Models\User;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -32,24 +40,94 @@ class PartloadDeliveryReceiptController extends Controller
         private readonly PermissionAuthorizer $authorizer,
         private readonly PartloadDeliveryReceiptService $deliveryReceipts,
         private readonly PartyOptionQuery $partyOptions = new PartyOptionQuery,
+        private readonly EffectiveGstConfigurationResolver $gstResolver = new EffectiveGstConfigurationResolver,
     ) {}
+
+    public function index(Request $request, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_VIEW);
+
+        $search = $request->string('search')->toString() ?: null;
+        $fromDate = $request->string('from_date')->toString() ?: null;
+        $toDate = $request->string('to_date')->toString() ?: null;
+        $consigneePartyId = $request->string('consignee_party_id')->toString() ?: null;
+
+        $page = $this->deliveryReceipts->search(
+            company: $company,
+            branch: $branch,
+            search: $search,
+            fromDate: $fromDate,
+            toDate: $toDate,
+            consigneePartyId: $consigneePartyId,
+            perPage: min(100, max(1, (int) $request->input('per_page', 15))),
+        );
+
+        return Inertia::render('partload/delivery-receipts/index', [
+            'filters' => [
+                'search' => $search ?? '',
+                'from_date' => $fromDate ?? '',
+                'to_date' => $toDate ?? '',
+                'consignee_party_id' => $consigneePartyId ?? '',
+            ],
+            'filterOptions' => [
+                'consignees' => $this->partyOptions->forRoles($company, $branch, [PartyRoleType::Consignee, PartyRoleType::Customer]),
+            ],
+            'permissions' => $this->permissions($actor, $company, $branch),
+            'deliveryReceipts' => [
+                'data' => collect($page->items())->map(fn (PartloadDeliveryReceipt $dr): array => $this->listRow($dr))->values()->all(),
+                'meta' => [
+                    'current_page' => $page->currentPage(),
+                    'last_page' => $page->lastPage(),
+                    'total' => $page->total(),
+                    'per_page' => $page->perPage(),
+                ],
+            ],
+            'urls' => [
+                'index' => route('branch.partload.delivery-receipts.index', absolute: false),
+                'create' => route('branch.partload.delivery-receipts.create', absolute: false),
+            ],
+        ]);
+    }
+
+    public function grLookup(Request $request, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_CREATE);
+
+        $key = $request->string('key')->toString();
+        if ($key === '') {
+            throw ValidationException::withMessages(['key' => 'GR source key is required.']);
+        }
+
+        return response()->json([
+            'data' => $this->deliveryReceipts->grLookup($company, $branch, $key),
+        ]);
+    }
 
     public function create(Request $request, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $lrId = $request->string('lorry_receipt_id')->toString();
-        $lr = LorryReceipt::query()
-            ->with(['consignee:id,name', 'billingCustomer:id,name'])
-            ->where('company_id', $company->id)
-            ->where('branch_id', $branch->id)
-            ->whereKey($lrId)
-            ->whereNull('deleted_at')
-            ->firstOrFail();
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_CREATE);
 
+        $lrId = $request->string('lorry_receipt_id')->toString();
+        $lr = null;
+        if ($lrId !== '') {
+            $lr = LorryReceipt::query()
+                ->with(['consignee:id,name', 'billingCustomer:id,name'])
+                ->where('company_id', $company->id)
+                ->where('branch_id', $branch->id)
+                ->whereKey($lrId)
+                ->whereNull('deleted_at')
+                ->firstOrFail();
+        }
+
+        $effectiveGst = $this->gstResolver->resolve($company, $branch);
+        $gstRate = (float) ($effectiveGst->gstRateSnapshot['rate_percent'] ?? 0);
         $masterPermissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
 
         return Inertia::render('partload/delivery-receipts/create', [
-            'lorryReceipt' => [
+            'lorryReceipt' => $lr === null ? null : [
                 'id' => $lr->id,
                 'lr_number' => $lr->lr_number,
                 'freight_total' => (string) $lr->freight_total,
@@ -57,21 +135,14 @@ class PartloadDeliveryReceiptController extends Controller
                 'billing_customer_name' => $lr->billingCustomer?->name,
             ],
             'partload_inward_line_id' => $request->string('partload_inward_line_id')->toString() ?: null,
+            'gr_sources' => $this->deliveryReceipts->grSources($company, $branch),
+            'gst_rate' => $gstRate,
+            'gst_exemption_limit' => (float) $effectiveGst->gstExemptionLimit,
             'paymentModeOptions' => collect(PartloadDeliveryPaymentMode::cases())->map(fn (PartloadDeliveryPaymentMode $mode): array => [
                 'value' => $mode->value,
                 'label' => $mode->label(),
             ])->values()->all(),
-            'bankCashAccounts' => BankCashAccount::query()
-                ->where('company_id', $company->id)
-                ->where(function ($query) use ($branch): void {
-                    $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
-                })
-                ->whereNull('deleted_at')
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (BankCashAccount $account): array => ['id' => $account->id, 'name' => $account->name])
-                ->values()
-                ->all(),
+            'bankCashAccounts' => $this->bankCashAccountOptions($company, $branch),
             'dueFromParties' => $this->partyOptions->forRoles(
                 $company,
                 $branch,
@@ -82,7 +153,9 @@ class PartloadDeliveryReceiptController extends Controller
                 'can_create_party' => $masterPermissions['can_create'],
             ],
             'urls' => [
+                'index' => route('branch.partload.delivery-receipts.index', absolute: false),
                 'store' => route('branch.partload.delivery-receipts.store', absolute: false),
+                'gr_lookup' => route('branch.partload.delivery-receipts.gr-lookup', absolute: false),
                 'bank_cash_store' => route('branch.bank-cash.store', absolute: false),
                 'parties_options' => route('branch.parties.options', absolute: false),
                 'parties_store' => route('branch.parties.store', absolute: false),
@@ -97,6 +170,7 @@ class PartloadDeliveryReceiptController extends Controller
             'lorry_receipt_id' => ['required', 'uuid'],
             'partload_inward_line_id' => ['nullable', 'uuid'],
             'dr_date' => ['nullable', 'date'],
+            'haste' => ['nullable', 'string', 'max:255'],
             'payment_mode' => ['required', Rule::enum(PartloadDeliveryPaymentMode::class)],
             'payment_due_from_party_id' => ['nullable', 'uuid'],
             'bank_cash_account_id' => ['nullable', 'uuid'],
@@ -107,13 +181,17 @@ class PartloadDeliveryReceiptController extends Controller
             'demurrage' => ['nullable', 'numeric', 'min:0'],
             'cartage_charge' => ['nullable', 'numeric', 'min:0'],
             'other_charge' => ['nullable', 'numeric', 'min:0'],
-            'gst_amount' => ['nullable', 'numeric', 'min:0'],
+            'gst_on' => ['nullable', Rule::in(['total_charge', 'freight_only', 'other_charges'])],
+            'gst_pay_by' => ['nullable', 'string', 'max:32'],
             'less_amount' => ['nullable', 'numeric', 'min:0'],
             'remark' => ['nullable', 'string', 'max:2000'],
         ]);
 
         try {
-            $dr = $this->deliveryReceipts->create($company, $branch, $actor, $validated);
+            $dr = $this->deliveryReceipts->create($company, $branch, $actor, [
+                ...$validated,
+                'recompute_gst_from_config' => true,
+            ]);
         } catch (PartloadAuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (PartloadConflictException $e) {
@@ -121,7 +199,311 @@ class PartloadDeliveryReceiptController extends Controller
         }
 
         return redirect()
-            ->route('branch.lorry-receipts.show', $dr->lorry_receipt_id)
+            ->route('branch.partload.delivery-receipts.show', $dr)
             ->with('success', 'Delivery Receipt '.$dr->dr_number.' posted.');
+    }
+
+    public function show(Request $request, PartloadDeliveryReceipt $partloadDeliveryReceipt, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_VIEW);
+
+        $dr = $this->findOrFail($company, $branch, $partloadDeliveryReceipt);
+
+        return Inertia::render('partload/delivery-receipts/show', [
+            'permissions' => $this->permissions($actor, $company, $branch),
+            'deliveryReceipt' => $this->detailPayload($company, $dr),
+            'urls' => [
+                'index' => route('branch.partload.delivery-receipts.index', absolute: false),
+                'edit' => route('branch.partload.delivery-receipts.edit', $dr, absolute: false),
+                'destroy' => route('branch.partload.delivery-receipts.destroy', $dr, absolute: false),
+                'print' => route('branch.partload.delivery-receipts.print', $dr, absolute: false),
+            ],
+        ]);
+    }
+
+    public function edit(Request $request, PartloadDeliveryReceipt $partloadDeliveryReceipt, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_EDIT);
+
+        $dr = $this->findOrFail($company, $branch, $partloadDeliveryReceipt);
+        $effectiveGst = $this->gstResolver->resolve($company, $branch);
+
+        return Inertia::render('partload/delivery-receipts/edit', [
+            'deliveryReceipt' => $this->detailPayload($company, $dr),
+            'gst_rate' => (float) ($effectiveGst->gstRateSnapshot['rate_percent'] ?? 0),
+            'gst_exemption_limit' => (float) $effectiveGst->gstExemptionLimit,
+            'paymentModeOptions' => collect(PartloadDeliveryPaymentMode::cases())->map(fn (PartloadDeliveryPaymentMode $mode): array => [
+                'value' => $mode->value,
+                'label' => $mode->label(),
+            ])->values()->all(),
+            'bankCashAccounts' => $this->bankCashAccountOptions($company, $branch),
+            'dueFromParties' => $this->partyOptions->forRoles(
+                $company,
+                $branch,
+                [PartyRoleType::Customer, PartyRoleType::Consignee],
+            ),
+            'urls' => [
+                'index' => route('branch.partload.delivery-receipts.index', absolute: false),
+                'show' => route('branch.partload.delivery-receipts.show', $dr, absolute: false),
+                'update' => route('branch.partload.delivery-receipts.update', $dr, absolute: false),
+            ],
+        ]);
+    }
+
+    public function update(Request $request, PartloadDeliveryReceipt $partloadDeliveryReceipt, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $dr = $this->findOrFail($company, $branch, $partloadDeliveryReceipt);
+
+        $validated = $request->validate([
+            'dr_date' => ['required', 'date'],
+            'haste' => ['nullable', 'string', 'max:255'],
+            'payment_mode' => ['required', Rule::enum(PartloadDeliveryPaymentMode::class)],
+            'payment_due_from_party_id' => ['nullable', 'uuid'],
+            'bank_cash_account_id' => ['nullable', 'uuid'],
+            'freight' => ['required', 'numeric', 'min:0'],
+            'handling_charge' => ['nullable', 'numeric', 'min:0'],
+            'delivery_charge' => ['nullable', 'numeric', 'min:0'],
+            'stationery_charge' => ['nullable', 'numeric', 'min:0'],
+            'demurrage' => ['nullable', 'numeric', 'min:0'],
+            'cartage_charge' => ['nullable', 'numeric', 'min:0'],
+            'other_charge' => ['nullable', 'numeric', 'min:0'],
+            'gst_on' => ['nullable', Rule::in(['total_charge', 'freight_only', 'other_charges'])],
+            'gst_pay_by' => ['nullable', 'string', 'max:32'],
+            'less_amount' => ['nullable', 'numeric', 'min:0'],
+            'remark' => ['nullable', 'string', 'max:2000'],
+            'edit_remark' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $updated = $this->deliveryReceipts->update($dr, $actor, [
+                ...$validated,
+                'recompute_gst_from_config' => true,
+            ]);
+        } catch (PartloadAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (PartloadConflictException|PartloadDomainException $e) {
+            throw ValidationException::withMessages(['dr' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('branch.partload.delivery-receipts.show', $updated)
+            ->with('success', 'Delivery Receipt '.$updated->dr_number.' updated.');
+    }
+
+    public function destroy(Request $request, PartloadDeliveryReceipt $partloadDeliveryReceipt, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $dr = $this->findOrFail($company, $branch, $partloadDeliveryReceipt);
+
+        $validated = $request->validate([
+            'delete_remark' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $this->deliveryReceipts->delete($dr, $actor, $validated['delete_remark']);
+        } catch (PartloadAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (PartloadConflictException|PartloadDomainException $e) {
+            throw ValidationException::withMessages(['delete_remark' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('branch.partload.delivery-receipts.index')
+            ->with('success', 'Delivery Receipt '.$dr->dr_number.' deleted.');
+    }
+
+    public function print(Request $request, PartloadDeliveryReceipt $partloadDeliveryReceipt, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_VIEW);
+
+        $dr = $this->findOrFail($company, $branch, $partloadDeliveryReceipt);
+
+        return Inertia::render('partload/delivery-receipts/print', [
+            'company' => [
+                'id' => $company->id,
+                'name' => $company->name,
+                'gstin' => $company->gstin,
+                'registered_address' => $company->registered_address,
+                'mobile' => $company->mobile,
+                'logo_url' => $company->logo_file_id !== null
+                    ? route('branch.company.logo', absolute: false)
+                    : null,
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('branch.company.signature', absolute: false)
+                    : null,
+            ],
+            'branch' => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'address' => $branch->address,
+                'contact_number' => $branch->contact_number,
+            ],
+            'deliveryReceipt' => $this->detailPayload($company, $dr),
+            'urls' => [
+                'show' => route('branch.partload.delivery-receipts.show', $dr, absolute: false),
+            ],
+        ]);
+    }
+
+    private function findOrFail(Company $company, Branch $branch, PartloadDeliveryReceipt $dr): PartloadDeliveryReceipt
+    {
+        try {
+            return $this->deliveryReceipts->findForBranch($company, $branch, $dr->id);
+        } catch (PartloadDomainException) {
+            abort(404);
+        }
+    }
+
+    /**
+     * @return list<array{id: string, name: string}>
+     */
+    private function bankCashAccountOptions(Company $company, Branch $branch): array
+    {
+        return array_values(
+            BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->where(function ($query) use ($branch): void {
+                    $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
+                })
+                ->whereNull('deleted_at')
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (BankCashAccount $account): array => ['id' => $account->id, 'name' => $account->name])
+                ->all(),
+        );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function listRow(PartloadDeliveryReceipt $dr): array
+    {
+        return [
+            'id' => $dr->id,
+            'dr_number' => $dr->dr_number,
+            'dr_date' => $dr->dr_date?->toDateString(),
+            'lr_number' => $dr->lorryReceipt?->lr_number,
+            'consignee_name' => $dr->consignee?->name,
+            'due_from_name' => $dr->dueFromParty?->name,
+            'haste' => $dr->haste,
+            'payment_mode' => $dr->payment_mode->value,
+            'payment_mode_label' => $dr->payment_mode->label(),
+            'final_amount' => (string) $dr->final_amount,
+            'urls' => [
+                'show' => route('branch.partload.delivery-receipts.show', $dr, absolute: false),
+                'edit' => route('branch.partload.delivery-receipts.edit', $dr, absolute: false),
+                'print' => route('branch.partload.delivery-receipts.print', $dr, absolute: false),
+            ],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function detailPayload(Company $company, PartloadDeliveryReceipt $dr): array
+    {
+        $voucher = null;
+        $link = AccountingPostingLink::query()
+            ->where('company_id', $company->id)
+            ->where('source_type', PartloadDeliveryReceipt::class)
+            ->where('source_id', $dr->id)
+            ->where('posting_purpose', 'partload_delivery_receipt')
+            ->where('status', 'posted')
+            ->first();
+
+        if ($link?->accounting_voucher_id !== null) {
+            $v = AccountingVoucher::query()->find($link->accounting_voucher_id);
+            if ($v !== null) {
+                $voucher = [
+                    'id' => $v->id,
+                    'voucher_number' => $v->voucher_number,
+                    'voucher_type' => $v->voucher_type->value,
+                    'voucher_date' => $v->voucher_date->toDateString(),
+                    'total_debit' => (string) $v->total_debit,
+                    'show_url' => route('branch.accounting.vouchers.show', $v, absolute: false),
+                ];
+            }
+        }
+
+        $lr = $dr->lorryReceipt;
+        $goodsName = $lr?->goodsRows?->first()?->goodsType->name
+            ?? $lr?->goodsRows?->first()->goods_description
+            ?? null;
+        $packages = $lr?->goodsRows?->sum('package_count');
+
+        return [
+            'id' => $dr->id,
+            'dr_number' => $dr->dr_number,
+            'dr_date' => $dr->dr_date?->toDateString(),
+            'lorry_receipt_id' => $dr->lorry_receipt_id,
+            'partload_inward_line_id' => $dr->partload_inward_line_id,
+            'consignee_party_id' => $dr->consignee_party_id,
+            'consignee_name' => $dr->consignee?->name,
+            'haste' => $dr->haste,
+            'payment_mode' => $dr->payment_mode->value,
+            'payment_mode_label' => $dr->payment_mode->label(),
+            'payment_due_from_party_id' => $dr->payment_due_from_party_id,
+            'due_from_name' => $dr->dueFromParty?->name,
+            'bank_cash_account_id' => $dr->bank_cash_account_id,
+            'freight' => (string) $dr->freight,
+            'handling_charge' => (string) $dr->handling_charge,
+            'delivery_charge' => (string) $dr->delivery_charge,
+            'stationery_charge' => (string) $dr->stationery_charge,
+            'demurrage' => (string) $dr->demurrage,
+            'cartage_charge' => (string) $dr->cartage_charge,
+            'other_charge' => (string) $dr->other_charge,
+            'gst_on' => $dr->gst_on,
+            'gst_rate' => (string) $dr->gst_rate,
+            'gst_amount' => (string) $dr->gst_amount,
+            'gst_pay_by' => $dr->gst_pay_by,
+            'less_amount' => (string) $dr->less_amount,
+            'final_amount' => (string) $dr->final_amount,
+            'status' => $dr->status,
+            'remark' => $dr->remark,
+            'edit_remark' => $dr->edit_remark,
+            'lr' => $lr === null ? null : [
+                'id' => $lr->id,
+                'lr_number' => $lr->lr_number,
+                'lr_date' => $lr->lr_date?->toDateString(),
+                'consignor_name' => $lr->consignor?->name,
+                'consignee_name' => $lr->consignee?->name,
+                'from_station_name' => $lr->fromStation?->name,
+                'to_station_name' => $lr->toStation?->name,
+                'goods_name' => $goodsName,
+                'packages' => $packages,
+                'show_url' => route('branch.lorry-receipts.show', $lr, absolute: false),
+            ],
+            'accounting_voucher' => $voucher,
+        ];
+    }
+
+    /**
+     * @return array{can_view: bool, can_create: bool, can_edit: bool, can_delete: bool}
+     */
+    private function permissions(User $actor, Company $company, Branch $branch): array
+    {
+        $isOwner = (int) $actor->id === (int) $company->owner_user_id;
+
+        return [
+            'can_view' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_DR_VIEW, $company, $branch),
+            'can_create' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_DR_CREATE, $company, $branch),
+            'can_edit' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_DR_EDIT, $company, $branch),
+            'can_delete' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_DR_DELETE, $company, $branch),
+        ];
+    }
+
+    private function assertPermission(User $actor, Company $company, Branch $branch, string $code): void
+    {
+        if ((int) $actor->id === (int) $company->owner_user_id) {
+            return;
+        }
+
+        if (! $this->authorizer->allowsCustomer($actor, $code, $company, $branch)) {
+            abort(403);
+        }
     }
 }

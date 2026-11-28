@@ -279,6 +279,8 @@ class RbacSeeder extends Seeder
             [PermissionCodes::PARTLOAD_INWARD_CREATE, 'partload', 'inward', 'Create Inward Registers', 'Create Partload Inward Registers'],
             [PermissionCodes::PARTLOAD_DR_VIEW, 'partload', 'delivery_receipt', 'View Delivery Receipts', 'View Partload Delivery Receipts'],
             [PermissionCodes::PARTLOAD_DR_CREATE, 'partload', 'delivery_receipt', 'Create Delivery Receipts', 'Create Partload Delivery Receipts'],
+            [PermissionCodes::PARTLOAD_DR_EDIT, 'partload', 'delivery_receipt', 'Edit Delivery Receipts', 'Edit Partload Delivery Receipts'],
+            [PermissionCodes::PARTLOAD_DR_DELETE, 'partload', 'delivery_receipt', 'Delete Delivery Receipts', 'Soft-delete Partload Delivery Receipts'],
         ];
 
         foreach ($definitions as [$code, $module, $submodule, $name, $description]) {

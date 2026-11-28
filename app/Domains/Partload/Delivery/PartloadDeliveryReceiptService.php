@@ -2,11 +2,15 @@
 
 namespace App\Domains\Partload\Delivery;
 
+use App\Domains\Accounting\AccountingPeriodService;
+use App\Domains\Accounting\Exceptions\AccountingDomainException;
 use App\Domains\Accounting\OperationalAccountingPoster;
 use App\Domains\Consignment\Enums\LrStatus;
+use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Numbering\DocumentNumberAllocator;
 use App\Domains\Numbering\Enums\DocumentNumberScopeType;
 use App\Domains\Numbering\Enums\DocumentNumberType;
+use App\Domains\Partload\Enums\PartloadChallanStatus;
 use App\Domains\Partload\Enums\PartloadDeliveryPaymentMode;
 use App\Domains\Partload\Enums\PartloadInwardDisposition;
 use App\Domains\Partload\Exceptions\PartloadAuthorizationException;
@@ -17,18 +21,25 @@ use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Domains\Subscription\Enums\SubscriptionModule;
+use App\Domains\Tax\EffectiveGstConfigurationResolver;
+use App\Models\AccountingPostingLink;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LorryReceipt;
+use App\Models\PartloadChallanLine;
 use App\Models\PartloadDeliveryReceipt;
+use App\Models\PartloadInvoiceLine;
 use App\Models\PartloadInwardLine;
 use App\Models\User;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
+use App\Support\Database\CaseInsensitiveLike;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -46,27 +57,241 @@ final class PartloadDeliveryReceiptService
         private readonly SubscriptionEntitlementGate $entitlementGate = new SubscriptionEntitlementGate,
         private readonly DocumentNumberAllocator $numbers = new DocumentNumberAllocator,
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
+        private readonly EffectiveGstConfigurationResolver $gstResolver = new EffectiveGstConfigurationResolver,
+        private readonly AccountingPeriodService $periods = new AccountingPeriodService,
     ) {}
 
     /**
-     * @param  array{
+     * @return LengthAwarePaginator<int, PartloadDeliveryReceipt>
+     */
+    public function search(
+        Company $company,
+        Branch $branch,
+        ?string $search = null,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?string $consigneePartyId = null,
+        int $perPage = 15,
+    ): LengthAwarePaginator {
+        $this->ensureTenantMatches($company, $branch);
+
+        $builder = PartloadDeliveryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('branch_id', $branch->id)
+            ->whereNull('deleted_at')
+            ->with(['lorryReceipt', 'consignee', 'dueFromParty', 'inwardLine.inwardRegister'])
+            ->orderByDesc('dr_date')
+            ->orderByDesc('created_at');
+
+        $q = trim((string) $search);
+        if ($q !== '') {
+            $builder->where(function (Builder $query) use ($q): void {
+                CaseInsensitiveLike::whereAnyContains($query, ['dr_number', 'haste'], $q)
+                    ->orWhereHas('lorryReceipt', fn (Builder $lr) => CaseInsensitiveLike::whereContains($lr, 'lr_number', $q))
+                    ->orWhereHas('consignee', fn (Builder $c) => CaseInsensitiveLike::whereContains($c, 'name', $q));
+            });
+        }
+
+        if (filled($fromDate)) {
+            $builder->whereDate('dr_date', '>=', trim((string) $fromDate));
+        }
+
+        if (filled($toDate)) {
+            $builder->whereDate('dr_date', '<=', trim((string) $toDate));
+        }
+
+        if (filled($consigneePartyId)) {
+            $builder->where('consignee_party_id', trim((string) $consigneePartyId));
+        }
+
+        return $builder->paginate($perPage);
+    }
+
+    public function findForBranch(Company $company, Branch $branch, string $drId): PartloadDeliveryReceipt
+    {
+        $this->ensureTenantMatches($company, $branch);
+
+        $dr = PartloadDeliveryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('branch_id', $branch->id)
+            ->whereNull('deleted_at')
+            ->with([
+                'lorryReceipt.consignor',
+                'lorryReceipt.consignee',
+                'lorryReceipt.fromStation',
+                'lorryReceipt.toStation',
+                'lorryReceipt.goodsRows.goodsType',
+                'inwardLine.inwardRegister',
+                'consignee',
+                'dueFromParty',
+            ])
+            ->find($drId);
+
+        if ($dr === null) {
+            throw new PartloadDomainException('Delivery Receipt was not found in this branch.');
+        }
+
+        return $dr;
+    }
+
+    /**
+     * @return list<array{
+     *     key: string,
+     *     label: string,
      *     lorry_receipt_id: string,
-     *     partload_inward_line_id?: string|null,
-     *     dr_date?: string|null,
-     *     payment_mode: string,
-     *     payment_due_from_party_id?: string|null,
-     *     bank_cash_account_id?: string|null,
-     *     freight?: numeric-string|float|int|null,
-     *     handling_charge?: numeric-string|float|int|null,
-     *     delivery_charge?: numeric-string|float|int|null,
-     *     stationery_charge?: numeric-string|float|int|null,
-     *     demurrage?: numeric-string|float|int|null,
-     *     cartage_charge?: numeric-string|float|int|null,
-     *     other_charge?: numeric-string|float|int|null,
-     *     gst_amount?: numeric-string|float|int|null,
-     *     less_amount?: numeric-string|float|int|null,
-     *     remark?: string|null,
-     * }  $payload
+     *     partload_inward_line_id: ?string,
+     *     lr_number: string,
+     *     consignee_name: ?string,
+     *     freight: string
+     * }>
+     */
+    public function grSources(Company $company, Branch $branch): array
+    {
+        $this->ensureTenantMatches($company, $branch);
+
+        $inwardLines = PartloadInwardLine::query()
+            ->where('company_id', $company->id)
+            ->where('disposition', PartloadInwardDisposition::Delivery->value)
+            ->whereNull('deleted_at')
+            ->whereHas('inwardRegister', fn (Builder $q) => $q->where('branch_id', $branch->id)->whereNull('deleted_at'))
+            ->whereHas('lorryReceipt', function (Builder $q): void {
+                $q->whereNull('deleted_at')
+                    ->whereNull('cancelled_at')
+                    ->whereNotIn('status', [LrStatus::Delivered->value, LrStatus::Invoiced->value, LrStatus::Cancelled->value])
+                    ->whereDoesntHave('partloadDeliveryReceipt', fn (Builder $dr) => $dr->whereNull('deleted_at'));
+            })
+            ->with(['lorryReceipt.consignee'])
+            ->get();
+
+        $sources = [];
+        $seenLrIds = [];
+
+        foreach ($inwardLines as $line) {
+            $lr = $line->lorryReceipt;
+            if ($lr === null) {
+                continue;
+            }
+            $seenLrIds[$lr->id] = true;
+            $consigneeName = $lr->consignee->name ?? 'Consignee';
+            $sources[] = [
+                'key' => 'inward:'.$line->id,
+                'label' => $lr->lr_number.' ('.$consigneeName.')',
+                'lorry_receipt_id' => $lr->id,
+                'partload_inward_line_id' => $line->id,
+                'lr_number' => $lr->lr_number,
+                'consignee_name' => $lr->consignee?->name,
+                'freight' => number_format((float) $lr->freight_total, 2, '.', ''),
+            ];
+        }
+
+        $localLrs = LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('branch_id', $branch->id)
+            ->where('workflow_context', LrWorkflowContext::Partload->value)
+            ->where('status', LrStatus::Pending->value)
+            ->whereNull('deleted_at')
+            ->whereNull('cancelled_at')
+            ->whereDoesntHave('partloadDeliveryReceipt', fn (Builder $dr) => $dr->whereNull('deleted_at'))
+            ->with(['consignee'])
+            ->orderByDesc('lr_date')
+            ->limit(150)
+            ->get();
+
+        foreach ($localLrs as $lr) {
+            if (isset($seenLrIds[$lr->id])) {
+                continue;
+            }
+            $consigneeName = $lr->consignee->name ?? 'Consignee';
+            $sources[] = [
+                'key' => 'lr:'.$lr->id,
+                'label' => $lr->lr_number.' ('.$consigneeName.')',
+                'lorry_receipt_id' => $lr->id,
+                'partload_inward_line_id' => null,
+                'lr_number' => $lr->lr_number,
+                'consignee_name' => $lr->consignee?->name,
+                'freight' => number_format((float) $lr->freight_total, 2, '.', ''),
+            ];
+        }
+
+        return $sources;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    public function grLookup(Company $company, Branch $branch, string $key): array
+    {
+        $this->ensureTenantMatches($company, $branch);
+
+        $rawKey = trim($key);
+        $inwardLine = null;
+        $lr = null;
+
+        if (str_starts_with($rawKey, 'inward:')) {
+            $id = substr($rawKey, 7);
+            $inwardLine = PartloadInwardLine::query()
+                ->where('company_id', $company->id)
+                ->where('disposition', PartloadInwardDisposition::Delivery->value)
+                ->whereNull('deleted_at')
+                ->whereHas('inwardRegister', fn (Builder $q) => $q->where('branch_id', $branch->id)->whereNull('deleted_at'))
+                ->with(['lorryReceipt.consignee', 'lorryReceipt.consignor', 'lorryReceipt.fromStation', 'lorryReceipt.toStation'])
+                ->find($id);
+            $lr = $inwardLine?->lorryReceipt;
+        } elseif (str_starts_with($rawKey, 'lr:')) {
+            $id = substr($rawKey, 3);
+            $lr = LorryReceipt::query()
+                ->where('company_id', $company->id)
+                ->where('branch_id', $branch->id)
+                ->whereNull('deleted_at')
+                ->with(['consignee', 'consignor', 'fromStation', 'toStation'])
+                ->find($id);
+        } else {
+            $inwardLine = PartloadInwardLine::query()
+                ->where('company_id', $company->id)
+                ->where('disposition', PartloadInwardDisposition::Delivery->value)
+                ->whereNull('deleted_at')
+                ->whereHas('inwardRegister', fn (Builder $q) => $q->where('branch_id', $branch->id)->whereNull('deleted_at'))
+                ->with(['lorryReceipt.consignee', 'lorryReceipt.consignor', 'lorryReceipt.fromStation', 'lorryReceipt.toStation'])
+                ->find($rawKey);
+            $lr = $inwardLine?->lorryReceipt;
+
+            if ($lr === null) {
+                $lr = LorryReceipt::query()
+                    ->where('company_id', $company->id)
+                    ->where('branch_id', $branch->id)
+                    ->whereNull('deleted_at')
+                    ->with(['consignee', 'consignor', 'fromStation', 'toStation'])
+                    ->find($rawKey);
+            }
+        }
+
+        if ($lr === null) {
+            throw ValidationException::withMessages(['key' => 'Selected GR source was not found in this branch.']);
+        }
+
+        return [
+            'lorry_receipt_id' => $lr->id,
+            'partload_inward_line_id' => $inwardLine?->id,
+            'lr_number' => $lr->lr_number,
+            'consignee_party_id' => $lr->consignee_party_id,
+            'consignee_name' => $lr->consignee?->name,
+            'consignor_name' => $lr->consignor?->name,
+            'from_station_name' => $lr->fromStation?->name,
+            'to_station_name' => $lr->toStation?->name,
+            'freight' => number_format((float) $lr->freight_total, 2, '.', ''),
+            'handling_charge' => '0.00',
+            'delivery_charge' => '0.00',
+            'stationery_charge' => '0.00',
+            'demurrage' => '0.00',
+            'cartage_charge' => '0.00',
+            'other_charge' => '0.00',
+            'gst_on' => 'total_charge',
+            'gst_pay_by' => 'Consignee',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
      */
     public function create(Company $company, Branch $branch, User $actor, array $payload): PartloadDeliveryReceipt
     {
@@ -146,20 +371,9 @@ final class PartloadDeliveryReceiptService
         }
 
         $mode = PartloadDeliveryPaymentMode::from((string) $payload['payment_mode']);
-        if ($mode === PartloadDeliveryPaymentMode::Due && ! filled($payload['payment_due_from_party_id'] ?? null)) {
-            throw ValidationException::withMessages([
-                'payment_due_from_party_id' => 'Payment Due From is required for Due mode.',
-            ]);
-        }
+        $this->validatePaymentParties($mode, $payload);
 
-        if (in_array($mode, [PartloadDeliveryPaymentMode::Cash, PartloadDeliveryPaymentMode::Bank], true)
-            && ! filled($payload['bank_cash_account_id'] ?? null)) {
-            throw ValidationException::withMessages([
-                'bank_cash_account_id' => 'Cash or Bank account is required for this payment mode.',
-            ]);
-        }
-
-        $charges = $this->normalizeCharges($payload, $lr);
+        $charges = $this->normalizeChargesAndGst($company, $branch, $payload, $lr);
 
         try {
             return $this->auditedTransaction->run(function () use (
@@ -200,12 +414,13 @@ final class PartloadDeliveryReceiptService
                         'lorry_receipt_id' => $lr->id,
                         'partload_inward_line_id' => $inwardLine?->id,
                         'consignee_party_id' => $lr->consignee_party_id,
+                        'haste' => filled($payload['haste'] ?? null) ? trim((string) $payload['haste']) : null,
                         'payment_mode' => $mode,
-                        'payment_due_from_party_id' => filled($payload['payment_due_from_party_id'] ?? null)
-                            ? (string) $payload['payment_due_from_party_id']
+                        'payment_due_from_party_id' => $mode === PartloadDeliveryPaymentMode::Due
+                            ? (string) ($payload['payment_due_from_party_id'] ?? '')
                             : null,
-                        'bank_cash_account_id' => filled($payload['bank_cash_account_id'] ?? null)
-                            ? (string) $payload['bank_cash_account_id']
+                        'bank_cash_account_id' => $mode !== PartloadDeliveryPaymentMode::Due
+                            ? (string) ($payload['bank_cash_account_id'] ?? '')
                             : null,
                         ...$charges,
                         'status' => 'posted',
@@ -247,6 +462,242 @@ final class PartloadDeliveryReceiptService
 
     /**
      * @param  array<string, mixed>  $payload
+     */
+    public function update(PartloadDeliveryReceipt $dr, User $actor, array $payload): PartloadDeliveryReceipt
+    {
+        $company = Company::query()->findOrFail($dr->company_id);
+        $branch = Branch::query()->findOrFail($dr->branch_id);
+
+        $this->assertEntitled($company);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_EDIT);
+        $this->ensureTenantMatches($company, $branch);
+
+        $existingDate = $dr->dr_date?->toDateString() ?? now()->toDateString();
+        $newDate = filled($payload['dr_date'] ?? null)
+            ? CarbonImmutable::parse((string) $payload['dr_date'])->toDateString()
+            : $existingDate;
+
+        $this->assertPeriodOpen($company, $existingDate);
+        if ($newDate !== $existingDate) {
+            $this->assertPeriodOpen($company, $newDate);
+        }
+
+        $editRemark = trim((string) ($payload['edit_remark'] ?? ''));
+        if ($editRemark === '') {
+            throw ValidationException::withMessages(['edit_remark' => 'Edit remark is required.']);
+        }
+
+        $mode = PartloadDeliveryPaymentMode::from((string) ($payload['payment_mode'] ?? $dr->payment_mode->value));
+        $this->validatePaymentParties($mode, $payload);
+
+        $lr = LorryReceipt::query()->findOrFail($dr->lorry_receipt_id);
+        $charges = $this->normalizeChargesAndGst($company, $branch, $payload, $lr);
+
+        return $this->auditedTransaction->run(function () use (
+            $company,
+            $branch,
+            $actor,
+            $dr,
+            $mode,
+            $newDate,
+            $payload,
+            $charges,
+            $editRemark,
+        ): PartloadDeliveryReceipt {
+            return $this->withTenant($company, $branch, function () use (
+                $company,
+                $actor,
+                $dr,
+                $mode,
+                $newDate,
+                $payload,
+                $charges,
+                $editRemark,
+            ): PartloadDeliveryReceipt {
+                $before = $dr->toArray();
+
+                $dueFromId = $mode === PartloadDeliveryPaymentMode::Due
+                    ? (string) $payload['payment_due_from_party_id']
+                    : null;
+                $bankAccountId = $mode !== PartloadDeliveryPaymentMode::Due
+                    ? (string) $payload['bank_cash_account_id']
+                    : null;
+
+                $financialChanged = ($dr->dr_date?->toDateString() !== $newDate)
+                    || ($dr->payment_mode !== $mode)
+                    || ($dr->payment_due_from_party_id !== $dueFromId)
+                    || ($dr->bank_cash_account_id !== $bankAccountId)
+                    || ((string) $dr->final_amount !== $charges['final_amount'])
+                    || ((string) $dr->gst_amount !== $charges['gst_amount'])
+                    || ((string) $dr->freight !== $charges['freight'])
+                    || ((string) $dr->handling_charge !== $charges['handling_charge'])
+                    || ((string) $dr->delivery_charge !== $charges['delivery_charge'])
+                    || ((string) $dr->stationery_charge !== $charges['stationery_charge'])
+                    || ((string) $dr->demurrage !== $charges['demurrage'])
+                    || ((string) $dr->cartage_charge !== $charges['cartage_charge'])
+                    || ((string) $dr->other_charge !== $charges['other_charge'])
+                    || ((string) $dr->gst_on !== $charges['gst_on'])
+                    || ((string) $dr->gst_pay_by !== $charges['gst_pay_by'])
+                    || ((string) $dr->less_amount !== $charges['less_amount']);
+
+                $dr->forceFill([
+                    'dr_date' => $newDate,
+                    'haste' => array_key_exists('haste', $payload)
+                        ? (filled($payload['haste']) ? trim((string) $payload['haste']) : null)
+                        : $dr->haste,
+                    'payment_mode' => $mode,
+                    'payment_due_from_party_id' => $dueFromId,
+                    'bank_cash_account_id' => $bankAccountId,
+                    ...$charges,
+                    'remark' => array_key_exists('remark', $payload)
+                        ? (filled($payload['remark']) ? trim((string) $payload['remark']) : null)
+                        : $dr->remark,
+                    'edit_remark' => $editRemark,
+                ])->save();
+
+                $updated = $dr->fresh(['lorryReceipt', 'consignee', 'dueFromParty']) ?? $dr;
+
+                $this->audit->write(
+                    AuditAction::Updated,
+                    PartloadDeliveryReceipt::class,
+                    $updated->id,
+                    remark: $editRemark,
+                    before: $before,
+                    after: $updated->toArray(),
+                );
+
+                if ($financialChanged) {
+                    $hasPostedLink = AccountingPostingLink::query()
+                        ->where('company_id', $company->id)
+                        ->where('source_type', PartloadDeliveryReceipt::class)
+                        ->where('source_id', $updated->id)
+                        ->where('posting_purpose', 'partload_delivery_receipt')
+                        ->where('status', 'posted')
+                        ->exists();
+
+                    if ($hasPostedLink) {
+                        $this->accounting->reversePartloadDeliveryReceipt(
+                            $updated,
+                            $actor,
+                            'Edit Delivery Receipt '.$updated->dr_number.': '.$editRemark,
+                        );
+                    }
+
+                    $this->accounting->postPartloadDeliveryReceipt($updated, $actor);
+                }
+
+                return $updated;
+            });
+        });
+    }
+
+    public function delete(PartloadDeliveryReceipt $dr, User $actor, string $deleteRemark): void
+    {
+        $company = Company::query()->findOrFail($dr->company_id);
+        $branch = Branch::query()->findOrFail($dr->branch_id);
+
+        $this->assertEntitled($company);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_DR_DELETE);
+        $this->ensureTenantMatches($company, $branch);
+
+        $remark = trim($deleteRemark);
+        if ($remark === '') {
+            throw ValidationException::withMessages(['delete_remark' => 'Delete remark is required.']);
+        }
+
+        $this->assertPeriodOpen($company, $dr->dr_date?->toDateString() ?? now()->toDateString());
+
+        $linkedInvoiceExists = PartloadInvoiceLine::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->where(function (Builder $q) use ($dr): void {
+                $q->where('partload_delivery_receipt_id', $dr->id)
+                    ->orWhere('lorry_receipt_id', $dr->lorry_receipt_id);
+            })
+            ->whereHas('invoice', fn (Builder $inv) => $inv->whereNull('deleted_at')->where('status', '!=', 'cancelled'))
+            ->exists();
+
+        if ($linkedInvoiceExists) {
+            throw new PartloadConflictException('Cannot delete Delivery Receipt linked to an active invoice.');
+        }
+
+        $this->auditedTransaction->run(function () use ($company, $branch, $actor, $dr, $remark): void {
+            $this->withTenant($company, $branch, function () use ($actor, $dr, $remark): void {
+                $before = $dr->toArray();
+
+                $this->accounting->reversePartloadDeliveryReceipt(
+                    $dr,
+                    $actor,
+                    'Delete Delivery Receipt '.$dr->dr_number.': '.$remark,
+                );
+
+                $dr->forceFill(['delete_remark' => $remark])->save();
+                $dr->delete();
+
+                $lr = LorryReceipt::query()->find($dr->lorry_receipt_id);
+                if ($lr !== null && $lr->status === LrStatus::Delivered) {
+                    $hasInwardOrDispatched = $dr->partload_inward_line_id !== null
+                        || PartloadChallanLine::query()
+                            ->where('company_id', $lr->company_id)
+                            ->where('lorry_receipt_id', $lr->id)
+                            ->whereNull('deleted_at')
+                            ->whereHas('challan', fn (Builder $c) => $c->whereNull('deleted_at')->whereIn('status', [
+                                PartloadChallanStatus::Dispatched->value,
+                                PartloadChallanStatus::Received->value,
+                            ]))
+                            ->exists();
+
+                    $lr->forceFill([
+                        'status' => $hasInwardOrDispatched ? LrStatus::InProgress : LrStatus::Pending,
+                        'delivered_at' => null,
+                    ])->save();
+                }
+
+                $this->audit->write(
+                    AuditAction::Deleted,
+                    PartloadDeliveryReceipt::class,
+                    $dr->id,
+                    remark: $remark,
+                    before: $before,
+                    after: null,
+                );
+            });
+        });
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function validatePaymentParties(PartloadDeliveryPaymentMode $mode, array $payload): void
+    {
+        if ($mode === PartloadDeliveryPaymentMode::Due && ! filled($payload['payment_due_from_party_id'] ?? null)) {
+            throw ValidationException::withMessages([
+                'payment_due_from_party_id' => 'Payment Due From is required for Due mode.',
+            ]);
+        }
+
+        if (in_array($mode, [PartloadDeliveryPaymentMode::Cash, PartloadDeliveryPaymentMode::Bank], true)
+            && ! filled($payload['bank_cash_account_id'] ?? null)) {
+            throw ValidationException::withMessages([
+                'bank_cash_account_id' => 'Cash or Bank account is required for this payment mode.',
+            ]);
+        }
+    }
+
+    private function assertPeriodOpen(Company $company, string $date): void
+    {
+        try {
+            $period = $this->periods->periodForDate($company, $date);
+            $this->periods->assertOpenForPosting($period);
+        } catch (AccountingDomainException $e) {
+            throw ValidationException::withMessages([
+                'financial_year_id' => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
      * @return array{
      *     freight: string,
      *     handling_charge: string,
@@ -255,12 +706,15 @@ final class PartloadDeliveryReceiptService
      *     demurrage: string,
      *     cartage_charge: string,
      *     other_charge: string,
+     *     gst_on: string,
+     *     gst_rate: string,
      *     gst_amount: string,
+     *     gst_pay_by: string,
      *     less_amount: string,
      *     final_amount: string
      * }
      */
-    private function normalizeCharges(array $payload, LorryReceipt $lr): array
+    private function normalizeChargesAndGst(Company $company, Branch $branch, array $payload, LorryReceipt $lr): array
     {
         $freight = number_format((float) ($payload['freight'] ?? $lr->freight_total), 2, '.', '');
         $handling = number_format((float) ($payload['handling_charge'] ?? 0), 2, '.', '');
@@ -269,11 +723,43 @@ final class PartloadDeliveryReceiptService
         $demurrage = number_format((float) ($payload['demurrage'] ?? 0), 2, '.', '');
         $cartage = number_format((float) ($payload['cartage_charge'] ?? 0), 2, '.', '');
         $other = number_format((float) ($payload['other_charge'] ?? 0), 2, '.', '');
-        $gst = number_format((float) ($payload['gst_amount'] ?? 0), 2, '.', '');
         $less = number_format((float) ($payload['less_amount'] ?? 0), 2, '.', '');
 
-        $subtotal = (float) $freight + (float) $handling + (float) $delivery + (float) $stationery
-            + (float) $demurrage + (float) $cartage + (float) $other + (float) $gst - (float) $less;
+        $gstOn = in_array(($payload['gst_on'] ?? null), ['total_charge', 'freight_only', 'other_charges'], true)
+            ? (string) $payload['gst_on']
+            : 'total_charge';
+
+        $gstPayBy = filled($payload['gst_pay_by'] ?? null) ? trim((string) $payload['gst_pay_by']) : 'Consignee';
+
+        $effectiveGst = $this->gstResolver->resolve($company, $branch);
+        $configuredRate = (float) ($effectiveGst->gstRateSnapshot['rate_percent'] ?? 0);
+        $exemptionLimit = (float) $effectiveGst->gstExemptionLimit;
+
+        $otherSum = (float) $handling + (float) $delivery + (float) $stationery
+            + (float) $demurrage + (float) $cartage + (float) $other;
+        $grossSum = (float) $freight + $otherSum;
+
+        $taxableBase = match ($gstOn) {
+            'freight_only' => (float) $freight,
+            'other_charges' => $otherSum,
+            default => $grossSum,
+        };
+
+        $isExempted = strcasecmp($gstPayBy, 'Exempted') === 0
+            || ($exemptionLimit > 0 && $grossSum <= $exemptionLimit)
+            || $configuredRate <= 0;
+
+        $recomputeFromConfig = (bool) ($payload['recompute_gst_from_config'] ?? false)
+            || ! array_key_exists('gst_amount', $payload);
+
+        if ($recomputeFromConfig) {
+            $computedGst = $isExempted ? 0.0 : round(($taxableBase * $configuredRate) / 100, 2);
+            $gst = number_format($computedGst, 2, '.', '');
+        } else {
+            $gst = number_format((float) $payload['gst_amount'], 2, '.', '');
+        }
+
+        $subtotal = $grossSum + (float) $gst - (float) $less;
 
         return [
             'freight' => $freight,
@@ -283,7 +769,10 @@ final class PartloadDeliveryReceiptService
             'demurrage' => $demurrage,
             'cartage_charge' => $cartage,
             'other_charge' => $other,
+            'gst_on' => $gstOn,
+            'gst_rate' => number_format($configuredRate, 4, '.', ''),
             'gst_amount' => $gst,
+            'gst_pay_by' => $gstPayBy,
             'less_amount' => $less,
             'final_amount' => number_format($subtotal, 2, '.', ''),
         ];

@@ -36,11 +36,13 @@ use App\Models\Vehicle;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
+use App\Support\Database\CaseInsensitiveLike;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -69,6 +71,11 @@ final class PartloadChallanService
         Branch $branch,
         ?string $status = null,
         int $perPage = 15,
+        ?string $search = null,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?string $vehicleId = null,
+        ?string $fromStationId = null,
     ): LengthAwarePaginator {
         $this->ensureTenantMatches($company, $branch);
 
@@ -82,6 +89,31 @@ final class PartloadChallanService
 
         if (filled($status)) {
             $builder->where('status', $status);
+        }
+
+        $q = trim((string) $search);
+        if ($q !== '') {
+            $builder->where(function (Builder $query) use ($q): void {
+                CaseInsensitiveLike::whereContains($query, 'challan_number', $q)
+                    ->orWhereHas('vehicle', fn (Builder $v) => CaseInsensitiveLike::whereContains($v, 'registration_number', $q))
+                    ->orWhereHas('driver', fn (Builder $d) => CaseInsensitiveLike::whereContains($d, 'name', $q));
+            });
+        }
+
+        if (filled($fromDate)) {
+            $builder->whereDate('challan_date', '>=', trim((string) $fromDate));
+        }
+
+        if (filled($toDate)) {
+            $builder->whereDate('challan_date', '<=', trim((string) $toDate));
+        }
+
+        if (filled($vehicleId)) {
+            $builder->where('vehicle_id', trim((string) $vehicleId));
+        }
+
+        if (filled($fromStationId)) {
+            $builder->where('from_station_id', trim((string) $fromStationId));
         }
 
         return $builder->paginate($perPage);
@@ -102,6 +134,7 @@ final class PartloadChallanService
                 'driver',
                 'toAccountParty',
                 'lines.lorryReceipt.billingCustomer',
+                'lines.lorryReceipt.consignee',
                 'lines.toStation',
                 'inwardRegister',
             ])
@@ -117,14 +150,14 @@ final class PartloadChallanService
     /**
      * Eligible Pending Partload Bilties + transshipment Forward-disposition Bilties in this branch.
      *
-     * @return Collection<int, LorryReceipt>
+     * @return EloquentCollection<int, LorryReceipt>
      */
     public function eligibleBilties(
         Company $company,
         Branch $branch,
         ?string $fromStationId = null,
         ?string $toStationId = null,
-    ): Collection {
+    ): EloquentCollection {
         $this->ensureTenantMatches($company, $branch);
 
         $loadedIds = PartloadChallanLine::query()

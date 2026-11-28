@@ -68,6 +68,7 @@ class Company extends Model
         'gstin',
         'gst_rate_id',
         'gst_rate_snapshot',
+        'gst_exemption_limit',
         'data_visibility',
         'timezone',
         'logo_file_id',
@@ -86,6 +87,7 @@ class Company extends Model
             'tax_liability' => TaxLiability::class,
             'data_visibility' => DataVisibility::class,
             'gst_rate_snapshot' => 'array',
+            'gst_exemption_limit' => 'decimal:2',
             'deactivated_at' => 'datetime',
             'deleted_at' => 'datetime',
         ];

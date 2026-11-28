@@ -29,6 +29,7 @@ final readonly class EffectiveGstConfiguration
         public ?string $sourceCompanyId,
         public ?string $supplierState = null,
         public ?string $supplierStateGstCode = null,
+        public string $gstExemptionLimit = '0.00',
     ) {}
 
     /**
@@ -49,6 +50,7 @@ final readonly class EffectiveGstConfiguration
             'source_company_id' => $this->sourceCompanyId,
             'supplier_state' => $this->supplierState,
             'supplier_state_gst_code' => $this->supplierStateGstCode,
+            'gst_exemption_limit' => $this->gstExemptionLimit,
         ];
     }
 }

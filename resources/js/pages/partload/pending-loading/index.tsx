@@ -43,6 +43,7 @@ type Props = {
         index: string;
         create_challan: string;
         create_challan_filtered: string;
+        loading_report?: string;
         booking_register: string;
     };
 };
@@ -76,6 +77,13 @@ export default function PartloadPendingLoadingIndex({
                     title="Pending Loading"
                     toolbar={
                         <div className="flex flex-wrap items-center gap-2">
+                            {urls.loading_report ? (
+                                <Button asChild variant="outline">
+                                    <Link href={urls.loading_report}>
+                                        Loading Report
+                                    </Link>
+                                </Button>
+                            ) : null}
                             <Button asChild variant="outline">
                                 <Link href={urls.booking_register}>
                                     Booking Register
