@@ -4,6 +4,7 @@ namespace App\Domains\Accounting;
 
 use App\Domains\Accounting\Enums\AccountingPostingStatus;
 use App\Domains\Accounting\Enums\AccountingVoucherType;
+use App\Domains\Accounting\Enums\AccountNature;
 use App\Domains\Broker\Enums\BookBalanceEntryType;
 use App\Domains\Broker\Enums\BrokerAdjustmentType;
 use App\Domains\Broker\Enums\VoucherPaymentMode;
@@ -14,8 +15,10 @@ use App\Domains\Partload\Enums\PartloadDeliveryPaymentMode;
 use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
+use App\Models\AccountGroup;
 use App\Models\AccountingPostingLink;
 use App\Models\AccountingVoucher;
+use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\BrokerAdjustment;
 use App\Models\BrokerInvoice;
@@ -607,6 +610,13 @@ final class OperationalAccountingPoster
             $debitNarration = 'Settle transporter payable via advance '.$voucher->voucher_number;
             $creditLedger = $advanceLedger;
             $creditNarration = 'Adjust in advance '.$voucher->voucher_number;
+        } elseif ($mode === VoucherPaymentMode::PaidToPump) {
+            $debitLedger = $paymentType === VoucherPaymentType::Advance ? $advanceLedger : $payable;
+            $debitNarration = ($paymentType === VoucherPaymentType::Advance
+                ? 'Transporter pump advance '
+                : 'Settle transporter payable via fuel pump ').$voucher->voucher_number;
+            $creditLedger = $this->resolveFuelPumpLedger($company, $voucher->pump_reference);
+            $creditNarration = 'Fuel pump payable '.$voucher->voucher_number;
         } elseif ($paymentType === VoucherPaymentType::Advance) {
             $debitLedger = $advanceLedger;
             $debitNarration = 'Transporter advance '.$voucher->voucher_number;
@@ -752,6 +762,22 @@ final class OperationalAccountingPoster
             lines: $lines,
             branch: $branch,
             allowControlledCorrection: $allowBypass,
+        );
+    }
+
+    public function reverseTransporterBookBalanceEntry(
+        TransporterBookBalanceEntry $entry,
+        User $actor,
+        string $remark,
+    ): void {
+        $company = Company::query()->findOrFail($entry->company_id);
+        $this->reverseBySource(
+            $company,
+            TransporterBookBalanceEntry::class,
+            $entry->id,
+            'transporter_book_balance_'.$entry->entry_type->value,
+            $actor,
+            $remark,
         );
     }
 
@@ -1645,10 +1671,104 @@ final class OperationalAccountingPoster
         ];
     }
 
+    private function resolveFuelPumpLedger(Company $company, ?string $pumpReference): GlLedger
+    {
+        $pumpName = trim((string) ($pumpReference ?? ''));
+        $ledgerName = Str::limit(
+            $pumpName !== '' ? 'Fuel Pump - '.$pumpName : 'Fuel Pump Payables',
+            160,
+            '',
+        );
+
+        $existing = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->where('name', $ledgerName)
+            ->whereNull('deleted_at')
+            ->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $creditorsGroup = AccountGroup::query()
+            ->where('company_id', $company->id)
+            ->where('name', 'Sundry Creditors')
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        return GlLedger::query()->create([
+            'id' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'account_group_id' => $creditorsGroup->id,
+            'name' => $ledgerName,
+            'nature' => AccountNature::Liability,
+            'is_system' => false,
+            'is_active' => true,
+        ]);
+    }
+
     private function resolveCashOrBank(Company $company, mixed $bankCashAccountId, mixed $paymentMode): GlLedger
     {
+        $accountId = filled($bankCashAccountId) ? trim((string) $bankCashAccountId) : null;
+        if ($accountId !== null) {
+            $linked = GlLedger::query()
+                ->where('company_id', $company->id)
+                ->where('bank_cash_account_id', $accountId)
+                ->where('is_active', true)
+                ->whereNull('deleted_at')
+                ->first();
+            if ($linked !== null) {
+                return $linked;
+            }
+
+            $bankAccount = BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->whereKey($accountId)
+                ->whereNull('deleted_at')
+                ->first();
+            if ($bankAccount !== null) {
+                $isCash = strtolower((string) $bankAccount->account_kind) === 'cash';
+                $groupName = $isCash ? 'Cash-in-Hand' : 'Bank Accounts';
+                $group = AccountGroup::query()
+                    ->where('company_id', $company->id)
+                    ->where('name', $groupName)
+                    ->whereNull('deleted_at')
+                    ->first();
+
+                if ($group !== null) {
+                    $baseName = Str::limit(trim((string) $bankAccount->name) ?: ($isCash ? 'Cash' : 'Bank'), 140, '');
+                    $sameName = GlLedger::query()
+                        ->where('company_id', $company->id)
+                        ->where('name', $baseName)
+                        ->whereNull('deleted_at')
+                        ->first();
+                    if ($sameName !== null) {
+                        if ($sameName->bank_cash_account_id === null) {
+                            $sameName->forceFill(['bank_cash_account_id' => $bankAccount->id])->save();
+
+                            return $sameName;
+                        }
+                        if ($sameName->bank_cash_account_id === $bankAccount->id) {
+                            return $sameName;
+                        }
+                        $baseName = Str::limit($baseName.' ('.substr($bankAccount->id, 0, 6).')', 160, '');
+                    }
+
+                    return GlLedger::query()->create([
+                        'id' => (string) Str::uuid(),
+                        'company_id' => $company->id,
+                        'account_group_id' => $group->id,
+                        'name' => $baseName,
+                        'nature' => AccountNature::Asset,
+                        'bank_cash_account_id' => $bankAccount->id,
+                        'is_system' => false,
+                        'is_active' => true,
+                    ]);
+                }
+            }
+        }
+
         $mode = strtolower(trim((string) ($paymentMode ?? '')));
-        if ($mode === 'cash' || (! filled($bankCashAccountId) && $mode === '')) {
+        if ($mode === 'cash' || ($accountId === null && $mode === '')) {
             return $this->ledgers->requireByName($company, 'Cash');
         }
 

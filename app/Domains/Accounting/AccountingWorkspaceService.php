@@ -5,15 +5,25 @@ namespace App\Domains\Accounting;
 use App\Domains\Accounting\Enums\AccountingVoucherStatus;
 use App\Domains\Accounting\Enums\AccountingVoucherType;
 use App\Domains\Accounting\Enums\AccountNature;
+use App\Domains\Broker\Enums\BrokerInvoiceStatus;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Models\AccountingPeriod;
 use App\Models\AccountingVoucher;
 use App\Models\AccountingVoucherLine;
 use App\Models\Branch;
+use App\Models\BrokerInvoice;
 use App\Models\Company;
 use App\Models\GlLedger;
+use App\Models\PartloadInvoice;
+use App\Models\TripInvoice;
+use App\Models\User;
+use App\Support\Audit\AuditAction;
+use App\Support\Audit\AuditedTransaction;
+use App\Support\Audit\AuditWriter;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Branch/Company accounting workspace queries — Day Book, Ledger, Trial Balance.
@@ -116,12 +126,16 @@ final class AccountingWorkspaceService
      *         voucher_type: string,
      *         voucher_number: string,
      *         particulars: string,
+     *         narration: string|null,
      *         debit: numeric-string,
      *         credit: numeric-string,
      *         balance: numeric-string,
      *         balance_side: string,
      *         voucher_id: string
      *     }>,
+     *     unfiltered_count: int,
+     *     is_filtered: bool,
+     *     is_negative_cash: bool,
      *     closing_debit: numeric-string,
      *     closing_credit: numeric-string
      * }
@@ -132,6 +146,7 @@ final class AccountingWorkspaceService
         ?string $fromDate = null,
         ?string $toDate = null,
         ?Branch $branch = null,
+        ?string $searchQuery = null,
     ): array {
         if ($ledger->company_id !== $company->id) {
             throw new Exceptions\AccountingDomainException('Ledger does not belong to company.');
@@ -206,12 +221,30 @@ final class AccountingWorkspaceService
                 'voucher_type' => (string) $line->voucher_type,
                 'voucher_number' => (string) $line->voucher_number,
                 'particulars' => (string) ($line->narration ?: $line->voucher_narration ?: $ledger->name),
+                'narration' => $line->voucher_narration ? (string) $line->voucher_narration : null,
                 'debit' => $debit,
                 'credit' => $credit,
                 'balance' => number_format(abs((float) $running), 2, '.', ''),
                 'balance_side' => $side,
                 'voucher_id' => (string) $line->accounting_voucher_id,
             ];
+        }
+
+        $unfilteredCount = count($rows);
+        $cleanSearch = trim((string) ($searchQuery ?? ''));
+        $isFiltered = $cleanSearch !== '';
+        if ($isFiltered) {
+            $needle = mb_strtolower($cleanSearch);
+            $rows = array_values(array_filter(
+                $rows,
+                static function (array $row) use ($needle): bool {
+                    $haystack = mb_strtolower(
+                        $row['voucher_number'].' '.$row['particulars'].' '.($row['narration'] ?? '').' '.$row['date'],
+                    );
+
+                    return str_contains($haystack, $needle);
+                },
+            ));
         }
 
         $closing = bcadd(bcsub($openingDebit, $openingCredit, 2), bcsub($periodDebit, $periodCredit, 2), 2);
@@ -223,6 +256,9 @@ final class AccountingWorkspaceService
             'opening_debit' => $openingDebit,
             'opening_credit' => $openingCredit,
             'rows' => $rows,
+            'unfiltered_count' => $unfilteredCount,
+            'is_filtered' => $isFiltered,
+            'is_negative_cash' => $ledger->name === 'Cash' && bccomp($closingCredit, '0', 2) === 1,
             'closing_debit' => $closingDebit,
             'closing_credit' => $closingCredit,
         ];
@@ -301,10 +337,18 @@ final class AccountingWorkspaceService
      * @return array{
      *     from_date: string,
      *     to_date: string,
-     *     income: list<array{ledger_id: string, ledger_name: string, amount: numeric-string}>,
-     *     expenses: list<array{ledger_id: string, ledger_name: string, amount: numeric-string}>,
+     *     income: list<array{ledger_id: string, ledger_name: string, group_name: string, amount: numeric-string}>,
+     *     expenses: list<array{ledger_id: string, ledger_name: string, group_name: string, amount: numeric-string}>,
+     *     direct_income: list<array{ledger_id: string, ledger_name: string, group_name: string, amount: numeric-string}>,
+     *     indirect_income: list<array{ledger_id: string, ledger_name: string, group_name: string, amount: numeric-string}>,
+     *     direct_expenses: list<array{ledger_id: string, ledger_name: string, group_name: string, amount: numeric-string}>,
+     *     indirect_expenses: list<array{ledger_id: string, ledger_name: string, group_name: string, amount: numeric-string}>,
      *     total_income: numeric-string,
      *     total_expenses: numeric-string,
+     *     total_direct_income: numeric-string,
+     *     total_direct_expense: numeric-string,
+     *     total_indirect_expense: numeric-string,
+     *     gross_profit: numeric-string,
      *     net_profit: numeric-string
      * }
      */
@@ -323,8 +367,15 @@ final class AccountingWorkspaceService
 
         $income = [];
         $expenses = [];
+        $directIncome = [];
+        $indirectIncome = [];
+        $directExpenses = [];
+        $indirectExpenses = [];
         $totalIncome = '0.00';
         $totalExpenses = '0.00';
+        $totalDirectIncome = '0.00';
+        $totalDirectExpense = '0.00';
+        $totalIndirectExpense = '0.00';
 
         foreach ($this->activeLedgers($company) as $ledger) {
             if (! in_array($ledger->nature, [AccountNature::Income, AccountNature::Expense], true)) {
@@ -339,17 +390,27 @@ final class AccountingWorkspaceService
                 $periodCredit = bcadd($periodCredit, $row['credit'], 2);
             }
 
+            $groupName = (string) ($ledger->accountGroup->name ?? '');
+
             if ($ledger->nature === AccountNature::Income) {
                 $amount = bcsub($periodCredit, $periodDebit, 2);
                 if (bccomp($amount, '0', 2) === 0) {
                     continue;
                 }
-                $income[] = [
+                $item = [
                     'ledger_id' => $ledger->id,
                     'ledger_name' => $ledger->name,
+                    'group_name' => $groupName,
                     'amount' => $amount,
                 ];
+                $income[] = $item;
                 $totalIncome = bcadd($totalIncome, $amount, 2);
+                if ($groupName === 'Direct Incomes') {
+                    $directIncome[] = $item;
+                    $totalDirectIncome = bcadd($totalDirectIncome, $amount, 2);
+                } else {
+                    $indirectIncome[] = $item;
+                }
 
                 continue;
             }
@@ -358,12 +419,21 @@ final class AccountingWorkspaceService
             if (bccomp($amount, '0', 2) === 0) {
                 continue;
             }
-            $expenses[] = [
+            $item = [
                 'ledger_id' => $ledger->id,
                 'ledger_name' => $ledger->name,
+                'group_name' => $groupName,
                 'amount' => $amount,
             ];
+            $expenses[] = $item;
             $totalExpenses = bcadd($totalExpenses, $amount, 2);
+            if ($groupName === 'Direct Expenses') {
+                $directExpenses[] = $item;
+                $totalDirectExpense = bcadd($totalDirectExpense, $amount, 2);
+            } else {
+                $indirectExpenses[] = $item;
+                $totalIndirectExpense = bcadd($totalIndirectExpense, $amount, 2);
+            }
         }
 
         return [
@@ -371,8 +441,16 @@ final class AccountingWorkspaceService
             'to_date' => $to,
             'income' => $income,
             'expenses' => $expenses,
+            'direct_income' => $directIncome,
+            'indirect_income' => $indirectIncome,
+            'direct_expenses' => $directExpenses,
+            'indirect_expenses' => $indirectExpenses,
             'total_income' => $totalIncome,
             'total_expenses' => $totalExpenses,
+            'total_direct_income' => $totalDirectIncome,
+            'total_direct_expense' => $totalDirectExpense,
+            'total_indirect_expense' => $totalIndirectExpense,
+            'gross_profit' => bcsub($totalDirectIncome, $totalDirectExpense, 2),
             'net_profit' => bcsub($totalIncome, $totalExpenses, 2),
         ];
     }
@@ -617,5 +695,648 @@ final class AccountingWorkspaceService
                 'label' => $type->label(),
             ])
             ->all());
+    }
+
+    /**
+     * Debtors aging buckets (0-30, 31-60, 61-90, 90+) with >45-day MSME overdue alert.
+     *
+     * @return array{
+     *     as_of: string,
+     *     customers: list<array{
+     *         customer_id: string,
+     *         customer_name: string,
+     *         bucket_0_30: numeric-string,
+     *         bucket_31_60: numeric-string,
+     *         bucket_61_90: numeric-string,
+     *         bucket_90_plus: numeric-string,
+     *         total_pending: numeric-string,
+     *         has_msme_alert: bool,
+     *         msme_overdue_amount: numeric-string
+     *     }>,
+     *     totals: array{
+     *         total_receivables: numeric-string,
+     *         total_0_30: numeric-string,
+     *         total_31_60: numeric-string,
+     *         total_61_90: numeric-string,
+     *         total_90_plus: numeric-string,
+     *         total_msme_overdue: numeric-string,
+     *         msme_alert_customers_count: int
+     *     }
+     * }
+     */
+    public function debtorsAging(
+        Company $company,
+        ?string $asOfDate = null,
+        ?Branch $branch = null,
+    ): array {
+        $asOf = filled($asOfDate)
+            ? CarbonImmutable::parse($asOfDate)->startOfDay()
+            : CarbonImmutable::now('Asia/Kolkata')->startOfDay();
+        $asOfStr = $asOf->toDateString();
+
+        $byCustomer = [];
+
+        $consumeInvoice = function (
+            ?string $customerId,
+            ?string $customerName,
+            mixed $invoiceDate,
+            mixed $balanceDue,
+        ) use (&$byCustomer, $asOf): void {
+            if (! filled($customerId)) {
+                return;
+            }
+            $pending = number_format((float) ($balanceDue ?? 0), 2, '.', '');
+            if (bccomp($pending, '0', 2) !== 1) {
+                return;
+            }
+
+            $date = $invoiceDate !== null
+                ? CarbonImmutable::parse((string) $invoiceDate)->startOfDay()
+                : $asOf;
+            $days = max(0, (int) $date->diffInDays($asOf, false));
+
+            if (! isset($byCustomer[$customerId])) {
+                $byCustomer[$customerId] = [
+                    'customer_id' => $customerId,
+                    'customer_name' => $customerName ?: 'Customer',
+                    'bucket_0_30' => '0.00',
+                    'bucket_31_60' => '0.00',
+                    'bucket_61_90' => '0.00',
+                    'bucket_90_plus' => '0.00',
+                    'total_pending' => '0.00',
+                    'has_msme_alert' => false,
+                    'msme_overdue_amount' => '0.00',
+                ];
+            }
+
+            if ($days <= 30) {
+                $byCustomer[$customerId]['bucket_0_30'] = bcadd($byCustomer[$customerId]['bucket_0_30'], $pending, 2);
+            } elseif ($days <= 60) {
+                $byCustomer[$customerId]['bucket_31_60'] = bcadd($byCustomer[$customerId]['bucket_31_60'], $pending, 2);
+            } elseif ($days <= 90) {
+                $byCustomer[$customerId]['bucket_61_90'] = bcadd($byCustomer[$customerId]['bucket_61_90'], $pending, 2);
+            } else {
+                $byCustomer[$customerId]['bucket_90_plus'] = bcadd($byCustomer[$customerId]['bucket_90_plus'], $pending, 2);
+            }
+
+            $byCustomer[$customerId]['total_pending'] = bcadd($byCustomer[$customerId]['total_pending'], $pending, 2);
+            if ($days > 45) {
+                $byCustomer[$customerId]['has_msme_alert'] = true;
+                $byCustomer[$customerId]['msme_overdue_amount'] = bcadd(
+                    $byCustomer[$customerId]['msme_overdue_amount'],
+                    $pending,
+                    2,
+                );
+            }
+        };
+
+        $brokerInvoices = BrokerInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->where('status', '!=', BrokerInvoiceStatus::Cancelled->value)
+            ->where('balance_due', '>', 0)
+            ->whereDate('invoice_date', '<=', $asOfStr)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name')
+            ->get();
+        foreach ($brokerInvoices as $inv) {
+            $consumeInvoice(
+                $inv->billing_customer_party_id,
+                $inv->billingCustomer?->name,
+                $inv->invoice_date?->toDateString(),
+                $inv->balance_due,
+            );
+        }
+
+        $tripInvoices = TripInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->where('status', '!=', TripInvoiceStatus::Cancelled->value)
+            ->where('balance_due', '>', 0)
+            ->whereDate('invoice_date', '<=', $asOfStr)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name')
+            ->get();
+        foreach ($tripInvoices as $inv) {
+            $consumeInvoice(
+                $inv->billing_customer_party_id,
+                $inv->billingCustomer->name ?? ($inv->billing_customer_snapshot['name'] ?? null),
+                $inv->invoice_date->toDateString(),
+                $inv->balance_due,
+            );
+        }
+
+        $partloadInvoices = PartloadInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->where('status', '!=', 'cancelled')
+            ->where('balance_due', '>', 0)
+            ->whereDate('invoice_date', '<=', $asOfStr)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name')
+            ->get();
+        foreach ($partloadInvoices as $inv) {
+            $consumeInvoice(
+                $inv->billing_customer_party_id,
+                $inv->billingCustomer?->name,
+                $inv->invoice_date->toDateString(),
+                $inv->balance_due,
+            );
+        }
+
+        $customers = array_values($byCustomer);
+        usort($customers, static fn (array $a, array $b): int => bccomp($b['total_pending'], $a['total_pending'], 2));
+
+        $totals = [
+            'total_receivables' => '0.00',
+            'total_0_30' => '0.00',
+            'total_31_60' => '0.00',
+            'total_61_90' => '0.00',
+            'total_90_plus' => '0.00',
+            'total_msme_overdue' => '0.00',
+            'msme_alert_customers_count' => 0,
+        ];
+        foreach ($customers as $row) {
+            $totals['total_receivables'] = bcadd($totals['total_receivables'], $row['total_pending'], 2);
+            $totals['total_0_30'] = bcadd($totals['total_0_30'], $row['bucket_0_30'], 2);
+            $totals['total_31_60'] = bcadd($totals['total_31_60'], $row['bucket_31_60'], 2);
+            $totals['total_61_90'] = bcadd($totals['total_61_90'], $row['bucket_61_90'], 2);
+            $totals['total_90_plus'] = bcadd($totals['total_90_plus'], $row['bucket_90_plus'], 2);
+            $totals['total_msme_overdue'] = bcadd($totals['total_msme_overdue'], $row['msme_overdue_amount'], 2);
+            if ($row['has_msme_alert']) {
+                $totals['msme_alert_customers_count']++;
+            }
+        }
+
+        return [
+            'as_of' => $asOfStr,
+            'customers' => $customers,
+            'totals' => $totals,
+        ];
+    }
+
+    /**
+     * Bill-to-bill invoice outstandings for a customer ledger (or Customer Receivables).
+     *
+     * @return array{
+     *     entity_type: string,
+     *     unfiltered_count: int,
+     *     total_count: int,
+     *     total_billed: numeric-string,
+     *     total_pending: numeric-string,
+     *     bills: list<array{
+     *         invoice_id: string,
+     *         invoice_number: string,
+     *         invoice_date: string|null,
+     *         customer_name: string|null,
+     *         invoice_total: numeric-string,
+     *         balance_due: numeric-string,
+     *         status: string
+     *     }>
+     * }|null
+     */
+    public function billToBillOutstandings(
+        Company $company,
+        GlLedger $ledger,
+        ?string $statusFilter = null,
+        ?Branch $branch = null,
+    ): ?array {
+        if ($ledger->company_id !== $company->id) {
+            return null;
+        }
+
+        $partyId = $ledger->party_id;
+        if ($partyId === null && $ledger->name !== 'Customer Receivables') {
+            return null;
+        }
+
+        $allBills = [];
+        $push = function (
+            string $id,
+            string $number,
+            ?string $date,
+            ?string $customerName,
+            mixed $total,
+            mixed $due,
+        ) use (&$allBills): void {
+            $billed = number_format((float) ($total ?? 0), 2, '.', '');
+            $pending = number_format((float) ($due ?? 0), 2, '.', '');
+            $allBills[] = [
+                'invoice_id' => $id,
+                'invoice_number' => $number,
+                'invoice_date' => $date,
+                'customer_name' => $customerName,
+                'invoice_total' => $billed,
+                'balance_due' => $pending,
+                'status' => bccomp($pending, '0', 2) === 1 ? 'pending' : 'settled',
+            ];
+        };
+
+        $brokerInvoices = BrokerInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->when($partyId !== null, fn ($q) => $q->where('billing_customer_party_id', $partyId))
+            ->where('status', '!=', BrokerInvoiceStatus::Cancelled->value)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name')
+            ->orderBy('invoice_date')
+            ->get();
+        foreach ($brokerInvoices as $inv) {
+            $push($inv->id, $inv->invoice_number, $inv->invoice_date?->toDateString(), $inv->billingCustomer?->name, $inv->invoice_total, $inv->balance_due);
+        }
+
+        $tripInvoices = TripInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->when($partyId !== null, fn ($q) => $q->where('billing_customer_party_id', $partyId))
+            ->where('status', '!=', TripInvoiceStatus::Cancelled->value)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name')
+            ->orderBy('invoice_date')
+            ->get();
+        foreach ($tripInvoices as $inv) {
+            $push($inv->id, $inv->invoice_number, $inv->invoice_date->toDateString(), $inv->billingCustomer?->name, $inv->invoice_total, $inv->balance_due);
+        }
+
+        $partloadInvoices = PartloadInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->when($partyId !== null, fn ($q) => $q->where('billing_customer_party_id', $partyId))
+            ->where('status', '!=', 'cancelled')
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name')
+            ->orderBy('invoice_date')
+            ->get();
+        foreach ($partloadInvoices as $inv) {
+            $push($inv->id, $inv->invoice_number, $inv->invoice_date->toDateString(), $inv->billingCustomer?->name, $inv->invoice_total, $inv->balance_due);
+        }
+
+        $unfilteredCount = count($allBills);
+        $totalBilled = '0.00';
+        $totalPending = '0.00';
+        foreach ($allBills as $bill) {
+            $totalBilled = bcadd($totalBilled, $bill['invoice_total'], 2);
+            $totalPending = bcadd($totalPending, $bill['balance_due'], 2);
+        }
+
+        $filter = strtolower(trim((string) ($statusFilter ?? '')));
+        $filteredBills = in_array($filter, ['pending', 'settled'], true)
+            ? array_values(array_filter($allBills, static fn (array $b): bool => $b['status'] === $filter))
+            : $allBills;
+
+        return [
+            'entity_type' => 'Customer',
+            'unfiltered_count' => $unfilteredCount,
+            'total_count' => count($filteredBills),
+            'total_billed' => $totalBilled,
+            'total_pending' => $totalPending,
+            'bills' => $filteredBills,
+        ];
+    }
+
+    /**
+     * GSTR-1 Table 4A (Forward Charge / FCM) and Table 4B (Reverse Charge / RCM).
+     *
+     * @return array{
+     *     from_date: string,
+     *     to_date: string,
+     *     table_4a: list<array<string, string>>,
+     *     table_4b: list<array<string, string>>,
+     *     totals: array{
+     *         table_4a_taxable: numeric-string,
+     *         table_4a_tax: numeric-string,
+     *         table_4b_taxable: numeric-string,
+     *         table_4b_tax: numeric-string
+     *     }
+     * }
+     */
+    public function gstr1Summary(
+        Company $company,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?Branch $branch = null,
+    ): array {
+        $from = filled($fromDate)
+            ? CarbonImmutable::parse($fromDate)->toDateString()
+            : $this->periods->ensureCurrentFinancialYear($company)->starts_on->toDateString();
+        $to = filled($toDate)
+            ? CarbonImmutable::parse($toDate)->toDateString()
+            : CarbonImmutable::now('Asia/Kolkata')->toDateString();
+
+        $table4a = [];
+        $table4b = [];
+
+        $appendRow = function (
+            string $invoiceNumber,
+            ?string $invoiceDate,
+            ?string $customerName,
+            ?string $customerGstin,
+            mixed $taxableRaw,
+            mixed $gstRaw,
+            mixed $totalRaw,
+            mixed $snapshotRaw,
+        ) use (&$table4a, &$table4b): void {
+            /** @var array<string, mixed> $snapshot */
+            $snapshot = is_array($snapshotRaw) ? $snapshotRaw : [];
+            $isRcm = strtolower((string) ($snapshot['tax_liability'] ?? '')) === 'rcm';
+            $taxable = number_format((float) ($taxableRaw ?? 0), 2, '.', '');
+            $gst = $isRcm ? '0.00' : number_format((float) ($gstRaw ?? 0), 2, '.', '');
+            $invoiceValue = number_format((float) ($totalRaw ?? 0), 2, '.', '');
+
+            $cgst = $isRcm ? '0.00' : number_format((float) ($snapshot['cgst_amount'] ?? 0), 2, '.', '');
+            $sgst = $isRcm ? '0.00' : number_format((float) ($snapshot['sgst_amount'] ?? 0), 2, '.', '');
+            $igst = $isRcm ? '0.00' : number_format((float) ($snapshot['igst_amount'] ?? 0), 2, '.', '');
+
+            if (! $isRcm && bccomp($gst, '0', 2) === 1
+                && bccomp($cgst, '0', 2) === 0
+                && bccomp($sgst, '0', 2) === 0
+                && bccomp($igst, '0', 2) === 0) {
+                $cgst = bcdiv($gst, '2', 2);
+                $sgst = bcsub($gst, $cgst, 2);
+            }
+
+            $row = [
+                'invoice_number' => $invoiceNumber,
+                'invoice_date' => $invoiceDate ?? '',
+                'customer_name' => $customerName ?? 'Customer',
+                'customer_gstin' => $customerGstin ?? '',
+                'taxable_value' => $taxable,
+                'cgst' => $cgst,
+                'sgst' => $sgst,
+                'igst' => $igst,
+                'total_tax' => $gst,
+                'invoice_value' => $invoiceValue,
+                'reverse_charge' => $isRcm ? 'Yes' : 'No',
+            ];
+
+            if ($isRcm) {
+                $table4b[] = $row;
+            } else {
+                $table4a[] = $row;
+            }
+        };
+
+        $brokerInvoices = BrokerInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->where('status', '!=', BrokerInvoiceStatus::Cancelled->value)
+            ->whereDate('invoice_date', '>=', $from)
+            ->whereDate('invoice_date', '<=', $to)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name,gstin')
+            ->orderBy('invoice_date')
+            ->get();
+        foreach ($brokerInvoices as $inv) {
+            $appendRow(
+                $inv->invoice_number,
+                $inv->invoice_date?->toDateString(),
+                $inv->billingCustomer?->name,
+                $inv->billingCustomer?->gstin,
+                $inv->taxable_total,
+                $inv->gst_amount,
+                $inv->invoice_total,
+                $inv->gst_rate_snapshot,
+            );
+        }
+
+        $tripInvoices = TripInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->where('status', '!=', TripInvoiceStatus::Cancelled->value)
+            ->whereDate('invoice_date', '>=', $from)
+            ->whereDate('invoice_date', '<=', $to)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name,gstin')
+            ->orderBy('invoice_date')
+            ->get();
+        foreach ($tripInvoices as $inv) {
+            $appendRow(
+                $inv->invoice_number,
+                $inv->invoice_date->toDateString(),
+                $inv->billingCustomer->name ?? ($inv->billing_customer_snapshot['name'] ?? null),
+                $inv->billingCustomer->gstin ?? ($inv->billing_customer_snapshot['gstin'] ?? null),
+                $inv->taxable_total,
+                $inv->gst_amount,
+                $inv->invoice_total,
+                $inv->gst_rate_snapshot,
+            );
+        }
+
+        $partloadInvoices = PartloadInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($branch !== null, fn ($q) => $q->where('branch_id', $branch->id))
+            ->where('status', '!=', 'cancelled')
+            ->whereDate('invoice_date', '>=', $from)
+            ->whereDate('invoice_date', '<=', $to)
+            ->whereNull('deleted_at')
+            ->with('billingCustomer:id,name,gstin')
+            ->orderBy('invoice_date')
+            ->get();
+        foreach ($partloadInvoices as $inv) {
+            $appendRow(
+                $inv->invoice_number,
+                $inv->invoice_date->toDateString(),
+                $inv->billingCustomer?->name,
+                $inv->billingCustomer?->gstin,
+                $inv->taxable_total,
+                $inv->gst_amount,
+                $inv->invoice_total,
+                $inv->gst_rate_snapshot,
+            );
+        }
+
+        $sum = static function (array $rows, string $field): string {
+            $acc = '0.00';
+            foreach ($rows as $row) {
+                $acc = bcadd($acc, $row[$field], 2);
+            }
+
+            return $acc;
+        };
+
+        return [
+            'from_date' => $from,
+            'to_date' => $to,
+            'table_4a' => $table4a,
+            'table_4b' => $table4b,
+            'totals' => [
+                'table_4a_taxable' => $sum($table4a, 'taxable_value'),
+                'table_4a_tax' => $sum($table4a, 'total_tax'),
+                'table_4b_taxable' => $sum($table4b, 'taxable_value'),
+                'table_4b_tax' => $sum($table4b, 'total_tax'),
+            ],
+        ];
+    }
+
+    /**
+     * @return Collection<int, GlLedger>
+     */
+    public function activeBankLedgers(Company $company): Collection
+    {
+        return GlLedger::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->where('is_active', true)
+            ->whereHas('accountGroup', static fn ($q) => $q->where('name', 'Bank Accounts'))
+            ->orderBy('name')
+            ->get();
+    }
+
+    /**
+     * Bank Reconciliation Statement (BRS): Book Balance vs Bank Balance.
+     *
+     * @return array{
+     *     ledger: GlLedger,
+     *     from_date: string,
+     *     to_date: string,
+     *     book_balance: numeric-string,
+     *     uncleared_debits: numeric-string,
+     *     uncleared_credits: numeric-string,
+     *     bank_balance: numeric-string,
+     *     rows: list<array{
+     *         line_id: string,
+     *         voucher_id: string,
+     *         date: string,
+     *         voucher_number: string,
+     *         voucher_type: string,
+     *         particulars: string,
+     *         debit: numeric-string,
+     *         credit: numeric-string,
+     *         reconciliation_date: string|null
+     *     }>
+     * }
+     */
+    public function bankReconciliation(
+        Company $company,
+        GlLedger $bankLedger,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?Branch $branch = null,
+        string $statusFilter = 'all',
+    ): array {
+        if ($bankLedger->company_id !== $company->id) {
+            throw new Exceptions\AccountingDomainException('Ledger does not belong to company.');
+        }
+
+        $from = filled($fromDate)
+            ? CarbonImmutable::parse($fromDate)->toDateString()
+            : $this->periods->ensureCurrentFinancialYear($company)->starts_on->toDateString();
+        $to = filled($toDate)
+            ? CarbonImmutable::parse($toDate)->toDateString()
+            : CarbonImmutable::now('Asia/Kolkata')->toDateString();
+
+        $statement = $this->ledgerStatement($company, $bankLedger, $from, $to, $branch);
+        $bookBalance = bcsub($statement['closing_debit'], $statement['closing_credit'], 2);
+
+        $linesQuery = AccountingVoucherLine::query()
+            ->join('accounting_vouchers', 'accounting_vouchers.id', '=', 'accounting_voucher_lines.accounting_voucher_id')
+            ->where('accounting_voucher_lines.company_id', $company->id)
+            ->where('accounting_voucher_lines.gl_ledger_id', $bankLedger->id)
+            ->where('accounting_vouchers.status', AccountingVoucherStatus::Posted->value)
+            ->whereNull('accounting_vouchers.deleted_at')
+            ->whereDate('accounting_vouchers.voucher_date', '>=', $from)
+            ->whereDate('accounting_vouchers.voucher_date', '<=', $to)
+            ->orderBy('accounting_vouchers.voucher_date')
+            ->orderBy('accounting_vouchers.created_at')
+            ->select([
+                'accounting_voucher_lines.*',
+                'accounting_vouchers.voucher_date',
+                'accounting_vouchers.voucher_type',
+                'accounting_vouchers.voucher_number',
+                'accounting_vouchers.narration as voucher_narration',
+            ]);
+
+        if ($branch !== null) {
+            $linesQuery->where(function ($query) use ($branch): void {
+                $query->where('accounting_vouchers.branch_id', $branch->id)
+                    ->orWhereNull('accounting_vouchers.branch_id');
+            });
+        }
+
+        $unclearedDebits = '0.00';
+        $unclearedCredits = '0.00';
+        $rows = [];
+
+        foreach ($linesQuery->get() as $line) {
+            $debit = number_format((float) $line->debit_amount, 2, '.', '');
+            $credit = number_format((float) $line->credit_amount, 2, '.', '');
+            $recDate = $line->reconciliation_date !== null
+                ? CarbonImmutable::parse((string) $line->reconciliation_date)->toDateString()
+                : null;
+
+            if ($recDate === null) {
+                $unclearedDebits = bcadd($unclearedDebits, $debit, 2);
+                $unclearedCredits = bcadd($unclearedCredits, $credit, 2);
+            }
+
+            if ($statusFilter === 'cleared' && $recDate === null) {
+                continue;
+            }
+            if ($statusFilter === 'uncleared' && $recDate !== null) {
+                continue;
+            }
+
+            $rows[] = [
+                'line_id' => (string) $line->id,
+                'voucher_id' => (string) $line->accounting_voucher_id,
+                'date' => CarbonImmutable::parse((string) $line->voucher_date)->toDateString(),
+                'voucher_number' => (string) $line->voucher_number,
+                'voucher_type' => (string) $line->voucher_type,
+                'particulars' => (string) ($line->narration ?: $line->voucher_narration ?: $bankLedger->name),
+                'debit' => $debit,
+                'credit' => $credit,
+                'reconciliation_date' => $recDate,
+            ];
+        }
+
+        // Bank balance = Book balance + Uncleared Payments (Credits) - Uncleared Receipts (Debits).
+        $bankBalance = bcsub(bcadd($bookBalance, $unclearedCredits, 2), $unclearedDebits, 2);
+
+        return [
+            'ledger' => $bankLedger,
+            'from_date' => $from,
+            'to_date' => $to,
+            'book_balance' => $bookBalance,
+            'uncleared_debits' => $unclearedDebits,
+            'uncleared_credits' => $unclearedCredits,
+            'bank_balance' => $bankBalance,
+            'rows' => $rows,
+        ];
+    }
+
+    public function clearReconciliationLine(
+        Company $company,
+        AccountingVoucherLine $line,
+        ?string $reconciliationDate,
+        User $actor,
+    ): AccountingVoucherLine {
+        if ($line->company_id !== $company->id) {
+            throw new Exceptions\AccountingDomainException('Voucher line does not belong to company.');
+        }
+
+        $date = filled($reconciliationDate)
+            ? CarbonImmutable::parse((string) $reconciliationDate)->toDateString()
+            : null;
+
+        if ($date !== null && $line->voucher !== null && $date < $line->voucher->voucher_date->toDateString()) {
+            throw ValidationException::withMessages([
+                'reconciliation_date' => 'Bank clearing date cannot be earlier than the voucher date.',
+            ]);
+        }
+
+        return app(AuditedTransaction::class)->run(function () use ($line, $date): AccountingVoucherLine {
+            $before = ['reconciliation_date' => $line->reconciliation_date?->toDateString()];
+            $line->forceFill(['reconciliation_date' => $date])->save();
+            app(AuditWriter::class)->write(
+                AuditAction::Updated,
+                AccountingVoucherLine::class,
+                $line->id,
+                remark: $date !== null ? 'Cleared bank reconciliation on '.$date : 'Uncleared bank reconciliation',
+                before: $before,
+                after: ['reconciliation_date' => $date],
+            );
+
+            return $line->fresh() ?? $line;
+        });
     }
 }

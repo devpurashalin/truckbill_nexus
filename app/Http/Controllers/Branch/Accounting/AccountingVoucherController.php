@@ -9,6 +9,7 @@ use App\Domains\Accounting\Enums\AccountingVoucherType;
 use App\Domains\Accounting\Exceptions\AccountingDomainException;
 use App\Domains\Accounting\GlLedgerService;
 use App\Domains\Accounting\VoucherPostingService;
+use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
@@ -19,7 +20,10 @@ use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingVoucher;
 use App\Models\Branch;
+use App\Models\BrokerInvoice;
 use App\Models\Company;
+use App\Models\GlLedger;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -135,8 +139,13 @@ class AccountingVoucherController extends Controller
             'voucher_type' => ['required', Rule::enum(AccountingVoucherType::class)],
             'voucher_date' => ['required', 'date'],
             'narration' => ['nullable', 'string', 'max:2000'],
+            'challan_bsr_code' => ['nullable', 'string', 'max:16'],
+            'challan_serial_no' => ['nullable', 'string', 'max:32'],
+            'challan_tender_date' => ['nullable', 'date'],
+            'challan_head' => ['nullable', 'string', 'max:16'],
             'lines' => ['required', 'array', 'min:2'],
             'lines.*.gl_ledger_id' => ['required', 'uuid'],
+            'lines.*.broker_invoice_id' => ['nullable', 'uuid'],
             'lines.*.debit_amount' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit_amount' => ['nullable', 'numeric', 'min:0'],
             'lines.*.narration' => ['nullable', 'string', 'max:1000'],
@@ -150,6 +159,10 @@ class AccountingVoucherController extends Controller
                     'voucher_type' => $validated['voucher_type'],
                     'voucher_date' => $validated['voucher_date'],
                     'narration' => $validated['narration'] ?? null,
+                    'challan_bsr_code' => $validated['challan_bsr_code'] ?? null,
+                    'challan_serial_no' => $validated['challan_serial_no'] ?? null,
+                    'challan_tender_date' => $validated['challan_tender_date'] ?? null,
+                    'challan_head' => $validated['challan_head'] ?? null,
                     'branch_id' => $branch->id,
                     'source_type' => 'manual',
                     'source_id' => (string) str()->uuid(),
@@ -165,6 +178,53 @@ class AccountingVoucherController extends Controller
         return redirect()
             ->route('branch.accounting.vouchers.show', $voucher)
             ->with('success', 'Voucher '.$voucher->voucher_number.' posted.');
+    }
+
+    public function pendingInvoices(Request $request, GlLedger $glLedger, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_VIEW);
+
+        if ($glLedger->company_id !== $company->id) {
+            abort(404);
+        }
+
+        $glLedger->loadMissing('party');
+        $party = $glLedger->party;
+        $isCustomer = $party !== null || $glLedger->name === 'Customer Receivables';
+
+        if (! $isCustomer) {
+            return response()->json([
+                'is_customer' => false,
+                'customer_name' => null,
+                'invoices' => [],
+            ]);
+        }
+
+        $invoices = BrokerInvoice::query()
+            ->where('company_id', $company->id)
+            ->when($party !== null, fn ($q) => $q->where('billing_customer_party_id', $party->id))
+            ->where('status', '!=', BrokerInvoiceStatus::Cancelled->value)
+            ->where('balance_due', '>', 0)
+            ->whereNull('deleted_at')
+            ->orderBy('invoice_date')
+            ->get()
+            ->map(fn (BrokerInvoice $inv): array => [
+                'id' => $inv->id,
+                'invoice_number' => $inv->invoice_number,
+                'invoice_date' => $inv->invoice_date?->toDateString(),
+                'invoice_total' => number_format((float) $inv->invoice_total, 2, '.', ''),
+                'balance_due' => number_format((float) $inv->balance_due, 2, '.', ''),
+                'remaining_amount' => number_format((float) $inv->balance_due, 2, '.', ''),
+            ])
+            ->values()
+            ->all();
+
+        return response()->json([
+            'is_customer' => true,
+            'customer_name' => $party->name ?? 'Customer Receivables',
+            'invoices' => $invoices,
+        ]);
     }
 
     public function show(Request $request, AccountingVoucher $accountingVoucher, Company $company, Branch $branch): Response
@@ -192,6 +252,10 @@ class AccountingVoucherController extends Controller
                 'voucher_type_label' => $accountingVoucher->voucher_type->label(),
                 'status' => $accountingVoucher->status->value,
                 'narration' => $accountingVoucher->narration,
+                'challan_bsr_code' => $accountingVoucher->challan_bsr_code,
+                'challan_serial_no' => $accountingVoucher->challan_serial_no,
+                'challan_tender_date' => $accountingVoucher->challan_tender_date?->toDateString(),
+                'challan_head' => $accountingVoucher->challan_head,
                 'total_debit' => (string) $accountingVoucher->total_debit,
                 'total_credit' => (string) $accountingVoucher->total_credit,
                 'source_document' => $sourceDocument,

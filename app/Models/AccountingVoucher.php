@@ -15,6 +15,7 @@ use Illuminate\Support\Str;
  * @property AccountingVoucherType $voucher_type
  * @property AccountingVoucherStatus $status
  * @property Carbon $voucher_date
+ * @property Carbon|null $challan_tender_date
  * @property string $total_debit
  * @property string $total_credit
  */
@@ -36,6 +37,10 @@ class AccountingVoucher extends Model
         'voucher_date',
         'status',
         'narration',
+        'challan_bsr_code',
+        'challan_serial_no',
+        'challan_tender_date',
+        'challan_head',
         'total_debit',
         'total_credit',
         'reversal_of_voucher_id',
@@ -50,6 +55,7 @@ class AccountingVoucher extends Model
             'voucher_type' => AccountingVoucherType::class,
             'status' => AccountingVoucherStatus::class,
             'voucher_date' => 'date',
+            'challan_tender_date' => 'date',
             'total_debit' => 'decimal:2',
             'total_credit' => 'decimal:2',
             'posted_at' => 'datetime',

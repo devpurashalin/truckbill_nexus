@@ -363,6 +363,84 @@ final class TransporterBookBalanceService
         });
     }
 
+    public function reverseManualEntry(
+        TransporterBookBalanceEntry $entry,
+        User $actor,
+        string $remark,
+    ): TransporterBookBalanceEntry {
+        $company = Company::query()->findOrFail($entry->company_id);
+        $branch = Branch::query()->findOrFail($entry->branch_id);
+        $this->ensureTenantMatches($company, $branch);
+        $this->assertCanManageBookBalance($actor, $company, $branch);
+        $this->assertBrokerEntitled($company);
+
+        $cleanRemark = trim($remark);
+        if ($cleanRemark === '') {
+            throw ValidationException::withMessages(['remark' => 'Audit remark is required to reverse a book balance entry.']);
+        }
+
+        if ($entry->source_type !== self::SOURCE_MANUAL_TRANSACTION || $entry->reversal_of_entry_id !== null) {
+            throw new BrokerDomainException('Only active manual Transporter Book Balance entries can be reversed.');
+        }
+
+        return $this->auditedTransaction->run(function () use ($company, $branch, $actor, $entry, $cleanRemark): TransporterBookBalanceEntry {
+            return $this->withTenant($company, $branch, function () use ($company, $branch, $actor, $entry, $cleanRemark): TransporterBookBalanceEntry {
+                $this->lockTransporter($company, $entry->transporter_party_id);
+
+                $existingReversal = TransporterBookBalanceEntry::query()
+                    ->where('company_id', $company->id)
+                    ->where('reversal_of_entry_id', $entry->id)
+                    ->whereNull('deleted_at')
+                    ->first();
+                if ($existingReversal !== null) {
+                    throw new BrokerDomainException('This Transporter Book Balance entry has already been reversed.');
+                }
+
+                $entryAmount = $this->signedMoney($entry->amount, 'amount');
+                $reversalAmount = bcmul($entryAmount, '-1', 2);
+
+                if (bccomp($reversalAmount, '0', 2) === -1) {
+                    $absAmount = bcmul($reversalAmount, '-1', 2);
+                    $this->assertAdjustmentWithinBalance($company, $branch, $entry->transporter_party_id, $absAmount, 'remark');
+                }
+
+                $reversal = TransporterBookBalanceEntry::query()->create([
+                    'id' => (string) Str::uuid(),
+                    'company_id' => $company->id,
+                    'branch_id' => $branch->id,
+                    'transporter_party_id' => $entry->transporter_party_id,
+                    'lorry_hire_id' => null,
+                    'transporter_voucher_id' => null,
+                    'amount' => $reversalAmount,
+                    'entry_type' => BookBalanceEntryType::BalanceAdjustment,
+                    'entry_date' => $entry->entry_date?->toDateString() ?? now()->toDateString(),
+                    'payment_mode' => $entry->payment_mode,
+                    'bank_cash_account_id' => $entry->bank_cash_account_id,
+                    'reference_number' => $entry->reference_number,
+                    'source_type' => 'manual_book_balance_reversal',
+                    'source_id' => $entry->id,
+                    'idempotency_key' => 'manual_book_balance_reversal:'.$entry->id,
+                    'reversal_of_entry_id' => $entry->id,
+                    'remark' => 'Reversal: '.$cleanRemark,
+                    'created_by_user_id' => $actor->id,
+                ]);
+
+                $this->audit->write(
+                    AuditAction::Created,
+                    TransporterBookBalanceEntry::class,
+                    $reversal->id,
+                    remark: $cleanRemark,
+                    before: ['reversed_entry_id' => $entry->id, 'amount' => $entryAmount],
+                    after: $reversal->toArray(),
+                );
+
+                $this->accounting->reverseTransporterBookBalanceEntry($entry, $actor, $cleanRemark);
+
+                return $reversal;
+            });
+        });
+    }
+
     /**
      * @return LengthAwarePaginator<int, TransporterBookBalanceEntry>
      */

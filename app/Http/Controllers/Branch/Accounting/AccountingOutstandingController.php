@@ -28,38 +28,43 @@ class AccountingOutstandingController extends Controller
 
     public function index(Request $request, Company $company, Branch $branch): Response
     {
+        $asOf = $request->string('as_of')->toString() ?: null;
+
         return $this->renderSnapshot(
             $request,
             $company,
             $branch,
             'Outstanding Control Accounts',
             'outstanding',
-            fn (): array => $this->workspace->outstandingControlAccounts(
-                $company,
-                $request->string('as_of')->toString() ?: null,
-                $branch,
-            ),
+            fn (): array => $this->workspace->outstandingControlAccounts($company, $asOf, $branch),
+            [
+                'debtors_aging' => $this->workspace->debtorsAging($company, $asOf, $branch),
+            ],
         );
     }
 
     public function tax(Request $request, Company $company, Branch $branch): Response
     {
+        $asOf = $request->string('as_of')->toString() ?: null;
+        $fromDate = $request->string('from_date')->toString() ?: null;
+        $toDate = $request->string('to_date')->toString() ?: $asOf;
+
         return $this->renderSnapshot(
             $request,
             $company,
             $branch,
             'GST / TDS Accounting Summary',
             'tax',
-            fn (): array => $this->workspace->taxControlAccounts(
-                $company,
-                $request->string('as_of')->toString() ?: null,
-                $branch,
-            ),
+            fn (): array => $this->workspace->taxControlAccounts($company, $asOf, $branch),
+            [
+                'gstr1' => $this->workspace->gstr1Summary($company, $fromDate, $toDate, $branch),
+            ],
         );
     }
 
     /**
      * @param  callable(): list<array{ledger_id: string, ledger_name: string, debit: string, credit: string, net: string, side: string}>  $rows
+     * @param  array<string, mixed>  $extraProps
      */
     private function renderSnapshot(
         Request $request,
@@ -68,6 +73,7 @@ class AccountingOutstandingController extends Controller
         string $title,
         string $kind,
         callable $rows,
+        array $extraProps = [],
     ): Response {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
@@ -75,11 +81,13 @@ class AccountingOutstandingController extends Controller
 
         $asOf = $request->string('as_of')->toString() ?: null;
 
-        return Inertia::render('accounting/reports/outstanding', [
+        return Inertia::render('accounting/reports/outstanding', array_merge([
             'title' => $title,
             'kind' => $kind,
             'filters' => [
                 'as_of' => $asOf,
+                'from_date' => $request->string('from_date')->toString() ?: null,
+                'to_date' => $request->string('to_date')->toString() ?: null,
             ],
             'rows' => $rows(),
             'urls' => [
@@ -87,6 +95,6 @@ class AccountingOutstandingController extends Controller
                     ? route('branch.accounting.reports.tax-summary', absolute: false)
                     : route('branch.accounting.reports.outstanding', absolute: false),
             ],
-        ]);
+        ], $extraProps));
     }
 }

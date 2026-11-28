@@ -12,12 +12,21 @@ import { Label } from '@/components/ui/label';
 type Line = { ledger_id: string; ledger_name: string; amount: string };
 
 type Props = {
-    filters: { from_date: string; to_date: string };
+    filters: {
+        from_date: string;
+        to_date: string;
+        report_branch_id?: string;
+        scope?: string;
+    };
+    branches?: Array<{ id: string; name: string }>;
     report: {
         income: Line[];
         expenses: Line[];
         total_income: string;
         total_expenses: string;
+        total_direct_income?: string;
+        total_direct_expense?: string;
+        gross_profit?: string;
         net_profit: string;
     };
     urls: { index: string };
@@ -25,6 +34,7 @@ type Props = {
 
 export default function AccountingProfitAndLoss({
     filters,
+    branches = [],
     report,
     urls,
 }: Props) {
@@ -55,6 +65,20 @@ export default function AccountingProfitAndLoss({
                                                 'to_date',
                                             ) as HTMLInputElement
                                         ).value || undefined,
+                                    report_branch_id:
+                                        (
+                                            form.elements.namedItem(
+                                                'report_branch_id',
+                                            ) as HTMLSelectElement | null
+                                        )?.value || undefined,
+                                    scope:
+                                        (
+                                            form.elements.namedItem(
+                                                'report_branch_id',
+                                            ) as HTMLSelectElement | null
+                                        )?.value === ''
+                                            ? 'company'
+                                            : 'branch',
                                 },
                                 { preserveState: true },
                             );
@@ -78,6 +102,32 @@ export default function AccountingProfitAndLoss({
                                 defaultValue={filters.to_date}
                             />
                         </div>
+                        {branches.length > 0 ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="report_branch_id">Branch</Label>
+                                <select
+                                    id="report_branch_id"
+                                    name="report_branch_id"
+                                    className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                    defaultValue={
+                                        filters.scope === 'company'
+                                            ? ''
+                                            : (filters.report_branch_id ?? '')
+                                    }
+                                >
+                                    {branches.length > 1 ? (
+                                        <option value="">
+                                            All Branches (Company)
+                                        </option>
+                                    ) : null}
+                                    {branches.map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                            {b.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        ) : null}
                         <Button type="submit" variant="outline" size="sm">
                             Apply
                         </Button>

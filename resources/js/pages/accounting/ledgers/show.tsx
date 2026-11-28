@@ -9,13 +9,38 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
+type BillToBill = {
+    entity_type: string;
+    unfiltered_count: number;
+    total_count: number;
+    total_billed: string;
+    total_pending: string;
+    bills: Array<{
+        invoice_id: string;
+        invoice_number: string;
+        invoice_date: string | null;
+        customer_name: string | null;
+        invoice_total: string;
+        balance_due: string;
+        status: string;
+    }>;
+};
+
 type Props = {
-    filters: { from_date: string | null; to_date: string | null };
+    filters: {
+        from_date: string | null;
+        to_date: string | null;
+        q?: string | null;
+    };
     ledger: { id: string; name: string };
     opening_debit: string;
     opening_credit: string;
     closing_debit: string;
     closing_credit: string;
+    unfiltered_count?: number;
+    is_filtered?: boolean;
+    is_negative_cash?: boolean;
+    bill_to_bill?: BillToBill | null;
     rows: Array<{
         date: string;
         voucher_type: string;
@@ -36,6 +61,9 @@ export default function AccountingLedgerShow({
     opening_credit,
     closing_debit,
     closing_credit,
+    unfiltered_count,
+    is_negative_cash,
+    bill_to_bill,
     rows,
     urls,
 }: Props) {
@@ -71,6 +99,12 @@ export default function AccountingLedgerShow({
                                                 'to_date',
                                             ) as HTMLInputElement
                                         ).value || undefined,
+                                    q:
+                                        (
+                                            form.elements.namedItem(
+                                                'q',
+                                            ) as HTMLInputElement
+                                        ).value || undefined,
                                 },
                                 { preserveState: true },
                             );
@@ -94,17 +128,38 @@ export default function AccountingLedgerShow({
                                 defaultValue={filters.to_date ?? ''}
                             />
                         </div>
+                        <div className="space-y-1">
+                            <Label htmlFor="q">Search</Label>
+                            <Input
+                                id="q"
+                                name="q"
+                                type="search"
+                                placeholder="Voucher, truck, LR, narration"
+                                defaultValue={filters.q ?? ''}
+                            />
+                        </div>
                         <Button type="submit" variant="outline" size="sm">
                             Apply
                         </Button>
                     </AppIndexFilters>
-                    <div className="grid gap-3 border-b p-4 md:grid-cols-2">
+                    {is_negative_cash ? (
+                        <div className="border-b bg-destructive/10 px-4 py-2 text-sm text-destructive">
+                            Negative Cash Balance Alert (Cr {closing_credit}).
+                        </div>
+                    ) : null}
+                    <div className="grid gap-3 border-b p-4 md:grid-cols-3">
                         <div>
                             Opening Dr {opening_debit} / Cr {opening_credit}
                         </div>
                         <div>
                             Closing Dr {closing_debit} / Cr {closing_credit}
                         </div>
+                        {typeof unfiltered_count === 'number' ? (
+                            <div className="text-muted-foreground">
+                                Showing {rows.length} of {unfiltered_count}{' '}
+                                entries
+                            </div>
+                        ) : null}
                     </div>
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[900px] text-left text-sm">
@@ -171,6 +226,68 @@ export default function AccountingLedgerShow({
                             </tbody>
                         </table>
                     </div>
+                    {bill_to_bill ? (
+                        <div className="border-t p-4">
+                            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm font-medium">
+                                <span>
+                                    Bill-to-Bill Outstandings (
+                                    {bill_to_bill.total_count}/
+                                    {bill_to_bill.unfiltered_count})
+                                </span>
+                                <span>
+                                    Pending {bill_to_bill.total_pending} /
+                                    Billed {bill_to_bill.total_billed}
+                                </span>
+                            </div>
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[600px] text-left text-sm">
+                                    <thead className="border-b text-muted-foreground">
+                                        <tr>
+                                            <th className="py-1.5 font-medium">
+                                                Invoice
+                                            </th>
+                                            <th className="py-1.5 font-medium">
+                                                Date
+                                            </th>
+                                            <th className="py-1.5 font-medium">
+                                                Billed
+                                            </th>
+                                            <th className="py-1.5 font-medium">
+                                                Pending
+                                            </th>
+                                            <th className="py-1.5 font-medium">
+                                                Status
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {bill_to_bill.bills.map((bill) => (
+                                            <tr
+                                                key={bill.invoice_id}
+                                                className="border-b last:border-0"
+                                            >
+                                                <td className="py-1.5">
+                                                    {bill.invoice_number}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {bill.invoice_date}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {bill.invoice_total}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {bill.balance_due}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {bill.status}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    ) : null}
                 </AppIndexListCard>
             </AppIndexPage>
         </>

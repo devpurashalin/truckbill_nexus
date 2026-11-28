@@ -690,6 +690,10 @@ class LorryHireController extends Controller
             'consignee_name' => $lr?->consignee?->name,
             'vehicle_registration' => $hire->vehicle?->registration_number,
             'transporter_name' => $hire->transporter?->name,
+            'transporter_beneficiary' => ($hire->transporter?->bank_beneficiary_id ?: null)
+                ?? ($hire->transporter !== null && $hire->transporter->bank_ifsc && $hire->transporter->bank_name
+                    ? $hire->transporter->bank_name.' / '.$hire->transporter->bank_ifsc
+                    : null),
             'payee_type' => $lr?->intended_payee_type,
             'payee_type_label' => match ($lr?->intended_payee_type) {
                 'owner' => 'Owner',
@@ -767,6 +771,8 @@ class LorryHireController extends Controller
                     'payment_mode_value' => $voucher->payment_mode?->value,
                     'amount' => $this->freightPresentation->presentAmount($voucher->amount, $maySeeFreight),
                     'status' => $voucher->status->value,
+                    'cash_reference' => $voucher->cash_reference,
+                    'reference_number' => $voucher->cash_reference ?? $voucher->pump_reference,
                     'bank_cash_account_name' => $voucher->bankCashAccount?->name,
                     'pump_reference' => $voucher->pump_reference,
                     'pump_details' => $voucher->pump_reference !== null

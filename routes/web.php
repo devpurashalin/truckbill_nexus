@@ -448,12 +448,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/accounting/vouchers/{accountingVoucher}/reverse', [AccountingVoucherController::class, 'reverse'])->name('branch.accounting.vouchers.reverse');
             Route::get('/accounting/ledgers', [AccountingLedgerController::class, 'index'])->name('branch.accounting.ledgers.index');
             Route::post('/accounting/ledgers/quick', [AccountingLedgerQuickCreateController::class, 'store'])->name('branch.accounting.ledgers.quick-store');
+            Route::get('/accounting/ledgers/{glLedger}/pending-invoices', [AccountingVoucherController::class, 'pendingInvoices'])->name('branch.accounting.ledgers.pending-invoices');
             Route::get('/accounting/ledgers/{glLedger}', [AccountingLedgerController::class, 'show'])->name('branch.accounting.ledgers.show');
             Route::get('/accounting/reports/trial-balance', [AccountingReportController::class, 'trialBalance'])->name('branch.accounting.reports.trial-balance');
             Route::get('/accounting/reports/profit-and-loss', [AccountingReportController::class, 'profitAndLoss'])->name('branch.accounting.reports.profit-and-loss');
             Route::get('/accounting/reports/balance-sheet', [AccountingReportController::class, 'balanceSheet'])->name('branch.accounting.reports.balance-sheet');
             Route::get('/accounting/reports/cash-book', [AccountingCashBankBookController::class, 'cash'])->name('branch.accounting.reports.cash-book');
             Route::get('/accounting/reports/bank-book', [AccountingCashBankBookController::class, 'bank'])->name('branch.accounting.reports.bank-book');
+            Route::get('/accounting/reports/bank-reconciliation', [AccountingCashBankBookController::class, 'bankReconciliation'])->name('branch.accounting.reports.bank-reconciliation');
+            Route::post('/accounting/reports/bank-reconciliation/clear', [AccountingCashBankBookController::class, 'clearBankReconciliation'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.reports.bank-reconciliation.clear');
             Route::get('/accounting/reports/outstanding', [AccountingOutstandingController::class, 'index'])->name('branch.accounting.reports.outstanding');
             Route::get('/accounting/reports/tax-summary', [AccountingOutstandingController::class, 'tax'])->name('branch.accounting.reports.tax-summary');
             Route::get('/accounting/reports/reconciliation', [AccountingActivationController::class, 'reconciliation'])->name('branch.accounting.reports.reconciliation');

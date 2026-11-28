@@ -36,6 +36,7 @@ export default function AccountingVoucherCreate({
     const [ledgers, setLedgers] = useState<Ledger[]>(initialLedgers);
     const [quickCreateOpen, setQuickCreateOpen] = useState(false);
     const [quickCreateLineIndex, setQuickCreateLineIndex] = useState(0);
+    const [voucherType, setVoucherType] = useState(defaultVoucherType);
     const [lines, setLines] = useState<Line[]>([
         {
             gl_ledger_id: '',
@@ -59,8 +60,63 @@ export default function AccountingVoucherCreate({
         (sum, line) => sum + Number(line.credit_amount || 0),
         0,
     );
+    const debitLedgerIds = new Set(
+        lines
+            .filter(
+                (line) =>
+                    Number(line.debit_amount || 0) > 0 && line.gl_ledger_id,
+            )
+            .map((line) => line.gl_ledger_id),
+    );
+    const hasCircularLedger = lines.some(
+        (line) =>
+            Number(line.credit_amount || 0) > 0 &&
+            line.gl_ledger_id &&
+            debitLedgerIds.has(line.gl_ledger_id),
+    );
     const balanced =
-        Math.abs(totalDebit - totalCredit) < 0.005 && totalDebit > 0;
+        Math.abs(totalDebit - totalCredit) < 0.005 &&
+        totalDebit > 0 &&
+        !hasCircularLedger;
+
+    const handleAmountFocus = (index: number, side: 'debit' | 'credit') => {
+        setLines((current) => {
+            const target = current[index];
+            if (!target || target.debit_amount || target.credit_amount) {
+                return current;
+            }
+            const otherDebit = current.reduce(
+                (sum, row, rowIndex) =>
+                    rowIndex === index
+                        ? sum
+                        : sum + Number(row.debit_amount || 0),
+                0,
+            );
+            const otherCredit = current.reduce(
+                (sum, row, rowIndex) =>
+                    rowIndex === index
+                        ? sum
+                        : sum + Number(row.credit_amount || 0),
+                0,
+            );
+            const diff =
+                side === 'credit'
+                    ? otherDebit - otherCredit
+                    : otherCredit - otherDebit;
+            if (diff <= 0) {
+                return current;
+            }
+            return current.map((row, rowIndex) =>
+                rowIndex === index
+                    ? {
+                          ...row,
+                          [side === 'debit' ? 'debit_amount' : 'credit_amount']:
+                              diff.toFixed(2),
+                      }
+                    : row,
+            );
+        });
+    };
 
     const openQuickCreate = (lineIndex: number) => {
         setQuickCreateLineIndex(lineIndex);
@@ -97,7 +153,12 @@ export default function AccountingVoucherCreate({
                                             name="voucher_type"
                                             required
                                             className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                                            defaultValue={defaultVoucherType}
+                                            value={voucherType}
+                                            onChange={(event) =>
+                                                setVoucherType(
+                                                    event.target.value,
+                                                )
+                                            }
                                         >
                                             {voucherTypeOptions.map(
                                                 (option) => (
@@ -141,6 +202,51 @@ export default function AccountingVoucherCreate({
                                         />
                                     </div>
                                 </div>
+
+                                {voucherType === 'payment' ? (
+                                    <div className="grid gap-3 rounded-md border bg-muted/20 p-3 md:grid-cols-4">
+                                        <div className="space-y-1">
+                                            <Label htmlFor="challan_bsr_code">
+                                                ITNS 281 BSR Code
+                                            </Label>
+                                            <Input
+                                                id="challan_bsr_code"
+                                                name="challan_bsr_code"
+                                                placeholder="0210045"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="challan_serial_no">
+                                                Challan Serial No
+                                            </Label>
+                                            <Input
+                                                id="challan_serial_no"
+                                                name="challan_serial_no"
+                                                placeholder="00482"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="challan_tender_date">
+                                                Tender Date
+                                            </Label>
+                                            <Input
+                                                id="challan_tender_date"
+                                                name="challan_tender_date"
+                                                type="date"
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label htmlFor="challan_head">
+                                                Tax Head
+                                            </Label>
+                                            <Input
+                                                id="challan_head"
+                                                name="challan_head"
+                                                placeholder="0021"
+                                            />
+                                        </div>
+                                    </div>
+                                ) : null}
 
                                 <div className="space-y-2">
                                     <div className="flex items-center justify-between">
@@ -287,6 +393,12 @@ export default function AccountingVoucherCreate({
                                                                 value={
                                                                     line.debit_amount
                                                                 }
+                                                                onFocus={() =>
+                                                                    handleAmountFocus(
+                                                                        index,
+                                                                        'debit',
+                                                                    )
+                                                                }
                                                                 onChange={(
                                                                     event,
                                                                 ) => {
@@ -335,6 +447,12 @@ export default function AccountingVoucherCreate({
                                                                 min="0"
                                                                 value={
                                                                     line.credit_amount
+                                                                }
+                                                                onFocus={() =>
+                                                                    handleAmountFocus(
+                                                                        index,
+                                                                        'credit',
+                                                                    )
                                                                 }
                                                                 onChange={(
                                                                     event,
@@ -426,7 +544,13 @@ export default function AccountingVoucherCreate({
                                     <div className="text-sm">
                                         Debit {totalDebit.toFixed(2)} · Credit{' '}
                                         {totalCredit.toFixed(2)}
-                                        {!balanced ? (
+                                        {hasCircularLedger ? (
+                                            <span className="ml-2 text-destructive">
+                                                Circular Entry Warning: Debit
+                                                and Credit ledgers cannot be
+                                                identical.
+                                            </span>
+                                        ) : !balanced ? (
                                             <span className="ml-2 text-destructive">
                                                 Not balanced
                                             </span>

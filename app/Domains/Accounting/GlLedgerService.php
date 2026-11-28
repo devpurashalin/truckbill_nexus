@@ -27,7 +27,7 @@ final class GlLedgerService
     ) {}
 
     /**
-     * @param  array{name: string, account_group_id: string, nature?: string|null}  $payload
+     * @param  array{name: string, account_group_id: string, nature?: string|null, party_id?: string|null, bank_cash_account_id?: string|null}  $payload
      */
     public function create(Company $company, User $actor, array $payload): GlLedger
     {
@@ -66,7 +66,12 @@ final class GlLedgerService
             ? AccountNature::from((string) $payload['nature'])
             : $group->nature;
 
-        return $this->audited->run(function () use ($company, $name, $group, $nature): GlLedger {
+        $partyId = filled($payload['party_id'] ?? null) ? (string) $payload['party_id'] : null;
+        $bankCashAccountId = filled($payload['bank_cash_account_id'] ?? null)
+            ? (string) $payload['bank_cash_account_id']
+            : null;
+
+        return $this->audited->run(function () use ($company, $name, $group, $nature, $partyId, $bankCashAccountId): GlLedger {
             $previous = TenantContextHolder::get();
             TenantContextHolder::inject(new TenantContext(
                 companyId: $company->id,
@@ -83,6 +88,8 @@ final class GlLedgerService
                     'account_group_id' => $group->id,
                     'name' => $name,
                     'nature' => $nature,
+                    'party_id' => $partyId,
+                    'bank_cash_account_id' => $bankCashAccountId,
                     'is_system' => false,
                     'is_active' => true,
                 ]);

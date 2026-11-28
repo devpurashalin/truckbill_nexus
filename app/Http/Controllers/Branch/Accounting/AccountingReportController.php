@@ -68,13 +68,44 @@ class AccountingReportController extends Controller
 
         $from = $request->string('from_date')->toString() ?: null;
         $to = $request->string('to_date')->toString() ?: null;
-        $report = $this->workspace->profitAndLoss($company, $from, $to, $branch);
+        $scope = $request->string('scope')->toString() ?: 'branch';
+        $targetBranch = $branch;
+
+        if ($scope === 'company') {
+            if (! $this->access->isCompanyOwner($actor, $company)) {
+                abort(403, 'Company-wide financial consolidation requires Company Owner authorization.');
+            }
+            $targetBranch = null;
+        } elseif ($request->filled('report_branch_id')) {
+            $candidate = Branch::query()
+                ->where('company_id', $company->id)
+                ->whereKey((string) $request->input('report_branch_id'))
+                ->firstOrFail();
+            if (! $this->access->canAccessBranch($actor, $company, $candidate)) {
+                abort(403, 'Branch profitability access denied.');
+            }
+            $targetBranch = $candidate;
+        }
+
+        $report = $this->workspace->profitAndLoss($company, $from, $to, $targetBranch);
+        $branches = Branch::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->orderBy('name')
+            ->get(['id', 'company_id', 'name', 'deactivated_at'])
+            ->filter(fn (Branch $b): bool => $this->access->canAccessBranch($actor, $company, $b))
+            ->map(fn (Branch $b): array => ['id' => $b->id, 'name' => $b->name])
+            ->values()
+            ->all();
 
         return Inertia::render('accounting/reports/profit-and-loss', [
             'filters' => [
                 'from_date' => $report['from_date'],
                 'to_date' => $report['to_date'],
+                'report_branch_id' => $targetBranch->id ?? '',
+                'scope' => $scope,
             ],
+            'branches' => $branches,
             'report' => $report,
             'urls' => [
                 'index' => route('branch.accounting.reports.profit-and-loss', absolute: false),

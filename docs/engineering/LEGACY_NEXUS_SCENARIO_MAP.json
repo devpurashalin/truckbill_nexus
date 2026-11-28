@@ -383,9 +383,13 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Unit/Services/TallyAccountingTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerTallyAccountingParityTest.php",
                 "tests/Feature/Accounting/OperationalPostingBridgeTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete",
+            "superseded": [
+                "LEG-BRO-00030 Tally XML export remains NOT_APPLICABLE per ADR-010"
+            ]
         },
         {
             "legacy_ids_prefix": "LEG-ADM-",

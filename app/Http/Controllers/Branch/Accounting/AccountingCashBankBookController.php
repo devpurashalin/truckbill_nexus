@@ -10,8 +10,11 @@ use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
+use App\Models\AccountingVoucherLine;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\GlLedger;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -36,6 +39,91 @@ class AccountingCashBankBookController extends Controller
     public function bank(Request $request, Company $company, Branch $branch): Response
     {
         return $this->book($request, $company, $branch, 'Bank', 'Bank Book');
+    }
+
+    public function bankReconciliation(Request $request, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->workspace->bootstrap($company);
+
+        $bankLedgers = $this->workspace->activeBankLedgers($company);
+        $requestedId = $request->string('ledger_id')->toString();
+        $selectedLedger = $requestedId !== ''
+            ? $bankLedgers->firstWhere('id', $requestedId)
+            : $bankLedgers->first();
+        if ($selectedLedger === null) {
+            $selectedLedger = $this->ledgers->requireByName($company, 'Bank');
+        }
+
+        $from = $request->string('from_date')->toString() ?: null;
+        $to = $request->string('to_date')->toString() ?: null;
+        $statusFilter = $request->string('status')->toString() ?: 'all';
+
+        $reconciliation = $this->workspace->bankReconciliation(
+            $company,
+            $selectedLedger,
+            $from,
+            $to,
+            $branch,
+            $statusFilter,
+        );
+
+        return Inertia::render('accounting/reports/bank-reconciliation', [
+            'filters' => [
+                'ledger_id' => $selectedLedger->id,
+                'from_date' => $reconciliation['from_date'],
+                'to_date' => $reconciliation['to_date'],
+                'status' => $statusFilter,
+            ],
+            'bankLedgers' => $bankLedgers->map(fn (GlLedger $l): array => [
+                'id' => $l->id,
+                'name' => $l->name,
+            ])->values()->all(),
+            'reconciliation' => [
+                'ledger_id' => $selectedLedger->id,
+                'ledger_name' => $selectedLedger->name,
+                'book_balance' => $reconciliation['book_balance'],
+                'uncleared_debits' => $reconciliation['uncleared_debits'],
+                'uncleared_credits' => $reconciliation['uncleared_credits'],
+                'bank_balance' => $reconciliation['bank_balance'],
+                'rows' => $reconciliation['rows'],
+            ],
+            'urls' => [
+                'index' => route('branch.accounting.reports.bank-reconciliation', absolute: false),
+                'clear' => route('branch.accounting.reports.bank-reconciliation.clear', absolute: false),
+            ],
+        ]);
+    }
+
+    public function clearBankReconciliation(Request $request, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE, requireMutation: true);
+
+        $validated = $request->validate([
+            'line_id' => ['required', 'uuid'],
+            'reconciliation_date' => ['nullable', 'date'],
+        ]);
+
+        $line = AccountingVoucherLine::query()
+            ->where('company_id', $company->id)
+            ->whereKey($validated['line_id'])
+            ->with('voucher')
+            ->firstOrFail();
+
+        $this->workspace->clearReconciliationLine(
+            $company,
+            $line,
+            $validated['reconciliation_date'] ?? null,
+            $actor,
+        );
+
+        return redirect()
+            ->route('branch.accounting.reports.bank-reconciliation', [
+                'ledger_id' => $line->gl_ledger_id,
+            ])
+            ->with('success', 'Bank reconciliation updated.');
     }
 
     private function book(

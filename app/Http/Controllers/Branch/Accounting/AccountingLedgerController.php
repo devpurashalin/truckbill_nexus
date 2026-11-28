@@ -56,7 +56,11 @@ class AccountingLedgerController extends Controller
 
         $from = $request->string('from_date')->toString() ?: null;
         $to = $request->string('to_date')->toString() ?: null;
-        $statement = $this->workspace->ledgerStatement($company, $glLedger, $from, $to, $branch);
+        $search = $request->string('q')->toString() ?: null;
+        $billStatus = $request->string('status')->toString() ?: null;
+
+        $statement = $this->workspace->ledgerStatement($company, $glLedger, $from, $to, $branch, $search);
+        $billToBill = $this->workspace->billToBillOutstandings($company, $glLedger, $billStatus, $branch);
 
         $rows = array_map(fn (array $row): array => [
             ...$row,
@@ -67,6 +71,8 @@ class AccountingLedgerController extends Controller
             'filters' => [
                 'from_date' => $from,
                 'to_date' => $to,
+                'q' => $search,
+                'status' => $billStatus,
             ],
             'ledger' => [
                 'id' => $glLedger->id,
@@ -76,6 +82,10 @@ class AccountingLedgerController extends Controller
             'opening_credit' => $statement['opening_credit'],
             'closing_debit' => $statement['closing_debit'],
             'closing_credit' => $statement['closing_credit'],
+            'unfiltered_count' => $statement['unfiltered_count'],
+            'is_filtered' => $statement['is_filtered'],
+            'is_negative_cash' => $statement['is_negative_cash'],
+            'bill_to_bill' => $billToBill,
             'rows' => $rows,
             'urls' => [
                 'index' => route('branch.accounting.ledgers.index', absolute: false),
