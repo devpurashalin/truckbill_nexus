@@ -175,6 +175,14 @@ final class VoucherPostingService
                     $number = trim((string) ($header['voucher_number'] ?? ''));
                     if ($number === '') {
                         $number = $this->nextNumber($company, $type);
+                    } elseif (AccountingVoucher::query()
+                        ->where('company_id', $company->id)
+                        ->where('voucher_number', $number)
+                        ->whereNull('deleted_at')
+                        ->exists()) {
+                        throw ValidationException::withMessages([
+                            'voucher_number' => "Voucher number {$number} already exists.",
+                        ]);
                     }
 
                     $voucher = AccountingVoucher::query()->create([

@@ -237,7 +237,23 @@ final class PartloadMainChallanService
                     $challanIds,
                     $dispatch,
                 ): PartloadMainChallan {
-                    $challans = $this->lockEligibleChallans($company, $branch, $challanIds);
+                    $toAccountPartyId = filled($payload['to_account_party_id'] ?? null)
+                        ? (string) $payload['to_account_party_id']
+                        : null;
+                    if ($toAccountPartyId !== null) {
+                        $partyExists = Party::query()
+                            ->visibleInBranch($company->id, $branch->id)
+                            ->whereKey($toAccountPartyId)
+                            ->whereNull('deleted_at')
+                            ->exists();
+                        if (! $partyExists) {
+                            throw ValidationException::withMessages([
+                                'to_account_party_id' => 'Settlement account party is not available in this branch.',
+                            ]);
+                        }
+                    }
+
+                    $challans = $this->lockEligibleChallans($company, $branch, $challanIds, $toAccountPartyId);
                     $allocation = $this->numbers->allocateNext(
                         companyId: $company->id,
                         documentType: DocumentNumberType::PartloadMainChallan,
@@ -252,7 +268,7 @@ final class PartloadMainChallanService
                         'cash_payment' => $amounts['cash_paid'],
                         'to_pay_amount' => $aggregates['to_pay_amount'],
                     ]);
-                    $totalAmount = bcadd(
+                    $totalAmount = bcsub(
                         $totalAmount,
                         number_format((float) $amounts['other_charge'], 2, '.', ''),
                         2,
@@ -466,8 +482,12 @@ final class PartloadMainChallanService
      * @param  list<string>  $challanIds
      * @return Collection<int, PartloadChallan>
      */
-    private function lockEligibleChallans(Company $company, Branch $branch, array $challanIds): Collection
-    {
+    private function lockEligibleChallans(
+        Company $company,
+        Branch $branch,
+        array $challanIds,
+        ?string $toAccountPartyId = null,
+    ): Collection {
         $challans = PartloadChallan::query()
             ->where('company_id', $company->id)
             ->where('branch_id', $branch->id)
@@ -493,6 +513,11 @@ final class PartloadMainChallanService
             }
             if (filled($challan->partload_main_challan_id)) {
                 throw new PartloadConflictException('Challan '.$challan->challan_number.' is already on a Main Challan.');
+            }
+            if ($toAccountPartyId !== null && filled($challan->to_account_party_id)) {
+                throw ValidationException::withMessages([
+                    'to_account_party_id' => 'Challan '.$challan->challan_number.' is already settled with an account party; clear it before settling via Main Challan.',
+                ]);
             }
         }
 

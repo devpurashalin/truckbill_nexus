@@ -640,10 +640,39 @@
             "legacy_ids_prefix": "LEG-PAR-",
             "legacy_file_contains": "legacy/truckbill_partload/tests/Feature/Accounting/",
             "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
                 "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
-                "tests/Feature/Accounting/AccountingFoundationTest.php"
+                "tests/Feature/Accounting/AccountingFoundationTest.php",
+                "tests/Feature/Accounting/AccountingWorkspaceTest.php",
+                "tests/Feature/Accounting/AccountingFinancialStatementsTest.php",
+                "tests/Feature/Accounting/AccountingAddonLifecycleAndReconciliationTest.php",
+                "tests/Feature/Accounting/GlLedgerQuickCreateTest.php"
             ],
-            "coverage": "partial"
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file_contains": "legacy/truckbill_partload/tests/Feature/AccountingModuleTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file_contains": "legacy/truckbill_partload/tests/Feature/VoucherIndexFilterTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-PAR-",
+            "legacy_file_contains": "legacy/truckbill_partload/tests/Feature/VoucherShowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php"
+            ],
+            "coverage": "complete"
         }
     ],
     "module_nexus_batches": {
@@ -702,6 +731,9 @@
             "tests/Feature/EntitlementAndDriverWorkflowTest.php"
         ],
         "5-partload": ["tests/Feature/Partload", "tests/LegacyParity/Partload"],
-        "6-accounting": ["tests/Feature/Accounting"]
+        "6-accounting": [
+            "tests/Feature/Accounting",
+            "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php"
+        ]
     }
 }

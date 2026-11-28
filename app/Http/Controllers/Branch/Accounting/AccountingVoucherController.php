@@ -236,7 +236,7 @@ class AccountingVoucherController extends Controller
             abort(404);
         }
 
-        $accountingVoucher->load(['lines.ledger']);
+        $accountingVoucher->load(['lines.ledger', 'postedBy', 'reversalOf', 'reversals.postedBy']);
         $sourceDocument = ($this->reconciliation ?? app(AccountingReconciliationService::class))
             ->sourceDocumentDrillDown($company, $accountingVoucher, $maySeeFreight);
         $isOwner = (int) $actor->id === (int) $company->owner_user_id;
@@ -258,6 +258,19 @@ class AccountingVoucherController extends Controller
                 'challan_head' => $accountingVoucher->challan_head,
                 'total_debit' => (string) $accountingVoucher->total_debit,
                 'total_credit' => (string) $accountingVoucher->total_credit,
+                'posted_by_name' => $accountingVoucher->postedBy?->name,
+                'reversal_of' => $accountingVoucher->reversalOf !== null ? [
+                    'id' => $accountingVoucher->reversalOf->id,
+                    'voucher_number' => $accountingVoucher->reversalOf->voucher_number,
+                    'url' => route('branch.accounting.vouchers.show', $accountingVoucher->reversalOf, absolute: false),
+                ] : null,
+                'reversals' => $accountingVoucher->reversals->map(fn (AccountingVoucher $rev): array => [
+                    'id' => $rev->id,
+                    'voucher_number' => $rev->voucher_number,
+                    'voucher_date' => $rev->voucher_date->toDateString(),
+                    'posted_by_name' => $rev->postedBy?->name,
+                    'url' => route('branch.accounting.vouchers.show', $rev, absolute: false),
+                ])->values()->all(),
                 'source_document' => $sourceDocument,
                 'lines' => $accountingVoucher->lines->map(fn ($line): array => [
                     'ledger_id' => $line->gl_ledger_id,

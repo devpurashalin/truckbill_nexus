@@ -144,6 +144,13 @@ function classifyNotApplicable(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if (str_contains($legacyFile, 'Accounting/Concerns/BuildsAccountingContext.php')) {
+        return [
+            'status' => 'NOT_APPLICABLE',
+            'notes' => 'Partload accounting test helper trait (BuildsAccountingContext) with zero test assertions.',
+        ];
+    }
+
     return null;
 }
 

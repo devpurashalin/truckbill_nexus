@@ -2,12 +2,18 @@
 
 namespace App\Domains\Master\BankCash;
 
+use App\Domains\Accounting\ChartOfAccountsBootstrapService;
+use App\Domains\Accounting\Enums\AccountNature;
 use App\Domains\Company\CompanyProfileValidator;
 use App\Domains\Master\Exceptions\MasterDomainException;
 use App\Domains\Master\Support\MasterAccess;
+use App\Domains\Subscription\Entitlement\CompanyCapabilities;
+use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
+use App\Models\AccountGroup;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\GlLedger;
 use App\Models\User;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
@@ -61,6 +67,8 @@ final class BankCashAccountService
                     after: $this->auditablePayload($account),
                 );
 
+                $this->syncLinkedLedger($company, $account);
+
                 return $account;
             });
         });
@@ -90,7 +98,7 @@ final class BankCashAccountService
         }
 
         return $this->auditedTransaction->run(function () use ($actor, $company, $branch, $account, $attributes, $remark): BankCashAccount {
-            return $this->access->withTenant($actor, $company, $branch, function () use ($account, $attributes, $remark): BankCashAccount {
+            return $this->access->withTenant($actor, $company, $branch, function () use ($company, $account, $attributes, $remark): BankCashAccount {
                 $before = $this->auditablePayload($account);
                 $account->fill(collect($attributes)->only([
                     'name',
@@ -102,16 +110,20 @@ final class BankCashAccountService
                 ])->all());
                 $account->save();
 
+                $fresh = $account->fresh() ?? $account;
+
                 $this->audit->write(
                     AuditAction::Updated,
                     BankCashAccount::class,
                     $account->id,
                     remark: $remark,
                     before: $before,
-                    after: $this->auditablePayload($account->fresh() ?? $account),
+                    after: $this->auditablePayload($fresh),
                 );
 
-                return $account->fresh() ?? $account;
+                $this->syncLinkedLedger($company, $fresh);
+
+                return $fresh;
             });
         });
     }
@@ -249,5 +261,68 @@ final class BankCashAccountService
         }
 
         return $payload;
+    }
+
+    private function syncLinkedLedger(Company $company, BankCashAccount $account): void
+    {
+        if (! app(CompanyCapabilityResolver::class)->allowsMutate($company, CompanyCapabilities::ACCOUNTING)) {
+            return;
+        }
+
+        app(ChartOfAccountsBootstrapService::class)->ensureDefaults($company);
+
+        $isCash = strtolower((string) $account->account_kind) === 'cash';
+        $groupName = $isCash ? 'Cash-in-Hand' : 'Bank Accounts';
+        $group = AccountGroup::query()
+            ->where('company_id', $company->id)
+            ->where('name', $groupName)
+            ->whereNull('deleted_at')
+            ->first();
+        if ($group === null) {
+            return;
+        }
+
+        $linked = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->where('bank_cash_account_id', $account->id)
+            ->whereNull('deleted_at')
+            ->first();
+
+        $baseName = Str::limit(trim((string) $account->name) ?: ($isCash ? 'Cash' : 'Bank'), 140, '');
+        if ($linked !== null) {
+            $linked->forceFill([
+                'is_active' => (bool) $account->is_active,
+            ])->save();
+
+            return;
+        }
+
+        $sameName = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->where('name', $baseName)
+            ->whereNull('deleted_at')
+            ->first();
+        if ($sameName !== null) {
+            if ($sameName->bank_cash_account_id === null) {
+                $sameName->forceFill([
+                    'bank_cash_account_id' => $account->id,
+                    'is_active' => (bool) $account->is_active,
+                ])->save();
+
+                return;
+            }
+            $baseName = Str::limit($baseName.' ('.substr($account->id, 0, 6).')', 160, '');
+        }
+
+        GlLedger::query()->create([
+            'id' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'account_group_id' => $group->id,
+            'name' => $baseName,
+            'nature' => AccountNature::Asset,
+            'bank_cash_account_id' => $account->id,
+            'is_system' => false,
+            'is_active' => (bool) $account->is_active,
+        ]);
     }
 }

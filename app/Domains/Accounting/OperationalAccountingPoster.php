@@ -34,6 +34,7 @@ use App\Models\PartloadDeliveryReceipt;
 use App\Models\PartloadInvoice;
 use App\Models\PartloadInvoicePayment;
 use App\Models\PartloadMainChallan;
+use App\Models\Party;
 use App\Models\SubscriptionInvoice;
 use App\Models\TransporterBookBalanceEntry;
 use App\Models\TransporterVoucher;
@@ -1210,24 +1211,49 @@ final class OperationalAccountingPoster
         $branch = Branch::query()->findOrFail($challan->branch_id);
         $this->prepare($company);
 
-        $lines = $this->buildMovementExpenseLines(
-            company: $company,
-            ownership: $challan->ownership_mode,
-            truckFreight: $this->money($challan->truck_freight),
-            movementExtras: $this->money(
-                bcadd(
-                    bcadd($this->money($challan->labour_charge), $this->money($challan->kat), 2),
+        $toAccountParty = filled($challan->to_account_party_id)
+            ? Party::query()->where('company_id', $company->id)->whereKey($challan->to_account_party_id)->whereNull('deleted_at')->first()
+            : null;
+
+        if ($toAccountParty !== null) {
+            $lines = $this->buildAgentSettlementLines(
+                company: $company,
+                agentParty: $toAccountParty,
+                ownership: $challan->ownership_mode,
+                toPayAmount: $this->money($challan->to_pay_amount),
+                crossingFreight: $this->money($challan->crossing_freight),
+                truckFreight: $this->money($challan->truck_freight),
+                labourCharge: $this->money($challan->labour_charge),
+                kat: $this->money($challan->kat),
+                homeDeliveryCharge: $this->money($challan->home_delivery_charge),
+                otherCharge: '0.00',
+                cartageDalaliPf: $this->money($challan->cartage_dalali_pf),
+                cashReceived: $this->money($challan->cash_received),
+                cashPaid: $this->money($challan->cash_payment),
+                labelPrefix: 'Challan '.$challan->challan_number,
+            );
+            $voucherType = AccountingVoucherType::Journal;
+        } else {
+            $lines = $this->buildMovementExpenseLines(
+                company: $company,
+                ownership: $challan->ownership_mode,
+                truckFreight: $this->money($challan->truck_freight),
+                movementExtras: $this->money(
                     bcadd(
-                        bcadd($this->money($challan->home_delivery_charge), $this->money($challan->crossing_freight), 2),
-                        $this->money($challan->cartage_dalali_pf),
+                        bcadd($this->money($challan->labour_charge), $this->money($challan->kat), 2),
+                        bcadd(
+                            bcadd($this->money($challan->home_delivery_charge), $this->money($challan->crossing_freight), 2),
+                            $this->money($challan->cartage_dalali_pf),
+                            2,
+                        ),
                         2,
                     ),
-                    2,
                 ),
-            ),
-            cashPayment: $this->money($challan->cash_payment),
-            labelPrefix: 'Challan '.$challan->challan_number,
-        );
+                cashPayment: $this->money($challan->cash_payment),
+                labelPrefix: 'Challan '.$challan->challan_number,
+            );
+            $voucherType = AccountingVoucherType::Payment;
+        }
 
         if ($lines === []) {
             return;
@@ -1237,13 +1263,15 @@ final class OperationalAccountingPoster
             company: $company,
             actor: $actor,
             header: [
-                'voucher_type' => AccountingVoucherType::Payment,
+                'voucher_type' => $voucherType,
                 'voucher_date' => ($challan->dispatched_at !== null
                     ? $challan->dispatched_at->toDateString()
                     : ($challan->challan_date !== null
                         ? $challan->challan_date->toDateString()
                         : now()->toDateString())),
-                'narration' => 'Partload Challan dispatch '.$challan->challan_number,
+                'narration' => $toAccountParty !== null
+                    ? 'Challan '.$challan->challan_number.' agent settlement'
+                    : 'Partload Challan dispatch '.$challan->challan_number,
                 'branch_id' => $branch->id,
                 'source_type' => PartloadChallan::class,
                 'source_id' => $challan->id,
@@ -1278,24 +1306,49 @@ final class OperationalAccountingPoster
         $branch = Branch::query()->findOrFail($main->branch_id);
         $this->prepare($company);
 
-        $lines = $this->buildMovementExpenseLines(
-            company: $company,
-            ownership: $main->ownership_mode,
-            truckFreight: $this->money($main->truck_freight),
-            movementExtras: $this->money(
-                bcadd(
-                    bcadd($this->money($main->labour_charge), $this->money($main->kat), 2),
+        $toAccountParty = filled($main->to_account_party_id)
+            ? Party::query()->where('company_id', $company->id)->whereKey($main->to_account_party_id)->whereNull('deleted_at')->first()
+            : null;
+
+        if ($toAccountParty !== null) {
+            $lines = $this->buildAgentSettlementLines(
+                company: $company,
+                agentParty: $toAccountParty,
+                ownership: $main->ownership_mode,
+                toPayAmount: $this->money($main->to_pay_amount),
+                crossingFreight: $this->money($main->crossing_freight),
+                truckFreight: $this->money($main->truck_freight),
+                labourCharge: $this->money($main->labour_charge),
+                kat: $this->money($main->kat),
+                homeDeliveryCharge: $this->money($main->home_delivery_charge),
+                otherCharge: $this->money($main->other_charge),
+                cartageDalaliPf: $this->money($main->cartage_dalali_pf),
+                cashReceived: $this->money($main->cash_received),
+                cashPaid: $this->money($main->cash_paid),
+                labelPrefix: 'Main Challan '.$main->main_challan_number,
+            );
+            $voucherType = AccountingVoucherType::Journal;
+        } else {
+            $lines = $this->buildMovementExpenseLines(
+                company: $company,
+                ownership: $main->ownership_mode,
+                truckFreight: $this->money($main->truck_freight),
+                movementExtras: $this->money(
                     bcadd(
-                        bcadd($this->money($main->home_delivery_charge), $this->money($main->other_charge), 2),
-                        bcadd($this->money($main->crossing_freight), $this->money($main->cartage_dalali_pf), 2),
+                        bcadd($this->money($main->labour_charge), $this->money($main->kat), 2),
+                        bcadd(
+                            bcadd($this->money($main->home_delivery_charge), $this->money($main->other_charge), 2),
+                            bcadd($this->money($main->crossing_freight), $this->money($main->cartage_dalali_pf), 2),
+                            2,
+                        ),
                         2,
                     ),
-                    2,
                 ),
-            ),
-            cashPayment: $this->money($main->cash_paid),
-            labelPrefix: 'Main Challan '.$main->main_challan_number,
-        );
+                cashPayment: $this->money($main->cash_paid),
+                labelPrefix: 'Main Challan '.$main->main_challan_number,
+            );
+            $voucherType = AccountingVoucherType::Payment;
+        }
 
         if ($lines === []) {
             return;
@@ -1305,13 +1358,15 @@ final class OperationalAccountingPoster
             company: $company,
             actor: $actor,
             header: [
-                'voucher_type' => AccountingVoucherType::Payment,
+                'voucher_type' => $voucherType,
                 'voucher_date' => ($main->dispatched_at !== null
                     ? $main->dispatched_at->toDateString()
                     : ($main->main_challan_date !== null
                         ? $main->main_challan_date->toDateString()
                         : now()->toDateString())),
-                'narration' => 'Partload Main Challan dispatch '.$main->main_challan_number,
+                'narration' => $toAccountParty !== null
+                    ? 'Main Challan '.$main->main_challan_number.' agent settlement'
+                    : 'Partload Main Challan dispatch '.$main->main_challan_number,
                 'branch_id' => $branch->id,
                 'source_type' => PartloadMainChallan::class,
                 'source_id' => $main->id,
@@ -1595,6 +1650,180 @@ final class OperationalAccountingPoster
         }
 
         return $lines;
+    }
+
+    /**
+     * Itemised agent settlement lines where Agent GL Net (Dr - Cr) = total settlement amount.
+     *
+     * @param  numeric-string  $toPayAmount
+     * @param  numeric-string  $crossingFreight
+     * @param  numeric-string  $truckFreight
+     * @param  numeric-string  $labourCharge
+     * @param  numeric-string  $kat
+     * @param  numeric-string  $homeDeliveryCharge
+     * @param  numeric-string  $otherCharge
+     * @param  numeric-string  $cartageDalaliPf
+     * @param  numeric-string  $cashReceived
+     * @param  numeric-string  $cashPaid
+     * @return list<array{gl_ledger_id: string, debit_amount: numeric-string, credit_amount: numeric-string, narration: string}>
+     */
+    private function buildAgentSettlementLines(
+        Company $company,
+        Party $agentParty,
+        VehicleOwnership $ownership,
+        string $toPayAmount,
+        string $crossingFreight,
+        string $truckFreight,
+        string $labourCharge,
+        string $kat,
+        string $homeDeliveryCharge,
+        string $otherCharge,
+        string $cartageDalaliPf,
+        string $cashReceived,
+        string $cashPaid,
+        string $labelPrefix,
+    ): array {
+        $zero = $this->zeroAmount();
+        $lines = [];
+        $totalCreditsExcludingAgent = '0.00';
+        $totalDebitsExcludingAgent = '0.00';
+
+        $toPayPlusCrossing = bcadd($toPayAmount, $crossingFreight, 2);
+        if (bccomp($toPayPlusCrossing, '0', 2) === 1) {
+            $freightIncome = $this->ledgers->requireByName($company, 'Freight Income');
+            $lines[] = [
+                'gl_ledger_id' => $freightIncome->id,
+                'debit_amount' => $zero,
+                'credit_amount' => $toPayPlusCrossing,
+                'narration' => $labelPrefix.' to-pay freight',
+            ];
+            $totalCreditsExcludingAgent = bcadd($totalCreditsExcludingAgent, $toPayPlusCrossing, 2);
+        }
+
+        if (bccomp($truckFreight, '0', 2) === 1) {
+            $truckExpense = $this->ledgers->requireByName(
+                $company,
+                $ownership === VehicleOwnership::Market ? 'Transporter Freight Expense' : 'Vehicle Expenses',
+            );
+            $lines[] = [
+                'gl_ledger_id' => $truckExpense->id,
+                'debit_amount' => $truckFreight,
+                'credit_amount' => $zero,
+                'narration' => $labelPrefix.' truck freight',
+            ];
+            $totalDebitsExcludingAgent = bcadd($totalDebitsExcludingAgent, $truckFreight, 2);
+        }
+
+        $handlingCharges = bcadd(
+            bcadd($labourCharge, $kat, 2),
+            bcadd($homeDeliveryCharge, bcadd($otherCharge, $cartageDalaliPf, 2), 2),
+            2,
+        );
+        if (bccomp($handlingCharges, '0', 2) === 1) {
+            $loading = $this->ledgers->requireByName($company, 'Loading and Unloading Expenses');
+            $lines[] = [
+                'gl_ledger_id' => $loading->id,
+                'debit_amount' => $handlingCharges,
+                'credit_amount' => $zero,
+                'narration' => $labelPrefix.' movement charges',
+            ];
+            $totalDebitsExcludingAgent = bcadd($totalDebitsExcludingAgent, $handlingCharges, 2);
+        }
+
+        if (bccomp($cashReceived, '0', 2) === 1) {
+            $cash = $this->ledgers->requireByName($company, 'Cash');
+            $lines[] = [
+                'gl_ledger_id' => $cash->id,
+                'debit_amount' => $cashReceived,
+                'credit_amount' => $zero,
+                'narration' => $labelPrefix.' cash received',
+            ];
+            $totalDebitsExcludingAgent = bcadd($totalDebitsExcludingAgent, $cashReceived, 2);
+        }
+
+        if (bccomp($cashPaid, '0', 2) === 1) {
+            $cash = $this->ledgers->requireByName($company, 'Cash');
+            $lines[] = [
+                'gl_ledger_id' => $cash->id,
+                'debit_amount' => $zero,
+                'credit_amount' => $cashPaid,
+                'narration' => $labelPrefix.' cash paid',
+            ];
+            $totalCreditsExcludingAgent = bcadd($totalCreditsExcludingAgent, $cashPaid, 2);
+        }
+
+        $agentNet = bcsub($totalCreditsExcludingAgent, $totalDebitsExcludingAgent, 2);
+        $cmp = bccomp($agentNet, '0', 2);
+        if ($cmp !== 0) {
+            $agentLedger = $this->resolvePartySettlementLedger($company, $agentParty);
+            if ($cmp === 1) {
+                $lines[] = [
+                    'gl_ledger_id' => $agentLedger->id,
+                    'debit_amount' => $agentNet,
+                    'credit_amount' => $zero,
+                    'narration' => $labelPrefix.' agent receivable',
+                ];
+            } else {
+                $creditAmt = bcsub('0.00', $agentNet, 2);
+                $lines[] = [
+                    'gl_ledger_id' => $agentLedger->id,
+                    'debit_amount' => $zero,
+                    'credit_amount' => $creditAmt,
+                    'narration' => $labelPrefix.' agent payable',
+                ];
+            }
+        }
+
+        if ($lines === []) {
+            return [];
+        }
+
+        return $lines;
+    }
+
+    private function resolvePartySettlementLedger(Company $company, Party $party): GlLedger
+    {
+        $existing = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->where('party_id', $party->id)
+            ->where('is_active', true)
+            ->whereNull('deleted_at')
+            ->first();
+        if ($existing !== null) {
+            return $existing;
+        }
+
+        $debtors = AccountGroup::query()
+            ->where('company_id', $company->id)
+            ->where('name', 'Sundry Debtors')
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        $baseName = Str::limit(trim($party->name) ?: 'Party Settlement', 140, '');
+        $nameConflict = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->where('name', $baseName)
+            ->whereNull('deleted_at')
+            ->first();
+        if ($nameConflict !== null) {
+            if ($nameConflict->party_id === null) {
+                $nameConflict->forceFill(['party_id' => $party->id])->save();
+
+                return $nameConflict;
+            }
+            $baseName = Str::limit($baseName.' ('.substr($party->id, 0, 6).')', 160, '');
+        }
+
+        return GlLedger::query()->create([
+            'id' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'account_group_id' => $debtors->id,
+            'name' => $baseName,
+            'nature' => AccountNature::Asset,
+            'party_id' => $party->id,
+            'is_system' => false,
+            'is_active' => true,
+        ]);
     }
 
     private function prepare(Company $company): void

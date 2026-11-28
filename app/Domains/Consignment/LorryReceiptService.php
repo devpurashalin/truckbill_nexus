@@ -291,8 +291,33 @@ final class LorryReceiptService
         $normalized = $this->normalizePayload($company, $branch, $payload, forUpdate: true, lockedContext: $lockedContext);
         $this->financialImmutability->assertFinancialMutationAllowed($lorryReceipt, $normalized);
 
-        return $this->auditedTransaction->run(function () use ($company, $branch, $lorryReceipt, $normalized): LorryReceipt {
-            return $this->withTenant($company, $branch, function () use ($lorryReceipt, $normalized): LorryReceipt {
+        $wasPaid = $lorryReceipt->freight_payment_term === PartloadFreightPaymentTerm::Paid;
+        $oldFreight = (string) $lorryReceipt->freight_total;
+        $oldCharges = (string) $lorryReceipt->additional_charges_total;
+        $oldDate = $lorryReceipt->lr_date?->toDateString();
+
+        return $this->auditedTransaction->run(function () use (
+            $company,
+            $branch,
+            $lorryReceipt,
+            $actor,
+            $normalized,
+            $lockedContext,
+            $wasPaid,
+            $oldFreight,
+            $oldCharges,
+            $oldDate,
+        ): LorryReceipt {
+            return $this->withTenant($company, $branch, function () use (
+                $lorryReceipt,
+                $actor,
+                $normalized,
+                $lockedContext,
+                $wasPaid,
+                $oldFreight,
+                $oldCharges,
+                $oldDate,
+            ): LorryReceipt {
                 $before = [
                     'lr_number' => $lorryReceipt->lr_number,
                     'status' => $lorryReceipt->status->value,
@@ -342,7 +367,32 @@ final class LorryReceiptService
                     ],
                 );
 
-                return $lorryReceipt->fresh(['goodsRows', 'ewayBills', 'additionalCharges']) ?? $lorryReceipt;
+                $fresh = $lorryReceipt->fresh(['goodsRows', 'ewayBills', 'additionalCharges']) ?? $lorryReceipt;
+
+                if ($lockedContext === LrWorkflowContext::Partload) {
+                    $nowPaid = $fresh->freight_payment_term === PartloadFreightPaymentTerm::Paid;
+                    $financialChanged = ($wasPaid !== $nowPaid)
+                        || ($nowPaid && (
+                            $oldFreight !== (string) $fresh->freight_total
+                            || $oldCharges !== (string) $fresh->additional_charges_total
+                            || $oldDate !== $fresh->lr_date?->toDateString()
+                        ));
+
+                    if ($financialChanged) {
+                        if ($wasPaid) {
+                            $this->accounting->postPartloadPaidBookingCancelled(
+                                $fresh,
+                                $actor,
+                                'Updated Partload Bilty '.$fresh->lr_number,
+                            );
+                        }
+                        if ($nowPaid) {
+                            $this->accounting->postPartloadPaidBooking($fresh, $actor);
+                        }
+                    }
+                }
+
+                return $fresh;
             });
         });
     }
@@ -430,8 +480,8 @@ final class LorryReceiptService
             );
         }
 
-        $this->auditedTransaction->run(function () use ($company, $branch, $lorryReceipt, $deletionRemark): void {
-            $this->withTenant($company, $branch, function () use ($lorryReceipt, $deletionRemark): void {
+        $this->auditedTransaction->run(function () use ($company, $branch, $lorryReceipt, $actor, $deletionRemark): void {
+            $this->withTenant($company, $branch, function () use ($lorryReceipt, $actor, $deletionRemark): void {
                 $groupIds = LinkedBiltyGroupMember::query()
                     ->where('company_id', $lorryReceipt->company_id)
                     ->where('lorry_receipt_id', $lorryReceipt->id)
@@ -499,6 +549,14 @@ final class LorryReceiptService
                     $receipt->ewayBills()->each(fn (LrEwayBill $row) => $row->delete());
                     $receipt->additionalCharges()->each(fn (LrAdditionalCharge $row) => $row->delete());
                     $receipt->delete();
+
+                    if ($receipt->workflow_context === LrWorkflowContext::Partload) {
+                        $this->accounting->postPartloadPaidBookingCancelled(
+                            $receipt,
+                            $actor,
+                            'Deleted Partload Bilty '.$receipt->lr_number.': '.$deletionRemark,
+                        );
+                    }
 
                     $this->audit->write(
                         AuditAction::Deleted,

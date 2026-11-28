@@ -1,6 +1,6 @@
 {
     "generated_at": "2026-11-28T12:11:38+00:00",
-    "nexus_head": "9ab01a3d0071ec6ae0797c5730cbb7059cd5ac0a",
+    "nexus_head": "f12950ebe1ef41b743e9d457769cf85fe3e21620",
     "scenarios": [
         {
             "id": "LEG-BRO-00001",
@@ -11439,9 +11439,9 @@
             "legacy_identifier": "test_enable_disable_preserves_history",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01045",
@@ -11450,9 +11450,9 @@
             "legacy_identifier": "test_trial_balance_totals_match",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01046",
@@ -11461,9 +11461,9 @@
             "legacy_identifier": "test_paid_bilty_posts_receipt_advance_and_cash_cartage",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01047",
@@ -11472,9 +11472,9 @@
             "legacy_identifier": "test_bilty_edit_reposts_only_the_changed_event",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01048",
@@ -11483,9 +11483,9 @@
             "legacy_identifier": "test_cancelled_or_deleted_bilty_reverses_all_postings",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01049",
@@ -11494,9 +11494,9 @@
             "legacy_identifier": "test_to_pay_bilty_and_paid_bilty_without_mode_do_not_post_receipts",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01050",
@@ -11505,9 +11505,9 @@
             "legacy_identifier": "test_bilty_for_party_without_accounting_uses_unlinked_debtors",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01051",
@@ -11516,9 +11516,9 @@
             "legacy_identifier": "test_inward_posts_crossing_only_for_forward_rows",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01052",
@@ -11527,9 +11527,9 @@
             "legacy_identifier": "test_challan_settlement_is_itemised_and_nets_to_total",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01053",
@@ -11538,9 +11538,9 @@
             "legacy_identifier": "test_posting_into_closed_year_raises_validation_error",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01054",
@@ -11549,9 +11549,9 @@
             "legacy_identifier": "test_documents_post_only_to_their_own_company_ledgers",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01055",
@@ -11560,9 +11560,9 @@
             "legacy_identifier": "test_source_link_is_unique_per_document_and_event",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01056",
@@ -11571,9 +11571,9 @@
             "legacy_identifier": "test_balance_check_uses_exact_paise",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01057",
@@ -11582,9 +11582,9 @@
             "legacy_identifier": "test_party_quick_store_creates_ledger_account_when_considered_for_accounting",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01058",
@@ -11593,9 +11593,9 @@
             "legacy_identifier": "test_party_quick_store_skips_ledger_account_by_default",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01059",
@@ -11604,9 +11604,9 @@
             "legacy_identifier": "test_agent_quick_store_creates_ledger_account_when_considered_for_accounting",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01060",
@@ -11615,9 +11615,9 @@
             "legacy_identifier": "test_agent_quick_store_skips_ledger_account_by_default",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01061",
@@ -11626,9 +11626,9 @@
             "legacy_identifier": "test_quick_store_rejects_invalid_consider_for_accounting_value",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01062",
@@ -11637,9 +11637,9 @@
             "legacy_identifier": "test_invoice_posts_when_party_accounting_enabled",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01063",
@@ -11648,9 +11648,9 @@
             "legacy_identifier": "test_invoice_for_party_without_accounting_posts_to_unlinked_debtors",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01064",
@@ -11659,9 +11659,9 @@
             "legacy_identifier": "test_seeds_default_groups_and_system_accounts",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01065",
@@ -11670,9 +11670,9 @@
             "legacy_identifier": "test_ensure_current_auto_creates_indian_financial_year",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01066",
@@ -11681,9 +11681,9 @@
             "legacy_identifier": "test_ensure_current_marks_existing_year_as_current",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01067",
@@ -11692,9 +11692,9 @@
             "legacy_identifier": "test_past_financial_year_stays_open_until_closed_manually",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01068",
@@ -11703,9 +11703,9 @@
             "legacy_identifier": "test_closed_year_rejects_postings_and_can_be_reopened",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01069",
@@ -11714,9 +11714,9 @@
             "legacy_identifier": "test_for_date_auto_creates_year_for_voucher_date",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01070",
@@ -11725,9 +11725,9 @@
             "legacy_identifier": "test_reports_reconcile_with_posted_documents",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01071",
@@ -11736,9 +11736,9 @@
             "legacy_identifier": "test_branch_filter_limits_report_figures",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01072",
@@ -11747,9 +11747,9 @@
             "legacy_identifier": "test_every_report_page_renders",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01073",
@@ -11758,9 +11758,9 @@
             "legacy_identifier": "test_voucher_show_links_back_to_source_document",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01074",
@@ -11769,9 +11769,9 @@
             "legacy_identifier": "test_reversal_details_are_recorded_and_shown",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01075",
@@ -11780,9 +11780,9 @@
             "legacy_identifier": "test_document_show_page_lists_vouchers_for_accounting_users_only",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01076",
@@ -11791,9 +11791,9 @@
             "legacy_identifier": "test_create_page_offers_templates_with_default_ledgers",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01077",
@@ -11802,9 +11802,9 @@
             "legacy_identifier": "test_template_voucher_posts_with_manual_event_key",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01078",
@@ -11813,9 +11813,9 @@
             "legacy_identifier": "test_unbalanced_template_voucher_is_rejected",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01079",
@@ -11824,9 +11824,9 @@
             "legacy_identifier": "test_unknown_template_is_rejected",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01080",
@@ -11835,9 +11835,9 @@
             "legacy_identifier": "test_system_voucher_cannot_be_cancelled_or_reversed_manually",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01081",
@@ -11846,9 +11846,9 @@
             "legacy_identifier": "test_posts_balanced_voucher_and_rejects_unbalanced",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01082",
@@ -11857,9 +11857,9 @@
             "legacy_identifier": "test_rejects_inactive_and_cross_company_accounts",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01083",
@@ -11868,9 +11868,9 @@
             "legacy_identifier": "test_cancel_and_reverse_preserve_history",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01084",
@@ -11879,9 +11879,9 @@
             "legacy_identifier": "test_duplicate_voucher_number_rejected",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01085",
@@ -11890,9 +11890,9 @@
             "legacy_identifier": "test_clean_company_has_no_issues",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01086",
@@ -11901,9 +11901,9 @@
             "legacy_identifier": "test_audit_detects_missing_stale_and_orphan_postings",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01087",
@@ -11912,9 +11912,9 @@
             "legacy_identifier": "test_audit_detects_duplicates_unbalanced_mismatch_fy_and_cross_company_accounts",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01088",
@@ -11923,9 +11923,9 @@
             "legacy_identifier": "test_reconcile_dry_run_changes_nothing_and_commit_fixes_issues",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01089",
@@ -11934,9 +11934,9 @@
             "legacy_identifier": "test_reconcile_event_filter_only_touches_that_event",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01090",
@@ -11945,9 +11945,9 @@
             "legacy_identifier": "test_reconcile_migrates_legacy_payment_and_receipt_vouchers",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01091",
@@ -11956,9 +11956,9 @@
             "legacy_identifier": "test_audit_and_reconcile_commands_run",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01092",
@@ -11967,9 +11967,9 @@
             "legacy_identifier": "test_health_page_lists_checks",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01093",
@@ -11978,9 +11978,9 @@
             "legacy_identifier": "test_store_saves_edited_charges_and_posts_itemised_settlement",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01094",
@@ -11989,9 +11989,9 @@
             "legacy_identifier": "test_negative_total_leaves_agent_in_credit",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01095",
@@ -12000,9 +12000,9 @@
             "legacy_identifier": "test_no_voucher_without_agent",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01096",
@@ -12011,9 +12011,9 @@
             "legacy_identifier": "test_update_without_changes_keeps_existing_voucher",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01097",
@@ -12022,9 +12022,9 @@
             "legacy_identifier": "test_update_reverses_previous_voucher_and_posts_new_total",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01098",
@@ -12033,9 +12033,9 @@
             "legacy_identifier": "test_destroy_soft_deletes_and_reverses_voucher",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01099",
@@ -12044,9 +12044,9 @@
             "legacy_identifier": "test_main_challan_cannot_settle_challan_already_settled_with_agent",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01100",
@@ -12055,9 +12055,9 @@
             "legacy_identifier": "test_challan_cannot_settle_with_agent_once_main_challan_settles_it",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01101",
@@ -12066,9 +12066,9 @@
             "legacy_identifier": "test_print_shows_total_with_account_name",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01102",
@@ -12077,9 +12077,9 @@
             "legacy_identifier": "BuildsAccountingContext",
             "legacy_kind": "unknown",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "NOT_APPLICABLE",
             "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "notes": "Partload accounting test helper trait (BuildsAccountingContext) with zero test assertions."
         },
         {
             "id": "LEG-PAR-01103",
@@ -12088,9 +12088,9 @@
             "legacy_identifier": "test_vouchers_index_redirects_to_accounting_module",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01104",
@@ -12484,9 +12484,9 @@
             "legacy_identifier": "test_user_with_view_permission_is_redirected_to_accounting_vouchers",
             "legacy_kind": "phpunit",
             "stage": "5-partload",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Partload, tests/LegacyParity/Partload",
-            "notes": "Stage default batch (5-partload); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01140",
@@ -13331,9 +13331,9 @@
             "legacy_identifier": "test_bank_account_crud_creates_chart_account",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting",
-            "notes": "Stage default batch (6-accounting); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01217",
@@ -13342,9 +13342,9 @@
             "legacy_identifier": "test_legacy_voucher_routes_redirect_to_accounting",
             "legacy_kind": "phpunit",
             "stage": "6-accounting",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Accounting",
-            "notes": "Stage default batch (6-accounting); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php",
+            "notes": "Verified on isolated MySQL (nexus_mysql_test): 16 tests, 16 passed, 374 assertions in LegacyPartloadAccountingParityTest.php."
         },
         {
             "id": "LEG-PAR-01218",
@@ -16429,5 +16429,5 @@
     "totals": {
         "scenarios": 1490
     },
-    "scenario_execution_synced_at": "2026-11-28T20:58:28+00:00"
+    "scenario_execution_synced_at": "2026-11-28T21:28:33+00:00"
 }

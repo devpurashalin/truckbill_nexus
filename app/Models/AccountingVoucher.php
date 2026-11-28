@@ -100,4 +100,22 @@ class AccountingVoucher extends Model
     {
         return $this->belongsTo(self::class, 'reversal_of_voucher_id');
     }
+
+    /** @return HasMany<self, $this> */
+    public function reversals(): HasMany
+    {
+        return $this->hasMany(self::class, 'reversal_of_voucher_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function postedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'posted_by_user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id');
+    }
 }

@@ -272,7 +272,12 @@ final class AccountingReconciliationService
             ],
             PartloadInvoicePayment::class, 'partload_invoice_payment' => [
                 'Partload Invoice Receipt',
-                null,
+                ($invoiceId = PartloadInvoicePayment::query()
+                    ->where('company_id', $company->id)
+                    ->whereKey($link->source_id)
+                    ->value('partload_invoice_id')) !== null
+                    ? route('branch.partload.invoices.show', [$invoiceId], absolute: false)
+                    : null,
             ],
             PartloadChallan::class, 'partload_challan' => [
                 'Partload Challan',
@@ -282,7 +287,10 @@ final class AccountingReconciliationService
                 'Partload Main Challan',
                 route('branch.partload.main-challans.show', [$link->source_id], absolute: false),
             ],
-            PartloadDeliveryReceipt::class, 'partload_dr' => ['Partload Delivery Receipt', null],
+            PartloadDeliveryReceipt::class, 'partload_dr' => [
+                'Partload Delivery Receipt',
+                route('branch.partload.delivery-receipts.show', [$link->source_id], absolute: false),
+            ],
             LorryReceipt::class, 'partload_paid_lr' => [
                 'Partload Paid Bilty',
                 route('branch.lorry-receipts.show', [$link->source_id], absolute: false),
