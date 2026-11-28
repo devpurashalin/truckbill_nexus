@@ -31,7 +31,7 @@ if (is_file($registerPath)) {
         if ($status === 'NOT_APPLICABLE' && str_contains((string) ($row['notes'] ?? ''), 'Legacy-only integration or console guard') && $id !== 'LEG-BRO-00030') {
             continue;
         }
-        if (in_array($status, ['PASS', 'FIXED_AND_PASSED', 'NOT_APPLICABLE', 'SUPERSEDED_APPROVED', 'FAIL'], true)) {
+        if (in_array($status, ['PASS', 'FIXED_AND_PASSED', 'NOT_APPLICABLE', 'SUPERSEDED_APPROVED', 'DEFERRED_PHASE_9', 'DEFERRED_PHASE_10', 'DEFERRED_PHASE_11', 'FAIL'], true)) {
             $preserved[$id] = $row;
         }
     }
@@ -94,6 +94,42 @@ function classifyDeferral(string $legacyFile, string $identifier): ?array
                 'notes' => 'Production migration / reconciliation — Phase 11.',
             ];
         }
+    }
+
+    $p11DashboardMethods = [
+        'test_period_compares_with_the_same_days_of_the_previous_period',
+        'test_receivables_use_due_date_or_default_credit_period',
+        'test_margin_uses_first_active_hire_and_skips_cancelled_trips',
+        'test_unbilled_payables_and_exceptions',
+        'test_action_items_depend_on_audience',
+        'test_admin_dashboard_shows_decisions',
+        'test_extra_actions_open_in_a_modal',
+        'test_empty_period_explains_dates_and_offers_last_30_days',
+        'test_moderator_dashboard_hides_collection_actions',
+        'test_master_admin_dashboard_flags_expired_plans',
+    ];
+    if (str_contains($legacyFile, 'DecisionDashboardTest.php') && in_array($identifier, $p11DashboardMethods, true)) {
+        return [
+            'status' => 'DEFERRED_PHASE_11',
+            'notes' => 'BI aging/trend insights and decision action modal — Phase 11 reporting scope (Phases.md §11).',
+        ];
+    }
+
+    $p11ExcelAndBatchMethods = [
+        'test_report_export_uses_view_export',
+        'test_exports_succeed_for_admin',
+        'test_moderator_can_access_report_exports',
+        'test_invoice_export_returns_invoices_sorted_ascending_by_generated_date',
+        'test_invoice_export_displays_total_amount_for_reverse_and_net_amount_for_forward',
+        'test_export_weight_columns_use_string_format_for_consistency',
+        'test_party_bill_page_infers_customer_when_only_invoice_number_is_given',
+        'test_lr_copy_page_uses_selectable_customer_without_bulk_consignee_query',
+    ];
+    if (str_contains($legacyFile, 'tests/Feature/Reports/') && in_array($identifier, $p11ExcelAndBatchMethods, true)) {
+        return [
+            'status' => 'DEFERRED_PHASE_11',
+            'notes' => 'Excel (.xlsx) PhpSpreadsheet exports and batch print pages — Phase 11 reporting scope (Phases.md §11; no PhpSpreadsheet dependency).',
+        ];
     }
 
     return null;
@@ -182,6 +218,39 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
             'status' => 'SUPERSEDED_APPROVED',
             'deviation_id' => 'NX-01',
             'notes' => 'Approved Nexus Company schema (PRD §68) omits legacy Company.short_name; DocumentNumberSequence governs company/branch prefixes.',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'ListingQueryStringTest.php') && $identifier === 'test_params_ignores_datatables_search_array_and_uses_filter_search') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'DataTables jQuery search[value] array helper superseded by React/Inertia register query parsing (Prompt §4).',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'AdminExtendTrialTest.php')) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Legacy cross-app HMAC extend-trial offline fee endpoint superseded by unified Nexus monolith & fixed 15-day trial policy (Rules §15).',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'AdminOfflinePaymentCouponTest.php')
+        && in_array($identifier, ['test_offline_payment_applies_valid_coupon', 'test_offline_payment_rejects_invalid_coupon'], true)) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Legacy cross-app HMAC offline payment bypass superseded by verified Razorpay payment rule (Rules §15).',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'DecisionDashboardTest.php') && $identifier === 'test_format_rupees_compact') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Legacy Blade PHP currency helper superseded by React/TS frontend formatting.',
         ];
     }
 

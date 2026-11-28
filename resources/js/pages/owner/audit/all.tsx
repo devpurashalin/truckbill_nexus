@@ -8,6 +8,7 @@ import {
 } from '@/components/data-table';
 import { OwnerPageHeader } from '@/components/owner/owner-page-header';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDateSmart } from '@/lib/dates';
 
@@ -17,6 +18,9 @@ type Entry = {
     action: string;
     subject_type: string;
     subject_id: string | null;
+    subject_label?: string;
+    summary?: string;
+    changed_fields?: string[];
     remark: string | null;
     created_at: string | null;
     company: { id: string; name: string };
@@ -24,7 +28,7 @@ type Entry = {
 };
 
 type Props = {
-    filters: { company: string };
+    filters: { company: string; q: string; lr_number: string };
     companyOptions: { id: string; name: string }[];
     entries: {
         data: Entry[];
@@ -40,12 +44,18 @@ export default function OwnerAuditAll({
     links,
 }: Props) {
     const [company, setCompany] = useState(filters.company);
+    const [q, setQ] = useState(filters.q ?? '');
+    const [lrNumber, setLrNumber] = useState(filters.lr_number ?? '');
 
     const applyFilters = (event: React.FormEvent) => {
         event.preventDefault();
         router.get(
             links.index,
-            { company: company || undefined },
+            {
+                company: company || undefined,
+                q: q.trim() || undefined,
+                lr_number: lrNumber.trim() || undefined,
+            },
             { preserveState: true, replace: true },
         );
     };
@@ -75,7 +85,18 @@ export default function OwnerAuditAll({
                 id: 'subject',
                 header: 'Subject',
                 priority: 2,
-                cell: (row) => row.subject_type,
+                cell: (row) => (
+                    <div>
+                        <div className="font-medium">
+                            {row.subject_label ?? row.subject_type}
+                        </div>
+                        {row.summary ? (
+                            <p className="text-xs text-muted-foreground">
+                                {row.summary}
+                            </p>
+                        ) : null}
+                    </div>
+                ),
             },
             {
                 id: 'remark',
@@ -102,9 +123,9 @@ export default function OwnerAuditAll({
             >
                 <form
                     onSubmit={applyFilters}
-                    className="flex flex-col gap-3 rounded-xl border border-border bg-card p-4 sm:flex-row sm:items-end"
+                    className="grid gap-3 rounded-xl border border-border bg-card p-4 sm:grid-cols-4 sm:items-end"
                 >
-                    <div className="min-w-0 flex-1 space-y-2">
+                    <div className="min-w-0 space-y-2">
                         <Label htmlFor="company">Company</Label>
                         <select
                             id="company"
@@ -119,6 +140,28 @@ export default function OwnerAuditAll({
                                 </option>
                             ))}
                         </select>
+                    </div>
+                    <div className="min-w-0 space-y-2">
+                        <Label htmlFor="q">Search</Label>
+                        <Input
+                            id="q"
+                            name="q"
+                            value={q}
+                            onChange={(event) => setQ(event.target.value)}
+                            placeholder="Action, remark, invoice, LR..."
+                        />
+                    </div>
+                    <div className="min-w-0 space-y-2">
+                        <Label htmlFor="lr_number">Exact LR Number</Label>
+                        <Input
+                            id="lr_number"
+                            name="lr_number"
+                            value={lrNumber}
+                            onChange={(event) =>
+                                setLrNumber(event.target.value)
+                            }
+                            placeholder="e.g. 369"
+                        />
                     </div>
                     <Button type="submit" variant="secondary">
                         Apply

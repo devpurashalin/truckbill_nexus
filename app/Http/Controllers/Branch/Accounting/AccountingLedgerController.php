@@ -45,7 +45,7 @@ class AccountingLedgerController extends Controller
         ]);
     }
 
-    public function show(Request $request, Company $company, Branch $branch, GlLedger $glLedger): Response
+    public function show(Request $request, GlLedger $glLedger, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);

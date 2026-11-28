@@ -293,10 +293,65 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Reports/",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerSubscriptionAndReportParityTest.php",
                 "tests/Feature/Broker/HireRegisterAndPayoutExportTest.php",
                 "tests/Feature/Broker/BrokerInvoiceServiceTest.php"
             ],
-            "coverage": "partial"
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/AuditLogTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerAuditAndDashboardParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/AuditLogDeletedLrFilterTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerAuditAndDashboardParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Unit/Support/SubscriptionProrationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerSubscriptionAndReportParityTest.php",
+                "tests/Feature/SubscriptionPricingTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Unit/Support/ListingQueryStringTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerSubscriptionAndReportParityTest.php"
+            ],
+            "coverage": "complete",
+            "superseded": [
+                "NX-01 DataTables search array replaced by Inertia register"
+            ]
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Subscription/",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerSubscriptionAndReportParityTest.php",
+                "tests/Feature/Phase3SubscriptionUiTest.php"
+            ],
+            "coverage": "complete",
+            "superseded": ["NX-01 unified monolith & verified payment only"]
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Dashboard/DecisionDashboardTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerAuditAndDashboardParityTest.php"
+            ],
+            "coverage": "adapted"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",

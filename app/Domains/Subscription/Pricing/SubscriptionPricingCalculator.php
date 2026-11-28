@@ -177,8 +177,8 @@ final class SubscriptionPricingCalculator
         $activation = $activationDay->startOfDay();
         $renewal = $termEndExclusiveOrRenewalDate->startOfDay();
 
-        if ($renewal->lessThanOrEqualTo($activation)) {
-            throw new InvalidArgumentException('Renewal/common date must be after activation day.');
+        if ($renewal->lessThan($activation)) {
+            throw new InvalidArgumentException('Renewal/common date must not be before activation day.');
         }
 
         $remainingDays = $activation->diffInDays($renewal) + 1; // include activation day
@@ -195,6 +195,10 @@ final class SubscriptionPricingCalculator
             8,
         );
 
-        return DecimalMath::round($raw, 2);
+        return DecimalMath::min(
+            DecimalMath::round($raw, 2),
+            DecimalMath::of($annualAmount, 2),
+            2,
+        );
     }
 }

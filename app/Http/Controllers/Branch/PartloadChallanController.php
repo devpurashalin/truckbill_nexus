@@ -189,7 +189,7 @@ class PartloadChallanController extends Controller
             ->with('success', 'Challan '.$challan->challan_number.' created.');
     }
 
-    public function show(Request $request, Company $company, Branch $branch, PartloadChallan $partloadChallan): Response
+    public function show(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_CHALLAN_VIEW);
@@ -215,7 +215,7 @@ class PartloadChallanController extends Controller
         ]);
     }
 
-    public function dispatch(Request $request, Company $company, Branch $branch, PartloadChallan $partloadChallan): RedirectResponse
+    public function dispatch(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         try {
@@ -234,7 +234,7 @@ class PartloadChallanController extends Controller
             ->with('success', 'Challan dispatched.');
     }
 
-    public function cancel(Request $request, Company $company, Branch $branch, PartloadChallan $partloadChallan): RedirectResponse
+    public function cancel(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $validated = $request->validate([

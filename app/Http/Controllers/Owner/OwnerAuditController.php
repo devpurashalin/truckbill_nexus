@@ -24,6 +24,14 @@ class OwnerAuditController extends Controller
     {
         $this->authorizeOwnerPanel($request, $company, $this->access);
 
-        return redirect()->route('owner.audit.all', ['company' => $company->id]);
+        $params = ['company' => $company->id];
+        if (is_string($request->query('q')) && trim($request->query('q')) !== '') {
+            $params['q'] = trim($request->query('q'));
+        }
+        if (is_string($request->query('lr_number')) && trim($request->query('lr_number')) !== '') {
+            $params['lr_number'] = trim($request->query('lr_number'));
+        }
+
+        return redirect()->route('owner.audit.all', $params);
     }
 }

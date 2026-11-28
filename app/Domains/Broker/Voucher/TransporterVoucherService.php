@@ -89,6 +89,7 @@ final class TransporterVoucherService
                 'lorryHire.lorryReceipt.toStation',
                 'lorryHire.vehicle',
                 'lorryHire.transporter',
+                'bankCashAccount',
             ])
             ->orderByDesc('voucher_date')
             ->orderByDesc('created_at');

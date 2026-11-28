@@ -58,7 +58,7 @@ class PartloadInwardController extends Controller
             ->with('success', 'Inward Register '.$inward->inward_number.' created.');
     }
 
-    public function show(Request $request, Company $company, Branch $branch, PartloadInwardRegister $partloadInward): Response
+    public function show(Request $request, PartloadInwardRegister $partloadInward, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         if ((int) $actor->id !== (int) $company->owner_user_id

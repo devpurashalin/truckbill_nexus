@@ -167,7 +167,7 @@ class AccountingVoucherController extends Controller
             ->with('success', 'Voucher '.$voucher->voucher_number.' posted.');
     }
 
-    public function show(Request $request, Company $company, Branch $branch, AccountingVoucher $accountingVoucher): Response
+    public function show(Request $request, AccountingVoucher $accountingVoucher, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $maySeeFreight = $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_VIEW);
@@ -213,7 +213,7 @@ class AccountingVoucherController extends Controller
         ]);
     }
 
-    public function reverse(Request $request, Company $company, Branch $branch, AccountingVoucher $accountingVoucher): RedirectResponse
+    public function reverse(Request $request, AccountingVoucher $accountingVoucher, Company $company, Branch $branch): RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REVERSE, requireMutation: true);
