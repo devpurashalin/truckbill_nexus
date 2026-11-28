@@ -6,6 +6,7 @@ use App\Support\Files\Exceptions\FileNotAvailableException;
 use App\Support\Files\Exceptions\FileValidationException;
 use App\Support\Files\Exceptions\ScannerConfigurationException;
 use App\Support\Files\Scanning\MalwareScanner;
+use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use App\Support\Tenant\TenantStorageMetadata;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -160,6 +161,86 @@ class PrivateFileService
         return $disk->download($file->path, $file->original_name, [
             'Content-Type' => $file->mime_type,
         ]);
+    }
+
+    public function streamInline(StoredFile $file): StreamedResponse
+    {
+        $this->assertCanAccess($file);
+
+        if (! $file->isDownloadable()) {
+            throw new FileNotAvailableException('File is not available for viewing.');
+        }
+
+        $disk = Storage::disk($file->disk);
+
+        if (! $disk->exists($file->path)) {
+            throw new FileNotAvailableException('Stored object is missing.');
+        }
+
+        return $disk->response($file->path, $file->original_name, [
+            'Content-Type' => $file->mime_type,
+            'X-Content-Type-Options' => 'nosniff',
+        ], 'inline');
+    }
+
+    public function storeCompanyImage(UploadedFile $upload, string $companyId, ?StoredFile $existing = null): StoredFile
+    {
+        $extension = strtolower((string) $upload->getClientOriginalExtension());
+        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            throw new FileValidationException('Company image must be a JPG, JPEG, PNG, or WEBP file.');
+        }
+
+        return $this->withCompanySharedTenantContext($companyId, function () use ($upload, $existing): StoredFile {
+            if ($existing !== null && $existing->company_id === TenantContextHolder::require()->companyId) {
+                return $this->replace($existing, $upload);
+            }
+
+            $uploaded = $this->store($upload);
+            if (! $uploaded->isDownloadable()) {
+                $this->discardRejectedUpload($uploaded);
+
+                throw new FileNotAvailableException('Uploaded image failed malware validation.');
+            }
+
+            return $uploaded;
+        });
+    }
+
+    public function streamCompanyFile(StoredFile $file, string $companyId, bool $ownerScope = false): StreamedResponse
+    {
+        if (! $ownerScope && TenantContextHolder::has()) {
+            return $this->streamInline($file);
+        }
+
+        return $this->withCompanySharedTenantContext($companyId, fn (): StreamedResponse => $this->streamInline($file));
+    }
+
+    /**
+     * @template TResult
+     *
+     * @param  callable(): TResult  $callback
+     * @return TResult
+     */
+    private function withCompanySharedTenantContext(string $companyId, callable $callback): mixed
+    {
+        $previous = TenantContextHolder::get();
+        TenantContextHolder::set(new TenantContext(
+            companyId: $companyId,
+            branchId: null,
+            ownerId: null,
+            isInternal: false,
+            isOwnerScope: true,
+        ));
+
+        try {
+            return $callback();
+        } finally {
+            if ($previous !== null) {
+                TenantContextHolder::set($previous);
+            } else {
+                TenantContextHolder::clear();
+            }
+        }
     }
 
     public function assertCanAccess(StoredFile $file): void

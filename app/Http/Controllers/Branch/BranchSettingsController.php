@@ -8,10 +8,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\User;
+use App\Support\Files\Exceptions\FileNotAvailableException;
+use App\Support\Files\PrivateFileService;
+use App\Support\Files\StoredFile;
 use App\Support\Workspace\WorkspaceSession;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Branch-scoped preferences only (PO-DEC-P2-REVIEW-004).
@@ -20,6 +24,7 @@ class BranchSettingsController extends Controller
 {
     public function __construct(
         private readonly CompanyAccessService $access,
+        private readonly PrivateFileService $files = new PrivateFileService,
     ) {}
 
     public function __invoke(Request $request, Company $company, Branch $branch): Response
@@ -59,5 +64,36 @@ class BranchSettingsController extends Controller
                 'owner_panel' => null,
             ],
         ]);
+    }
+
+    public function signature(Request $request, Company $company, Branch $branch): StreamedResponse
+    {
+        if ($branch->company_id !== $company->id) {
+            abort(404);
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+
+        try {
+            $this->access->activateContext($user, $company, $branch);
+        } catch (CompanyAccessException) {
+            abort(403, 'Branch Panel access denied.');
+        }
+
+        if ($company->signature_file_id === null) {
+            abort(404, 'Company digital signature is not configured.');
+        }
+
+        $file = StoredFile::query()->find($company->signature_file_id);
+        if ($file === null || $file->company_id !== $company->id) {
+            abort(404, 'Company digital signature file not found.');
+        }
+
+        try {
+            return $this->files->streamCompanyFile($file, $company->id);
+        } catch (FileNotAvailableException) {
+            abort(404, 'Company digital signature file unavailable.');
+        }
     }
 }

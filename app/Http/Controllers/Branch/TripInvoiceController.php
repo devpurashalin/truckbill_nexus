@@ -216,6 +216,9 @@ class TripInvoiceController extends Controller
                 'name' => $company->name,
                 // Prefer issued snapshot GSTIN so later Branch GST changes never rewrite prints.
                 'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('branch.company.signature', absolute: false)
+                    : null,
             ],
             'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
         ]);

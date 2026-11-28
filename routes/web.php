@@ -264,6 +264,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('/management/company/settings', [OwnerSettingsController::class, 'show'])->name('owner.settings');
         Route::post('/management/company/settings', [OwnerSettingsController::class, 'update'])->name('owner.settings.update');
+        Route::get('/management/company/signature', [OwnerSettingsController::class, 'signature'])->name('owner.settings.signature');
         Route::get('/management/company/audit', OwnerAuditController::class)->name('owner.audit');
     });
 
@@ -275,6 +276,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::middleware('branch.workspace')->group(function () {
         Route::get('/operations', BranchDashboardController::class)->name('branch.dashboard');
         Route::get('/settings/branch', BranchSettingsController::class)->name('branch.settings');
+        Route::get('/company/signature', [BranchSettingsController::class, 'signature'])->name('branch.company.signature');
 
         Route::middleware('company.capability:enquiries')->group(function () {
             Route::get('/enquiries', [EnquiryController::class, 'index'])->name('branch.enquiries.index');

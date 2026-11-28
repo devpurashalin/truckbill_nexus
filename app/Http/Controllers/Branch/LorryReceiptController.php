@@ -586,7 +586,13 @@ class LorryReceiptController extends Controller
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
 
         return Inertia::render('branch/lorry-receipts/print', [
-            'company' => ['id' => $company->id, 'name' => $company->name],
+            'company' => [
+                'id' => $company->id,
+                'name' => $company->name,
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('branch.company.signature', absolute: false)
+                    : null,
+            ],
             'branch' => ['id' => $branch->id, 'name' => $branch->name],
             'lorryReceipt' => $this->detailPayload($lorryReceipt, $maySeeFreight),
             'urls' => [

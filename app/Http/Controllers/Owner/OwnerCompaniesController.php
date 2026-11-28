@@ -169,7 +169,9 @@ class OwnerCompaniesController extends Controller
                 requireCompleteProfile: true,
             );
         } catch (CompanyDomainException|InvalidArgumentException $e) {
-            throw ValidationException::withMessages(['name' => $e->getMessage()]);
+            $field = str_contains($e->getMessage(), 'IFSC') ? 'ifsc' : 'name';
+
+            throw ValidationException::withMessages([$field => $e->getMessage()]);
         }
 
         // Do not bind operational WorkspaceSession on company create.

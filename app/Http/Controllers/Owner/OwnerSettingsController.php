@@ -14,6 +14,10 @@ use App\Http\Controllers\Owner\Concerns\AuthorizesOwnerPanel;
 use App\Models\Company;
 use App\Models\User;
 use App\Rules\IndianMobileNumber;
+use App\Support\Files\Exceptions\FileNotAvailableException;
+use App\Support\Files\Exceptions\FileValidationException;
+use App\Support\Files\PrivateFileService;
+use App\Support\Files\StoredFile;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -21,6 +25,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Owner company profile / settings hub — PRD §7 fields (D1 / PO-P1-P5-FULLSTACK-AUTH).
@@ -33,6 +38,7 @@ class OwnerSettingsController extends Controller
         private readonly CompanyAccessService $access,
         private readonly CompanyWorkspaceService $workspace,
         private readonly GstRateService $gstRates,
+        private readonly PrivateFileService $files,
     ) {}
 
     public function show(Request $request, Company $company): Response
@@ -59,6 +65,10 @@ class OwnerSettingsController extends Controller
                 'gst_rate_id' => $company->gst_rate_id,
                 'data_visibility' => $company->data_visibility?->value,
                 'timezone' => $company->timezone ?? 'Asia/Kolkata',
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('owner.settings.signature', absolute: false)
+                    : null,
+                'has_signature' => $company->signature_file_id !== null,
                 'owner' => $owner === null ? null : [
                     'id' => $owner->id,
                     'name' => $owner->name,
@@ -66,6 +76,8 @@ class OwnerSettingsController extends Controller
                 ],
                 'updated_at' => $company->updated_at?->toIso8601String(),
             ]),
+            'gstSchemeLocked' => $this->workspace->hasInvoicesInCurrentFinancialYear($company),
+            'gstSchemeLockReason' => 'Cannot change GST scheme. Invoices have been created for the current financial year.',
             'gstRates' => $this->gstRates->listActive()->map(fn ($rate): array => [
                 'id' => $rate->id,
                 'label' => $rate->displayLabel(),
@@ -93,17 +105,33 @@ class OwnerSettingsController extends Controller
                     'title' => 'Numbering',
                     'message' => 'Document numbering is managed with each branch. A dedicated company numbering screen will be added later.',
                 ],
-                [
-                    'key' => 'documents',
-                    'title' => 'Documents, logo & signature',
-                    'message' => 'Company logo and signature upload will be available in a later update.',
-                ],
             ],
             'links' => [
                 'dashboard' => route('owner.home'),
                 'update' => route('owner.settings.update'),
+                'signature' => route('owner.settings.signature'),
             ],
         ]);
+    }
+
+    public function signature(Request $request, Company $company): StreamedResponse
+    {
+        $this->authorizeOwnerPanel($request, $company, $this->access);
+
+        if ($company->signature_file_id === null) {
+            abort(404, 'Company digital signature is not configured.');
+        }
+
+        $file = StoredFile::query()->find($company->signature_file_id);
+        if ($file === null || $file->company_id !== $company->id) {
+            abort(404, 'Company digital signature file not found.');
+        }
+
+        try {
+            return $this->files->streamCompanyFile($file, $company->id, ownerScope: true);
+        } catch (FileNotAvailableException) {
+            abort(404, 'Company digital signature file unavailable.');
+        }
     }
 
     public function update(Request $request, Company $company): RedirectResponse
@@ -117,6 +145,8 @@ class OwnerSettingsController extends Controller
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'remark' => ['required', 'string', 'max:1000'],
+            'signature_file' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
+            'remove_signature' => ['sometimes', 'boolean'],
         ];
 
         if ($profileSubmitted || filled($company->pan)) {
@@ -140,16 +170,42 @@ class OwnerSettingsController extends Controller
 
         $validated = $request->validate($rules);
 
+        $profilePayload = ($profileSubmitted || filled($company->pan)) ? $validated : [];
+
+        if ($request->hasFile('signature_file')) {
+            try {
+                $existing = $company->signature_file_id !== null
+                    ? StoredFile::query()->find($company->signature_file_id)
+                    : null;
+                $stored = $this->files->storeCompanyImage(
+                    $request->file('signature_file'),
+                    $company->id,
+                    $existing,
+                );
+                $profilePayload['signature_file_id'] = $stored->id;
+            } catch (FileValidationException|FileNotAvailableException $e) {
+                throw ValidationException::withMessages(['signature_file' => $e->getMessage()]);
+            }
+        } elseif ((bool) ($validated['remove_signature'] ?? false)) {
+            $profilePayload['signature_file_id'] = null;
+        }
+
         try {
             $this->workspace->updateCompany(
                 $company,
                 $validated['name'],
                 $validated['remark'],
-                $profileSubmitted || filled($company->pan) ? $validated : [],
+                $profilePayload,
                 requireCompleteProfile: $profileSubmitted || filled($company->pan),
             );
         } catch (CompanyDomainException|InvalidArgumentException $e) {
-            throw ValidationException::withMessages(['name' => $e->getMessage()]);
+            $field = match (true) {
+                str_contains($e->getMessage(), 'GST scheme') => 'gst_registration_type',
+                str_contains($e->getMessage(), 'IFSC') => 'ifsc',
+                default => 'name',
+            };
+
+            throw ValidationException::withMessages([$field => $e->getMessage()]);
         }
 
         return redirect()

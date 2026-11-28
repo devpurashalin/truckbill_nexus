@@ -11,7 +11,11 @@ type Props = {
         invoice_total: string;
         particulars_mode: string;
     };
-    company: { name: string; gstin: string | null };
+    company: {
+        name: string;
+        gstin: string | null;
+        signature_url?: string | null;
+    };
     sampleBanner: string;
 };
 
@@ -94,6 +98,20 @@ export default function TripInvoicePrint({
                         </tr>
                     </tbody>
                 </table>
+                {company.signature_url ? (
+                    <footer className="flex justify-end pt-6">
+                        <div className="text-right">
+                            <img
+                                src={company.signature_url}
+                                alt="Authorized signature"
+                                className="ml-auto max-h-16 object-contain"
+                            />
+                            <p className="mt-1 border-t border-black pt-1 text-xs font-medium">
+                                Authorized Signatory ({company.name})
+                            </p>
+                        </div>
+                    </footer>
+                ) : null}
             </div>
         </>
     );

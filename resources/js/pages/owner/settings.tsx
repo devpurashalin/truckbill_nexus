@@ -49,6 +49,8 @@ type OwnerSettingsProps = {
         gst_rate_id: string | null;
         data_visibility: string | null;
         timezone: string;
+        signature_url?: string | null;
+        has_signature?: boolean;
         owner: { id: number; name: string; email: string } | null;
         updated_at: string | null;
     };
@@ -60,10 +62,13 @@ type OwnerSettingsProps = {
     };
     ownerPanelScope: string;
     canEditProfile: boolean;
+    gstSchemeLocked?: boolean;
+    gstSchemeLockReason?: string;
     deferredSections: DeferredSection[];
     links: {
         dashboard: string;
         update: string;
+        signature?: string;
     };
 };
 
@@ -77,6 +82,8 @@ export default function OwnerSettings({
     options,
     ownerPanelScope,
     canEditProfile,
+    gstSchemeLocked = false,
+    gstSchemeLockReason = 'Cannot change GST scheme. Invoices have been created for the current financial year.',
     deferredSections,
     links,
 }: OwnerSettingsProps) {
@@ -259,11 +266,23 @@ export default function OwnerSettings({
                                         </AppFormGrid>
 
                                         <AppFormSection title="GST & visibility">
+                                            {gstSchemeLocked ? (
+                                                <p
+                                                    role="note"
+                                                    className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+                                                >
+                                                    {gstSchemeLockReason}
+                                                </p>
+                                            ) : null}
                                             <AppFormGrid cols={4}>
                                                 <SelectField
                                                     id="gst_registration_type"
                                                     label="GST registration type"
-                                                    name="gst_registration_type"
+                                                    name={
+                                                        gstSchemeLocked
+                                                            ? 'gst_registration_type_display'
+                                                            : 'gst_registration_type'
+                                                    }
                                                     value={gstType}
                                                     options={
                                                         options.gst_registration_types
@@ -272,12 +291,27 @@ export default function OwnerSettings({
                                                     error={
                                                         errors.gst_registration_type
                                                     }
+                                                    disabled={gstSchemeLocked}
                                                     required
                                                 />
+                                                {gstSchemeLocked ? (
+                                                    <input
+                                                        type="hidden"
+                                                        name="gst_registration_type"
+                                                        value={
+                                                            company.gst_registration_type ??
+                                                            'regular'
+                                                        }
+                                                    />
+                                                ) : null}
                                                 <SelectField
                                                     id="tax_liability"
                                                     label="Tax liability"
-                                                    name="tax_liability"
+                                                    name={
+                                                        gstSchemeLocked
+                                                            ? 'tax_liability_display'
+                                                            : 'tax_liability'
+                                                    }
                                                     defaultValue={
                                                         company.tax_liability ??
                                                         'fcm'
@@ -286,8 +320,19 @@ export default function OwnerSettings({
                                                         options.tax_liabilities
                                                     }
                                                     error={errors.tax_liability}
+                                                    disabled={gstSchemeLocked}
                                                     required
                                                 />
+                                                {gstSchemeLocked ? (
+                                                    <input
+                                                        type="hidden"
+                                                        name="tax_liability"
+                                                        value={
+                                                            company.tax_liability ??
+                                                            'fcm'
+                                                        }
+                                                    />
+                                                ) : null}
                                                 {needsGstin ? (
                                                     <Field
                                                         id="gstin"
@@ -361,6 +406,57 @@ export default function OwnerSettings({
                                                     required
                                                 />
                                             </AppFormGrid>
+                                        </AppFormSection>
+
+                                        <AppFormSection
+                                            title="Digital signature"
+                                            description="Optional signature image shown on printed Lorry Receipts and invoices when configured."
+                                        >
+                                            <div className="grid max-w-xl gap-4 sm:grid-cols-2">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="signature_file">
+                                                        Signature image (PNG,
+                                                        JPG, WEBP)
+                                                    </Label>
+                                                    <Input
+                                                        id="signature_file"
+                                                        name="signature_file"
+                                                        type="file"
+                                                        accept="image/png,image/jpeg,image/webp"
+                                                    />
+                                                    <InputError
+                                                        message={
+                                                            errors.signature_file
+                                                        }
+                                                    />
+                                                </div>
+                                                {company.signature_url ? (
+                                                    <div className="space-y-2">
+                                                        <p className="text-xs font-medium text-muted-foreground">
+                                                            Current signature
+                                                        </p>
+                                                        <div className="rounded-md border border-border bg-background p-2">
+                                                            <img
+                                                                src={
+                                                                    company.signature_url
+                                                                }
+                                                                alt="Company digital signature"
+                                                                className="max-h-16 object-contain"
+                                                            />
+                                                        </div>
+                                                        <label className="flex items-center gap-2 text-xs">
+                                                            <input
+                                                                type="checkbox"
+                                                                name="remove_signature"
+                                                                value="1"
+                                                                className="rounded border-input"
+                                                            />
+                                                            Remove current
+                                                            signature
+                                                        </label>
+                                                    </div>
+                                                ) : null}
+                                            </div>
                                         </AppFormSection>
 
                                         <input
@@ -474,6 +570,7 @@ function SelectField({
     defaultValue,
     value,
     onChange,
+    disabled = false,
     required = false,
 }: {
     id: string;
@@ -484,6 +581,7 @@ function SelectField({
     defaultValue?: string;
     value?: string;
     onChange?: (value: string) => void;
+    disabled?: boolean;
     required?: boolean;
 }) {
     return (
@@ -495,7 +593,8 @@ function SelectField({
                 id={id}
                 name={name}
                 required={required}
-                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs"
+                disabled={disabled}
+                className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs disabled:cursor-not-allowed disabled:opacity-60"
                 defaultValue={value === undefined ? defaultValue : undefined}
                 value={value}
                 onChange={

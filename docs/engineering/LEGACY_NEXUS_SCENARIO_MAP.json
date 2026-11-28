@@ -97,10 +97,83 @@
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Auth/AuthRBACTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerAuthAndUserParityTest.php",
+                "tests/Feature/Phase2SecurityCertificationTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Users/UserManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerAuthAndUserParityTest.php",
+                "tests/Feature/OwnerPanelManagementTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Company/CompanyEnterExitTest.php",
-            "nexus_tests": ["tests/Feature/SessionWorkspaceRoutingTest.php"],
-            "coverage": "adapted",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerCompanyAndBranchParityTest.php",
+                "tests/Feature/SessionWorkspaceRoutingTest.php"
+            ],
+            "coverage": "complete",
             "superseded": ["NX-03 branch entry confirmation"]
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Company/CompanyDigitalSignatureTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerCompanyAndBranchParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Company/CompanyBankDetailsTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerCompanyAndBranchParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Company/CompanyShortNameCollisionTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerCompanyAndBranchParityTest.php"
+            ],
+            "coverage": "complete",
+            "superseded": ["NX-01 PRD §68 DocumentNumberSequence"]
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Company/CompanyBranchTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerCompanyAndBranchParityTest.php",
+                "tests/Feature/OwnerBranchAdministrationTest.php",
+                "tests/Feature/CompanyPrd7ProfileTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Company/CompanyGstSchemeRestrictionTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerCompanyAndBranchParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Company/CompanySettingsTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerCompanyAndBranchParityTest.php",
+                "tests/Feature/CompanyPrd7ProfileTest.php"
+            ],
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",

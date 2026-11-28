@@ -2,17 +2,22 @@
 
 namespace App\Domains\Company;
 
+use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Company\Enums\BranchGstMode;
 use App\Domains\Company\Enums\DataVisibility;
 use App\Domains\Company\Exceptions\CompanyDomainException;
 use App\Domains\Geography\GeographyLookupService;
 use App\Domains\Master\BankCash\BankCashAccountService;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Domains\Subscription\Lifecycle\SubscriptionTrialService;
 use App\Models\Branch;
 use App\Models\BranchAssignment;
+use App\Models\BrokerInvoice;
 use App\Models\Company;
 use App\Models\CompanyMembership;
+use App\Models\PartloadInvoice;
+use App\Models\TripInvoice;
 use App\Models\User;
 use App\Rules\IndianMobileNumber;
 use App\Support\Audit\AuditAction;
@@ -20,6 +25,7 @@ use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
+use Illuminate\Support\Carbon;
 use InvalidArgumentException;
 
 /**
@@ -159,11 +165,23 @@ final class CompanyWorkspaceService
             $this->masterVisibility->assertVisibilityChangeAllowed($company, $nextVisibility);
         }
 
-        return $this->auditedTransaction->run(function () use ($company, $name, $remark, $normalized): Company {
-            return $this->withCompanyAuditContext($company, true, function () use ($company, $name, $remark, $normalized): Company {
+        if ($normalized !== null && ($requireCompleteProfile || array_key_exists('gst_registration_type', $profile) || array_key_exists('tax_liability', $profile))) {
+            $gstTypeChanged = ($company->gst_registration_type?->value) !== $normalized['gst_registration_type'];
+            $taxLiabilityChanged = ($company->tax_liability?->value) !== $normalized['tax_liability'];
+            if (($gstTypeChanged || $taxLiabilityChanged) && $this->hasInvoicesInCurrentFinancialYear($company)) {
+                throw new CompanyDomainException(
+                    'Cannot change GST scheme. Invoices have been created for the current financial year.',
+                );
+            }
+        }
+
+        $shouldApplyFullProfile = $requireCompleteProfile || filled($profile['pan'] ?? null) || filled($profile['gst_registration_type'] ?? null);
+
+        return $this->auditedTransaction->run(function () use ($company, $name, $remark, $normalized, $profile, $shouldApplyFullProfile): Company {
+            return $this->withCompanyAuditContext($company, true, function () use ($company, $name, $remark, $normalized, $profile, $shouldApplyFullProfile): Company {
                 $before = $this->companySnapshot($company);
                 $payload = ['name' => trim($name)];
-                if ($normalized !== null) {
+                if ($shouldApplyFullProfile && $normalized !== null) {
                     $payload = array_merge($payload, [
                         'pan' => $normalized['pan'] !== '' ? $normalized['pan'] : null,
                         'registered_address' => $normalized['registered_address'] !== '' ? $normalized['registered_address'] : null,
@@ -182,9 +200,16 @@ final class CompanyWorkspaceService
                         'gst_rate_snapshot' => $normalized['gst_rate_snapshot'] ?? null,
                         'data_visibility' => $normalized['data_visibility'],
                         'timezone' => $normalized['timezone'] ?: 'Asia/Kolkata',
-                        'logo_file_id' => $normalized['logo_file_id'],
-                        'signature_file_id' => $normalized['signature_file_id'],
+                        'logo_file_id' => array_key_exists('logo_file_id', $profile) ? $normalized['logo_file_id'] : $company->logo_file_id,
+                        'signature_file_id' => array_key_exists('signature_file_id', $profile) ? $normalized['signature_file_id'] : $company->signature_file_id,
                     ]);
+                } else {
+                    if (array_key_exists('logo_file_id', $profile)) {
+                        $payload['logo_file_id'] = $profile['logo_file_id'] !== null && $profile['logo_file_id'] !== '' ? (string) $profile['logo_file_id'] : null;
+                    }
+                    if (array_key_exists('signature_file_id', $profile)) {
+                        $payload['signature_file_id'] = $profile['signature_file_id'] !== null && $profile['signature_file_id'] !== '' ? (string) $profile['signature_file_id'] : null;
+                    }
                 }
                 $company->forceFill($payload)->save();
 
@@ -825,5 +850,36 @@ final class CompanyWorkspaceService
             'branch_id' => $assignment->branch_id,
             'deactivated_at' => $assignment->deactivated_at?->toISOString(),
         ];
+    }
+
+    public function hasInvoicesInCurrentFinancialYear(Company $company): bool
+    {
+        $tz = $company->timezone ?: 'Asia/Kolkata';
+        $now = Carbon::now($tz);
+        $fyStartYear = $now->month >= 4 ? $now->year : $now->year - 1;
+        $fyStart = Carbon::create($fyStartYear, 4, 1, 0, 0, 0, $tz)->toDateString();
+        $fyEnd = Carbon::create($fyStartYear + 1, 3, 31, 23, 59, 59, $tz)->toDateString();
+
+        if (BrokerInvoice::query()
+            ->where('company_id', $company->id)
+            ->where('status', '!=', BrokerInvoiceStatus::Cancelled->value)
+            ->whereBetween('invoice_date', [$fyStart, $fyEnd])
+            ->exists()) {
+            return true;
+        }
+
+        if (TripInvoice::query()
+            ->where('company_id', $company->id)
+            ->where('status', '!=', TripInvoiceStatus::Cancelled->value)
+            ->whereBetween('invoice_date', [$fyStart, $fyEnd])
+            ->exists()) {
+            return true;
+        }
+
+        return PartloadInvoice::query()
+            ->where('company_id', $company->id)
+            ->where('status', '!=', 'cancelled')
+            ->whereBetween('invoice_date', [$fyStart, $fyEnd])
+            ->exists();
     }
 }

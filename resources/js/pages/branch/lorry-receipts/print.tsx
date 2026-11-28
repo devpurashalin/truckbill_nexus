@@ -41,7 +41,7 @@ type LorryReceipt = {
 };
 
 type Props = {
-    company: { name: string };
+    company: { name: string; signature_url?: string | null };
     branch: { name: string };
     lorryReceipt: LorryReceipt;
     urls: { show: string };
@@ -188,6 +188,21 @@ export default function LorryReceiptPrint({
                         <strong>{lorryReceipt.goods_value || '—'}</strong>
                     </p>
                 </section>
+
+                {company.signature_url ? (
+                    <footer className="flex justify-end pt-4">
+                        <div className="text-right text-xs">
+                            <img
+                                src={company.signature_url}
+                                alt="Authorized signature"
+                                className="ml-auto max-h-16 object-contain"
+                            />
+                            <p className="mt-1 border-t border-border pt-1 font-medium">
+                                Authorized Signatory ({company.name})
+                            </p>
+                        </div>
+                    </footer>
+                ) : null}
             </div>
         </>
     );

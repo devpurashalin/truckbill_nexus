@@ -2,6 +2,7 @@
 
 namespace App\Domains\Master\BankCash;
 
+use App\Domains\Company\CompanyProfileValidator;
 use App\Domains\Master\Exceptions\MasterDomainException;
 use App\Domains\Master\Support\MasterAccess;
 use App\Models\BankCashAccount;
@@ -44,7 +45,9 @@ final class BankCashAccountService
                     'name' => trim((string) $attributes['name']),
                     'bank_name' => $kind === 'bank' ? ($attributes['bank_name'] ?? null) : null,
                     'account_number' => $kind === 'bank' ? ($attributes['account_number'] ?? null) : null,
-                    'ifsc' => $kind === 'bank' ? ($attributes['ifsc'] ?? null) : null,
+                    'ifsc' => $kind === 'bank' && filled($attributes['ifsc'] ?? null)
+                        ? strtoupper(trim((string) $attributes['ifsc']))
+                        : null,
                     'account_holder_name' => $kind === 'bank' ? ($attributes['account_holder_name'] ?? null) : null,
                     'is_active' => $attributes['is_active'] ?? true,
                 ]);
@@ -74,6 +77,17 @@ final class BankCashAccountService
             : null;
 
         $this->access->assertCanEdit($actor, $company, $branch);
+        $mergedKind = $account->account_kind;
+        $mergedAttributes = array_merge([
+            'name' => $account->name,
+            'account_number' => $account->account_number,
+            'ifsc' => $account->ifsc,
+        ], $attributes);
+        $this->validateKindFields($mergedKind, $mergedAttributes, requireBankAccountNumber: false);
+
+        if (array_key_exists('ifsc', $attributes) && $attributes['ifsc'] !== null) {
+            $attributes['ifsc'] = strtoupper(trim((string) $attributes['ifsc'])) ?: null;
+        }
 
         return $this->auditedTransaction->run(function () use ($actor, $company, $branch, $account, $attributes, $remark): BankCashAccount {
             return $this->access->withTenant($actor, $company, $branch, function () use ($account, $attributes, $remark): BankCashAccount {
@@ -187,14 +201,23 @@ final class BankCashAccountService
     /**
      * @param  array<string, mixed>  $attributes
      */
-    private function validateKindFields(string $kind, array $attributes): void
+    private function validateKindFields(string $kind, array $attributes, bool $requireBankAccountNumber = true): void
     {
         if (! isset($attributes['name']) || trim((string) $attributes['name']) === '') {
             throw ValidationException::withMessages(['name' => 'Account name is required.']);
         }
 
-        if ($kind === 'bank' && (! isset($attributes['account_number']) || trim((string) $attributes['account_number']) === '')) {
+        if ($kind === 'bank' && $requireBankAccountNumber && (! isset($attributes['account_number']) || trim((string) $attributes['account_number']) === '')) {
             throw ValidationException::withMessages(['account_number' => 'Bank account number is required.']);
+        }
+
+        if ($kind === 'bank' && filled($attributes['ifsc'] ?? null)) {
+            $ifsc = strtoupper(trim((string) $attributes['ifsc']));
+            if (! preg_match(CompanyProfileValidator::IFSC_PATTERN, $ifsc)) {
+                throw ValidationException::withMessages([
+                    'ifsc' => 'IFSC Code must follow the 11-character format (e.g. HDFC0001234).',
+                ]);
+            }
         }
     }
 

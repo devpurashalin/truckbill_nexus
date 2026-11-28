@@ -177,6 +177,14 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if (str_contains($legacyFile, 'CompanyShortNameCollisionTest.php')) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Approved Nexus Company schema (PRD §68) omits legacy Company.short_name; DocumentNumberSequence governs company/branch prefixes.',
+        ];
+    }
+
     return null;
 }
 

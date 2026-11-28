@@ -23,6 +23,8 @@ final class CompanyProfileValidator
 
     public const PIN_PATTERN = '/^[1-9][0-9]{5}$/';
 
+    public const IFSC_PATTERN = '/^[A-Z]{4}0[A-Z0-9]{6}$/';
+
     public function __construct(
         private readonly GeographyLookupService $geography = new GeographyLookupService,
     ) {}
@@ -151,6 +153,10 @@ final class CompanyProfileValidator
         $bankFilled = count(array_filter($bankFields, fn (string $v): bool => $v !== ''));
         if ($bankFilled > 0 && $bankFilled < 3) {
             throw new CompanyDomainException('Bank name, account number and IFSC must all be provided together.');
+        }
+
+        if ($bankFilled === 3 && ! preg_match(self::IFSC_PATTERN, $normalized['ifsc'])) {
+            throw new CompanyDomainException('IFSC Code must follow the 11-character format (e.g. HDFC0001234).');
         }
 
         return $normalized;

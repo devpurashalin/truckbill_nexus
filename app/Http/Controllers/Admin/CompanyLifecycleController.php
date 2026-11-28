@@ -15,6 +15,7 @@ use App\Models\CompanyEnquiryWebhookCredential;
 use App\Models\OwnershipTransfer;
 use App\Models\User;
 use App\Support\Audit\AuditEntry;
+use App\Support\Database\CaseInsensitiveLike;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -43,12 +44,10 @@ class CompanyLifecycleController extends Controller
 
         if ($search !== '') {
             $query->where(function ($builder) use ($search): void {
-                $builder->where('name', 'ilike', '%'.$search.'%')
-                    ->orWhere('pan', 'ilike', '%'.$search.'%')
-                    ->orWhereHas('owner', function ($ownerQuery) use ($search): void {
-                        $ownerQuery->where('email', 'ilike', '%'.$search.'%')
-                            ->orWhere('name', 'ilike', '%'.$search.'%');
-                    });
+                CaseInsensitiveLike::whereAnyContains($builder, ['name', 'pan'], $search);
+                $builder->orWhereHas('owner', function ($ownerQuery) use ($search): void {
+                    CaseInsensitiveLike::whereAnyContains($ownerQuery, ['email', 'name'], $search);
+                });
             });
         }
 
