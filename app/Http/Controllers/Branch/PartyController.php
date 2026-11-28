@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers\Branch;
 
+use App\Domains\Broker\Enums\LorryHireStatus;
+use App\Domains\Broker\LorryHire\LorryHireRevisionService;
 use App\Domains\Broker\Voucher\TransporterBookBalanceService;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Company\CompanyProfileValidator;
@@ -26,6 +28,7 @@ use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\LorryHire;
 use App\Models\Party;
 use App\Models\PartyRole;
 use App\Models\State;
@@ -37,6 +40,7 @@ use App\Support\Presentation\PartyProfilePresentation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -620,6 +624,7 @@ class PartyController extends Controller
         }
 
         $party->load(['roles' => fn ($q) => $q->whereNull('deactivated_at')]);
+        $tdsMismatch = $this->parties->transporterTdsMismatch($party);
 
         return Inertia::render('branch/masters/parties/form', [
             'company' => $this->companyPayload($company),
@@ -628,12 +633,88 @@ class PartyController extends Controller
             'mode' => 'edit',
             'party' => $this->partyDetailPayload($party),
             'roleOptions' => $this->partyRoleOptions($company),
+            'tdsRefresh' => $tdsMismatch === null ? null : [
+                'has_mismatch' => $tdsMismatch['has_mismatch'],
+                'stored_rate' => $tdsMismatch['stored_rate'],
+                'calculated_rate' => $tdsMismatch['calculated_rate'],
+                'explanation' => $tdsMismatch['result']->explanation,
+            ],
             'links' => array_merge($this->branchMasterNavLinks(), [
                 'index' => route('branch.parties.index', absolute: false),
                 'show' => route('branch.parties.show', [$party], absolute: false),
                 'update' => route('branch.parties.update', [$party], absolute: false),
+                'refresh_tds' => $tdsMismatch !== null && $tdsMismatch['has_mismatch']
+                    ? route('branch.parties.refresh-tds', [$party], false)
+                    : null,
             ]),
         ]);
+    }
+
+    public function refreshTds(Request $request, Party $party, Company $company, Branch $branch): RedirectResponse|JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertParty($company, $branch, $party);
+
+        try {
+            $outcome = DB::transaction(function () use ($actor, $party, $company): array {
+                $refreshed = $this->parties->refreshTransporterTds($actor, $party);
+                $revisionService = app(LorryHireRevisionService::class);
+                $syncedCount = 0;
+
+                $openHires = LorryHire::query()
+                    ->where('company_id', $company->id)
+                    ->where('transporter_party_id', $party->id)
+                    ->where('status', '!=', LorryHireStatus::Cancelled->value)
+                    ->whereNull('deleted_at')
+                    ->get();
+
+                foreach ($openHires as $hire) {
+                    $revision = $revisionService->syncTransporterTdsPercent(
+                        $hire,
+                        $actor,
+                        $refreshed['result'],
+                        'Transporter TDS % refreshed from '.$refreshed['previous_rate'].'% to '.$refreshed['new_rate'].'%',
+                    );
+                    if ($revision !== null) {
+                        $syncedCount++;
+                    }
+                }
+
+                return [
+                    ...$refreshed,
+                    'synced_hires_count' => $syncedCount,
+                ];
+            });
+        } catch (PartyDomainException $e) {
+            abort(403, $e->getMessage());
+        } catch (ValidationException $e) {
+            if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+                throw $e;
+            }
+
+            $firstMessage = collect($e->errors())->flatten()->first()
+                ?? 'TDS % could not be refreshed.';
+
+            return back()->with('error', (string) $firstMessage);
+        }
+
+        $message = 'Transporter TDS % refreshed to '.$outcome['new_rate'].'%.'
+            .($outcome['synced_hires_count'] > 0
+                ? ' Recalculated '.$outcome['synced_hires_count'].' eligible open hire(s).'
+                : '');
+
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return response()->json([
+                'message' => $message,
+                'previous_rate' => $outcome['previous_rate'],
+                'new_rate' => $outcome['new_rate'],
+                'synced_hires_count' => $outcome['synced_hires_count'],
+            ]);
+        }
+
+        return redirect()
+            ->route('branch.parties.edit', [$party])
+            ->with('success', $message);
     }
 
     public function update(Request $request, Party $party, Company $company, Branch $branch): RedirectResponse|JsonResponse

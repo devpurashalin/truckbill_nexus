@@ -106,11 +106,95 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Master/TransporterMasterTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
                 "tests/Feature/PartyMasterTest.php",
-                "tests/Feature/PartyRoleAttributesTest.php"
+                "tests/Feature/Phase4/PartyRoleAttributesTest.php"
             ],
-            "coverage": "adapted",
+            "coverage": "complete",
             "superseded": ["NX-01 unified Party"]
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Drivers/DriverTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php",
+                "tests/Feature/Broker/DriverMasterAndCapabilityTest.php",
+                "tests/Feature/PartyMasterTest.php"
+            ],
+            "coverage": "complete",
+            "superseded": ["NX-01 unified Party"]
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Transport/TransporterOwnerTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php",
+                "tests/Feature/PartyMasterTest.php",
+                "tests/Feature/Phase4/PartyRoleAttributesTest.php"
+            ],
+            "coverage": "complete",
+            "superseded": ["NX-01 unified Party"]
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Transport/TruckTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php",
+                "tests/Feature/VehicleOptionsEndpointTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Master/PumpQuickAddTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Master/MasterFieldsTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+                "tests/Feature/GeographyMasterTest.php",
+                "tests/Feature/GeographyMasterEnforcementTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Master/TruckTypeTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Master/MasterPanelSummaryDashboardTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Master/LocationQuickAddTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+                "tests/Feature/GeographyMasterTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Api/Select2SearchTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+                "tests/Feature/PartyOptionQueryTest.php"
+            ],
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",

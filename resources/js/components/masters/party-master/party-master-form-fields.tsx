@@ -15,7 +15,10 @@ import {
     type PartyBasicValues,
     type TransporterAttrs,
 } from '@/components/masters/party-master/party-master-types';
-import { TransporterTdsPanel } from '@/components/masters/party-master/transporter-tds-panel';
+import {
+    TransporterTdsPanel,
+    type TdsRefreshInfo,
+} from '@/components/masters/party-master/transporter-tds-panel';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MobileNumberInput } from '@/components/ui/mobile-number-input';
@@ -53,6 +56,8 @@ export type PartyMasterFormFieldsProps = {
     driver: DriverAttrs;
     setDriver: (updater: (current: DriverAttrs) => DriverAttrs) => void;
     tdsPreviewUrl?: string;
+    tdsRefresh?: TdsRefreshInfo | null;
+    refreshTdsUrl?: string | null;
     /** Existing party GST flag for edit mode display only. */
     partyGstApplicable?: boolean | null;
     /** Stored account number (masked) shown as a hint on edit. */
@@ -103,6 +108,8 @@ export function PartyMasterFormFields({
     driver,
     setDriver,
     tdsPreviewUrl,
+    tdsRefresh = null,
+    refreshTdsUrl = null,
     partyGstApplicable,
     maskedAccountNumber,
 }: PartyMasterFormFieldsProps) {
@@ -625,6 +632,8 @@ export function PartyMasterFormFields({
                         setTransporter={setTransporter}
                         errors={errors}
                         previewUrl={tdsPreviewUrl}
+                        tdsRefresh={tdsRefresh}
+                        refreshTdsUrl={refreshTdsUrl}
                         idPrefix={idPrefix}
                         nativeForm={nativeForm}
                         variant={variant}

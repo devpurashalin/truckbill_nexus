@@ -28,6 +28,7 @@ import {
     type TransporterAttrs,
 } from '@/components/masters/party-master/party-master-types';
 import { derivePartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
+import type { TdsRefreshInfo } from '@/components/masters/party-master/transporter-tds-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -66,6 +67,7 @@ type Props = {
     defaultDriverType?: 'permanent' | 'market';
     driverMasterContext?: boolean;
     returnTo?: string | null;
+    tdsRefresh?: TdsRefreshInfo | null;
     links: {
         hub: string;
         dashboard: string;
@@ -74,6 +76,7 @@ type Props = {
         update?: string;
         show?: string;
         tdsPreview?: string;
+        refresh_tds?: string | null;
     };
 };
 
@@ -134,6 +137,7 @@ export default function PartyForm({
     defaultDriverType = 'permanent',
     driverMasterContext = false,
     returnTo = null,
+    tdsRefresh = null,
     links,
 }: Props) {
     const canQuickCreateGeography = readCanQuickCreateGeography(
@@ -330,6 +334,8 @@ export default function PartyForm({
                                 driver={driver}
                                 setDriver={setDriver}
                                 tdsPreviewUrl={tdsPreviewUrl}
+                                tdsRefresh={tdsRefresh}
+                                refreshTdsUrl={links.refresh_tds ?? null}
                                 partyGstApplicable={party?.is_gst_applicable}
                                 maskedAccountNumber={
                                     party?.bank_account_number_masked

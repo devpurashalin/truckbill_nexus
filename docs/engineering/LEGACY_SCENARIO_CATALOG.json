@@ -1,6 +1,6 @@
 {
     "generated_at": "2026-11-28T12:11:38+00:00",
-    "nexus_head": "6c951b61f23c24ca8c3287fd1e702b6ab6972926",
+    "nexus_head": "99346f5c5204e57564b0b9888ec10aa050618ad6",
     "scenarios": [
         {
             "id": "LEG-BRO-00001",
@@ -845,9 +845,9 @@
             "legacy_identifier": "test_index_returns_view",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00078",
@@ -856,9 +856,9 @@
             "legacy_identifier": "test_store_creates_driver_with_company_scope",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00079",
@@ -867,9 +867,10 @@
             "legacy_identifier": "test_store_rejects_duplicate_mobile_in_company",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Rules.md \u00a762 explicitly abolishes mobile uniqueness across Parties (including Drivers).",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-BRO-00080",
@@ -878,9 +879,9 @@
             "legacy_identifier": "test_update_changes_driver_and_uniqueness_rules",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00081",
@@ -889,9 +890,9 @@
             "legacy_identifier": "test_destroy_soft_deletes_driver",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00082",
@@ -900,9 +901,9 @@
             "legacy_identifier": "test_get_drivers_api_returns_company_scoped_list",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00083",
@@ -911,9 +912,9 @@
             "legacy_identifier": "test_transporter_index_view_loads",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00084",
@@ -922,9 +923,9 @@
             "legacy_identifier": "test_transporter_store_without_email_keeps_null",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00085",
@@ -933,9 +934,9 @@
             "legacy_identifier": "test_transporter_store_with_email_creates_no_login_and_sends_no_mail",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00086",
@@ -944,9 +945,9 @@
             "legacy_identifier": "test_transporter_store_creates_agency",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00087",
@@ -955,9 +956,10 @@
             "legacy_identifier": "test_transporter_store_rejects_duplicate_pan_within_company",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "notes": "Rules.md \u00a762 explicitly abolishes PAN uniqueness across Parties (including Transporters).",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-BRO-00088",
@@ -966,9 +968,9 @@
             "legacy_identifier": "test_truck_owner_index_view_loads",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00089",
@@ -977,9 +979,9 @@
             "legacy_identifier": "test_truck_owner_store_creates_owner_and_sets_tds",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00090",
@@ -988,9 +990,9 @@
             "legacy_identifier": "test_truck_owner_store_with_existing_master_creates_owner",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00091",
@@ -999,9 +1001,9 @@
             "legacy_identifier": "test_truck_owner_update_does_not_change_tds_when_payment_complete",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00092",
@@ -1010,9 +1012,9 @@
             "legacy_identifier": "test_truck_owner_store_requires_remark_when_tds_overridden",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00093",
@@ -1021,9 +1023,9 @@
             "legacy_identifier": "test_transporter_store_accepts_declaration_and_zero_tds",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00094",
@@ -1032,9 +1034,9 @@
             "legacy_identifier": "test_transporter_dummy_pan_defaults_tds_zero_but_allows_override_and_remark_persists",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00095",
@@ -1043,9 +1045,9 @@
             "legacy_identifier": "test_truck_owner_dummy_pan_defaults_tds_zero_but_allows_override_and_remark_persists",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00096",
@@ -1054,9 +1056,9 @@
             "legacy_identifier": "test_transporter_dummy_pan_allows_multiple_records_within_company",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00097",
@@ -1065,9 +1067,9 @@
             "legacy_identifier": "test_truck_owner_dummy_pan_allows_multiple_records_within_company",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00098",
@@ -1076,9 +1078,9 @@
             "legacy_identifier": "test_transporter_edit_shows_tds_refresh_when_mismatch",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00099",
@@ -1087,9 +1089,9 @@
             "legacy_identifier": "test_transporter_refresh_tds_updates_stored_percentage",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00100",
@@ -1098,9 +1100,9 @@
             "legacy_identifier": "test_truck_owner_refresh_tds_updates_stored_percentage",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00101",
@@ -1109,9 +1111,9 @@
             "legacy_identifier": "test_transporter_refresh_tds_rejects_when_no_mismatch",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00102",
@@ -1120,9 +1122,9 @@
             "legacy_identifier": "test_truck_owner_refresh_tds_syncs_eligible_freight_booking",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00103",
@@ -1131,9 +1133,9 @@
             "legacy_identifier": "test_truck_index_view_loads",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00104",
@@ -1142,9 +1144,9 @@
             "legacy_identifier": "test_store_creates_truck_with_unique_number_per_company",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00105",
@@ -1153,9 +1155,9 @@
             "legacy_identifier": "test_ajax_store_returns_json_payload_for_quick_add",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00106",
@@ -1164,9 +1166,9 @@
             "legacy_identifier": "test_ajax_store_rejects_duplicate_truck_number_with_json_errors",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00107",
@@ -1175,9 +1177,9 @@
             "legacy_identifier": "test_store_rejects_duplicate_truck_number_in_company",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00108",
@@ -1186,9 +1188,9 @@
             "legacy_identifier": "test_store_allows_creating_truck_without_owner",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00109",
@@ -1197,9 +1199,9 @@
             "legacy_identifier": "test_update_changes_truck_and_enforces_uniqueness",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00110",
@@ -1208,9 +1210,9 @@
             "legacy_identifier": "test_check_truck_number_api_flags_existing_number",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php, tests/Feature/VehicleOptionsEndpointTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerTransportAndMasterFeatureParityTest.php."
         },
         {
             "id": "LEG-BRO-00111",
@@ -2231,9 +2233,9 @@
             "legacy_identifier": "test_ajax_store_returns_json_for_quick_add",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00204",
@@ -2242,9 +2244,9 @@
             "legacy_identifier": "test_ajax_store_returns_validation_errors_as_json",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00205",
@@ -2253,9 +2255,9 @@
             "legacy_identifier": "test_country_state_city_create_admin",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00206",
@@ -2264,9 +2266,9 @@
             "legacy_identifier": "test_admin_cannot_edit_or_delete_country_state_city",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00207",
@@ -2275,9 +2277,9 @@
             "legacy_identifier": "test_master_admin_can_crud_country_state_city",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00208",
@@ -2286,9 +2288,9 @@
             "legacy_identifier": "test_super_admin_can_create_but_not_edit_or_delete_country_state_city",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00209",
@@ -2297,9 +2299,9 @@
             "legacy_identifier": "test_state_create_defaults_country_to_india_and_shows_confirmation",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00210",
@@ -2308,9 +2310,9 @@
             "legacy_identifier": "test_city_create_defaults_country_to_india_and_shows_confirmation",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00211",
@@ -2319,9 +2321,9 @@
             "legacy_identifier": "test_countries_index_disables_create_button",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00212",
@@ -2330,9 +2332,9 @@
             "legacy_identifier": "test_accountant_can_view_masters_but_not_create",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00213",
@@ -2341,9 +2343,9 @@
             "legacy_identifier": "test_pump_crud_admin",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00214",
@@ -2352,9 +2354,9 @@
             "legacy_identifier": "test_goods_master_admin",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00215",
@@ -2363,9 +2365,9 @@
             "legacy_identifier": "test_admin_can_view_truck_types_index",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00216",
@@ -2374,9 +2376,9 @@
             "legacy_identifier": "test_admin_can_create_and_store_truck_type",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00217",
@@ -2385,9 +2387,9 @@
             "legacy_identifier": "test_admin_can_edit_and_update_truck_type",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00218",
@@ -2396,9 +2398,9 @@
             "legacy_identifier": "test_admin_can_delete_truck_type",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00219",
@@ -2407,9 +2409,9 @@
             "legacy_identifier": "test_store_rejects_duplicate_name",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00220",
@@ -2418,9 +2420,9 @@
             "legacy_identifier": "test_moderator_can_view_and_create_but_not_edit_truck_type",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00221",
@@ -2429,9 +2431,9 @@
             "legacy_identifier": "test_master_admin_can_manage_transporter_masters",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00222",
@@ -2440,9 +2442,9 @@
             "legacy_identifier": "test_master_admin_can_store_transporter_master_without_email",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00223",
@@ -2451,9 +2453,9 @@
             "legacy_identifier": "test_admin_cannot_access_transporter_masters_module",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00224",
@@ -2462,9 +2464,9 @@
             "legacy_identifier": "test_master_admin_cannot_delete_master_linked_to_transporters",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00225",
@@ -2473,9 +2475,9 @@
             "legacy_identifier": "test_master_admin_can_delete_unlinked_transporter_master",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00226",
@@ -2484,9 +2486,9 @@
             "legacy_identifier": "test_edit_page_displays_associated_companies",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyMasterTest.php, tests/Feature/Phase4/PartyRoleAttributesTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00227",
@@ -2495,9 +2497,9 @@
             "legacy_identifier": "test_master_admin_can_access_summary_dashboard",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00228",
@@ -2506,9 +2508,9 @@
             "legacy_identifier": "test_super_admin_cannot_access_summary_dashboard_without_company_context",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00229",
@@ -2517,9 +2519,9 @@
             "legacy_identifier": "test_admin_cannot_access_summary_dashboard",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00230",
@@ -2528,9 +2530,9 @@
             "legacy_identifier": "test_guest_is_redirected_from_summary_dashboard",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00231",
@@ -2539,9 +2541,9 @@
             "legacy_identifier": "test_default_date_range_is_current_month",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00232",
@@ -2550,9 +2552,9 @@
             "legacy_identifier": "test_super_admin_filter_scopes_to_owned_companies",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00233",
@@ -2561,9 +2563,9 @@
             "legacy_identifier": "test_company_filter_intersects_with_super_admin_selection",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00234",
@@ -2572,9 +2574,9 @@
             "legacy_identifier": "test_ajax_store_creates_state_for_quick_add",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00235",
@@ -2583,9 +2585,9 @@
             "legacy_identifier": "test_ajax_store_creates_city_for_quick_add",
             "legacy_kind": "phpunit",
             "stage": "2-masters",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/GeographyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00236",
@@ -2858,9 +2860,9 @@
             "legacy_identifier": "test_drivers_search_returns_select2_shape_and_company_scoped_results",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyOptionQueryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00261",
@@ -2869,9 +2871,9 @@
             "legacy_identifier": "test_truck_owners_search_returns_select2_shape_and_company_scoped_results",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyOptionQueryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00262",
@@ -2880,9 +2882,9 @@
             "legacy_identifier": "test_agencies_search_includes_short_name_in_brackets",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyOptionQueryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00263",
@@ -2891,9 +2893,9 @@
             "legacy_identifier": "test_voucher_transporters_search_returns_owners_and_agencies_company_scoped",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyOptionQueryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00264",
@@ -2902,9 +2904,9 @@
             "legacy_identifier": "test_cities_search_returns_select2_shape_and_filters_by_name",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyOptionQueryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00265",
@@ -2913,9 +2915,9 @@
             "legacy_identifier": "test_consignees_search_matches_name_address_and_city_without_cross_company_leaks",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php, tests/Feature/PartyOptionQueryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerMasterCatalogAndSearchParityTest.php."
         },
         {
             "id": "LEG-BRO-00266",
@@ -16339,5 +16341,5 @@
     "totals": {
         "scenarios": 1490
     },
-    "scenario_execution_synced_at": "2026-11-28T17:36:55+00:00"
+    "scenario_execution_synced_at": "2026-11-28T18:13:59+00:00"
 }

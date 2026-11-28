@@ -137,6 +137,22 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if (str_contains($legacyFile, 'DriverTest.php') && $identifier === 'test_store_rejects_duplicate_mobile_in_company') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Rules.md §62 explicitly abolishes mobile uniqueness across Parties (including Drivers).',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'TransporterOwnerTest.php') && $identifier === 'test_transporter_store_rejects_duplicate_pan_within_company') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Rules.md §62 explicitly abolishes PAN uniqueness across Parties (including Transporters).',
+        ];
+    }
+
     if (str_contains($legacyFile, 'PromoPaymentTest.php')) {
         return [
             'status' => 'SUPERSEDED_APPROVED',

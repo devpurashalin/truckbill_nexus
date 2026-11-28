@@ -14,6 +14,7 @@ use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Domains\Subscription\Enums\SubscriptionModule;
+use App\Domains\Tax\TransporterTdsCalculationResult;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LorryHire;
@@ -231,6 +232,165 @@ final class LorryHireRevisionService
                 $locked->id,
                 remark: 'Edit Lorry Hire '.$locked->hire_number.': '.$editRemark,
                 before: $plan['before'],
+                after: $after,
+            );
+
+            return $revision;
+        });
+    }
+
+    /**
+     * Recalculate an open Lorry Hire's TDS when its transporter TDS % is refreshed,
+     * preserving historical hires that are settled, cancelled, or past the TDS submission lock.
+     */
+    public function syncTransporterTdsPercent(
+        LorryHire $hire,
+        User $actor,
+        TransporterTdsCalculationResult $tdsResult,
+        string $remark,
+    ): ?LorryHireRevision {
+        $company = Company::query()->findOrFail($hire->company_id);
+        $branch = Branch::query()->findOrFail($hire->branch_id);
+
+        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LORRY_HIRE_EDIT, $company, $branch)) {
+            return null;
+        }
+
+        if (! $this->entitlements->isEntitled($company, SubscriptionModule::Broker)) {
+            return null;
+        }
+
+        return $this->auditedTransaction->run(function () use ($hire, $actor, $company, $branch, $tdsResult, $remark): ?LorryHireRevision {
+            $locked = LorryHire::query()
+                ->where('company_id', $company->id)
+                ->where('branch_id', $branch->id)
+                ->whereKey($hire->id)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->with(['lorryReceipt.goodsRows', 'goodsLines.lrGoodsRow', 'adjustments', 'vouchers', 'bookBalanceEntries', 'customAmounts', 'tdsSnapshot'])
+                ->first();
+
+            if ($locked === null || $locked->status === LorryHireStatus::Cancelled) {
+                return null;
+            }
+
+            $summary = $this->calculations->summarize($locked);
+            if ($this->tdsLockedReason($locked, $company, $summary['outstanding_amount']) !== null) {
+                return null;
+            }
+
+            $newPercent = $this->money($tdsResult->calculatedRate, 3);
+            $oldPercent = $this->money($locked->tds_percent, 3);
+            if (bccomp($oldPercent, $newPercent, 3) === 0) {
+                return null;
+            }
+
+            $lorryReceipt = $locked->lorryReceipt;
+            if ($lorryReceipt === null) {
+                return null;
+            }
+
+            $existingLines = array_map(fn (LorryHireGoodsLine $line): array => [
+                'lr_goods_row_id' => (string) $line->lr_goods_row_id,
+                'rate_type' => $line->rate_type->value,
+                'rate' => $this->money($line->rate, 4),
+                'is_fixed_amount' => (bool) $line->is_fixed_amount,
+                'fixed_amount' => $this->money($line->freight_amount),
+            ], array_values($locked->goodsLines->all()));
+
+            $built = $this->goodsLines->build($lorryReceipt, $existingLines);
+            $tdsBasis = $this->goodsLines->freightTotal($built);
+            $customTotal = $this->calculations->customAmountsTotal($locked->customAmounts);
+            $newTdsAmount = $this->calculations->tdsAmountFromFreight($tdsBasis, $newPercent);
+            $newNet = $this->calculations->netPayable(
+                $summary['freight_total'],
+                $newTdsAmount,
+                $customTotal,
+                $locked->adjustments,
+            );
+            $newOutstanding = $this->calculations->outstandingAmount($newNet, $locked->vouchers, $locked->bookBalanceEntries);
+
+            $shortfall = bcsub($summary['reserved_voucher_amount'], $newOutstanding, 2);
+            if (bccomp($shortfall, '0', 2) > 0) {
+                return null;
+            }
+
+            $before = [
+                'hire_date' => $locked->hire_date?->toDateString(),
+                'remarks' => $locked->remarks,
+                'lines' => array_map(fn (LorryHireGoodsLine $line): array => [
+                    'lr_goods_row_id' => (string) $line->lr_goods_row_id,
+                    'rate_type' => $line->rate_type->value,
+                    'rate' => $this->money($line->rate, 4),
+                    'freight_amount' => $this->money($line->freight_amount),
+                ], array_values($locked->goodsLines->all())),
+                'custom_amounts' => $this->customAmountRows($locked),
+                'custom_amounts_total' => $this->calculations->customAmountsTotal($locked->customAmounts),
+                'freight_total' => $summary['freight_total'],
+                'tds_amount' => $summary['tds_amount'],
+                'net_payable' => $summary['net_payable'],
+                'outstanding_amount' => $summary['outstanding_amount'],
+            ];
+
+            $locked->forceFill([
+                'tds_percent' => $newPercent,
+                'tds_amount' => $newTdsAmount,
+                'outstanding_amount' => $newOutstanding,
+            ])->save();
+
+            if ($locked->tdsSnapshot !== null) {
+                $locked->tdsSnapshot->forceFill([
+                    'freight_basis' => $tdsBasis,
+                    'calculated_rate' => $tdsResult->calculatedRate,
+                    'applicable_rate' => $tdsResult->calculatedRate,
+                    'tds_amount' => $newTdsAmount,
+                    'matched_rule_id' => $tdsResult->matchedRuleId,
+                    'rule_code' => $tdsResult->ruleCode,
+                    'rule_priority' => $tdsResult->rulePriority,
+                    'override_state' => false,
+                    'explanation' => $tdsResult->explanation,
+                ])->save();
+            }
+
+            $this->negativeBalance->reconcile($locked->fresh() ?? $locked, $actor);
+
+            $summaryAfter = $this->calculations->summarize($locked->fresh([
+                'customAmounts',
+                'adjustments',
+                'vouchers',
+                'bookBalanceEntries',
+            ]));
+
+            $after = array_merge($before, [
+                'tds_amount' => $summaryAfter['tds_amount'],
+                'net_payable' => $summaryAfter['net_payable'],
+                'outstanding_amount' => $summaryAfter['outstanding_amount'],
+            ]);
+
+            $locked->forceFill([
+                'outstanding_amount' => $summaryAfter['outstanding_amount'],
+            ])->save();
+
+            $revision = LorryHireRevision::query()->create([
+                'company_id' => $company->id,
+                'branch_id' => $branch->id,
+                'lorry_hire_id' => $locked->id,
+                'remark' => $remark,
+                'before' => $before,
+                'after' => $after,
+                'freight_delta' => '0.00',
+                'tds_delta' => bcsub($after['tds_amount'], $before['tds_amount'], 2),
+                'created_by_user_id' => $actor->id,
+            ]);
+
+            $this->accounting->postLorryHireRevised($revision, $locked, $actor);
+
+            $this->audit->write(
+                AuditAction::Updated,
+                LorryHire::class,
+                $locked->id,
+                remark: 'Sync transporter TDS % on '.$locked->hire_number.': '.$remark,
+                before: $before,
                 after: $after,
             );
 

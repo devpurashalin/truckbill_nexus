@@ -9,6 +9,7 @@ use App\Domains\Master\Party\Exceptions\PartyDomainException;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Tax\Exceptions\TaxDomainException;
+use App\Domains\Tax\TransporterTdsCalculationResult;
 use App\Domains\Tax\TransporterTdsCalculationService;
 use App\Models\Branch;
 use App\Models\Company;
@@ -275,6 +276,124 @@ final class PartyService
         }
 
         return $builder->paginate($perPage);
+    }
+
+    /**
+     * Compare stored transporter applicable TDS % against live TDS rule calculation.
+     *
+     * @return array{
+     *     has_mismatch: bool,
+     *     stored_rate: string,
+     *     calculated_rate: string,
+     *     result: TransporterTdsCalculationResult
+     * }|null
+     */
+    public function transporterTdsMismatch(Party $party): ?array
+    {
+        $role = $party->roles()
+            ->where('role', PartyRoleType::Transporter->value)
+            ->whereNull('deleted_at')
+            ->whereNull('deactivated_at')
+            ->first();
+
+        if ($role === null) {
+            return null;
+        }
+
+        $attrs = is_array($role->role_attributes) ? $role->role_attributes : [];
+        $context = $this->transporterTds->buildContextFromTransporter(['pan' => $party->pan], $attrs);
+
+        try {
+            $result = $this->transporterTds->calculate($context);
+        } catch (TaxDomainException) {
+            return null;
+        }
+
+        $rawStored = $attrs['applicable_tds_rate'] ?? $attrs['tds_percentage'] ?? null;
+        if (! is_numeric($rawStored)) {
+            return null;
+        }
+
+        $storedRate = number_format((float) $rawStored, 3, '.', '');
+        $calculatedRate = number_format((float) $result->calculatedRate, 3, '.', '');
+
+        return [
+            'has_mismatch' => bccomp($storedRate, $calculatedRate, 3) !== 0,
+            'stored_rate' => $storedRate,
+            'calculated_rate' => $calculatedRate,
+            'result' => $result,
+        ];
+    }
+
+    /**
+     * Refresh stored transporter TDS % from current rules and clear manual override state.
+     *
+     * @return array{
+     *     party: Party,
+     *     previous_rate: string,
+     *     new_rate: string,
+     *     result: TransporterTdsCalculationResult
+     * }
+     */
+    public function refreshTransporterTds(User $actor, Party $party): array
+    {
+        $company = $party->company()->firstOrFail();
+        $branch = $party->branch_id !== null
+            ? Branch::query()->where('company_id', $company->id)->whereKey($party->branch_id)->first()
+            : null;
+
+        $this->assertCanMutate($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
+
+        $mismatch = $this->transporterTdsMismatch($party);
+        if ($mismatch === null) {
+            throw ValidationException::withMessages([
+                'tds' => 'Transporter TDS rules could not be evaluated for this party.',
+            ]);
+        }
+
+        if (! $mismatch['has_mismatch']) {
+            throw ValidationException::withMessages([
+                'tds' => 'TDS % already matches the applicable rule rate.',
+            ]);
+        }
+
+        /** @var PartyRole $role */
+        $role = $party->roles()
+            ->where('role', PartyRoleType::Transporter->value)
+            ->whereNull('deleted_at')
+            ->whereNull('deactivated_at')
+            ->firstOrFail();
+
+        $result = $mismatch['result'];
+
+        $this->auditedTransaction->run(function () use ($actor, $company, $branch, $role, $result, $mismatch): void {
+            $this->withTenant($actor, $company, $branch, function () use ($role, $result, $mismatch): void {
+                $before = $role->toArray();
+                $attrs = is_array($role->role_attributes) ? $role->role_attributes : [];
+                unset($attrs['tds_percentage'], $attrs['tds_override'], $attrs['tds_adjustment_remark']);
+                $attrs['calculated_tds_rate'] = $result->calculatedRate;
+                $attrs['applicable_tds_rate'] = $result->calculatedRate;
+
+                $role->role_attributes = $attrs;
+                $role->save();
+
+                $this->audit->write(
+                    AuditAction::Updated,
+                    PartyRole::class,
+                    $role->id,
+                    remark: 'Refreshed transporter TDS % from '.$mismatch['stored_rate'].'% to '.$result->calculatedRate.'%',
+                    before: $before,
+                    after: $role->fresh()?->toArray(),
+                );
+            });
+        });
+
+        return [
+            'party' => $party->fresh(['roles']) ?? $party,
+            'previous_rate' => $mismatch['stored_rate'],
+            'new_rate' => $result->calculatedRate,
+            'result' => $result,
+        ];
     }
 
     /**

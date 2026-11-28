@@ -15,6 +15,7 @@ final class CaseInsensitiveLike
     /** @var list<string> */
     private const MYSQL_COLUMNS = [
         'account_holder_name',
+        'address',
         'bank_name',
         'chassis_number',
         'city',
@@ -91,6 +92,7 @@ final class CaseInsensitiveLike
                 // Column is allow-listed; emit a literal SQL fragment for Larastan.
                 $sql = match ($column) {
                     'account_holder_name' => 'LOWER(`account_holder_name`) LIKE ?',
+                    'address' => 'LOWER(`address`) LIKE ?',
                     'bank_name' => 'LOWER(`bank_name`) LIKE ?',
                     'chassis_number' => 'LOWER(`chassis_number`) LIKE ?',
                     'city' => 'LOWER(`city`) LIKE ?',

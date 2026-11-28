@@ -1,8 +1,9 @@
+import { router, useHttp } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
-import { useHttp } from '@inertiajs/react';
 import { AppFormGrid, AppFormSection } from '@/components/app-form-page';
 import { FormSection } from '@/components/form-section';
 import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup } from '@/components/ui/radio-group';
@@ -62,6 +63,13 @@ function resolveTdsExplanation(response: TdsPreviewResponse): string | null {
     return payload.explanation ?? payload.message ?? null;
 }
 
+export type TdsRefreshInfo = {
+    has_mismatch: boolean;
+    stored_rate: string;
+    calculated_rate: string;
+    explanation?: string | null;
+};
+
 export type TransporterTdsPanelProps = {
     roleIndex: number;
     pan: string;
@@ -72,6 +80,8 @@ export type TransporterTdsPanelProps = {
     ) => void;
     errors: Record<string, string>;
     previewUrl?: string;
+    tdsRefresh?: TdsRefreshInfo | null;
+    refreshTdsUrl?: string | null;
     idPrefix?: string;
     /** When true, render hidden `name` inputs for full-page Inertia form POST. */
     nativeForm?: boolean;
@@ -87,10 +97,13 @@ export function TransporterTdsPanel({
     setTransporter,
     errors,
     previewUrl,
+    tdsRefresh = null,
+    refreshTdsUrl = null,
     idPrefix = '',
     nativeForm = true,
     variant = 'page',
 }: TransporterTdsPanelProps) {
+    const [refreshing, setRefreshing] = useState(false);
     const [previewPercent, setPreviewPercent] = useState<string | null>(null);
     const [previewExplanation, setPreviewExplanation] = useState<string | null>(
         null,
@@ -321,6 +334,45 @@ export function TransporterTdsPanel({
                             Update the TDS inputs to refresh the preview.
                         </p>
                     ) : null}
+                </div>
+            ) : null}
+
+            {tdsRefresh?.has_mismatch && refreshTdsUrl ? (
+                <div
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 sm:col-span-2"
+                    data-testid="tds-refresh-banner"
+                >
+                    <div className="space-y-1 text-sm">
+                        <p className="font-medium text-foreground">
+                            Stored TDS % ({tdsRefresh.stored_rate}%) differs
+                            from applicable rule rate (
+                            {tdsRefresh.calculated_rate}%).
+                        </p>
+                        {tdsRefresh.explanation ? (
+                            <p className="text-xs text-muted-foreground">
+                                {tdsRefresh.explanation}
+                            </p>
+                        ) : null}
+                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={refreshing}
+                        onClick={() => {
+                            setRefreshing(true);
+                            router.post(
+                                refreshTdsUrl,
+                                {},
+                                {
+                                    preserveScroll: true,
+                                    onFinish: () => setRefreshing(false),
+                                },
+                            );
+                        }}
+                    >
+                        {refreshing ? 'Refreshing…' : 'Refresh TDS %'}
+                    </Button>
                 </div>
             ) : null}
 

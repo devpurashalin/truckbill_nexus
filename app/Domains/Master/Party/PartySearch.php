@@ -24,6 +24,7 @@ final class PartySearch
         'pan',
         'gstin',
         'city',
+        'address',
     ];
 
     /**

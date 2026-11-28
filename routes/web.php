@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SubscriptionCalculatorController;
 use App\Http\Controllers\Admin\SubscriptionCatalogueController;
 use App\Http\Controllers\Admin\SubscriptionInvoiceController;
+use App\Http\Controllers\Admin\SummaryDashboardController;
 use App\Http\Controllers\Admin\TdsRuleController;
 use App\Http\Controllers\Api\EnquiryV1ApiController;
 use App\Http\Controllers\Api\GeographyController;
@@ -523,6 +524,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/parties', [PartyController::class, 'store'])->name('branch.parties.store');
             Route::get('/parties/{party}', [PartyController::class, 'show'])->name('branch.parties.show');
             Route::get('/parties/{party}/edit', [PartyController::class, 'edit'])->name('branch.parties.edit');
+            Route::post('/parties/{party}/refresh-tds', [PartyController::class, 'refreshTds'])->name('branch.parties.refresh-tds');
             Route::patch('/parties/{party}', [PartyController::class, 'update'])->name('branch.parties.update');
             Route::delete('/parties/{party}', [PartyController::class, 'destroy'])->name('branch.parties.destroy');
 
@@ -739,6 +741,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/admin/crm', CrmDashboardController::class)
         ->name('admin.crm.dashboard');
+    Route::get('/admin/summary-dashboard', SummaryDashboardController::class)
+        ->name('admin.summary-dashboard');
     Route::get('/admin/crm/leads', [CrmLeadController::class, 'index'])
         ->name('admin.crm.leads.index');
     Route::get('/admin/crm/leads/create', [CrmLeadController::class, 'create'])

@@ -530,6 +530,11 @@ export function AppSidebar() {
                           )
                               ? [
                                     {
+                                        title: 'Operational Summary',
+                                        href: '/admin/summary-dashboard',
+                                        icon: LayoutDashboard,
+                                    },
+                                    {
                                         title: 'Companies',
                                         href: admin.companies.index.url(),
                                         icon: Building2,
