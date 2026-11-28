@@ -7,6 +7,8 @@ use App\Domains\Crm\Enums\LeadSource;
 use App\Domains\Crm\Enums\LeadStatus;
 use App\Domains\Crm\Exceptions\CrmDomainException;
 use App\Domains\Identity\Enums\IdentityType;
+use App\Domains\Rbac\InternalAuthorization;
+use App\Domains\Rbac\PermissionCodes;
 use App\Models\Crm\Lead;
 use App\Models\Crm\LeadActivity;
 use App\Models\Crm\LeadFollowUp;
@@ -79,7 +81,9 @@ final class LeadService
         $assigneeId = $attributes['assigned_to_user_id'] ?? null;
         if ($assigneeId !== null) {
             $this->assertAssignableSalesUser((int) $assigneeId);
-            $this->assertCanAssign($actor);
+            if ((int) $assigneeId !== (int) $actor->id) {
+                $this->assertCanAssign($actor);
+            }
         }
 
         $state = $this->normalizeGeoText($attributes['state'] ?? null);
@@ -130,6 +134,8 @@ final class LeadService
      *     city?: string|null,
      *     source?: string|LeadSource,
      *     interested_product?: string|InterestedProduct,
+     *     status?: string|LeadStatus|null,
+     *     remark?: string|null,
      *     remarks?: string|null,
      *     assigned_to_user_id?: int|null
      * }  $attributes
@@ -173,13 +179,37 @@ final class LeadService
             ? $this->normalizeGeoText($attributes['city'])
             : $lead->city;
 
-        return $this->withPlatformTenant(function () use ($actor, $lead, $attributes, $source, $product, $normalized, $assigneeId, $email, $state, $city): Lead {
-            return $this->auditedTransaction->run(function () use ($actor, $lead, $attributes, $source, $product, $normalized, $assigneeId, $email, $state, $city): Lead {
+        $nextStatus = null;
+        $transitionRemark = trim((string) ($attributes['remark'] ?? $attributes['remarks'] ?? ''));
+        if (array_key_exists('status', $attributes) && $attributes['status'] !== null && $attributes['status'] !== '') {
+            $candidateStatus = $attributes['status'] instanceof LeadStatus
+                ? $attributes['status']
+                : LeadStatus::from((string) $attributes['status']);
+            if ($candidateStatus !== $lead->status) {
+                if (! in_array($candidateStatus, $lead->status->allowedTransitions(), true)) {
+                    throw new CrmDomainException("Lead status cannot move from {$lead->status->value} to {$candidateStatus->value}.");
+                }
+                if (in_array($candidateStatus, [LeadStatus::Disqualified, LeadStatus::Lost], true) && $transitionRemark === '') {
+                    throw new CrmDomainException('Remarks are required for Disqualified/Lost transitions.');
+                }
+                if ($candidateStatus === LeadStatus::Converted) {
+                    throw new CrmDomainException('Use the conversion workflow to convert a Qualified lead.');
+                }
+                $nextStatus = $candidateStatus;
+            }
+        }
+
+        return $this->withPlatformTenant(function () use ($actor, $lead, $attributes, $source, $product, $normalized, $assigneeId, $email, $state, $city, $nextStatus, $transitionRemark): Lead {
+            return $this->auditedTransaction->run(function () use ($actor, $lead, $attributes, $source, $product, $normalized, $assigneeId, $email, $state, $city, $nextStatus, $transitionRemark): Lead {
                 $before = $this->snapshot($lead);
-                $lead->forceFill([
-                    'contact_name' => array_key_exists('contact_name', $attributes)
-                        ? trim((string) $attributes['contact_name'])
-                        : $lead->contact_name,
+                $oldName = $lead->contact_name;
+                $oldStatus = $lead->status;
+                $newName = array_key_exists('contact_name', $attributes)
+                    ? trim((string) $attributes['contact_name'])
+                    : $lead->contact_name;
+
+                $updateData = [
+                    'contact_name' => $newName,
                     'email' => $email !== '' ? $email : null,
                     'mobile' => array_key_exists('mobile', $attributes)
                         ? (trim((string) ($attributes['mobile'] ?? '')) ?: null)
@@ -196,14 +226,37 @@ final class LeadService
                         ? (trim((string) ($attributes['remarks'] ?? '')) ?: null)
                         : $lead->remarks,
                     'email_normalized' => $normalized,
-                ])->save();
+                ];
 
-                $this->recordActivity($lead, $actor, 'updated', 'Lead details updated');
+                if ($nextStatus !== null) {
+                    $updateData['status'] = $nextStatus;
+                    $updateData['disqualified_at'] = in_array($nextStatus, [LeadStatus::Disqualified, LeadStatus::Lost], true) ? now() : null;
+                }
+
+                $lead->forceFill($updateData)->save();
+
+                $changes = [];
+                if ($newName !== $oldName) {
+                    $changes[] = 'Name updated';
+                }
+                if ($nextStatus !== null) {
+                    $changes[] = "Status {$oldStatus->value} → {$nextStatus->value}";
+                }
+                $activityMessage = $changes !== []
+                    ? implode('; ', $changes)
+                    : 'Lead details updated';
+
+                $this->recordActivity(
+                    $lead,
+                    $actor,
+                    $nextStatus !== null ? 'status_changed' : 'updated',
+                    $nextStatus !== null && $transitionRemark !== '' ? $transitionRemark : $activityMessage,
+                );
                 $this->auditWriter->write(
                     AuditAction::Updated,
                     Lead::class,
                     $lead->id,
-                    remark: 'CRM lead updated',
+                    remark: $nextStatus !== null && $transitionRemark !== '' ? $transitionRemark : 'CRM lead updated',
                     before: $before,
                     after: $this->snapshot($lead->refresh()),
                 );
@@ -595,6 +648,36 @@ final class LeadService
             ->get();
     }
 
+    public function softDelete(User $actor, Lead $lead, string $remark = 'CRM lead deleted'): Lead
+    {
+        $this->assertCanDelete($actor);
+
+        $auditRemark = trim($remark) !== '' ? trim($remark) : 'CRM lead deleted';
+
+        return $this->withPlatformTenant(function () use ($actor, $lead, $auditRemark): Lead {
+            return $this->auditedTransaction->run(function () use ($actor, $lead, $auditRemark): Lead {
+                $before = $this->snapshot($lead);
+                $leadId = $lead->id;
+
+                $this->recordActivity($lead, $actor, 'deleted', $auditRemark);
+                $lead->delete();
+
+                $trashed = Lead::withTrashed()->findOrFail($leadId);
+
+                $this->auditWriter->write(
+                    AuditAction::Deleted,
+                    Lead::class,
+                    $leadId,
+                    remark: $auditRemark,
+                    before: $before,
+                    after: $this->snapshot($trashed),
+                );
+
+                return $trashed;
+            });
+        });
+    }
+
     private function assertInternalActor(User $actor): void
     {
         if (! $actor->isInternal() || ! $actor->isActive()) {
@@ -605,8 +688,16 @@ final class LeadService
     private function assertCanAssign(User $actor): void
     {
         $this->assertInternalActor($actor);
-        if (! $actor->isSuperAdmin() && ! $this->isInternalAdmin($actor)) {
-            throw new CrmDomainException('Only Super Admin or Internal Admin may assign leads.');
+        if (! $this->isManagerOrAdmin($actor)) {
+            throw new CrmDomainException('Only Super Admin, Internal Admin, or CRM Managers may assign leads.');
+        }
+    }
+
+    private function assertCanDelete(User $actor): void
+    {
+        $this->assertInternalActor($actor);
+        if (! $this->isManagerOrAdmin($actor)) {
+            throw new CrmDomainException('Only Super Admin, Internal Admin, or CRM Managers may delete leads.');
         }
     }
 
@@ -614,13 +705,47 @@ final class LeadService
     {
         $this->assertInternalActor($actor);
 
-        if ($actor->isSuperAdmin() || $this->isInternalAdmin($actor)) {
+        if ($this->isManagerOrAdmin($actor)) {
             return;
+        }
+
+        if ($this->isReadOnlySupport($actor)) {
+            throw new CrmDomainException('Support users have read-only access to CRM leads.');
         }
 
         if ((int) $lead->assigned_to_user_id !== (int) $actor->id) {
             throw new CrmDomainException('Sales Executives may only mutate leads assigned to them.');
         }
+    }
+
+    private function isManagerOrAdmin(User $actor): bool
+    {
+        if ($actor->isSuperAdmin() || $this->isInternalAdmin($actor)) {
+            return true;
+        }
+
+        return app(InternalAuthorization::class)->allows($actor, PermissionCodes::INTERNAL_CRM_MANAGE);
+    }
+
+    private function isReadOnlySupport(User $actor): bool
+    {
+        $auth = app(InternalAuthorization::class);
+
+        $isSupportRole = InternalRoleAssignment::query()
+            ->where('user_id', $actor->id)
+            ->whereNull('deactivated_at')
+            ->whereHas('role', fn ($q) => $q->where('slug', 'internal.support_executive'))
+            ->exists();
+
+        if (! $isSupportRole) {
+            return false;
+        }
+
+        return ! $auth->allowsAny($actor, [
+            PermissionCodes::INTERNAL_CRM_CREATE,
+            PermissionCodes::INTERNAL_CRM_EDIT,
+            PermissionCodes::INTERNAL_CRM_MANAGE,
+        ]);
     }
 
     private function isInternalAdmin(User $actor): bool

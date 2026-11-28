@@ -254,6 +254,58 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if ((str_contains($legacyFile, 'Settings/SecurityTest.php') && $identifier === 'security page is displayed')
+        || (str_contains($legacyFile, 'Auth/AuthenticationTest.php') && $identifier === 'users with two factor enabled are redirected to two factor challenge')) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Fortify twoFactorAuthentication intentionally omitted in Phase 1-2 baseline (config/fortify.php; AUD-REPO-006).',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'Settings/ProfileUpdateTest.php') && in_array($identifier, [
+        'settings redirects to security for all users',
+        'legacy profile settings routes redirect to security',
+        'profile update route is no longer available',
+    ], true)) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'DEC-009 retains /settings -> /settings/profile for name-only self-service edits while keeping email immutable.',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'truckbill_admin/tests/Feature/ExampleTest.php') && $identifier === 'home redirects guests to login') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'HomeController serves public welcome gateway at / for guests while auth/dashboard/workspace routes redirect guests to login.',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'PartnerOnboardingTest.php')
+        || (str_contains($legacyFile, 'UserManagementTest.php') && $identifier === 'admin can view sales partner profile on user edit page')
+        || (str_contains($legacyFile, 'PartnerAffiliateWorkflowTest.php') && in_array($identifier, [
+            'admin can create partner onboarding invitation with secure token and expiration',
+            'creating new partner invitation cancels prior pending invitation',
+            'expired partner invitation cannot be accessed',
+            'partner onboarding completion captures kyc, activates account and logs activity',
+        ], true))) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive).',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'UserManagementTest.php') && $identifier === 'soft-deleted user email can be reused') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'DEC-003 / ADR-004 enforces global users.email uniqueness and prohibits User hard delete/restore; uses deactivate/reactivate instead.',
+        ];
+    }
+
     return null;
 }
 

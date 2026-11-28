@@ -62,7 +62,11 @@ class IdentityLifecycleController extends Controller
         User $user,
         IdentityLifecycleService $identities,
     ): RedirectResponse {
-        $this->assertSuperAdmin($request);
+        $actor = $this->assertSuperAdmin($request);
+
+        if ((int) $actor->id === (int) $user->id) {
+            abort(403, 'You cannot deactivate your own account.');
+        }
 
         $validated = $request->validate([
             'remark' => ['required', 'string', 'max:1000'],

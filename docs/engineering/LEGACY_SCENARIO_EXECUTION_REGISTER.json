@@ -1,15 +1,15 @@
 {
     "version": 2,
     "description": "Full legacy scenario classification. Rebuild via php scripts/build-legacy-scenario-outcomes.php; preserve explicit PASS rows.",
-    "generated_at": "2026-11-28T19:34:07+00:00",
-    "nexus_head": "d7d3552288d188788a1a478f75be60e5f00f7c94",
+    "generated_at": "2026-11-28T19:53:28+00:00",
+    "nexus_head": "37b4fd4d413faaaecaa62492bc6a1dbcfa8a697f",
     "totals": {
         "scenarios": 1490,
-        "SUPERSEDED_APPROVED": 24,
-        "PASS": 347,
+        "SUPERSEDED_APPROVED": 42,
+        "PASS": 437,
         "NOT_APPLICABLE": 1,
-        "MAPPED_NOT_EXECUTED": 1038,
         "DEFERRED_PHASE_11": 19,
+        "MAPPED_NOT_EXECUTED": 930,
         "DEFERRED_PHASE_10": 61
     },
     "outcomes": [
@@ -7475,9 +7475,9 @@
         },
         {
             "legacy_scenario_id": "LEG-ADM-01267",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01268",
@@ -7511,51 +7511,51 @@
         },
         {
             "legacy_scenario_id": "LEG-ADM-01273",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Fortify twoFactorAuthentication intentionally omitted in Phase 1-2 baseline (config/fortify.php; AUD-REPO-006)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01274",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Settings/SecurityTest.php, tests/Feature/Settings/ProfileUpdateTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01275",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Settings/SecurityTest.php, tests/Feature/Settings/ProfileUpdateTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01276",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Settings/SecurityTest.php, tests/Feature/Settings/ProfileUpdateTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01277",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "DEC-009 retains /settings -> /settings/profile for name-only self-service edits while keeping email immutable."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01278",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "DEC-009 retains /settings -> /settings/profile for name-only self-service edits while keeping email immutable."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01279",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "DEC-009 retains /settings -> /settings/profile for name-only self-service edits while keeping email immutable."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01280",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Settings/SecurityTest.php, tests/Feature/Settings/ProfileUpdateTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01281",
@@ -7823,9 +7823,9 @@
         },
         {
             "legacy_scenario_id": "LEG-ADM-01325",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "HomeController serves public welcome gateway at / for guests while auth/dashboard/workspace routes redirect guests to login."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01326",
@@ -7841,9 +7841,9 @@
         },
         {
             "legacy_scenario_id": "LEG-ADM-01328",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Auth/, tests/Feature/Rbac/",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Fortify twoFactorAuthentication intentionally omitted in Phase 1-2 baseline (config/fortify.php; AUD-REPO-006)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01329",
@@ -7943,315 +7943,315 @@
         },
         {
             "legacy_scenario_id": "LEG-ADM-01345",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01346",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01347",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01348",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01349",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01350",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01351",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01352",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01353",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01354",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01355",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01356",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01357",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01358",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01359",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01360",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01361",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01362",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01363",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01364",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01365",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01366",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01367",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01368",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01369",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app). Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01370",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01371",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01372",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01373",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01374",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01375",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01376",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01377",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01378",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01379",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/InvitationLifecycleTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/LeadLifecycleSyncTest.php, tests/Feature/InvitationLifecycleTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01380",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/InvitationLifecycleTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/LeadLifecycleSyncTest.php, tests/Feature/InvitationLifecycleTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01381",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/InvitationLifecycleTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/LeadLifecycleSyncTest.php, tests/Feature/InvitationLifecycleTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01382",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/InvitationLifecycleTest.php",
-            "notes": "Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/LeadLifecycleSyncTest.php, tests/Feature/InvitationLifecycleTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01383",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01384",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01385",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01386",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01387",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01388",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01389",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/DeactivationLifecycleTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01390",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/DeactivationLifecycleTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01391",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/DeactivationLifecycleTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01392",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/DeactivationLifecycleTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01393",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/DeactivationLifecycleTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01394",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01395",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/DeactivationLifecycleTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01396",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "DEC-003 / ADR-004 enforces global users.email uniqueness and prohibits User hard delete/restore; uses deactivate/reactivate instead."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01397",
@@ -8615,39 +8615,39 @@
         },
         {
             "legacy_scenario_id": "LEG-ADM-01457",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01458",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01459",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01460",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary (super_admin, admin, sales_executive, support_executive)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01461",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01462",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01463",
@@ -8699,15 +8699,15 @@
         },
         {
             "legacy_scenario_id": "LEG-ADM-01471",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01472",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
-            "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01473",
@@ -8817,6 +8817,5 @@
             "nexus_test": "tests/Feature/CrmLeadManagementTest.php, tests/Feature/CrmSupportTicketTest.php, tests/Feature/InvitationLifecycleTest.php, tests/Feature/OwnerGlobalPanelTest.php, tests/Feature/OwnerPanelManagementTest.php, tests/Feature/OwnerBranchAdministrationTest.php, tests/Feature/OwnerGlobalUserCreateTest.php, tests/Feature/OwnerPanelSessionIndependenceTest.php, tests/Feature/OwnerBranchNavigationShellTest.php, tests/Feature/OwnershipTransferTest.php, tests/Feature/SessionWorkspaceRoutingTest.php, tests/Feature/PermissionMasterTest.php, tests/Feature/Rbac/OwnerOperationalPermissionHttpTest.php, tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php, tests/Feature/Rbac/SubscriptionRoleCombinationTest.php, tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php, tests/Feature/Subscription/BrokerActivationAndEntitlementMatrixTest.php, tests/Feature/SubscriptionPricingTest.php, tests/Feature/SubscriptionBillingAndRbacIntegrationTest.php",
             "notes": "Stage default batch (1-admin-owner); map refined when Nexus twin identified."
         }
-    ],
-    "promoted_at": "2026-11-28T19:34:08+00:00"
+    ]
 }

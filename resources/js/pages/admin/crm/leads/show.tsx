@@ -8,6 +8,7 @@ import {
     Plus,
     RotateCcw,
     Save,
+    Trash2,
     UserPlus,
     XCircle,
 } from 'lucide-react';
@@ -98,7 +99,10 @@ type Props = {
         created_at: string | null;
     }[];
     assignable_users: AssignableUser[];
+    can_update?: boolean;
     can_assign: boolean;
+    can_delete?: boolean;
+    can_invite?: boolean;
     onboarding: OnboardingSummary;
     urls: {
         index: string;
@@ -109,6 +113,7 @@ type Props = {
         invite: string;
         invite_resend: string;
         invite_revoke: string;
+        destroy?: string;
     };
 };
 
@@ -203,6 +208,7 @@ export default function CrmLeadShow({
     activities,
     assignable_users,
     can_assign,
+    can_delete = false,
     onboarding,
     urls,
 }: Props) {
@@ -216,6 +222,7 @@ export default function CrmLeadShow({
 
     const [, copyToClipboard] = useClipboard();
     const [noteDialogOpen, setNoteDialogOpen] = useState(false);
+    const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [copiedAcceptUrl, setCopiedAcceptUrl] = useState(false);
 
     const acceptUrl = flash?.onboarding_accept_url ?? null;
@@ -259,6 +266,18 @@ export default function CrmLeadShow({
                                     <Pencil className="size-4" aria-hidden />
                                     Edit
                                 </a>
+                            </Button>
+                        ) : null}
+                        {can_delete && urls.destroy ? (
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                className="inline-flex items-center gap-1.5"
+                                onClick={() => setDeleteDialogOpen(true)}
+                            >
+                                <Trash2 className="size-4" aria-hidden />
+                                Delete
                             </Button>
                         ) : null}
                         <AppIconAction
@@ -995,6 +1014,55 @@ export default function CrmLeadShow({
                         </FormSection>
                     </DetailTabPanel>
                 </DetailTabs>
+
+                {can_delete && urls.destroy ? (
+                    <Dialog
+                        open={deleteDialogOpen}
+                        onOpenChange={setDeleteDialogOpen}
+                    >
+                        <DialogContent className="sm:max-w-md">
+                            <DialogHeader>
+                                <DialogTitle>Delete lead</DialogTitle>
+                                <DialogDescription>
+                                    Soft-delete this CRM lead and record an
+                                    audit remark.
+                                </DialogDescription>
+                            </DialogHeader>
+                            <Form
+                                action={urls.destroy}
+                                method="delete"
+                                onSuccess={() => setDeleteDialogOpen(false)}
+                                className="space-y-4"
+                            >
+                                <div className="space-y-2">
+                                    <Label htmlFor="delete-lead-remark">
+                                        Remark
+                                    </Label>
+                                    <Input
+                                        id="delete-lead-remark"
+                                        name="remark"
+                                        required
+                                        defaultValue="CRM lead deleted"
+                                    />
+                                </div>
+                                <DialogFooter>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() =>
+                                            setDeleteDialogOpen(false)
+                                        }
+                                    >
+                                        Cancel
+                                    </Button>
+                                    <Button type="submit" variant="destructive">
+                                        Confirm delete
+                                    </Button>
+                                </DialogFooter>
+                            </Form>
+                        </DialogContent>
+                    </Dialog>
+                ) : null}
             </PageShell>
         </>
     );

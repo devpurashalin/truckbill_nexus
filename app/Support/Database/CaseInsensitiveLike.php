@@ -20,6 +20,8 @@ final class CaseInsensitiveLike
         'chassis_number',
         'city',
         'code',
+        'company_name',
+        'contact_name',
         'contact_number',
         'contact_person',
         'email',
@@ -36,6 +38,7 @@ final class CaseInsensitiveLike
         'pan',
         'registration_number',
         'short_name',
+        'state',
         'to_text',
     ];
 
@@ -97,6 +100,8 @@ final class CaseInsensitiveLike
                     'chassis_number' => 'LOWER(`chassis_number`) LIKE ?',
                     'city' => 'LOWER(`city`) LIKE ?',
                     'code' => 'LOWER(`code`) LIKE ?',
+                    'company_name' => 'LOWER(`company_name`) LIKE ?',
+                    'contact_name' => 'LOWER(`contact_name`) LIKE ?',
                     'contact_number' => 'LOWER(`contact_number`) LIKE ?',
                     'contact_person' => 'LOWER(`contact_person`) LIKE ?',
                     'email' => 'LOWER(`email`) LIKE ?',
@@ -112,6 +117,7 @@ final class CaseInsensitiveLike
                     'pan' => 'LOWER(`pan`) LIKE ?',
                     'registration_number' => 'LOWER(`registration_number`) LIKE ?',
                     'short_name' => 'LOWER(`short_name`) LIKE ?',
+                    'state' => 'LOWER(`state`) LIKE ?',
                     'to_text' => 'LOWER(`to_text`) LIKE ?',
                     'voucher_number' => 'LOWER(`voucher_number`) LIKE ?',
                     default => throw new InvalidArgumentException("Unsupported LIKE column [{$column}]."),

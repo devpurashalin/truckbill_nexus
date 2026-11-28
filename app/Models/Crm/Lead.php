@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 /**
  * Internal CRM sales lead (Phase 2A).
@@ -146,5 +147,10 @@ class Lead extends Model
     public function activities(): HasMany
     {
         return $this->hasMany(LeadActivity::class, 'lead_id');
+    }
+
+    public function forceDelete(): bool
+    {
+        throw new LogicException('Hard deletes are not allowed. Use soft delete instead.');
     }
 }

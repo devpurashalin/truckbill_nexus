@@ -5,18 +5,76 @@
         {
             "legacy_ids_prefix": "LEG-ADM-",
             "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Crm/LeadManagementTest.php",
-            "nexus_tests": ["tests/Feature/CrmLeadManagementTest.php"],
-            "coverage": "partial",
-            "notes": "Nexus internal CRM; public website lead API differs (Admin app)."
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+                "tests/Feature/CrmLeadManagementTest.php",
+                "tests/Feature/PublicLeadCaptureTest.php"
+            ],
+            "coverage": "complete",
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics."
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Crm/LeadPermissionTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+                "tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php"
+            ],
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-ADM-",
             "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Crm/OnboardingTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
                 "tests/Feature/CrmLeadManagementTest.php",
+                "tests/Feature/LeadLifecycleSyncTest.php",
                 "tests/Feature/InvitationLifecycleTest.php"
             ],
-            "coverage": "partial"
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Crm/UserManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+                "tests/Feature/DeactivationLifecycleTest.php"
+            ],
+            "coverage": "adapted"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/ControlPlane/PartnerAffiliateWorkflowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php"
+            ],
+            "coverage": "adapted"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/DashboardTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Settings/",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+                "tests/Feature/Settings/SecurityTest.php",
+                "tests/Feature/Settings/ProfileUpdateTest.php"
+            ],
+            "coverage": "adapted"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Unit/ExampleTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php"
+            ],
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-ADM-",

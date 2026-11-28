@@ -758,8 +758,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('admin.crm.leads.store');
     Route::get('/admin/crm/leads/{lead}/edit', [CrmLeadController::class, 'edit'])
         ->name('admin.crm.leads.edit');
-    Route::put('/admin/crm/leads/{lead}', [CrmLeadController::class, 'update'])
+    Route::match(['put', 'patch'], '/admin/crm/leads/{lead}', [CrmLeadController::class, 'update'])
         ->name('admin.crm.leads.update');
+    Route::delete('/admin/crm/leads/{lead}', [CrmLeadController::class, 'destroy'])
+        ->name('admin.crm.leads.destroy');
     Route::get('/admin/crm/leads/{lead}', [CrmLeadController::class, 'show'])
         ->name('admin.crm.leads.show');
     Route::post('/admin/crm/leads/{lead}/transition', [CrmLeadController::class, 'transition'])

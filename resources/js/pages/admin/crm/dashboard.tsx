@@ -23,6 +23,10 @@ type Metrics = {
     scope: string;
     leads_total: number;
     leads_by_status: Record<string, number>;
+    by_product?: Record<string, number>;
+    by_source?: Record<string, number>;
+    by_source_channel?: Record<string, number>;
+    follow_up?: { overdue: number; due_today: number; upcoming: number };
     pending_follow_ups: number;
     overdue_follow_ups: number;
     tickets_open: number;
