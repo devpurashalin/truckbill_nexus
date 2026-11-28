@@ -53,6 +53,9 @@ type Props = {
         remarks: string | null;
         vehicle_registration: string | null;
         payee_name: string | null;
+        combined_amount?: string | null;
+        shortage_amount?: string | null;
+        damage_amount?: string | null;
         members: MemberRow[];
     };
     paymentTypeOptions: Array<{ value: string; label: string }>;
@@ -210,7 +213,18 @@ export default function LinkedBiltyShow({
                                     <FbInfoItem
                                         label="Reference"
                                         value={group.reference}
-                                        span2
+                                    />
+                                    <FbInfoItem
+                                        label="Combined Amount"
+                                        value={group.combined_amount ?? '—'}
+                                    />
+                                    <FbInfoItem
+                                        label="Shortage Amount"
+                                        value={group.shortage_amount ?? '—'}
+                                    />
+                                    <FbInfoItem
+                                        label="Damage Amount"
+                                        value={group.damage_amount ?? '—'}
                                     />
                                 </FbInfoGrid>
                             </FbDetailCard>

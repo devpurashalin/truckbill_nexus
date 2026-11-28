@@ -85,6 +85,8 @@ final class LorryHireRegisterPresenter
             'billing_customer_party_id' => $receipt?->billing_customer_party_id,
             'memo_number' => $memoNumber,
             'memo_pending' => $memoPending,
+            'voucher_count' => $hire->vouchers->count(),
+            'voucher_numbers' => $hire->vouchers->pluck('voucher_number')->filter()->values()->all(),
             'urls' => [
                 'show' => route('branch.broker.lorry-hires.show', [$hire], absolute: false),
                 'edit' => $canEdit && $hire->status !== LorryHireStatus::Cancelled

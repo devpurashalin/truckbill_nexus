@@ -9,6 +9,7 @@ use App\Domains\Broker\Enums\LorryHireStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupLookup;
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
 use App\Domains\Broker\LorryHire\LorryHireCancellationService;
 use App\Domains\Broker\LorryHire\LorryHireOperationalDelivery;
@@ -25,10 +26,13 @@ use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsLorryHireForm;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
+use App\Models\BrokerAdjustment;
 use App\Models\Company;
+use App\Models\LinkedBiltyGroup;
 use App\Models\LorryHire;
 use App\Models\LorryHireRevision;
 use App\Models\LorryReceipt;
+use App\Models\TransporterVoucher;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
 use Carbon\CarbonImmutable;
@@ -58,6 +62,7 @@ class LorryHireController extends Controller
         private readonly FreightAmountPresentation $freightPresentation,
         private readonly LorryHireRegisterPresenter $registerRows,
         private readonly BrokerDeliveryService $deliveries,
+        private readonly LinkedBiltyGroupLookup $linkedGroups = new LinkedBiltyGroupLookup,
     ) {}
 
     public function index(Request $request, Company $company, Branch $branch): Response
@@ -81,6 +86,8 @@ class LorryHireController extends Controller
             'pending_memo' => ['nullable', 'boolean'],
             'payable_only' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'sort_by' => ['nullable', Rule::in(['created_at', 'hire_date', 'lr_date', 'hire_number', 'freight_total', 'outstanding_amount'])],
+            'sort_dir' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
 
         $startDate = $request->filled('start_date')
@@ -89,12 +96,31 @@ class LorryHireController extends Controller
         $endDate = $request->filled('end_date')
             ? (string) $request->input('end_date')
             : $defaultEnd;
+        $sortBy = (string) ($validated['sort_by'] ?? 'created_at');
+        $sortDir = (string) ($validated['sort_dir'] ?? 'desc');
 
         $page = $this->lorryHires->search(
             company: $company,
             branch: $branch,
             status: $validated['status'] ?? null,
             perPage: min(100, max(1, (int) ($validated['per_page'] ?? 15))),
+            pendingMemo: $request->boolean('pending_memo'),
+            search: $validated['search'] ?? null,
+            lrNumber: $validated['lr_number'] ?? null,
+            customerPartyId: $validated['customer_party_id'] ?? null,
+            transporterPartyId: $validated['transporter_party_id'] ?? null,
+            vehicleId: $validated['vehicle_id'] ?? null,
+            startDate: $startDate,
+            endDate: $endDate,
+            payableOnly: $request->boolean('payable_only'),
+            sortBy: $sortBy,
+            sortDir: $sortDir,
+        );
+
+        $registerSummary = $this->lorryHires->registerSummary(
+            company: $company,
+            branch: $branch,
+            status: $validated['status'] ?? null,
             pendingMemo: $request->boolean('pending_memo'),
             search: $validated['search'] ?? null,
             lrNumber: $validated['lr_number'] ?? null,
@@ -145,6 +171,15 @@ class LorryHireController extends Controller
                 'status' => $request->string('status')->toString(),
                 'pending_memo' => $request->boolean('pending_memo'),
                 'payable_only' => $request->boolean('payable_only'),
+                'sort_by' => $sortBy,
+                'sort_dir' => $sortDir,
+            ],
+            'summary' => [
+                'record_count' => $registerSummary['record_count'],
+                'freight_total' => $this->freightPresentation->presentAmount($registerSummary['freight_total'], $maySeeFreight),
+                'tds_amount' => $this->freightPresentation->presentAmount($registerSummary['tds_amount'], $maySeeFreight),
+                'net_payable' => $this->freightPresentation->presentAmount($registerSummary['net_payable'], $maySeeFreight),
+                'remaining_payable' => $this->freightPresentation->presentAmount($registerSummary['remaining_payable'], $maySeeFreight),
             ],
             'filterOptions' => $this->lorryHires->registerFilterOptions($company, $branch),
             'permissions' => array_merge(
@@ -367,8 +402,15 @@ class LorryHireController extends Controller
         );
         $canMarkDelivered = $canAssignMemo
             && $lorryHire->status !== LorryHireStatus::Cancelled
-            && $lorryHire->lorry_receipt_id !== null
             && ! LorryHireOperationalDelivery::isDelivered($lorryHire);
+        $openLinkedGroup = $this->linkedGroups->openGroupForHire($lorryHire);
+        $linkedGroupSummary = $openLinkedGroup !== null
+            ? $this->linkedGroupSummaryPayload($openLinkedGroup, $maySeeFreight)
+            : null;
+        $canPayCombined = $openLinkedGroup !== null
+            && $canCreateVoucher
+            && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LINKED_BILTY_PAY, $company, $branch)
+            && $lorryHire->status !== LorryHireStatus::Cancelled;
 
         return Inertia::render('broker/lorry-hires/show', [
             'lorryHire' => $this->detailPayload($lorryHire, $maySeeFreight, $summary),
@@ -393,15 +435,18 @@ class LorryHireController extends Controller
                 'can_mark_delivered' => $canMarkDelivered,
                 'lorry_receipt_id' => $lorryHire->lorry_receipt_id,
             ]),
+            'linkedGroup' => $linkedGroupSummary,
             'revisions' => $this->revisionHistoryPayload($lorryHire, $maySeeFreight),
             'permissions' => array_merge(
                 $this->lorryHirePermissions($actor, $company, $branch, $maySeeFreight),
                 $this->adjustmentDeliveryPermissions($actor, $company, $branch),
                 [
                     'can_edit' => $canEdit,
-                    'can_pay' => $canCreateVoucher
+                    'can_pay' => $openLinkedGroup === null
+                        && $canCreateVoucher
                         && $lorryHire->status !== LorryHireStatus::Cancelled
                         && bccomp($summary['remaining_payable'], '0', 2) === 1,
+                    'can_pay_combined' => $canPayCombined,
                 ],
             ),
             'urls' => [
@@ -618,46 +663,12 @@ class LorryHireController extends Controller
      *     balance_due: numeric-string,
      *     negative_adjusted_amount: numeric-string,
      *     reserved_voucher_amount: numeric-string,
-     *     remaining_payable: numeric-string
+     *     remaining_payable: numeric-string,
+     *     paid_voucher_amount: numeric-string,
+     *     in_progress_voucher_amount: numeric-string,
+     *     pending_voucher_amount: numeric-string
      * }  $summary
-     * @return array{
-     *     id: string,
-     *     hire_number: string,
-     *     status: string,
-     *     hire_date: string|null,
-     *     lr_number: string|null,
-     *     from_station_name: string|null,
-     *     to_station_name: string|null,
-     *     vehicle_registration: string|null,
-     *     transporter_name: string|null,
-     *     remarks: string|null,
-     *     freight_total: string|null,
-     *     tds_percent: string,
-     *     tds_amount: string|null,
-     *     net_payable: string|null,
-     *     outstanding_amount: string|null,
-     *     goods_lines: array<int, array{
-     *         id: string,
-     *         goods_description: string|null,
-     *         rate_type: string,
-     *         rate: string|null,
-     *         freight_amount: string|null,
-     *         calculated_freight_amount: string|null,
-     *         custom_amount: string|null,
-     *         loading_weight: string|null,
-     *         is_fixed_amount: bool
-     *     }>,
-     *     tds_snapshot: array{
-     *         applicable_rate: string,
-     *         rule_code: string|null,
-     *         declaration_status: string,
-     *         explanation: string
-     *     }|null,
-     *     created_at: string|null,
-     *     cancelled_at: string|null,
-     *     cancellation_remark: string|null,
-     *     settle_outstanding: bool|null
-     * }
+     * @return array<string, mixed>
      */
     private function detailPayload(LorryHire $hire, bool $maySeeFreight, array $summary): array
     {
@@ -740,7 +751,72 @@ class LorryHireController extends Controller
                 'declaration_status' => (string) $hire->tdsSnapshot->declaration_status,
                 'explanation' => (string) $hire->tdsSnapshot->explanation,
             ] : null,
+            'vouchers' => $hire->vouchers
+                ->sortByDesc(fn (TransporterVoucher $voucher): array => [
+                    $voucher->voucher_date?->toDateString() ?? '',
+                    $voucher->created_at?->toIso8601String() ?? '',
+                ])
+                ->values()
+                ->map(fn (TransporterVoucher $voucher): array => [
+                    'id' => $voucher->id,
+                    'voucher_number' => $voucher->voucher_number,
+                    'voucher_date' => $voucher->voucher_date?->format('d-m-Y'),
+                    'payment_type' => $voucher->payment_type->label(),
+                    'payment_type_value' => $voucher->payment_type->value,
+                    'payment_mode' => $voucher->payment_mode?->label(),
+                    'payment_mode_value' => $voucher->payment_mode?->value,
+                    'amount' => $this->freightPresentation->presentAmount($voucher->amount, $maySeeFreight),
+                    'status' => $voucher->status->value,
+                    'bank_cash_account_name' => $voucher->bankCashAccount?->name,
+                    'pump_reference' => $voucher->pump_reference,
+                    'pump_details' => $voucher->pump_reference !== null
+                        ? ['pump_name' => $voucher->pump_reference]
+                        : null,
+                    'linked_bilty_group_id' => $voucher->linked_bilty_group_id,
+                    'is_combined' => $voucher->linked_bilty_group_id !== null,
+                    'urls' => [
+                        'show' => route('branch.broker.vouchers.show', [$voucher], absolute: false),
+                    ],
+                ])
+                ->all(),
             'created_at' => $hire->created_at?->format('d-m-Y H:i'),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function linkedGroupSummaryPayload(LinkedBiltyGroup $group, bool $maySeeFreight): array
+    {
+        $hires = $this->linkedGroups->activeHiresInGroup($group);
+        $hires->loadMissing(['adjustments', 'vouchers', 'bookBalanceEntries', 'customAmounts']);
+
+        $combinedAmount = '0.00';
+        $shortageTotal = '0.00';
+        $damageTotal = '0.00';
+
+        foreach ($hires as $memberHire) {
+            $memberSummary = $this->calculations->summarize($memberHire);
+            $combinedAmount = bcadd($combinedAmount, $memberSummary['remaining_payable'], 2);
+
+            /** @var BrokerAdjustment $adj */
+            foreach ($memberHire->adjustments as $adj) {
+                if ($adj->type === BrokerAdjustmentType::Shortage) {
+                    $shortageTotal = bcadd($shortageTotal, number_format((float) $adj->amount, 2, '.', ''), 2);
+                } elseif ($adj->type === BrokerAdjustmentType::Damage) {
+                    $damageTotal = bcadd($damageTotal, number_format((float) $adj->amount, 2, '.', ''), 2);
+                }
+            }
+        }
+
+        return [
+            'id' => $group->id,
+            'group_number' => $group->group_number,
+            'member_count' => $hires->count(),
+            'combined_amount' => $this->freightPresentation->presentAmount($combinedAmount, $maySeeFreight),
+            'shortage_amount' => $this->freightPresentation->presentAmount($shortageTotal, $maySeeFreight),
+            'damage_amount' => $this->freightPresentation->presentAmount($damageTotal, $maySeeFreight),
+            'show_url' => route('branch.broker.linked-bilties.show', [$group], absolute: false),
         ];
     }
 
@@ -812,12 +888,12 @@ class LorryHireController extends Controller
                 'memo_number' => $delivery->memo_number,
                 'memo_date' => $delivery->delivery_date?->format('d-m-Y'),
                 'pod_number' => $delivery->pod_number,
-                'lr_number' => $lr?->lr_number,
-                'lr_date' => $lr?->lr_date?->format('d-m-Y'),
-                'customer_name' => $lr?->billingCustomer?->name,
+                'lr_number' => $lr->lr_number,
+                'lr_date' => $lr->lr_date?->format('d-m-Y'),
+                'customer_name' => $lr->billingCustomer?->name,
                 'vehicle_registration' => $hire->vehicle?->registration_number,
-                'from_station' => $lr !== null ? $this->loadingStationLabel($lr) : null,
-                'to_station' => $lr !== null ? $this->unloadingStationLabel($lr) : null,
+                'from_station' => $this->loadingStationLabel($lr),
+                'to_station' => $this->unloadingStationLabel($lr),
                 'hire_number' => $hire->hire_number,
             ],
         ]);

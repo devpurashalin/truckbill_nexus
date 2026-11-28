@@ -7,6 +7,7 @@ use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupLookup;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Models\Branch;
@@ -32,6 +33,7 @@ final class VoucherPaymentService
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly TransporterVoucherService $vouchers = new TransporterVoucherService,
         private readonly TransporterBookBalanceService $bookBalance = new TransporterBookBalanceService,
+        private readonly LinkedBiltyGroupLookup $linkedGroups = new LinkedBiltyGroupLookup,
     ) {}
 
     /**
@@ -160,7 +162,15 @@ final class VoucherPaymentService
             ->where('branch_id', $branch->id)
             ->whereIn('id', $hireIds)
             ->whereNull('deleted_at')
-            ->with(['transporter', 'vehicle', 'lorryReceipt', 'adjustments', 'vouchers', 'bookBalanceEntries'])
+            ->with([
+                'transporter',
+                'vehicle',
+                'lorryReceipt',
+                'adjustments',
+                'vouchers.bankCashAccount',
+                'vouchers.linkedBiltyGroup',
+                'bookBalanceEntries',
+            ])
             ->get()
             ->keyBy('id');
 
@@ -172,6 +182,11 @@ final class VoucherPaymentService
         foreach ($hires as $hire) {
             if ($hire->status === LorryHireStatus::Cancelled) {
                 throw new BrokerConflictException('Lorry Hire '.$hire->hire_number.' is cancelled.');
+            }
+            if ($this->linkedGroups->isHireInOpenGroup($hire)) {
+                throw new BrokerConflictException(
+                    'Lorry Hire '.$hire->hire_number.' belongs to an active Linked Bilty group; pay it through Combined Payment.',
+                );
             }
             if ($hire->transporter_party_id !== $first->transporter_party_id || $hire->vehicle_id !== $first->vehicle_id) {
                 throw new BrokerConflictException('Selected Lorry Hires must have the same Payee and Truck.');

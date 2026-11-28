@@ -125,9 +125,7 @@ test.describe('Broker legacy UI screenshots (Nexus)', () => {
             ),
             fullPage: false,
         });
-        await voucherModal
-            .getByRole('button', { name: /^Close$/i })
-            .click();
+        await voucherModal.getByRole('button', { name: /^Close$/i }).click();
         await voucherModal.waitFor({ state: 'hidden' });
 
         const memoCheckbox = page

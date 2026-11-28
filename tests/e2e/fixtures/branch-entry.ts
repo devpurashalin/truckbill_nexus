@@ -39,7 +39,9 @@ export async function enterBranchPanelFromOwnerBranches(
     await confirmBranchEntryDialog(page);
 
     await expect(page).toHaveURL(/\/operations\/?$/, { timeout: 30_000 });
-    await expect(page.getByText(new RegExp(companyName, 'i')).first()).toBeVisible({
+    await expect(
+        page.getByText(new RegExp(companyName, 'i')).first(),
+    ).toBeVisible({
         timeout: 20_000,
     });
 }

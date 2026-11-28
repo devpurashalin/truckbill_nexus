@@ -1,4 +1,4 @@
-import { Head, useForm } from '@inertiajs/react';
+import { Head, Link, useForm } from '@inertiajs/react';
 import { AppIconAction } from '@/components/app-icon-action';
 import { MemoPodDialog } from '@/components/broker/memo-pod-dialog';
 import { VoucherPaymentDialog } from '@/components/broker/voucher-payment-dialog';
@@ -22,7 +22,7 @@ import {
 } from 'lucide-react';
 import { DisplayDate } from '@/components/display-date';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-import { formatKgAsMt2, formatRate2 } from '@/lib/decimal-format';
+import { formatKgAsMt2 } from '@/lib/decimal-format';
 import { formatInr } from '@/lib/money';
 import { useMemo, useRef, useState } from 'react';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
@@ -34,7 +34,6 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
 
 type GoodsLine = {
     id: string;
@@ -121,7 +120,32 @@ type Props = {
         cancelled_at: string | null;
         cancellation_remark: string | null;
         settle_outstanding: boolean | null;
+        vouchers?: Array<{
+            id: string;
+            voucher_number: string;
+            voucher_date: string | null;
+            payment_type: string;
+            payment_type_value?: string;
+            payment_mode: string | null;
+            payment_mode_value?: string | null;
+            amount: string | null;
+            status: string;
+            bank_cash_account_name: string | null;
+            pump_reference: string | null;
+            linked_bilty_group_id: string | null;
+            is_combined: boolean;
+            urls: { show: string };
+        }>;
     };
+    linkedGroup?: {
+        id: string;
+        group_number: string;
+        member_count: number;
+        combined_amount: string | null;
+        shortage_amount: string | null;
+        damage_amount: string | null;
+        show_url: string;
+    } | null;
     cancelPreview: {
         hire_number?: string;
         transporter_name?: string | null;
@@ -180,6 +204,7 @@ type Props = {
         can_manage_delivery?: boolean;
         can_correct_memo?: boolean;
         can_pay?: boolean;
+        can_pay_combined?: boolean;
         can_edit?: boolean;
     };
     urls: {
@@ -206,6 +231,7 @@ export default function LorryHireShow({
     revisions = [],
     fixed_adjustments,
     delivery,
+    linkedGroup = null,
     permissions,
     urls,
 }: Props) {
@@ -239,7 +265,8 @@ export default function LorryHireShow({
 
     const cancelForm = useForm({
         reason: '',
-        settle_outstanding: (cancelPreview?.can_settle_to_book ?? false) as boolean,
+        settle_outstanding: (cancelPreview?.can_settle_to_book ??
+            false) as boolean,
     });
     const memoForm = useForm({
         memo_number: delivery.memo_number ?? '',
@@ -279,7 +306,9 @@ export default function LorryHireShow({
             },
             {
                 label: 'Unpaid balance',
-                value: cancelPreview.unpaid_balance ?? cancelPreview.outstanding_amount,
+                value:
+                    cancelPreview.unpaid_balance ??
+                    cancelPreview.outstanding_amount,
             },
             {
                 label: 'Eligible book settlement',
@@ -430,6 +459,16 @@ export default function LorryHireShow({
                                                 onClick={() =>
                                                     setPaymentOpen(true)
                                                 }
+                                                variant="default"
+                                                size="sm"
+                                            />
+                                        ) : null}
+                                        {linkedGroup &&
+                                        permissions.can_pay_combined ? (
+                                            <AppIconAction
+                                                icon={Wallet}
+                                                label="Combined Payment"
+                                                href={linkedGroup.show_url}
                                                 variant="default"
                                                 size="sm"
                                             />
@@ -949,6 +988,151 @@ export default function LorryHireShow({
                                 ) : null}
                             </FbDetailCard>
 
+                            {linkedGroup ? (
+                                <FbDetailCard title="Linked Bilty Group">
+                                    <FbInfoGrid>
+                                        <FbInfoItem
+                                            label="Group Number"
+                                            value={linkedGroup.group_number}
+                                            accent
+                                        />
+                                        <FbInfoItem
+                                            label="Bilties"
+                                            value={String(
+                                                linkedGroup.member_count,
+                                            )}
+                                        />
+                                        <FbInfoItem
+                                            label="Combined Amount"
+                                            value={
+                                                linkedGroup.combined_amount ??
+                                                '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="Shortage Amount"
+                                            value={
+                                                linkedGroup.shortage_amount ??
+                                                '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="Damage Amount"
+                                            value={
+                                                linkedGroup.damage_amount ?? '—'
+                                            }
+                                        />
+                                    </FbInfoGrid>
+                                    {permissions.can_pay_combined ? (
+                                        <div className="border-t border-slate-100 px-4 py-3">
+                                            <AppIconAction
+                                                icon={Wallet}
+                                                label="Combined Payment"
+                                                href={linkedGroup.show_url}
+                                                variant="default"
+                                                size="sm"
+                                            />
+                                        </div>
+                                    ) : null}
+                                </FbDetailCard>
+                            ) : null}
+
+                            <FbDetailCard title="Payment History">
+                                {(lorryHire.vouchers ?? []).length === 0 ? (
+                                    <p className="px-4 py-3 text-sm text-muted-foreground">
+                                        No payments recorded yet.
+                                    </p>
+                                ) : (
+                                    <div className="overflow-x-auto px-4 py-3">
+                                        <table className="min-w-full text-sm">
+                                            <thead>
+                                                <tr className="text-left text-xs text-slate-500">
+                                                    <th className="px-2 py-2">
+                                                        Voucher
+                                                    </th>
+                                                    <th className="px-2 py-2">
+                                                        Date
+                                                    </th>
+                                                    <th className="px-2 py-2">
+                                                        Type / Mode
+                                                    </th>
+                                                    <th className="px-2 py-2">
+                                                        Account / Pump
+                                                    </th>
+                                                    <th className="px-2 py-2">
+                                                        Status
+                                                    </th>
+                                                    <th className="px-2 py-2 text-end">
+                                                        Amount
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {(lorryHire.vouchers ?? []).map(
+                                                    (voucher) => (
+                                                        <tr
+                                                            key={voucher.id}
+                                                            className="border-t border-slate-100"
+                                                        >
+                                                            <td className="px-2 py-2 font-medium">
+                                                                <Link
+                                                                    href={
+                                                                        voucher
+                                                                            .urls
+                                                                            .show
+                                                                    }
+                                                                    className="text-[#2FB36F] underline-offset-2 hover:underline"
+                                                                >
+                                                                    {
+                                                                        voucher.voucher_number
+                                                                    }
+                                                                </Link>
+                                                            </td>
+                                                            <td className="px-2 py-2 whitespace-nowrap">
+                                                                {voucher.voucher_date ??
+                                                                    '—'}
+                                                            </td>
+                                                            <td className="px-2 py-2">
+                                                                {
+                                                                    voucher.payment_type
+                                                                }{' '}
+                                                                /{' '}
+                                                                {voucher.payment_mode ??
+                                                                    '—'}
+                                                            </td>
+                                                            <td className="px-2 py-2">
+                                                                {voucher.pump_reference
+                                                                    ? `Pump: ${voucher.pump_reference}`
+                                                                    : (voucher.bank_cash_account_name ??
+                                                                      '—')}
+                                                            </td>
+                                                            <td className="px-2 py-2">
+                                                                <span className="inline-flex items-center gap-1.5">
+                                                                    <WorkspaceStatusBadge
+                                                                        status={
+                                                                            voucher.status
+                                                                        }
+                                                                    />
+                                                                    {voucher.is_combined ? (
+                                                                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                                                                            Combined
+                                                                        </span>
+                                                                    ) : null}
+                                                                </span>
+                                                            </td>
+                                                            <td className="px-2 py-2 text-end tabular-nums">
+                                                                {voucher.amount ??
+                                                                    '—'}
+                                                            </td>
+                                                        </tr>
+                                                    ),
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                )}
+                            </FbDetailCard>
+
                             {permissions.can_cancel &&
                             lorryHire.status !== 'cancelled' &&
                             cancelPreview &&
@@ -1022,64 +1206,66 @@ export default function LorryHireShow({
                                             />
                                         </dl>
                                         {cancelPreview.can_settle_to_book ? (
-                                        <fieldset className="space-y-2">
-                                            <legend className="text-sm font-medium">
-                                                Recover eligible paid voucher
-                                                amounts to transporter book?
-                                            </legend>
-                                            <label className="flex cursor-pointer items-start gap-2 text-sm">
-                                                <input
-                                                    type="radio"
-                                                    name="settle_outstanding"
-                                                    className="mt-1"
-                                                    checked={
-                                                        cancelForm.data
-                                                            .settle_outstanding ===
-                                                        true
-                                                    }
-                                                    onChange={() =>
-                                                        cancelForm.setData(
-                                                            'settle_outstanding',
-                                                            true,
-                                                        )
-                                                    }
-                                                />
-                                                <span>
-                                                    {
-                                                        cancelPreview.settle_yes_description
-                                                    }
-                                                </span>
-                                            </label>
-                                            <label className="flex cursor-pointer items-start gap-2 text-sm">
-                                                <input
-                                                    type="radio"
-                                                    name="settle_outstanding"
-                                                    className="mt-1"
-                                                    checked={
-                                                        cancelForm.data
-                                                            .settle_outstanding ===
-                                                        false
-                                                    }
-                                                    onChange={() =>
-                                                        cancelForm.setData(
-                                                            'settle_outstanding',
-                                                            false,
-                                                        )
-                                                    }
-                                                />
-                                                <span>
-                                                    {
-                                                        cancelPreview.settle_no_description
-                                                    }
-                                                </span>
-                                            </label>
-                                        </fieldset>
+                                            <fieldset className="space-y-2">
+                                                <legend className="text-sm font-medium">
+                                                    Recover eligible paid
+                                                    voucher amounts to
+                                                    transporter book?
+                                                </legend>
+                                                <label className="flex cursor-pointer items-start gap-2 text-sm">
+                                                    <input
+                                                        type="radio"
+                                                        name="settle_outstanding"
+                                                        className="mt-1"
+                                                        checked={
+                                                            cancelForm.data
+                                                                .settle_outstanding ===
+                                                            true
+                                                        }
+                                                        onChange={() =>
+                                                            cancelForm.setData(
+                                                                'settle_outstanding',
+                                                                true,
+                                                            )
+                                                        }
+                                                    />
+                                                    <span>
+                                                        {
+                                                            cancelPreview.settle_yes_description
+                                                        }
+                                                    </span>
+                                                </label>
+                                                <label className="flex cursor-pointer items-start gap-2 text-sm">
+                                                    <input
+                                                        type="radio"
+                                                        name="settle_outstanding"
+                                                        className="mt-1"
+                                                        checked={
+                                                            cancelForm.data
+                                                                .settle_outstanding ===
+                                                            false
+                                                        }
+                                                        onChange={() =>
+                                                            cancelForm.setData(
+                                                                'settle_outstanding',
+                                                                false,
+                                                            )
+                                                        }
+                                                    />
+                                                    <span>
+                                                        {
+                                                            cancelPreview.settle_no_description
+                                                        }
+                                                    </span>
+                                                </label>
+                                            </fieldset>
                                         ) : (
                                             <p className="text-sm text-muted-foreground">
                                                 No eligible paid voucher amount
-                                                is available for book settlement.
-                                                Unpaid transporter liability
-                                                will not be transferred.
+                                                is available for book
+                                                settlement. Unpaid transporter
+                                                liability will not be
+                                                transferred.
                                             </p>
                                         )}
                                         <div>

@@ -91,8 +91,9 @@ trait PresentsLorryHireForm
         $lines = [];
 
         foreach ($lorryReceipt->goodsRows as $row) {
-            $amount = $presentation->presentAmount($row->freight_amount, true) ?? '0.00';
-            $total = bcadd($total, (string) $row->freight_amount, 2);
+            $freightDecimal = number_format((float) $row->freight_amount, 2, '.', '');
+            $amount = $presentation->presentAmount($freightDecimal, true) ?? '0.00';
+            $total = bcadd($total, $freightDecimal, 2);
             $lines[] = [
                 'label' => $this->goodsRowLabel($row),
                 'rate_type' => $row->freight_rate_type->value,
@@ -147,7 +148,11 @@ trait PresentsLorryHireForm
             'fixed_adjustments.misc_expense' => ['nullable', 'numeric', 'min:0'],
             'fixed_adjustments.unloading_weight' => ['nullable', 'numeric', 'min:0'],
             'fixed_adjustments.shortage' => ['nullable', 'numeric', 'min:0'],
+            'fixed_adjustments.shortage_quantity' => ['nullable', 'numeric', 'min:0'],
+            'fixed_adjustments.shortage_rate' => ['nullable', 'numeric', 'min:0'],
             'fixed_adjustments.damage' => ['nullable', 'numeric', 'min:0'],
+            'fixed_adjustments.damage_quantity' => ['nullable', 'numeric', 'min:0'],
+            'fixed_adjustments.damage_rate' => ['nullable', 'numeric', 'min:0'],
         ];
     }
 

@@ -76,6 +76,18 @@ async function selectOptionAt(
     await field.selectOption(value);
 }
 
+async function confirmPayeeIfPrompted(page: Page): Promise<void> {
+    const confirmPayee = page.getByRole('button', { name: 'Confirm Payee' });
+    const visible = await confirmPayee
+        .waitFor({ state: 'visible', timeout: 1_500 })
+        .then(() => true)
+        .catch(() => false);
+    if (visible) {
+        await confirmPayee.click();
+        await expect(confirmPayee).toBeHidden({ timeout: 5_000 });
+    }
+}
+
 async function selectMarketVehicle(
     page: Page,
     vehicleId?: string,
@@ -148,6 +160,7 @@ export async function createBrokerLrViaUi(
             await selectOptionAt(page, '#intended_payee_party_id', 0);
         }
     }
+    await confirmPayeeIfPrompted(page);
 
     await page.locator('#from_text').fill('E2E Broker origin');
     await page.locator('#to_text').fill('E2E Broker destination');
@@ -217,6 +230,7 @@ export async function createBrokerLrAndContinueToHire(
             await selectOptionAt(page, '#intended_payee_party_id', 0);
         }
     }
+    await confirmPayeeIfPrompted(page);
 
     await page.locator('#from_text').fill('E2E Hire-from-save origin');
     await page.locator('#to_text').fill('E2E Hire-from-save destination');
@@ -246,7 +260,9 @@ export async function createBrokerLrAndContinueToHire(
         timeout: 30_000,
     });
     await expect(
-        page.getByRole('heading', { name: 'Create Lorry Hire' }),
+        page.getByRole('heading', {
+            name: /Create Lorry Hire|Add New Good Hire/i,
+        }),
     ).toBeVisible();
 
     const lrNumberMatch = (await page.content()).match(
@@ -270,6 +286,7 @@ export async function editBrokerLrWithChangeReview(
     lrPath: string,
 ): Promise<void> {
     await page.goto(`${lrPath}/edit`);
+    await confirmPayeeIfPrompted(page);
     await expect(
         page.getByRole('heading', {
             name: /Edit (Bilty|Good Receipt)/i,
@@ -332,7 +349,9 @@ export async function createLorryHireFromLr(
         .click();
     await expect(page).toHaveURL(/\/create-lorry-hire/);
     await expect(
-        page.getByRole('heading', { name: 'Create Lorry Hire' }),
+        page.getByRole('heading', {
+            name: /Create Lorry Hire|Add New Good Hire/i,
+        }),
     ).toBeVisible();
 
     const rateType = options?.rateType ?? 'per_charged_weight';
@@ -376,8 +395,14 @@ export async function createLorryHireFromLr(
         timeout: 30_000,
     });
     const hirePath = new URL(page.url()).pathname;
-    const title = await page.getByRole('heading', { level: 1 }).innerText();
-    const match = title.match(/^Lorry Hire\s+(.+)$/i);
+    const cardHeading = page
+        .getByText(/Good Hire Information \(|^Lorry Hire\s+/i)
+        .first();
+    await expect(cardHeading).toBeVisible({ timeout: 15_000 });
+    const title = await cardHeading.innerText();
+    const match =
+        title.match(/Good Hire Information \(([^)]+)\)/i) ??
+        title.match(/^Lorry Hire\s+(.+)$/i);
     const hireNumber = match?.[1]?.trim() ?? '';
     return { hireNumber, hirePath };
 }

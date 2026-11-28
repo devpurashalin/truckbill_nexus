@@ -99,7 +99,7 @@ test.describe('Broker operational-flow parity', () => {
         await expect(
             dialog.getByLabel(/Payment amount for/).first(),
         ).toHaveValue('');
-        await dialog.getByRole('button', { name: 'Review payment' }).click();
+        await dialog.getByRole('button', { name: 'Submit Payment' }).click();
         await expect(
             dialog.getByText('Enter the payment amount.').first(),
         ).toBeVisible();

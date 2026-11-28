@@ -9,6 +9,7 @@ use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
+use App\Domains\Broker\LorryHire\LorryHireNegativeBalanceService;
 use App\Domains\Broker\LorryHire\LorryHireOperationalDelivery;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
@@ -43,6 +44,7 @@ final class BrokerAdjustmentService
         private readonly SubscriptionEntitlementGate $entitlementGate = new SubscriptionEntitlementGate,
         private readonly LorryHireCalculationService $calculations = new LorryHireCalculationService,
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
+        private readonly LorryHireNegativeBalanceService $negativeBalance = new LorryHireNegativeBalanceService,
     ) {}
 
     /**
@@ -109,10 +111,14 @@ final class BrokerAdjustmentService
      *     misc_expense?: string|null,
      *     unloading_weight?: string|null,
      *     shortage?: string|null,
-     *     damage?: string|null
+     *     shortage_quantity?: string|null,
+     *     shortage_rate?: string|null,
+     *     damage?: string|null,
+     *     damage_quantity?: string|null,
+     *     damage_rate?: string|null
      * }  $payload
      */
-    public function syncFixedAdjustments(LorryHire $hire, User $actor, array $payload): void
+    public function syncFixedAdjustments(LorryHire $hire, User $actor, array $payload, ?string $remark = null): void
     {
         if (! LorryHireOperationalDelivery::isDelivered($hire)) {
             if ($this->fixedAdjustmentsPayloadHasValues($payload)) {
@@ -124,19 +130,32 @@ final class BrokerAdjustmentService
             return;
         }
 
-        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::Detention, $payload['detention'] ?? null);
-        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::Deviation, $payload['deviation'] ?? null);
-        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::MiscExpense, $payload['misc_expense'] ?? null);
-        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::Shortage, $payload['shortage'] ?? null);
-        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::Damage, $payload['damage'] ?? null);
-        $this->syncUnloadingWeight($hire, $actor, $payload['unloading_weight'] ?? null);
+        $cleanRemark = $this->optionalText($remark);
+
+        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::Detention, $payload['detention'] ?? null, $cleanRemark);
+        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::Deviation, $payload['deviation'] ?? null, $cleanRemark);
+        $this->syncMoneyAdjustment($hire, $actor, BrokerAdjustmentType::MiscExpense, $payload['misc_expense'] ?? null, $cleanRemark);
+        $this->syncMoneyAdjustment(
+            $hire,
+            $actor,
+            BrokerAdjustmentType::Shortage,
+            $this->resolvedQuantityAmountInput($payload, 'shortage'),
+            $cleanRemark,
+            $payload['shortage_quantity'] ?? null,
+            $payload['shortage_rate'] ?? null,
+        );
+        $this->syncMoneyAdjustment(
+            $hire,
+            $actor,
+            BrokerAdjustmentType::Damage,
+            $this->resolvedQuantityAmountInput($payload, 'damage'),
+            $cleanRemark,
+            $payload['damage_quantity'] ?? null,
+            $payload['damage_rate'] ?? null,
+        );
+        $this->syncUnloadingWeight($hire, $actor, $payload['unloading_weight'] ?? null, $cleanRemark);
     }
 
-    /**
-     * @param  array{
-     *     fixed_adjustments?: array<string, mixed>|null
-     * }  $payload
-     */
     /**
      * @param  array<string, mixed>  $payload
      */
@@ -144,6 +163,12 @@ final class BrokerAdjustmentService
     {
         foreach (['detention', 'deviation', 'misc_expense', 'unloading_weight', 'shortage', 'damage'] as $key) {
             if ($this->normalizeFixedField($payload[$key] ?? null, $key === 'unloading_weight' ? 3 : 2) !== null) {
+                return true;
+            }
+        }
+
+        foreach (['shortage', 'damage'] as $prefix) {
+            if ($this->resolvedQuantityAmountInput($payload, $prefix) !== null) {
                 return true;
             }
         }
@@ -156,20 +181,95 @@ final class BrokerAdjustmentService
      */
     public function fixedAdjustmentsDiffer(LorryHire $hire, array $payload): bool
     {
-        $incoming = is_array($payload['fixed_adjustments'] ?? null)
-            ? $payload['fixed_adjustments']
-            : [];
+        if (! is_array($payload['fixed_adjustments'] ?? null)) {
+            return false;
+        }
+
+        $incoming = $payload['fixed_adjustments'];
         $current = $this->snapshotFixedAdjustments($hire);
 
         foreach (array_keys($current) as $key) {
-            $next = $this->normalizeFixedField($incoming[$key] ?? null, $key === 'unloading_weight' ? 3 : 2);
+            $rawIncoming = in_array($key, ['shortage', 'damage'], true)
+                ? $this->resolvedQuantityAmountInput($incoming, $key)
+                : ($incoming[$key] ?? null);
+            $next = $this->normalizeFixedField($rawIncoming, $key === 'unloading_weight' ? 3 : 2);
             $before = $this->normalizeFixedField($current[$key] !== '' ? $current[$key] : null, $key === 'unloading_weight' ? 3 : 2);
             if ($before !== $next) {
                 return true;
             }
         }
 
+        foreach (['shortage' => BrokerAdjustmentType::Shortage, 'damage' => BrokerAdjustmentType::Damage] as $prefix => $type) {
+            $qty = $this->optionalPositiveDecimal($incoming[$prefix.'_quantity'] ?? null, 3);
+            $rate = $this->optionalPositiveDecimal($incoming[$prefix.'_rate'] ?? null, 4);
+            if ($qty !== null && $rate !== null) {
+                $existing = $this->activeForHire($hire, $type);
+                if ($existing === null
+                    || $this->money($existing->quantity, 3) !== $qty
+                    || $this->money($existing->rate, 4) !== $rate) {
+                    return true;
+                }
+            }
+        }
+
         return false;
+    }
+
+    /**
+     * Simulated adjustments collection for revision preview (does not persist).
+     *
+     * @param  array<string, mixed>  $payload
+     * @return Collection<int, BrokerAdjustment>
+     */
+    public function simulatedAdjustmentsForPreview(LorryHire $hire, array $payload): Collection
+    {
+        $incoming = is_array($payload['fixed_adjustments'] ?? null)
+            ? $payload['fixed_adjustments']
+            : null;
+
+        if ($incoming === null) {
+            return $hire->adjustments;
+        }
+
+        $rows = new Collection;
+        $map = [
+            'detention' => BrokerAdjustmentType::Detention,
+            'deviation' => BrokerAdjustmentType::Deviation,
+            'misc_expense' => BrokerAdjustmentType::MiscExpense,
+            'shortage' => BrokerAdjustmentType::Shortage,
+            'damage' => BrokerAdjustmentType::Damage,
+        ];
+
+        foreach ($map as $key => $type) {
+            $raw = in_array($key, ['shortage', 'damage'], true)
+                ? $this->resolvedQuantityAmountInput($incoming, $key)
+                : ($incoming[$key] ?? null);
+            $amount = $this->optionalPositiveMoney($raw);
+            if ($amount !== null) {
+                $rows->push(new BrokerAdjustment([
+                    'type' => $type,
+                    'amount' => $amount,
+                ]));
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return numeric-string|null
+     */
+    private function resolvedQuantityAmountInput(array $payload, string $prefix): ?string
+    {
+        $qty = $this->optionalPositiveDecimal($payload[$prefix.'_quantity'] ?? null, 3);
+        $rate = $this->optionalPositiveDecimal($payload[$prefix.'_rate'] ?? null, 4);
+
+        if ($qty !== null && $rate !== null) {
+            return $this->money(bcmul($qty, $rate, 6));
+        }
+
+        return $this->optionalPositiveMoney($payload[$prefix] ?? null);
     }
 
     /**
@@ -256,7 +356,7 @@ final class BrokerAdjustmentService
                 $previousFreight = $this->money($hire->freight_total);
                 $freightTotal = $this->calculations->recalculateFreightForUnloading($hire, $newWeight);
                 $freightDelta = bcsub($freightTotal, $previousFreight, 2);
-                $this->refreshHireFinancials($hire, $freightTotal);
+                $this->refreshHireFinancials($hire, $freightTotal, $actor);
 
                 $this->audit->write(
                     AuditAction::Created,
@@ -359,7 +459,7 @@ final class BrokerAdjustmentService
                     'created_by_user_id' => $actor->id,
                 ]);
 
-                $this->refreshHireFinancials($hire, null);
+                $this->refreshHireFinancials($hire, null, $actor);
 
                 $this->audit->write(
                     AuditAction::Created,
@@ -430,7 +530,7 @@ final class BrokerAdjustmentService
                     'created_by_user_id' => $actor->id,
                 ]);
 
-                $this->refreshHireFinancials($hire, null);
+                $this->refreshHireFinancials($hire, null, $actor);
 
                 $this->audit->write(
                     AuditAction::Created,
@@ -453,9 +553,13 @@ final class BrokerAdjustmentService
         User $actor,
         BrokerAdjustmentType $type,
         mixed $rawValue,
+        ?string $remark = null,
+        mixed $rawQuantity = null,
+        mixed $rawRate = null,
     ): void {
         $amount = $this->optionalPositiveMoney($rawValue);
         $existing = $this->activeForHire($hire, $type);
+        $reason = $remark ?? $existing?->reason;
 
         if ($amount === null) {
             if ($existing !== null) {
@@ -466,23 +570,26 @@ final class BrokerAdjustmentService
         }
 
         if ($type === BrokerAdjustmentType::Shortage || $type === BrokerAdjustmentType::Damage) {
+            $qty = $this->optionalPositiveDecimal($rawQuantity, 3) ?? '1.000';
+            $rate = $this->optionalPositiveDecimal($rawRate, 4) ?? $amount;
+
             if ($existing !== null) {
                 $this->replaceQuantityAdjustment(
                     $existing,
                     $hire,
                     $actor,
                     $type,
-                    '1.000',
+                    $qty,
+                    $rate,
                     $amount,
-                    $amount,
-                    $existing->reason,
+                    $reason,
                     $existing->occurred_at?->toDateString(),
                 );
 
                 return;
             }
 
-            $quantityPayload = ['quantity' => '1', 'rate' => $amount, 'amount' => $amount];
+            $quantityPayload = ['quantity' => $qty, 'rate' => $rate, 'amount' => $amount, 'reason' => $reason];
             if ($type === BrokerAdjustmentType::Shortage) {
                 $this->createShortage($hire, $actor, $quantityPayload);
             } else {
@@ -499,20 +606,21 @@ final class BrokerAdjustmentService
                 $actor,
                 $type,
                 $amount,
-                $existing->reason,
+                $reason,
                 $existing->occurred_at?->toDateString(),
             );
 
             return;
         }
 
-        $this->createAmountAdjustment($hire, $actor, $type, ['amount' => $amount]);
+        $this->createAmountAdjustment($hire, $actor, $type, ['amount' => $amount, 'reason' => $reason]);
     }
 
-    private function syncUnloadingWeight(LorryHire $hire, User $actor, mixed $rawValue): void
+    private function syncUnloadingWeight(LorryHire $hire, User $actor, mixed $rawValue, ?string $remark = null): void
     {
         $existing = $this->activeForHire($hire, BrokerAdjustmentType::UnloadingWeight);
         $weight = $this->optionalPositiveDecimal($rawValue, 3);
+        $reason = $remark ?? $existing?->reason;
 
         if ($weight === null) {
             if ($existing !== null) {
@@ -524,7 +632,7 @@ final class BrokerAdjustmentService
 
         $payload = [
             'new_weight' => $weight,
-            'reason' => $existing?->reason,
+            'reason' => $reason,
             'occurred_at' => $existing?->occurred_at?->toDateString(),
         ];
 
@@ -534,7 +642,7 @@ final class BrokerAdjustmentService
                 $hire,
                 $actor,
                 $weight,
-                $existing->reason,
+                $reason,
                 $existing->occurred_at?->toDateString(),
             );
 
@@ -569,7 +677,7 @@ final class BrokerAdjustmentService
                     'occurred_at' => $parsedOccurredAt,
                 ])->save();
 
-                $this->refreshHireFinancials($hire, null);
+                $this->refreshHireFinancials($hire, null, $actor);
 
                 $this->audit->write(
                     AuditAction::Updated,
@@ -619,7 +727,7 @@ final class BrokerAdjustmentService
 
                 $freightTotal = $this->calculations->recalculateFreightForUnloading($hire, $newWeight);
                 $freightDelta = bcsub($freightTotal, $previousFreight, 2);
-                $this->refreshHireFinancials($hire, $freightTotal);
+                $this->refreshHireFinancials($hire, $freightTotal, $actor);
 
                 $this->audit->write(
                     AuditAction::Updated,
@@ -672,7 +780,7 @@ final class BrokerAdjustmentService
                     'occurred_at' => $parsedOccurredAt,
                 ])->save();
 
-                $this->refreshHireFinancials($hire, null);
+                $this->refreshHireFinancials($hire, null, $actor);
 
                 $this->audit->write(
                     AuditAction::Updated,
@@ -709,7 +817,7 @@ final class BrokerAdjustmentService
                 $freightTotal = $type === BrokerAdjustmentType::UnloadingWeight
                     ? $this->resetFreightWithoutUnloading($hire)
                     : null;
-                $this->refreshHireFinancials($hire, $freightTotal);
+                $this->refreshHireFinancials($hire, $freightTotal, $actor);
 
                 $this->audit->write(
                     AuditAction::Updated,
@@ -774,7 +882,7 @@ final class BrokerAdjustmentService
         return $decimal;
     }
 
-    private function refreshHireFinancials(LorryHire $hire, ?string $freightTotal): void
+    private function refreshHireFinancials(LorryHire $hire, ?string $freightTotal, ?User $actor = null): void
     {
         $hire->refresh();
         $hire->loadMissing(['adjustments', 'vouchers', 'bookBalanceEntries']);
@@ -788,6 +896,10 @@ final class BrokerAdjustmentService
         $hire->forceFill([
             'outstanding_amount' => $summary['outstanding_amount'],
         ])->save();
+
+        if ($actor !== null) {
+            $this->negativeBalance->reconcile($hire, $actor);
+        }
     }
 
     /**

@@ -6,6 +6,7 @@ use App\Domains\Broker\Enums\BookBalanceEntryType;
 use App\Domains\Broker\Enums\BrokerAdjustmentType;
 use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherStatus;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupLookup;
 use App\Domains\Broker\Voucher\TransporterBookBalanceService;
 use App\Domains\Consignment\Enums\FreightRateSemantics;
 use App\Domains\Consignment\Enums\FreightRateType;
@@ -26,6 +27,7 @@ final class LorryHireCalculationService
 {
     public function __construct(
         private readonly FreightCalculator $freightCalculator = new FreightCalculator,
+        private readonly LinkedBiltyGroupLookup $linkedGroups = new LinkedBiltyGroupLookup,
     ) {}
 
     /**
@@ -228,7 +230,7 @@ final class LorryHireCalculationService
      */
     public function roundUpTdsAmount(string $amount): string
     {
-        $rounded = ceil((float) bcadd($amount, '0', 6));
+        $rounded = (int) ceil((float) bcadd($amount, '0', 6));
 
         return (string) $rounded;
     }
@@ -406,9 +408,16 @@ final class LorryHireCalculationService
         }
 
         $balanceDue = bccomp($outstanding, '0.00', 2) >= 0 ? $outstanding : '0.00';
-        $negativeAdjusted = bccomp($outstanding, '0.00', 2) < 0
-            ? bcmul($outstanding, '-1', 2)
-            : '0.00';
+        $excessAdjusted = $this->excessPaymentAdjustedAmount($hire->bookBalanceEntries);
+        $negativeAdjusted = $excessAdjusted;
+
+        if (! $this->linkedGroups->isHireInOpenGroup($hire) && bccomp($outstanding, '0.00', 2) < 0) {
+            $negativeAdjusted = bcadd($negativeAdjusted, bcmul($outstanding, '-1', 2), 2);
+        }
+
+        if (bccomp($negativeAdjusted, '0.00', 2) < 0) {
+            $negativeAdjusted = '0.00';
+        }
 
         return [
             'freight_total' => $freight,
@@ -468,13 +477,14 @@ final class LorryHireCalculationService
             $hire,
             BookBalanceEntryType::LorryHireCancellationSettlement,
         );
+        $priorExcessAdjusted = $this->excessPaymentAdjustedAmount($hire->bookBalanceEntries);
         $priorAdvanceRestore = $this->priorBookRecovery(
             $hire,
             BookBalanceEntryType::ReversalCompensation,
             TransporterBookBalanceService::SOURCE_LORRY_HIRE_CANCEL_ADVANCE,
         );
 
-        $eligiblePaid = bcsub($paidCashBank, $priorCashRecovery, 2);
+        $eligiblePaid = bcsub(bcsub($paidCashBank, $priorCashRecovery, 2), $priorExcessAdjusted, 2);
         if (bccomp($eligiblePaid, '0', 2) < 0) {
             $eligiblePaid = '0.00';
         }
@@ -514,6 +524,23 @@ final class LorryHireCalculationService
         }
 
         return $total;
+    }
+
+    /**
+     * @param  Collection<int, TransporterBookBalanceEntry>  $bookEntries
+     * @return numeric-string
+     */
+    private function excessPaymentAdjustedAmount(Collection $bookEntries): string
+    {
+        $total = '0.00';
+        foreach ($bookEntries as $entry) {
+            if ($entry->entry_type !== BookBalanceEntryType::ExcessPaymentAdjustment) {
+                continue;
+            }
+            $total = bcadd($total, $this->money($entry->amount), 2);
+        }
+
+        return bccomp($total, '0.00', 2) > 0 ? $total : '0.00';
     }
 
     /**

@@ -146,36 +146,6 @@ function resolvePanelContainer(trigger: HTMLElement): HTMLElement {
     return trigger.closest<HTMLElement>('[role="dialog"]') ?? document.body;
 }
 
-/** A transformed/filtered ancestor becomes the containing block for fixed children. */
-function containingBlockOffset(container: HTMLElement): {
-    top: number;
-    left: number;
-} {
-    if (container === document.body) {
-        return { top: 0, left: 0 };
-    }
-    const style = window.getComputedStyle(container);
-    const createsContainingBlock =
-        [
-            style.transform,
-            style.translate,
-            style.scale,
-            style.rotate,
-            style.filter,
-            style.backdropFilter,
-            style.perspective,
-        ].some((value) => value !== '' && value !== 'none') ||
-        /paint|layout|strict|content/.test(style.contain) ||
-        /transform|translate|scale|rotate|filter|perspective/.test(
-            style.willChange,
-        );
-    if (!createsContainingBlock) {
-        return { top: 0, left: 0 };
-    }
-    const rect = container.getBoundingClientRect();
-    return { top: rect.top, left: rect.left };
-}
-
 function computePanelPosition(
     trigger: HTMLElement | null,
 ): PanelPosition | null {
@@ -205,10 +175,10 @@ function computePanelPosition(
             : Math.max(120, spaceAbove);
     const maxHeight = Math.min(PANEL_MAX_HEIGHT, available);
 
-  const scrollTop =
-      container instanceof HTMLElement ? container.scrollTop : 0;
-  const scrollLeft =
-      container instanceof HTMLElement ? container.scrollLeft : 0;
+    const scrollTop =
+        container instanceof HTMLElement ? container.scrollTop : 0;
+    const scrollLeft =
+        container instanceof HTMLElement ? container.scrollLeft : 0;
 
     let top: number;
     let left: number;

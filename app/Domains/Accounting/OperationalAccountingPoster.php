@@ -268,6 +268,14 @@ final class OperationalAccountingPoster
                 $actor,
                 'Cancel Lorry Hire '.$hire->hire_number.': '.$remark,
             );
+            $this->reverseBySource(
+                $company,
+                LorryHireRevision::class,
+                (string) $revisionId,
+                'hire_custom_amounts_revised',
+                $actor,
+                'Cancel Lorry Hire '.$hire->hire_number.': '.$remark,
+            );
         }
     }
 
@@ -337,13 +345,21 @@ final class OperationalAccountingPoster
         string $afterTotal,
         LorryHire $hire,
         User $actor,
+        ?LorryHireRevision $revision = null,
     ): void {
         $delta = bcsub($this->money($afterTotal), $this->money($beforeTotal), 2);
         if (bccomp($delta, '0', 2) === 0) {
             return;
         }
 
-        $this->postLorryHireCustomAmountDelta($delta, $hire, $actor, 'hire_custom_amounts_revised');
+        $this->postLorryHireCustomAmountDelta(
+            $delta,
+            $hire,
+            $actor,
+            'hire_custom_amounts_revised',
+            $revision !== null ? LorryHireRevision::class : LorryHire::class,
+            $revision !== null ? $revision->id : $hire->id,
+        );
     }
 
     private function postLorryHireCustomAmountDelta(
@@ -351,6 +367,8 @@ final class OperationalAccountingPoster
         LorryHire $hire,
         User $actor,
         string $purpose,
+        ?string $sourceType = null,
+        ?string $sourceId = null,
     ): void {
         $company = Company::query()->findOrFail($hire->company_id);
         $allowControlled = $this->hasPostedLink($company, LorryHire::class, $hire->id, 'hire_recognized');
@@ -389,8 +407,8 @@ final class OperationalAccountingPoster
                 'voucher_date' => $hire->hire_date?->toDateString() ?? now()->toDateString(),
                 'narration' => 'Lorry Hire Custom Amount '.$hire->hire_number,
                 'branch_id' => $branch->id,
-                'source_type' => LorryHire::class,
-                'source_id' => $hire->id,
+                'source_type' => $sourceType ?? LorryHire::class,
+                'source_id' => $sourceId ?? $hire->id,
                 'posting_purpose' => $purpose,
             ],
             lines: $lines,
@@ -406,6 +424,9 @@ final class OperationalAccountingPoster
         ?string $freightDelta = null,
     ): void {
         $company = Company::query()->findOrFail($hire->company_id);
+        $hadPostedLink = $this->hasPostedLink($company, BrokerAdjustment::class, $adjustment->id, 'broker_adjustment');
+        $hireHasPosted = $this->hasPostedLink($company, LorryHire::class, $hire->id, 'hire_recognized');
+
         $this->reverseBySource(
             $company,
             BrokerAdjustment::class,
@@ -414,7 +435,13 @@ final class OperationalAccountingPoster
             $actor,
             'Correct broker adjustment '.$adjustment->type->value,
         );
-        $this->postBrokerAdjustment($adjustment, $hire, $actor, $freightDelta, allowBypass: true);
+        $this->postBrokerAdjustment(
+            $adjustment,
+            $hire,
+            $actor,
+            $freightDelta,
+            allowBypass: $hadPostedLink || $hireHasPosted,
+        );
     }
 
     public function reverseBrokerAdjustment(BrokerAdjustment $adjustment, User $actor): void

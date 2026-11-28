@@ -614,9 +614,7 @@
             ],
             "file_count": 70,
             "estimated_cases": 613,
-            "manual_qa": [
-                "docs/Truckbill (Broker) - Calculations.md"
-            ]
+            "manual_qa": ["docs/Truckbill (Broker) - Calculations.md"]
         },
         "Partload": {
             "legacy_directory": "legacy/truckbill_partload",

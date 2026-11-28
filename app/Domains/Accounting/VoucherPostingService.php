@@ -182,15 +182,30 @@ final class VoucherPostingService
                     }
 
                     if (is_string($sourceType) && $sourceType !== '' && is_string($sourceId) && $sourceId !== '') {
-                        AccountingPostingLink::query()->create([
-                            'id' => (string) Str::uuid(),
-                            'company_id' => $company->id,
-                            'source_type' => $sourceType,
-                            'source_id' => $sourceId,
-                            'posting_purpose' => $purpose,
-                            'accounting_voucher_id' => $voucher->id,
-                            'status' => AccountingPostingStatus::Posted,
-                        ]);
+                        $existingLink = AccountingPostingLink::query()
+                            ->where('company_id', $company->id)
+                            ->where('source_type', $sourceType)
+                            ->where('source_id', $sourceId)
+                            ->where('posting_purpose', $purpose)
+                            ->first();
+
+                        if ($existingLink !== null && $existingLink->status === AccountingPostingStatus::Reversed) {
+                            $existingLink->forceFill([
+                                'accounting_voucher_id' => $voucher->id,
+                                'status' => AccountingPostingStatus::Posted,
+                                'failure_message' => null,
+                            ])->save();
+                        } else {
+                            AccountingPostingLink::query()->create([
+                                'id' => (string) Str::uuid(),
+                                'company_id' => $company->id,
+                                'source_type' => $sourceType,
+                                'source_id' => $sourceId,
+                                'posting_purpose' => $purpose,
+                                'accounting_voucher_id' => $voucher->id,
+                                'status' => AccountingPostingStatus::Posted,
+                            ]);
+                        }
                     }
 
                     $this->audit->write(

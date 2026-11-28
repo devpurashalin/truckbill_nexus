@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
+/**
+ * @property AccountingPostingStatus $status
+ */
 class AccountingPostingLink extends Model
 {
     public $incrementing = false;

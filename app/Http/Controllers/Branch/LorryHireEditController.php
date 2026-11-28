@@ -109,6 +109,8 @@ class LorryHireEditController extends Controller
                 'tds_amount' => $summary['tds_amount'],
                 'net_payable' => $summary['net_payable'],
                 'outstanding_amount' => $summary['outstanding_amount'],
+                'balance_due' => $summary['balance_due'],
+                'negative_adjusted_amount' => $summary['negative_adjusted_amount'],
                 'settled_amount' => bcsub($summary['net_payable'], $summary['outstanding_amount'], 2),
                 'reserved_voucher_amount' => $summary['reserved_voucher_amount'],
                 'tds_locked_reason' => $this->revisions->tdsLockedReason($lorryHire, $company, $summary['outstanding_amount']),

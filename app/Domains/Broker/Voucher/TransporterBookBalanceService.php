@@ -42,6 +42,8 @@ final class TransporterBookBalanceService
 
     public const SOURCE_LORRY_HIRE_CANCEL_ADVANCE = 'lorry_hire_cancel_advance_restore';
 
+    public const SOURCE_EXCESS_PAYMENT = 'excess_payment_adjustment';
+
     public const SOURCE_MANUAL_TRANSACTION = 'manual_book_balance';
 
     public function __construct(

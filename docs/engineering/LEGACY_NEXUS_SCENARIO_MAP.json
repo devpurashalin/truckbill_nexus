@@ -67,11 +67,12 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Freight/FreightBookingTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php",
                 "tests/Feature/Broker/LorryHireServiceTest.php",
                 "tests/Feature/Broker/LorryHireEditTest.php",
                 "tests/Feature/LorryHireIndependentFreightTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",

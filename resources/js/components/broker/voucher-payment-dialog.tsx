@@ -1,4 +1,4 @@
-import { useForm, useHttp } from '@inertiajs/react';
+import { Link, useForm, useHttp } from '@inertiajs/react';
 import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import { QuickCreateBankCashSheet } from '@/components/masters/quick-create-bank-cash-sheet';
@@ -47,11 +47,16 @@ type PaymentContext = {
         id: string;
         voucher_number: string;
         hire_number: string;
+        lr_number?: string | null;
         voucher_date: string | null;
         payment_type: string;
         payment_mode: string | null;
         amount: string | null;
         status: string;
+        bank_cash_account_name?: string | null;
+        pump_reference?: string | null;
+        is_combined?: boolean;
+        urls?: { show?: string };
     }>;
     payment_type_options: Option[];
     payment_mode_options: Option[];
@@ -428,6 +433,9 @@ export function VoucherPaymentDialog({
                                                         Type / Mode
                                                     </th>
                                                     <th className="px-2 py-1">
+                                                        Account / Pump
+                                                    </th>
+                                                    <th className="px-2 py-1">
                                                         Status
                                                     </th>
                                                     <th className="px-2 py-1 text-end">
@@ -443,9 +451,23 @@ export function VoucherPaymentDialog({
                                                             className="border-t border-slate-100"
                                                         >
                                                             <td className="px-2 py-1">
-                                                                {
+                                                                {payment.urls
+                                                                    ?.show ? (
+                                                                    <Link
+                                                                        href={
+                                                                            payment
+                                                                                .urls
+                                                                                .show
+                                                                        }
+                                                                        className="font-medium text-[#2FB36F] underline-offset-2 hover:underline"
+                                                                    >
+                                                                        {
+                                                                            payment.voucher_number
+                                                                        }
+                                                                    </Link>
+                                                                ) : (
                                                                     payment.voucher_number
-                                                                }
+                                                                )}
                                                             </td>
                                                             <td className="px-2 py-1">
                                                                 {
@@ -464,11 +486,24 @@ export function VoucherPaymentDialog({
                                                                 {payment.payment_mode ??
                                                                     '—'}
                                                             </td>
+                                                            <td className="px-2 py-1">
+                                                                {payment.pump_reference
+                                                                    ? `Pump: ${payment.pump_reference}`
+                                                                    : (payment.bank_cash_account_name ??
+                                                                      '—')}
+                                                            </td>
                                                             <td className="px-2 py-1 capitalize">
-                                                                {payment.status.replace(
-                                                                    '_',
-                                                                    ' ',
-                                                                )}
+                                                                <span>
+                                                                    {payment.status.replace(
+                                                                        '_',
+                                                                        ' ',
+                                                                    )}
+                                                                </span>
+                                                                {payment.is_combined ? (
+                                                                    <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800 normal-case">
+                                                                        Combined
+                                                                    </span>
+                                                                ) : null}
                                                             </td>
                                                             <td className="px-2 py-1 text-end tabular-nums">
                                                                 {money(

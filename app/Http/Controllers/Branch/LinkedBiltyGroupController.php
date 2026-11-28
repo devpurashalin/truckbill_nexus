@@ -316,6 +316,27 @@ class LinkedBiltyGroupController extends Controller
      */
     private function detailPayload(LinkedBiltyGroup $group, array $members, bool $maySeeFreight): array
     {
+        $combinedAmount = '0.00';
+        $shortageTotal = '0.00';
+        $damageTotal = '0.00';
+
+        $group->loadMissing('members.lorryHire.adjustments');
+        foreach ($members as $row) {
+            $combinedAmount = bcadd($combinedAmount, number_format((float) ($row['allocatable_amount'] ?? 0), 2, '.', ''), 2);
+        }
+        foreach ($group->members as $member) {
+            if ($member->lorryHire === null) {
+                continue;
+            }
+            foreach ($member->lorryHire->adjustments as $adj) {
+                if ($adj->type->value === 'shortage') {
+                    $shortageTotal = bcadd($shortageTotal, number_format((float) $adj->amount, 2, '.', ''), 2);
+                } elseif ($adj->type->value === 'damage') {
+                    $damageTotal = bcadd($damageTotal, number_format((float) $adj->amount, 2, '.', ''), 2);
+                }
+            }
+        }
+
         return [
             'id' => $group->id,
             'group_number' => $group->group_number,
@@ -326,6 +347,9 @@ class LinkedBiltyGroupController extends Controller
             'remarks' => $group->remarks,
             'vehicle_registration' => $group->vehicle?->registration_number,
             'payee_name' => $group->payee?->name,
+            'combined_amount' => $this->freightPresentation->presentAmount($combinedAmount, $maySeeFreight),
+            'shortage_amount' => $this->freightPresentation->presentAmount($shortageTotal, $maySeeFreight),
+            'damage_amount' => $this->freightPresentation->presentAmount($damageTotal, $maySeeFreight),
             'members' => collect($members)->map(function (array $row) use ($maySeeFreight): array {
                 return [
                     'member_id' => $row['member_id'],

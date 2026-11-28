@@ -1,6 +1,6 @@
 {
     "generated_at": "2026-11-28T12:11:38+00:00",
-    "nexus_head": "90e83d08b56a52755a1ffba5592fc17f82b5ce9d",
+    "nexus_head": "73f986d3aa1f095e49b81b71cca715fc57db1d28",
     "scenarios": [
         {
             "id": "LEG-BRO-00001",
@@ -1420,8 +1420,8 @@
             "legacy_identifier": "test_admin_and_moderator_can_access_index_and_data",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00133",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1431,8 +1431,8 @@
             "legacy_identifier": "test_datatable_list_search_with_joined_lr_does_not_error",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00134",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1442,8 +1442,8 @@
             "legacy_identifier": "test_datatable_list_search_with_no_matches_returns_empty_results",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00135",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1453,8 +1453,8 @@
             "legacy_identifier": "test_super_admin_redirected_without_company_and_guest_redirected",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00136",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1508,8 +1508,8 @@
             "legacy_identifier": "test_payment_history_endpoint_returns_ok",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00141",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1519,8 +1519,8 @@
             "legacy_identifier": "test_payment_history_includes_pump_details",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00142",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1541,8 +1541,8 @@
             "legacy_identifier": "test_edit_page_shows_tds_lock_message_when_cannot_change_tds",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00144",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1552,8 +1552,8 @@
             "legacy_identifier": "test_edit_page_shows_tds_auto_calculated_message_when_can_change_tds",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00145",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1563,8 +1563,8 @@
             "legacy_identifier": "test_update_recalculates_lr_amount_with_damage_and_shortage",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00146",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1596,8 +1596,8 @@
             "legacy_identifier": "test_negative_balance_adjustment_reconciles_when_shortage_applied_after_delivery",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00149",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1607,8 +1607,8 @@
             "legacy_identifier": "test_linked_negative_balance_adjustment_skipped_when_group_net_is_zero",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00150",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1618,8 +1618,8 @@
             "legacy_identifier": "test_linked_negative_balance_adjustment_splits_proportionally_on_combined_deficit",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00151",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1629,8 +1629,8 @@
             "legacy_identifier": "test_individual_voucher_payment_rejected_for_linked_booking",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00152",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1640,8 +1640,8 @@
             "legacy_identifier": "test_voucher_payment_store_rejected_for_linked_booking",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00153",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1651,8 +1651,8 @@
             "legacy_identifier": "test_show_page_displays_combined_payment_button_for_linked_bookings",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00154",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1662,8 +1662,8 @@
             "legacy_identifier": "test_show_page_displays_voucher_payment_button_for_non_linked_booking",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00155",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1673,8 +1673,8 @@
             "legacy_identifier": "test_show_page_displays_combined_payment_modal_for_linked_bookings",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00156",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1684,8 +1684,8 @@
             "legacy_identifier": "test_show_page_payment_history_shows_combined_badge_for_voucher_linked",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00157",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1695,8 +1695,8 @@
             "legacy_identifier": "test_voucher_payment_includes_remaining_advance_balance_for_adjust_in_advance_mode",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00158",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1772,8 +1772,8 @@
             "legacy_identifier": "test_edit_and_show_pages_display_negative_adjusted_amount",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00165",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -1783,8 +1783,8 @@
             "legacy_identifier": "test_show_page_displays_custom_amounts_table",
             "legacy_kind": "phpunit",
             "stage": "3-broker",
-            "execution_status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/LorryHireServiceTest.php, tests/Feature/Broker/LorryHireEditTest.php, tests/Feature/LorryHireIndependentFreightTest.php",
+            "execution_status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerFreightFeatureParityTest.php \u2014 LEG-BRO-00166",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
@@ -16294,5 +16294,5 @@
     "totals": {
         "scenarios": 1490
     },
-    "scenario_execution_synced_at": "2026-11-28T15:15:29+00:00"
+    "scenario_execution_synced_at": "2026-11-28T16:31:44+00:00"
 }

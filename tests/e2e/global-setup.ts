@@ -75,8 +75,7 @@ export default async function globalSetup(): Promise<void> {
                 ...(process.env.DB_DATABASE === 'nexus_test' ||
                 process.env.DB_DATABASE === 'nexus_mysql_test'
                     ? {
-                          E2E_CONNECTION:
-                              process.env.E2E_CONNECTION ?? 'pgsql',
+                          E2E_CONNECTION: process.env.E2E_CONNECTION ?? 'pgsql',
                           E2E_DEV_DATABASE:
                               process.env.E2E_DEV_DATABASE ?? 'nexus',
                       }

@@ -39,6 +39,7 @@ use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -79,7 +80,121 @@ final class LorryHireService
         ?string $startDate = null,
         ?string $endDate = null,
         bool $payableOnly = false,
+        string $sortBy = 'created_at',
+        string $sortDir = 'desc',
     ): LengthAwarePaginator {
+        $builder = $this->buildSearchQuery(
+            company: $company,
+            branch: $branch,
+            status: $status,
+            pendingMemo: $pendingMemo,
+            search: $search,
+            lrNumber: $lrNumber,
+            customerPartyId: $customerPartyId,
+            transporterPartyId: $transporterPartyId,
+            vehicleId: $vehicleId,
+            startDate: $startDate,
+            endDate: $endDate,
+            payableOnly: $payableOnly,
+        );
+
+        $direction = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
+
+        match ($sortBy) {
+            'hire_date' => $builder->orderBy('hire_date', $direction)->orderBy('created_at', $direction),
+            'lr_date' => $builder->orderBy(
+                LorryReceipt::query()
+                    ->select('lr_date')
+                    ->whereColumn('lorry_receipts.id', 'lorry_hires.lorry_receipt_id')
+                    ->limit(1),
+                $direction,
+            )->orderBy('created_at', $direction),
+            'hire_number' => $builder->orderBy('hire_number', $direction),
+            'freight_total' => $builder->orderBy('freight_total', $direction),
+            'outstanding_amount' => $builder->orderBy('outstanding_amount', $direction),
+            default => $builder->orderBy('created_at', $direction),
+        };
+
+        return $builder->paginate(min(100, max(1, $perPage)));
+    }
+
+    /**
+     * @return array{
+     *     record_count: int,
+     *     freight_total: numeric-string,
+     *     tds_amount: numeric-string,
+     *     net_payable: numeric-string,
+     *     remaining_payable: numeric-string
+     * }
+     */
+    public function registerSummary(
+        Company $company,
+        Branch $branch,
+        ?string $status = null,
+        bool $pendingMemo = false,
+        ?string $search = null,
+        ?string $lrNumber = null,
+        ?string $customerPartyId = null,
+        ?string $transporterPartyId = null,
+        ?string $vehicleId = null,
+        ?string $startDate = null,
+        ?string $endDate = null,
+        bool $payableOnly = false,
+    ): array {
+        $rows = $this->buildSearchQuery(
+            company: $company,
+            branch: $branch,
+            status: $status,
+            pendingMemo: $pendingMemo,
+            search: $search,
+            lrNumber: $lrNumber,
+            customerPartyId: $customerPartyId,
+            transporterPartyId: $transporterPartyId,
+            vehicleId: $vehicleId,
+            startDate: $startDate,
+            endDate: $endDate,
+            payableOnly: $payableOnly,
+        )->get();
+
+        $freightTotal = '0.00';
+        $tdsAmount = '0.00';
+        $netPayable = '0.00';
+        $remainingPayable = '0.00';
+
+        foreach ($rows as $hire) {
+            $summary = $this->calculations->summarize($hire);
+            $freightTotal = bcadd($freightTotal, $summary['freight_total'], 2);
+            $tdsAmount = bcadd($tdsAmount, $summary['tds_amount'], 2);
+            $netPayable = bcadd($netPayable, $summary['net_payable'], 2);
+            $remainingPayable = bcadd($remainingPayable, $summary['remaining_payable'], 2);
+        }
+
+        return [
+            'record_count' => $rows->count(),
+            'freight_total' => $freightTotal,
+            'tds_amount' => $tdsAmount,
+            'net_payable' => $netPayable,
+            'remaining_payable' => $remainingPayable,
+        ];
+    }
+
+    /**
+     * @return Builder<LorryHire>
+     */
+    private function buildSearchQuery(
+        Company $company,
+        Branch $branch,
+        ?string $status = null,
+        bool $pendingMemo = false,
+        ?string $search = null,
+        ?string $lrNumber = null,
+        ?string $customerPartyId = null,
+        ?string $transporterPartyId = null,
+        ?string $vehicleId = null,
+        ?string $startDate = null,
+        ?string $endDate = null,
+        bool $payableOnly = false,
+    ): Builder {
         $this->ensureTenantMatches($company, $branch);
 
         $builder = LorryHire::query()
@@ -97,8 +212,8 @@ final class LorryHireService
                 'vouchers',
                 'bookBalanceEntries',
                 'adjustments',
-            ])
-            ->orderByDesc('created_at');
+                'customAmounts',
+            ]);
 
         if (filled($status)) {
             $builder->where('status', $status);
@@ -173,6 +288,12 @@ final class LorryHireService
                         $searchFilter,
                     );
                 });
+                $query->orWhereHas('lorryReceipt.fromStation', function ($station) use ($searchFilter): void {
+                    CaseInsensitiveLike::whereContains($station, 'name', $searchFilter);
+                });
+                $query->orWhereHas('lorryReceipt.toStation', function ($station) use ($searchFilter): void {
+                    CaseInsensitiveLike::whereContains($station, 'name', $searchFilter);
+                });
                 $query->orWhereHas('lorryReceipt.billingCustomer', function ($customer) use ($searchFilter): void {
                     CaseInsensitiveLike::whereContains($customer, 'name', $searchFilter);
                 });
@@ -182,10 +303,13 @@ final class LorryHireService
                 $query->orWhereHas('transporter', function ($transporter) use ($searchFilter): void {
                     CaseInsensitiveLike::whereContains($transporter, 'name', $searchFilter);
                 });
+                $query->orWhereHas('vouchers', function ($voucher) use ($searchFilter): void {
+                    CaseInsensitiveLike::whereContains($voucher, 'voucher_number', $searchFilter);
+                });
             });
         }
 
-        return $builder->paginate(min(100, max(1, $perPage)));
+        return $builder;
     }
 
     /**
@@ -256,9 +380,9 @@ final class LorryHireService
             ->all();
 
         return [
-            'customers' => $customers,
-            'transporters' => $transporters,
-            'vehicles' => $vehicles,
+            'customers' => array_values($customers),
+            'transporters' => array_values($transporters),
+            'vehicles' => array_values($vehicles),
         ];
     }
 
@@ -282,7 +406,8 @@ final class LorryHireService
                 'transporter',
                 'goodsLines.lrGoodsRow.goodsType',
                 'tdsSnapshot',
-                'vouchers',
+                'vouchers.bankCashAccount',
+                'vouchers.linkedBiltyGroup',
                 'adjustments',
                 'customAmounts',
             ])

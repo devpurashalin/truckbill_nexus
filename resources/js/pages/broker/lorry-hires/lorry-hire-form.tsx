@@ -115,6 +115,8 @@ export type EditableHire = {
     tds_amount: string;
     net_payable: string;
     outstanding_amount: string;
+    balance_due?: string;
+    negative_adjusted_amount?: string;
     settled_amount: string;
     reserved_voucher_amount: string;
     tds_locked_reason: string | null;
@@ -494,19 +496,17 @@ export default function LorryHireForm({
 
     const deliverBaselineRef = useRef(
         isEdit && hire !== undefined
-            ? JSON.stringify(
-                  {
-                      hire_date: hire.hire_date ?? defaults.hire_date,
-                      remarks: hire.remarks ?? '',
-                      goods_lines: initialLines(
-                          goodsRows,
-                          defaults.rate_type,
-                          hire,
-                      ),
-                      custom_amounts: initialCustomAmounts(hire),
-                      fixed_adjustments: { ...hire.fixed_adjustments },
-                  },
-              )
+            ? JSON.stringify({
+                  hire_date: hire.hire_date ?? defaults.hire_date,
+                  remarks: hire.remarks ?? '',
+                  goods_lines: initialLines(
+                      goodsRows,
+                      defaults.rate_type,
+                      hire,
+                  ),
+                  custom_amounts: initialCustomAmounts(hire),
+                  fixed_adjustments: { ...hire.fixed_adjustments },
+              })
             : '',
     );
 
@@ -806,8 +806,7 @@ export default function LorryHireForm({
                 backHref={urls.lr_show}
                 backLabel={isEdit ? 'Back to Lorry Hire' : 'Back to bilty'}
                 actions={
-                    isEdit &&
-                    operational_delivery?.can_mark_delivered ? (
+                    isEdit && operational_delivery?.can_mark_delivered ? (
                         <HireEditMarkDelivered
                             canMarkDelivered={
                                 operational_delivery.can_mark_delivered
@@ -1258,6 +1257,13 @@ export default function LorryHireForm({
                                                           name: 'Paid / adjusted',
                                                           value: money(
                                                               hire.settled_amount,
+                                                          ),
+                                                      },
+                                                      {
+                                                          name: 'Negative Adjusted Amount',
+                                                          value: money(
+                                                              hire.negative_adjusted_amount ??
+                                                                  '0.00',
                                                           ),
                                                       },
                                                       {

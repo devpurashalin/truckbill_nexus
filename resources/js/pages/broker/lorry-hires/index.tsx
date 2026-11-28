@@ -77,6 +77,15 @@ type Props = {
         status: string;
         pending_memo: boolean;
         payable_only: boolean;
+        sort_by?: string;
+        sort_dir?: string;
+    };
+    summary?: {
+        record_count: number;
+        freight_total: string | null;
+        tds_amount: string | null;
+        net_payable: string | null;
+        remaining_payable: string | null;
     };
     filterOptions: {
         customers: FilterOption[];
@@ -172,6 +181,7 @@ function rowToneClass(tone?: string): string {
 
 export default function LorryHiresIndex({
     filters,
+    summary,
     filterOptions,
     permissions,
     statusOptions,
@@ -437,6 +447,38 @@ export default function LorryHiresIndex({
                         <p className="border-b border-[#e5e7eb] bg-white px-4 py-2 text-xs text-slate-600">
                             Results for: <strong>{filters.search}</strong>
                         </p>
+                    ) : null}
+
+                    {summary ? (
+                        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 border-b border-[#e5e7eb] bg-slate-50 px-4 py-2 text-xs text-slate-700">
+                            <span>
+                                Records: <strong>{summary.record_count}</strong>
+                            </span>
+                            {summary.freight_total !== null ? (
+                                <>
+                                    <span>
+                                        Freight:{' '}
+                                        <strong>
+                                            ₹{summary.freight_total}
+                                        </strong>
+                                    </span>
+                                    <span>
+                                        TDS:{' '}
+                                        <strong>₹{summary.tds_amount}</strong>
+                                    </span>
+                                    <span>
+                                        Net Payable:{' '}
+                                        <strong>₹{summary.net_payable}</strong>
+                                    </span>
+                                    <span>
+                                        Balance Due:{' '}
+                                        <strong>
+                                            ₹{summary.remaining_payable}
+                                        </strong>
+                                    </span>
+                                </>
+                            ) : null}
+                        </div>
                     ) : null}
 
                     <BulkSelectionToolbar

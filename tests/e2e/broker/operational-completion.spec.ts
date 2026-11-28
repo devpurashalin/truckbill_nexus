@@ -28,9 +28,9 @@ test.describe('Operational UX completion', () => {
         }
 
         await markButton.click();
-        await expect(
-            page.getByText(/in progress/i).first(),
-        ).toBeVisible({ timeout: 15_000 });
+        await expect(page.getByText(/in progress/i).first()).toBeVisible({
+            timeout: 15_000,
+        });
     });
 
     test('payable only filter checkbox is available on good hires register', async ({

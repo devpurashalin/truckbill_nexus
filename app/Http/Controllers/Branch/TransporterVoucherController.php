@@ -203,8 +203,26 @@ class TransporterVoucherController extends Controller
         }
 
         $count = count($created);
+        $successMessage = $count === 1 ? 'Voucher payment recorded.' : $count.' voucher payments recorded.';
 
-        return back()->with('success', $count === 1 ? 'Voucher payment recorded.' : $count.' voucher payments recorded.');
+        if ($validated['payment_mode'] === VoucherPaymentMode::AdjustInAdvance->value) {
+            $firstHire = LorryHire::query()
+                ->whereKey($validated['lines'][0]['lorry_hire_id'])
+                ->with('transporter')
+                ->first();
+
+            if ($firstHire !== null) {
+                $remainingBalance = $this->bookBalances->availableBalance(
+                    $company,
+                    $branch,
+                    (string) $firstHire->transporter_party_id,
+                );
+                $transporterName = $firstHire->transporter->name;
+                $successMessage .= ' Remaining Book Balance ('.$transporterName.'): ₹'.$remainingBalance.'.';
+            }
+        }
+
+        return back()->with('success', $successMessage);
     }
 
     public function show(Request $request, TransporterVoucher $voucher, Company $company, Branch $branch): Response
@@ -406,11 +424,24 @@ class TransporterVoucherController extends Controller
                     'id' => $voucher->id,
                     'voucher_number' => $voucher->voucher_number,
                     'hire_number' => $hire->hire_number,
+                    'lr_number' => $hire->lorryReceipt?->lr_number,
                     'voucher_date' => $voucher->voucher_date?->format('d-m-Y'),
                     'payment_type' => $voucher->payment_type->label(),
+                    'payment_type_value' => $voucher->payment_type->value,
                     'payment_mode' => $voucher->payment_mode?->label(),
+                    'payment_mode_value' => $voucher->payment_mode?->value,
                     'amount' => $amount($voucher->amount),
                     'status' => $voucher->status->value,
+                    'bank_cash_account_name' => $voucher->bankCashAccount?->name,
+                    'pump_reference' => $voucher->pump_reference,
+                    'pump_details' => $voucher->pump_reference !== null
+                        ? ['pump_name' => $voucher->pump_reference]
+                        : null,
+                    'linked_bilty_group_id' => $voucher->linked_bilty_group_id,
+                    'is_combined' => $voucher->linked_bilty_group_id !== null,
+                    'urls' => [
+                        'show' => route('branch.broker.vouchers.show', [$voucher], absolute: false),
+                    ],
                 ]))
                 ->sortByDesc('voucher_date')
                 ->values()

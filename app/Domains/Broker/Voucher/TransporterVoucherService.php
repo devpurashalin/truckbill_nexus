@@ -11,6 +11,7 @@ use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupLookup;
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
 use App\Domains\Numbering\DocumentNumberAllocator;
 use App\Domains\Numbering\Enums\DocumentNumberScopeType;
@@ -54,6 +55,7 @@ final class TransporterVoucherService
         private readonly LorryHireCalculationService $calculations = new LorryHireCalculationService,
         private readonly TransporterBookBalanceService $bookBalance = new TransporterBookBalanceService,
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
+        private readonly LinkedBiltyGroupLookup $linkedGroups = new LinkedBiltyGroupLookup,
     ) {}
 
     /**
@@ -173,7 +175,7 @@ final class TransporterVoucherService
             ->distinct()
             ->pluck('transporter_party_id');
 
-        return Party::query()
+        return array_values(Party::query()
             ->whereIn('id', $ids)
             ->orderBy('name')
             ->get(['id', 'name'])
@@ -182,7 +184,7 @@ final class TransporterVoucherService
                 'label' => (string) $party->name,
             ])
             ->values()
-            ->all();
+            ->all());
     }
 
     public function findForBranch(Company $company, Branch $branch, string $voucherId): TransporterVoucher
@@ -286,6 +288,12 @@ final class TransporterVoucherService
                         ->whereNull('deleted_at')
                         ->lockForUpdate()
                         ->firstOrFail();
+
+                    if (! filled($payload['linked_bilty_group_id'] ?? null) && $this->linkedGroups->isHireInOpenGroup($lockedHire)) {
+                        throw new BrokerConflictException(
+                            'Lorry Hire '.$lockedHire->hire_number.' belongs to an active Linked Bilty group; pay it through Combined Payment.',
+                        );
+                    }
 
                     $this->assertAmountWithinRemainingPayable($lockedHire, $amount);
 

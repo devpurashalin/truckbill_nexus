@@ -77,6 +77,7 @@ final class LorryHireRevisionService
         private readonly LorryHireCustomAmountService $customAmounts = new LorryHireCustomAmountService,
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
         private readonly BrokerAdjustmentService $adjustments = new BrokerAdjustmentService,
+        private readonly LorryHireNegativeBalanceService $negativeBalance = new LorryHireNegativeBalanceService,
     ) {}
 
     public function canEdit(User $actor, Company $company, Branch $branch, LorryHire $hire): bool
@@ -183,9 +184,12 @@ final class LorryHireRevisionService
                         $locked->fresh(['goodsLines.lrGoodsRow', 'adjustments']) ?? $locked,
                         $actor,
                         $payload['fixed_adjustments'],
+                        $editRemark,
                     );
                 }
             }
+
+            $this->negativeBalance->reconcile($locked->fresh() ?? $locked, $actor);
 
             $summaryAfter = $this->calculations->summarize($locked->fresh([
                 'customAmounts',
@@ -218,6 +222,7 @@ final class LorryHireRevisionService
                 $after['custom_amounts_total'],
                 $locked,
                 $actor,
+                $revision,
             );
 
             $this->audit->write(
@@ -288,7 +293,18 @@ final class LorryHireRevisionService
         // TDS basis stays on loading-weight transporter freight (Fixed lines at entered amount).
         $tdsBasis = $this->goodsLines->freightTotal($built);
 
-        $unloading = $this->calculations->latestUnloadingWeight($hire);
+        $fixedChanged = $this->adjustments->fixedAdjustmentsDiffer($hire, $payload);
+        if ($fixedChanged && ! LorryHireOperationalDelivery::isDelivered($hire)) {
+            throw ValidationException::withMessages([
+                'fixed_adjustments' => 'Delivery adjustments cannot be changed until the Bilty is delivered.',
+            ]);
+        }
+
+        $unloading = $fixedChanged && is_array($payload['fixed_adjustments'] ?? null)
+            ? (filled($payload['fixed_adjustments']['unloading_weight'] ?? null)
+                ? number_format((float) $payload['fixed_adjustments']['unloading_weight'], 3, '.', '')
+                : null)
+            : $this->calculations->latestUnloadingWeight($hire);
         $afterLines = [];
         foreach ($built as $line) {
             $freight = $line['freight_amount'];
@@ -321,13 +337,16 @@ final class LorryHireRevisionService
             : $summary['tds_amount'];
 
         $customTotalAfter = $this->previewCustomAmountsTotal($hire, $payload);
-        $netAfter = $this->calculations->netPayable($freightAfter, $tdsAfter, $customTotalAfter, $hire->adjustments);
+        $previewAdjustments = $fixedChanged
+            ? $this->adjustments->simulatedAdjustmentsForPreview($hire, $payload)
+            : $hire->adjustments;
+        $netAfter = $this->calculations->netPayable($freightAfter, $tdsAfter, $customTotalAfter, $previewAdjustments);
         $outstandingAfter = $this->calculations->outstandingAmount($netAfter, $hire->vouchers, $hire->bookBalanceEntries);
         $settled = bcsub($summary['net_payable'], $summary['outstanding_amount'], 2);
 
         $netReduced = bccomp($netAfter, $summary['net_payable'], 2) < 0;
         $shortfall = bcsub($summary['reserved_voucher_amount'], $outstandingAfter, 2);
-        if ($netReduced && bccomp($shortfall, '0', 2) > 0) {
+        if ($netReduced && bccomp($shortfall, '0', 2) > 0 && ! $fixedChanged) {
             throw ValidationException::withMessages([
                 'goods_lines' => 'This change reduces Net Payable ₹'.$shortfall.' below the amount already paid, adjusted or reserved. Record a recovery through Freight Adjustments instead.',
             ]);
