@@ -92,11 +92,16 @@ final class OperationalAccountingPoster
             return;
         }
 
+        // Under RCM the recipient discharges GST directly; only FCM Output GST is collected on the invoice.
+        $collectedGst = ($invoice->gst_rate_snapshot['tax_liability'] ?? null) === 'rcm'
+            ? $this->zeroAmount()
+            : $gst;
+
         $zero = $this->zeroAmount();
         $lines = [
             ['gl_ledger_id' => $receivable->id, 'debit_amount' => $total, 'credit_amount' => $zero, 'narration' => 'Customer invoice '.$invoice->invoice_number],
             ['gl_ledger_id' => $freightIncome->id, 'debit_amount' => $zero, 'credit_amount' => $taxable, 'narration' => 'Freight revenue'],
-            ...$this->buildOutputGstCreditLines($company, $invoice->gst_rate_snapshot ?? [], $gst),
+            ...$this->buildOutputGstCreditLines($company, $invoice->gst_rate_snapshot ?? [], $collectedGst),
         ];
 
         $this->posting->postManual(
@@ -128,6 +133,29 @@ final class OperationalAccountingPoster
             $actor,
             'Cancel Broker invoice '.$invoice->invoice_number.': '.$remark,
         );
+    }
+
+    public function postBrokerInvoiceRevised(BrokerInvoice $invoice, User $actor, string $remark): void
+    {
+        $company = Company::query()->findOrFail($invoice->company_id);
+        $hadPosted = $this->hasPostedLink($company, BrokerInvoice::class, $invoice->id, 'invoice_issued');
+
+        if (! $hadPosted && ! $this->shouldAutoPost($company)) {
+            return;
+        }
+
+        if ($hadPosted) {
+            $this->reverseBySource(
+                $company,
+                BrokerInvoice::class,
+                $invoice->id,
+                'invoice_issued',
+                $actor,
+                'Revise Broker invoice '.$invoice->invoice_number.': '.$remark,
+            );
+        }
+
+        $this->postBrokerInvoiceIssued($invoice, $actor, allowBypass: $hadPosted);
     }
 
     public function postBrokerInvoicePayment(

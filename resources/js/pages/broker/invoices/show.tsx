@@ -23,9 +23,12 @@ type Props = {
     invoice: {
         id: string;
         invoice_number: string;
+        manual_invoice_number?: string | null;
         status: string;
         payment_status: string;
         invoice_date: string | null;
+        due_date?: string | null;
+        effective_due_date?: string | null;
         billing_customer_name: string | null;
         taxable_total: string | null;
         gst_amount: string | null;
@@ -40,6 +43,8 @@ type Props = {
         invoice_total: string | null;
         amount_received: string | null;
         customer_tds_amount: string | null;
+        deduction_total?: string | null;
+        settled_total?: string | null;
         balance_due: string | null;
         cancellation_remark: string | null;
         lines: Array<{
@@ -59,11 +64,14 @@ type Props = {
             amount_received: string | null;
             tds_amount: string | null;
             deduction_amount: string | null;
+            deduction_reason?: string | null;
             reference_number: string | null;
             remark: string | null;
         }>;
     };
     permissions: {
+        can_edit?: boolean;
+        can_delete?: boolean;
         can_cancel: boolean;
         can_record_payment: boolean;
         can_print?: boolean;
@@ -72,6 +80,8 @@ type Props = {
     bankCashAccounts: Array<{ id: string; label: string }>;
     urls: {
         index: string;
+        edit?: string;
+        destroy?: string;
         cancel: string;
         payment: string;
         print?: string;
@@ -130,6 +140,17 @@ export default function BrokerInvoiceShow({
                                             variant="outline"
                                             size="sm"
                                         />
+                                        {permissions.can_edit && urls.edit ? (
+                                            <Button
+                                                asChild
+                                                variant="outline"
+                                                size="sm"
+                                            >
+                                                <Link href={urls.edit}>
+                                                    Edit invoice
+                                                </Link>
+                                            </Button>
+                                        ) : null}
                                         {permissions.can_print && urls.print ? (
                                             <Button
                                                 asChild
@@ -151,43 +172,48 @@ export default function BrokerInvoiceShow({
                                         accent
                                     />
                                     <FbInfoItem
+                                        label="Manual invoice #"
+                                        value={invoice.manual_invoice_number}
+                                    />
+                                    <FbInfoItem
                                         label="Invoice date"
                                         value={invoice.invoice_date}
                                     />
                                     <FbInfoItem
-                                        label="Taxable total"
+                                        label="Due date"
+                                        value={
+                                            invoice.effective_due_date ??
+                                            invoice.due_date ??
+                                            null
+                                        }
+                                    />
+                                </FbInfoGrid>
+                            </FbDetailCard>
+
+                            <FbDetailCard title="Tax Breakup">
+                                <FbInfoGrid>
+                                    <FbInfoItem
+                                        label="Base Amount (Taxable)"
                                         value={invoice.taxable_total}
                                     />
-                                    {invoice.supply_type === 'intra_state' ||
-                                    (invoice.cgst_amount &&
-                                        invoice.cgst_amount !== '0.00' &&
-                                        invoice.cgst_amount !== '—') ? (
-                                        <>
-                                            <FbInfoItem
-                                                label={`CGST${invoice.cgst_rate ? ` (${invoice.cgst_rate}%)` : ''}`}
-                                                value={invoice.cgst_amount}
-                                            />
-                                            <FbInfoItem
-                                                label={`SGST${invoice.sgst_rate ? ` (${invoice.sgst_rate}%)` : ''}`}
-                                                value={invoice.sgst_amount}
-                                            />
-                                        </>
-                                    ) : null}
-                                    {invoice.supply_type === 'inter_state' ||
-                                    (invoice.igst_amount &&
-                                        invoice.igst_amount !== '0.00' &&
-                                        invoice.igst_amount !== '—') ? (
-                                        <FbInfoItem
-                                            label={`IGST${invoice.igst_rate ? ` (${invoice.igst_rate}%)` : ''}`}
-                                            value={invoice.igst_amount}
-                                        />
-                                    ) : null}
+                                    <FbInfoItem
+                                        label={`CGST${invoice.cgst_rate ? ` (${invoice.cgst_rate}%)` : ''}`}
+                                        value={invoice.cgst_amount ?? '0.00'}
+                                    />
+                                    <FbInfoItem
+                                        label={`SGST${invoice.sgst_rate ? ` (${invoice.sgst_rate}%)` : ''}`}
+                                        value={invoice.sgst_amount ?? '0.00'}
+                                    />
+                                    <FbInfoItem
+                                        label={`IGST${invoice.igst_rate ? ` (${invoice.igst_rate}%)` : ''}`}
+                                        value={invoice.igst_amount ?? '0.00'}
+                                    />
                                     <FbInfoItem
                                         label="Total GST"
                                         value={invoice.gst_amount}
                                     />
                                     <FbInfoItem
-                                        label="Invoice total"
+                                        label="Net Amount (After GST)"
                                         value={invoice.invoice_total}
                                         accent
                                     />
@@ -279,6 +305,42 @@ export default function BrokerInvoiceShow({
                                     </Form>
                                 </FbDetailCard>
                             ) : null}
+                            {permissions.can_delete && urls.destroy ? (
+                                <FbDetailCard title="Delete invoice">
+                                    <Form
+                                        action={urls.destroy}
+                                        method="delete"
+                                        className="space-y-3 px-4 py-3"
+                                    >
+                                        {({ processing }) => (
+                                            <>
+                                                <div className="space-y-1.5">
+                                                    <Label
+                                                        htmlFor="delete_remark"
+                                                        required
+                                                    >
+                                                        Delete remark
+                                                    </Label>
+                                                    <textarea
+                                                        id="delete_remark"
+                                                        name="delete_remark"
+                                                        required
+                                                        rows={2}
+                                                        className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
+                                                    />
+                                                </div>
+                                                <Button
+                                                    type="submit"
+                                                    variant="destructive"
+                                                    disabled={processing}
+                                                >
+                                                    Delete invoice
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Form>
+                                </FbDetailCard>
+                            ) : null}
                         </>
                     }
                     side={
@@ -364,8 +426,10 @@ function PaymentsPanel({
                     <thead className="bg-muted/50 text-left text-xs text-muted-foreground uppercase">
                         <tr>
                             <th className="px-3 py-2">Date</th>
+                            <th className="px-3 py-2">Mode</th>
                             <th className="px-3 py-2">Received</th>
                             <th className="px-3 py-2">TDS</th>
+                            <th className="px-3 py-2">Deduction</th>
                             <th className="px-3 py-2">Reference</th>
                         </tr>
                     </thead>
@@ -373,7 +437,7 @@ function PaymentsPanel({
                         {invoice.payments.length === 0 ? (
                             <tr>
                                 <td
-                                    colSpan={4}
+                                    colSpan={6}
                                     className="px-3 py-6 text-center text-muted-foreground"
                                 >
                                     No payments recorded.
@@ -389,10 +453,19 @@ function PaymentsPanel({
                                         {p.payment_date ?? '—'}
                                     </td>
                                     <td className="px-3 py-2">
+                                        {p.payment_mode ?? '—'}
+                                    </td>
+                                    <td className="px-3 py-2">
                                         {p.amount_received ?? '—'}
                                     </td>
                                     <td className="px-3 py-2">
                                         {p.tds_amount ?? '—'}
+                                    </td>
+                                    <td className="px-3 py-2">
+                                        {p.deduction_amount ?? '0.00'}
+                                        {p.deduction_reason
+                                            ? ` (${p.deduction_reason})`
+                                            : ''}
                                     </td>
                                     <td className="px-3 py-2">
                                         {p.reference_number ?? '—'}
@@ -478,6 +551,17 @@ function PaymentsPanel({
                                     className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
                                 />
                                 <InputError message={errors.deduction_amount} />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="deduction_reason">
+                                    Deduction reason
+                                </Label>
+                                <input
+                                    id="deduction_reason"
+                                    name="deduction_reason"
+                                    className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
+                                />
+                                <InputError message={errors.deduction_reason} />
                             </div>
                             <div className="space-y-1.5">
                                 <Label htmlFor="payment_mode">

@@ -11,11 +11,11 @@
 use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
+use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\Invoice\BrokerInvoiceService;
 use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Broker\Voucher\TransporterVoucherService;
-use App\Domains\Broker\Voucher\VoucherPaymentService;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\OwnFleet\Invoice\Exceptions\TripInvoiceConflictException;
 use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
@@ -29,7 +29,6 @@ use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\TdsReferenceRulesSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/../../Support/OwnFleetTripHelpers.php';
 require_once __DIR__.'/../../Support/BrokerLorryHireHelpers.php';
@@ -218,35 +217,20 @@ test('linked bilty group payment allocation stays consistent when vouchers are s
         'lorry_receipt_ids' => [$lrOne->id, $lrTwo->id],
     ]);
 
-    $bulk = app(VoucherPaymentService::class);
+    $groups = app(LinkedBiltyGroupService::class);
 
-    DB::transaction(function () use ($bulk, $ctx, $hireA, $hireB): void {
-        $bulk->record(
-            $ctx['company'],
-            $ctx['branch'],
-            $ctx['member'],
-            [
-                ['lorry_hire_id' => $hireA->id, 'amount' => '1000.00'],
-                ['lorry_hire_id' => $hireB->id, 'amount' => '1000.00'],
-            ],
-            [
-                'payment_type' => VoucherPaymentType::Advance->value,
-                'payment_mode' => VoucherPaymentMode::Cash->value,
-            ],
-        );
+    DB::transaction(function () use ($groups, $group, $ctx): void {
+        $groups->payGroup($group->fresh(), $ctx['member'], [
+            'amount' => '2000.00',
+            'payment_type' => VoucherPaymentType::Advance->value,
+            'payment_mode' => VoucherPaymentMode::Cash->value,
+        ]);
 
-        expect(fn () => $bulk->record(
-            $ctx['company'],
-            $ctx['branch'],
-            $ctx['member'],
-            [
-                ['lorry_hire_id' => $hireA->id, 'amount' => '99999.00'],
-            ],
-            [
-                'payment_type' => VoucherPaymentType::Final->value,
-                'payment_mode' => VoucherPaymentMode::Cash->value,
-            ],
-        ))->toThrow(ValidationException::class, 'Payment amount cannot exceed the remaining payable');
+        expect(fn () => $groups->payGroup($group->fresh(), $ctx['member'], [
+            'amount' => '99999.00',
+            'payment_type' => VoucherPaymentType::Final->value,
+            'payment_mode' => VoucherPaymentMode::Cash->value,
+        ]))->toThrow(BrokerDomainException::class, 'Group payment cannot exceed total eligible outstanding');
     });
 
     expect($group->refresh()->id)->not->toBeEmpty();

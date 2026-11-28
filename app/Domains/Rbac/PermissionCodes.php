@@ -139,6 +139,8 @@ final class PermissionCodes
 
     public const BROKER_INVOICE_CREATE = 'broker.invoice.create';
 
+    public const BROKER_INVOICE_EDIT = 'broker.invoice.edit';
+
     public const BROKER_INVOICE_CANCEL = 'broker.invoice.cancel';
 
     public const BROKER_INVOICE_PRINT = 'broker.invoice.print';
@@ -364,6 +366,7 @@ final class PermissionCodes
             self::BROKER_ADJUSTMENT_CREATE,
             self::BROKER_INVOICE_VIEW,
             self::BROKER_INVOICE_CREATE,
+            self::BROKER_INVOICE_EDIT,
             self::BROKER_INVOICE_CANCEL,
             self::BROKER_INVOICE_PRINT,
             self::BROKER_LINKED_BILTY_VIEW,

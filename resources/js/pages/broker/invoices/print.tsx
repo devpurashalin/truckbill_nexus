@@ -3,7 +3,9 @@ import { Head } from '@inertiajs/react';
 type Props = {
     invoice: {
         invoice_number: string;
+        manual_invoice_number?: string | null;
         invoice_date: string | null;
+        effective_due_date?: string | null;
         billing_customer_name: string | null;
         taxable_total: string | null;
         gst_amount: string | null;
@@ -61,7 +63,13 @@ export default function BrokerInvoicePrint({
                         <p className="text-lg font-semibold">
                             Invoice {invoice.invoice_number}
                         </p>
+                        {invoice.manual_invoice_number ? (
+                            <p>Ref: {invoice.manual_invoice_number}</p>
+                        ) : null}
                         <p>Date: {invoice.invoice_date ?? '—'}</p>
+                        {invoice.effective_due_date ? (
+                            <p>Due: {invoice.effective_due_date}</p>
+                        ) : null}
                         <p>Payment: {invoice.payment_status}</p>
                     </div>
                 </header>

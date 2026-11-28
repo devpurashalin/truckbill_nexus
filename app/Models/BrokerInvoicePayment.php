@@ -21,7 +21,8 @@ class BrokerInvoicePayment extends Model
 
     protected $fillable = [
         'id', 'company_id', 'broker_invoice_id', 'amount_received', 'tds_amount', 'deduction_amount',
-        'payment_date', 'payment_mode', 'reference_number', 'bank_cash_account_id', 'remark', 'created_by_user_id',
+        'deduction_reason', 'payment_date', 'payment_mode', 'reference_number', 'bank_cash_account_id',
+        'remark', 'created_by_user_id',
     ];
 
     protected function casts(): array

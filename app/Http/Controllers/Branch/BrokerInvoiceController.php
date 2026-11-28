@@ -2,13 +2,13 @@
 
 namespace App\Http\Controllers\Branch;
 
+use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\Invoice\BrokerInvoiceService;
+use App\Domains\Broker\Invoice\Enums\BrokerInvoicePaymentStatus;
 use App\Domains\Company\CompanyAccessService;
-use App\Domains\Master\Party\Enums\PartyRoleType;
-use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
@@ -19,6 +19,7 @@ use App\Models\BrokerInvoice;
 use App\Models\BrokerInvoicePayment;
 use App\Models\Company;
 use App\Models\LorryReceipt;
+use App\Models\Party;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\JsonResponse;
@@ -60,12 +61,28 @@ class BrokerInvoiceController extends Controller
 
         $eligible = $this->invoices->listEligibleLorryReceipts($company, $branch, $billingCustomerId);
 
-        $customers = app(PartyOptionQuery::class)
-            ->forRoles($company, $branch, PartyRoleType::Customer, 300);
+        $selectedCustomerIds = array_values(array_unique(array_filter(array_merge(
+            $billingCustomerId ? [$billingCustomerId] : [],
+            $eligible['with_memo']->pluck('billing_customer_party_id')->filter()->all(),
+            $eligible['without_memo']->pluck('billing_customer_party_id')->filter()->all(),
+        ))));
+
+        $customers = $selectedCustomerIds === []
+            ? []
+            : Party::query()
+                ->where('company_id', $company->id)
+                ->whereIn('id', $selectedCustomerIds)
+                ->whereNull('deleted_at')
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (Party $party): array => ['id' => $party->id, 'name' => $party->name])
+                ->values()
+                ->all();
 
         return Inertia::render('broker/invoices/create', [
             'filters' => ['billing_customer_party_id' => $billingCustomerId],
             'billingCustomers' => $customers,
+            'creditDays' => BrokerInvoice::DEFAULT_CREDIT_DAYS,
             'eligibleWithMemo' => $eligible['with_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
             'eligibleWithoutMemo' => $eligible['without_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
             'permissions' => $this->invoicePermissions($actor, $company, $branch, $maySeeFreight),
@@ -77,6 +94,81 @@ class BrokerInvoiceController extends Controller
                 'parties_options' => route('branch.parties.options', absolute: false),
             ],
         ]);
+    }
+
+    public function eligibleLrs(Request $request, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_VIEW);
+
+        $rawMemos = $request->input('memo_numbers', $request->input('memo_ids', []));
+        if (is_string($rawMemos)) {
+            $rawMemos = explode(',', $rawMemos);
+        }
+
+        $memoNumbers = is_array($rawMemos)
+            ? array_values(array_filter(array_map(
+                static fn (mixed $v): string => trim((string) $v),
+                $rawMemos,
+            ), static fn (string $v): bool => $v !== ''))
+            : [];
+
+        if ($memoNumbers === []) {
+            return response()->json([]);
+        }
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $customerId = $request->string('customer_id')->toString() ?: null;
+        $excludeInvoiceId = $request->string('invoice_id')->toString() ?: null;
+
+        $grouped = $this->invoices->listEligibleByMemos(
+            $company,
+            $branch,
+            $memoNumbers,
+            $customerId,
+            $excludeInvoiceId,
+        );
+
+        $result = [];
+        foreach ($grouped as $memo => $receipts) {
+            $result[$memo] = $receipts->map(function (LorryReceipt $lr) use ($maySeeFreight, $memo): array {
+                return [
+                    'id' => $lr->id,
+                    'lr_number' => $lr->lr_number,
+                    'memo_number' => $lr->delivery->memo_number ?? $memo,
+                    'from_location' => $lr->from_text,
+                    'to_location' => $lr->to_text,
+                    'consignor' => $lr->consignor->name ?? '',
+                    'consignee' => $lr->consignee->name ?? '',
+                    'lr_date' => $lr->lr_date?->toDateString(),
+                    'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
+                    'amount' => $maySeeFreight ? (float) $lr->freight_total : null,
+                    'vehicle_registration' => $lr->vehicle->registration_number ?? '',
+                ];
+            })->values()->all();
+        }
+
+        return response()->json($result);
+    }
+
+    public function numbers(Request $request, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_VIEW);
+
+        $customerId = $request->string('customer_id')->toString() ?: null;
+
+        $rows = $this->invoices->companyInvoiceNumbers($company, $branch, $customerId)
+            ->map(fn (BrokerInvoice $invoice): array => [
+                'id' => $invoice->id,
+                'invoice_number' => $invoice->invoice_number,
+                'manual_invoice_number' => $invoice->manual_invoice_number,
+                'billing_customer_party_id' => $invoice->billing_customer_party_id,
+            ])
+            ->values()
+            ->all();
+
+        return response()->json($rows);
     }
 
     public function preview(Request $request, Company $company, Branch $branch): JsonResponse
@@ -121,12 +213,17 @@ class BrokerInvoiceController extends Controller
     public function store(Request $request, Company $company, Branch $branch): RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CREATE);
 
         $validated = $request->validate([
             'billing_customer_party_id' => ['required', 'uuid'],
-            'lorry_receipt_ids' => ['required', 'array', 'min:1'],
+            'lorry_receipt_ids' => ['required_without:memo_numbers', 'array', 'min:1'],
             'lorry_receipt_ids.*' => ['uuid'],
+            'memo_numbers' => ['required_without:lorry_receipt_ids', 'array', 'min:1'],
+            'memo_numbers.*' => ['string', 'max:64'],
+            'manual_invoice_number' => ['nullable', 'string', 'max:64'],
             'invoice_date' => ['nullable', 'date'],
+            'due_date' => ['nullable', 'date'],
             'remark' => ['nullable', 'string', 'max:500'],
         ]);
 
@@ -138,10 +235,11 @@ class BrokerInvoiceController extends Controller
             throw ValidationException::withMessages(['lorry_receipt_ids' => $e->getMessage()]);
         }
 
-        return redirect()->route('branch.broker.invoices.show', [$invoice]);
+        return redirect()->route('branch.broker.invoices.show', [$invoice])
+            ->with('success', 'Invoice created successfully.');
     }
 
-    public function show(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): Response
+    public function show(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): Response|JsonResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertInvoiceTenant($brokerInvoice, $company, $branch);
@@ -150,9 +248,14 @@ class BrokerInvoiceController extends Controller
         $brokerInvoice->load(['lines.lorryReceipt', 'lines.lorryHire', 'payments', 'billingCustomer']);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $payload = $this->detailPayload($brokerInvoice, $maySeeFreight);
+
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
+            return response()->json($payload);
+        }
 
         return Inertia::render('broker/invoices/show', [
-            'invoice' => $this->detailPayload($brokerInvoice, $maySeeFreight),
+            'invoice' => $payload,
             'permissions' => $this->invoicePermissions($actor, $company, $branch, $maySeeFreight, $brokerInvoice),
             'bankCashAccounts' => BankCashAccount::query()
                 ->where('company_id', $company->id)
@@ -167,11 +270,111 @@ class BrokerInvoiceController extends Controller
                 ->all(),
             'urls' => [
                 'index' => route('branch.broker.invoices.index', absolute: false),
+                'edit' => route('branch.broker.invoices.edit', [$brokerInvoice], absolute: false),
+                'destroy' => route('branch.broker.invoices.destroy', [$brokerInvoice], absolute: false),
                 'cancel' => route('branch.broker.invoices.cancel', [$brokerInvoice], absolute: false),
                 'payment' => route('branch.broker.invoices.payments.store', [$brokerInvoice], absolute: false),
                 'print' => route('branch.broker.invoices.print', [$brokerInvoice], absolute: false),
             ],
         ]);
+    }
+
+    public function edit(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertInvoiceTenant($brokerInvoice, $company, $branch);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_EDIT);
+
+        $brokerInvoice->load(['lines.lorryReceipt', 'billingCustomer', 'payments']);
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+
+        $eligible = $this->invoices->listEligibleLorryReceipts(
+            $company,
+            $branch,
+            $brokerInvoice->billing_customer_party_id,
+            $brokerInvoice->id,
+        );
+
+        $selectedLrIds = $brokerInvoice->lines
+            ->pluck('lorry_receipt_id')
+            ->filter()
+            ->map(fn (mixed $id): string => (string) $id)
+            ->values()
+            ->all();
+
+        return Inertia::render('broker/invoices/edit', [
+            'invoice' => $this->detailPayload($brokerInvoice, $maySeeFreight),
+            'selectedLorryReceiptIds' => $selectedLrIds,
+            'eligibleWithMemo' => $eligible['with_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
+            'eligibleWithoutMemo' => $eligible['without_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
+            'permissions' => $this->invoicePermissions($actor, $company, $branch, $maySeeFreight, $brokerInvoice),
+            'urls' => [
+                'show' => route('branch.broker.invoices.show', [$brokerInvoice], absolute: false),
+                'index' => route('branch.broker.invoices.index', absolute: false),
+                'update' => route('branch.broker.invoices.update', [$brokerInvoice], absolute: false),
+                'destroy' => route('branch.broker.invoices.destroy', [$brokerInvoice], absolute: false),
+                'preview' => route('branch.broker.invoices.preview', absolute: false),
+            ],
+        ]);
+    }
+
+    public function update(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertInvoiceTenant($brokerInvoice, $company, $branch);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_EDIT);
+
+        $validated = $request->validate([
+            'manual_invoice_number' => ['nullable', 'string', 'max:64'],
+            'invoice_date' => ['required', 'date'],
+            'due_date' => ['nullable', 'date'],
+            'lorry_receipt_ids' => ['sometimes', 'array', 'min:1'],
+            'lorry_receipt_ids.*' => ['uuid'],
+            'memo_numbers' => ['sometimes', 'array', 'min:1'],
+            'memo_numbers.*' => ['string', 'max:64'],
+            'remark' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        try {
+            $this->invoices->updateInvoice($brokerInvoice, $actor, $validated);
+        } catch (BrokerAuthorizationException|ValidationException $e) {
+            throw $e;
+        } catch (BrokerConflictException|BrokerDomainException $e) {
+            return redirect()
+                ->back()
+                ->with('error', $e->getMessage())
+                ->withErrors(['invoice' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('branch.broker.invoices.show', [$brokerInvoice])
+            ->with('success', 'Invoice updated successfully.');
+    }
+
+    public function destroy(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertInvoiceTenant($brokerInvoice, $company, $branch);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CANCEL);
+
+        $validated = $request->validate([
+            'delete_remark' => ['required', 'string', 'max:500'],
+        ]);
+
+        try {
+            $this->invoices->softDelete($brokerInvoice, $actor, $validated['delete_remark']);
+        } catch (BrokerAuthorizationException|ValidationException $e) {
+            throw $e;
+        } catch (BrokerConflictException|BrokerDomainException $e) {
+            return redirect()
+                ->back()
+                ->with('error', $e->getMessage())
+                ->withErrors(['delete_remark' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('branch.invoices.index', ['source' => 'broker'])
+            ->with('success', 'Invoice deleted.');
     }
 
     public function print(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): Response
@@ -200,6 +403,7 @@ class BrokerInvoiceController extends Controller
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertInvoiceTenant($brokerInvoice, $company, $branch);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CANCEL);
 
         $validated = $request->validate([
             'cancellation_remark' => ['required', 'string', 'max:500'],
@@ -216,15 +420,17 @@ class BrokerInvoiceController extends Controller
         return redirect()->route('branch.broker.invoices.show', [$brokerInvoice]);
     }
 
-    public function storePayment(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): RedirectResponse
+    public function storePayment(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): RedirectResponse|JsonResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertInvoiceTenant($brokerInvoice, $company, $branch);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CREATE);
 
         $validated = $request->validate([
             'amount_received' => ['required', 'numeric', 'min:0'],
             'tds_amount' => ['nullable', 'numeric', 'min:0'],
             'deduction_amount' => ['nullable', 'numeric', 'min:0'],
+            'deduction_reason' => ['nullable', 'string', 'max:255'],
             'payment_mode' => ['nullable', 'string', 'max:32'],
             'payment_date' => ['nullable', 'date'],
             'reference' => ['nullable', 'string', 'max:128'],
@@ -232,12 +438,33 @@ class BrokerInvoiceController extends Controller
             'bank_cash_account_id' => ['nullable', 'uuid'],
         ]);
 
+        $wantsJson = $request->wantsJson() && ! $request->header('X-Inertia');
+
         try {
-            $this->invoices->recordPayment($brokerInvoice, $actor, $validated);
+            $payment = $this->invoices->recordPayment($brokerInvoice, $actor, $validated);
         } catch (BrokerAuthorizationException|ValidationException $e) {
             throw $e;
         } catch (BrokerConflictException|BrokerDomainException $e) {
+            if ($wantsJson) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $e->getMessage(),
+                ], 422);
+            }
+
             throw ValidationException::withMessages(['amount_received' => $e->getMessage()]);
+        }
+
+        if ($wantsJson) {
+            $fresh = $brokerInvoice->fresh(['payments']) ?? $brokerInvoice;
+
+            return response()->json([
+                'success' => true,
+                'payment' => $payment->toArray(),
+                'paid_amount' => $fresh->settledTotal(),
+                'remaining_amount' => number_format((float) $fresh->balance_due, 2, '.', ''),
+                'payment_status' => $fresh->payment_status->value,
+            ]);
         }
 
         return redirect()->route('branch.broker.invoices.show', [$brokerInvoice]);
@@ -265,39 +492,69 @@ class BrokerInvoiceController extends Controller
      */
     private function detailPayload(BrokerInvoice $invoice, bool $maySeeFreight): array
     {
+        $cgstAmount = (string) (data_get($invoice->gst_rate_snapshot, 'cgst_amount') ?? '0.00');
+        $sgstAmount = (string) (data_get($invoice->gst_rate_snapshot, 'sgst_amount') ?? '0.00');
+        $igstAmount = (string) (data_get($invoice->gst_rate_snapshot, 'igst_amount') ?? '0.00');
+
+        $taxableFloat = (float) $invoice->taxable_total;
+        $cgstRate = data_get($invoice->gst_rate_snapshot, 'cgst_rate');
+        $sgstRate = data_get($invoice->gst_rate_snapshot, 'sgst_rate');
+        $igstRate = data_get($invoice->gst_rate_snapshot, 'igst_rate');
+
+        if ($taxableFloat > 0) {
+            if ($cgstRate === null && (float) $cgstAmount > 0) {
+                $cgstRate = number_format(((float) $cgstAmount / $taxableFloat) * 100, 4, '.', '');
+            }
+            if ($sgstRate === null && (float) $sgstAmount > 0) {
+                $sgstRate = number_format(((float) $sgstAmount / $taxableFloat) * 100, 4, '.', '');
+            }
+            if ($igstRate === null && (float) $igstAmount > 0) {
+                $igstRate = number_format(((float) $igstAmount / $taxableFloat) * 100, 4, '.', '');
+            }
+        }
+
+        $deductionTotal = number_format(
+            (float) $invoice->payments->whereNull('deleted_at')->sum(fn (BrokerInvoicePayment $p): float => (float) $p->deduction_amount),
+            2,
+            '.',
+            '',
+        );
+
         return [
             'id' => $invoice->id,
             'invoice_number' => $invoice->invoice_number,
+            'manual_invoice_number' => $invoice->manual_invoice_number,
             'status' => $invoice->status->value,
             'payment_status' => $invoice->payment_status->value,
+            'custom_invoice_type' => $invoice->custom_invoice_type,
             'invoice_date' => $invoice->invoice_date?->format('d-m-Y'),
+            'invoice_date_iso' => $invoice->invoice_date?->toDateString(),
+            'due_date' => $invoice->due_date?->format('d-m-Y'),
+            'due_date_iso' => $invoice->due_date?->toDateString(),
+            'effective_due_date' => $invoice->effectiveDueDate()?->format('d-m-Y'),
+            'effective_due_date_iso' => $invoice->effectiveDueDate()?->toDateString(),
+            'billing_customer_party_id' => $invoice->billing_customer_party_id,
             'billing_customer_name' => $invoice->billingCustomer?->name,
             'taxable_total' => $this->freightPresentation->presentAmount($invoice->taxable_total, $maySeeFreight),
             'gst_amount' => $this->freightPresentation->presentAmount($invoice->gst_amount, $maySeeFreight),
-            'cgst_amount' => $this->freightPresentation->presentAmount(
-                (string) (data_get($invoice->gst_rate_snapshot, 'cgst_amount') ?? '0.00'),
-                $maySeeFreight,
-            ),
-            'sgst_amount' => $this->freightPresentation->presentAmount(
-                (string) (data_get($invoice->gst_rate_snapshot, 'sgst_amount') ?? '0.00'),
-                $maySeeFreight,
-            ),
-            'igst_amount' => $this->freightPresentation->presentAmount(
-                (string) (data_get($invoice->gst_rate_snapshot, 'igst_amount') ?? '0.00'),
-                $maySeeFreight,
-            ),
-            'cgst_rate' => data_get($invoice->gst_rate_snapshot, 'cgst_rate'),
-            'sgst_rate' => data_get($invoice->gst_rate_snapshot, 'sgst_rate'),
-            'igst_rate' => data_get($invoice->gst_rate_snapshot, 'igst_rate'),
+            'cgst_amount' => $this->freightPresentation->presentAmount($cgstAmount, $maySeeFreight),
+            'sgst_amount' => $this->freightPresentation->presentAmount($sgstAmount, $maySeeFreight),
+            'igst_amount' => $this->freightPresentation->presentAmount($igstAmount, $maySeeFreight),
+            'cgst_rate' => $cgstRate,
+            'sgst_rate' => $sgstRate,
+            'igst_rate' => $igstRate,
             'supply_type' => data_get($invoice->gst_rate_snapshot, 'supply_type'),
             'tax_liability' => data_get($invoice->gst_rate_snapshot, 'tax_liability'),
             'invoice_total' => $this->freightPresentation->presentAmount($invoice->invoice_total, $maySeeFreight),
             'amount_received' => $this->freightPresentation->presentAmount($invoice->amount_received, $maySeeFreight),
             'customer_tds_amount' => $this->freightPresentation->presentAmount($invoice->customer_tds_amount, $maySeeFreight),
+            'deduction_total' => $this->freightPresentation->presentAmount($deductionTotal, $maySeeFreight),
+            'settled_total' => $this->freightPresentation->presentAmount($invoice->settledTotal(), $maySeeFreight),
             'balance_due' => $this->freightPresentation->presentAmount($invoice->balance_due, $maySeeFreight),
             'cancellation_remark' => $invoice->cancellation_remark,
             'lines' => $invoice->lines->map(fn ($line): array => [
                 'id' => $line->id,
+                'lorry_receipt_id' => $line->lorry_receipt_id,
                 'lr_number' => $line->lorryReceipt->lr_number ?? $line->description,
                 'memo_number' => $line->memo_number,
                 'pod_number' => $line->pod_number,
@@ -313,6 +570,7 @@ class BrokerInvoiceController extends Controller
                 'amount_received' => $this->freightPresentation->presentAmount($payment->amount_received, $maySeeFreight),
                 'tds_amount' => $this->freightPresentation->presentAmount($payment->tds_amount, $maySeeFreight),
                 'deduction_amount' => $this->freightPresentation->presentAmount($payment->deduction_amount, $maySeeFreight),
+                'deduction_reason' => $payment->deduction_reason,
                 'reference_number' => $payment->reference_number,
                 'remark' => $payment->remark,
             ])->values()->all(),
@@ -329,14 +587,22 @@ class BrokerInvoiceController extends Controller
         bool $maySeeFreight,
         ?BrokerInvoice $invoice = null,
     ): array {
+        $unpaidActive = $invoice !== null
+            && $invoice->status !== BrokerInvoiceStatus::Cancelled
+            && $invoice->payment_status === BrokerInvoicePaymentStatus::Unpaid
+            && ! $invoice->payments()->whereNull('deleted_at')->exists();
+
         return [
             'can_view' => $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_INVOICE_VIEW, $company, $branch),
             'can_create' => $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_INVOICE_CREATE, $company, $branch),
-            'can_cancel' => $invoice !== null
-                && $invoice->status->value !== 'cancelled'
+            'can_edit' => $unpaidActive
+                && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_INVOICE_EDIT, $company, $branch),
+            'can_delete' => $unpaidActive
+                && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_INVOICE_CANCEL, $company, $branch),
+            'can_cancel' => $unpaidActive
                 && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_INVOICE_CANCEL, $company, $branch),
             'can_record_payment' => $invoice !== null
-                && $invoice->status->value !== 'cancelled'
+                && $invoice->status !== BrokerInvoiceStatus::Cancelled
                 && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_INVOICE_CREATE, $company, $branch),
             'can_print' => $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_INVOICE_PRINT, $company, $branch),
             'can_view_freight' => $maySeeFreight,

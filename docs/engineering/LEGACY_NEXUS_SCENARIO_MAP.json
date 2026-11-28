@@ -87,7 +87,8 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Invoice/",
             "nexus_tests": [
-                "tests/Feature/Broker/BrokerInvoiceServiceTest.php"
+                "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+                "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php"
             ],
             "coverage": "adapted"
         },

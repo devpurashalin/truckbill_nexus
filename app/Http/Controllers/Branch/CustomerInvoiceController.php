@@ -5,15 +5,15 @@ namespace App\Http\Controllers\Branch;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\CustomerInvoice\Enums\CustomerInvoiceSource;
 use App\Domains\CustomerInvoice\UnifiedCustomerInvoiceReadFacade;
-use App\Domains\Master\Party\Enums\PartyRoleType;
-use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Party;
 use App\Support\Presentation\FreightAmountPresentation;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -29,7 +29,7 @@ class CustomerInvoiceController extends Controller
         private readonly FreightAmountPresentation $freightPresentation,
     ) {}
 
-    public function index(Request $request, Company $company, Branch $branch): Response
+    public function index(Request $request, Company $company, Branch $branch): Response|JsonResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
@@ -46,8 +46,29 @@ class CustomerInvoiceController extends Controller
 
         $page = $this->invoices->search($actor, $company, $branch, $filters, $maySeeFreight);
 
-        $customers = app(PartyOptionQuery::class)
-            ->forRoles($company, $branch, PartyRoleType::Customer, 300);
+        if ($request->wantsJson() && ! $request->header('X-Inertia')) {
+            return response()->json([
+                'data' => $page->items(),
+                'meta' => [
+                    'current_page' => $page->currentPage(),
+                    'last_page' => $page->lastPage(),
+                    'total' => $page->total(),
+                    'per_page' => $page->perPage(),
+                ],
+            ]);
+        }
+
+        $customers = [];
+        if (filled($filters['customer_id'])) {
+            $selected = Party::query()
+                ->where('company_id', $company->id)
+                ->whereKey((string) $filters['customer_id'])
+                ->whereNull('deleted_at')
+                ->first(['id', 'name']);
+            if ($selected !== null) {
+                $customers[] = ['id' => $selected->id, 'name' => $selected->name];
+            }
+        }
 
         $sourceOptions = [];
         $capabilities = app(CompanyCapabilityResolver::class);

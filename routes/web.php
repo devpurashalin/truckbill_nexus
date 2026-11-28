@@ -363,9 +363,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::middleware('company.capability:broker.invoices')->group(function () {
             Route::get('/broker/invoices', [BrokerInvoiceController::class, 'index'])->name('branch.broker.invoices.index');
             Route::get('/broker/invoices/create', [BrokerInvoiceController::class, 'create'])->name('branch.broker.invoices.create');
+            Route::get('/broker/invoices/eligible-lrs', [BrokerInvoiceController::class, 'eligibleLrs'])->name('branch.broker.invoices.eligible-lrs');
+            Route::get('/broker/invoices/numbers', [BrokerInvoiceController::class, 'numbers'])->name('branch.broker.invoices.numbers');
             Route::post('/broker/invoices/preview', [BrokerInvoiceController::class, 'preview'])->name('branch.broker.invoices.preview');
             Route::post('/broker/invoices', [BrokerInvoiceController::class, 'store'])->name('branch.broker.invoices.store');
             Route::get('/broker/invoices/{brokerInvoice}', [BrokerInvoiceController::class, 'show'])->name('branch.broker.invoices.show');
+            Route::get('/broker/invoices/{brokerInvoice}/edit', [BrokerInvoiceController::class, 'edit'])->name('branch.broker.invoices.edit');
+            Route::match(['put', 'patch'], '/broker/invoices/{brokerInvoice}', [BrokerInvoiceController::class, 'update'])->name('branch.broker.invoices.update');
+            Route::delete('/broker/invoices/{brokerInvoice}', [BrokerInvoiceController::class, 'destroy'])->name('branch.broker.invoices.destroy');
             Route::get('/broker/invoices/{brokerInvoice}/print', [BrokerInvoiceController::class, 'print'])->name('branch.broker.invoices.print');
             Route::post('/broker/invoices/{brokerInvoice}/cancel', [BrokerInvoiceController::class, 'cancel'])->name('branch.broker.invoices.cancel');
             Route::post('/broker/invoices/{brokerInvoice}/payments', [BrokerInvoiceController::class, 'storePayment'])->name('branch.broker.invoices.payments.store');

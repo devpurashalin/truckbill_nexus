@@ -2,12 +2,14 @@ import { Form, Head, Link, router } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
+import InputError from '@/components/input-error';
 import {
     LrfPage,
     LrfSection,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
 import { SearchablePartySelect } from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 type EligibleLr = {
@@ -40,6 +42,7 @@ type Preview = {
 type Props = {
     filters: { billing_customer_party_id: string | null };
     billingCustomers: Array<{ id: string; name: string }>;
+    creditDays?: number;
     eligibleWithMemo: EligibleLr[];
     eligibleWithoutMemo: EligibleLr[];
     permissions: { can_view_freight: boolean };
@@ -111,6 +114,7 @@ function ReceiptChecklist({
 export default function BrokerInvoiceCreate({
     filters,
     billingCustomers,
+    creditDays = 30,
     eligibleWithMemo,
     eligibleWithoutMemo,
     urls,
@@ -158,7 +162,10 @@ export default function BrokerInvoiceCreate({
             .finally(() => setPreviewLoading(false));
     }, [selected, urls.preview]);
 
-    const allReceipts = [...eligibleWithMemo, ...eligibleWithoutMemo];
+    const allReceipts = useMemo(
+        () => [...eligibleWithMemo, ...eligibleWithoutMemo],
+        [eligibleWithMemo, eligibleWithoutMemo],
+    );
     useEffect(() => {
         setSelected((prev) =>
             prev.filter((id) => {
@@ -258,7 +265,7 @@ export default function BrokerInvoiceCreate({
                     className="space-y-3"
                     onBefore={handleBeforeSubmit}
                 >
-                    {({ processing }) => (
+                    {({ processing, errors }) => (
                         <>
                             {eligibleWithMemo.length > 0 ? (
                                 <LrfSection
@@ -320,16 +327,49 @@ export default function BrokerInvoiceCreate({
                                     emptyMessage="No eligible Customers in this branch."
                                 />
 
-                                <div className="mt-4 space-y-1.5">
-                                    <Label htmlFor="invoice_date">
-                                        Invoice date
-                                    </Label>
-                                    <input
-                                        id="invoice_date"
-                                        type="date"
-                                        name="invoice_date"
-                                        className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
-                                    />
+                                <div className="mt-4 grid gap-4 md:grid-cols-3">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="manual_invoice_number">
+                                            Manual invoice number
+                                        </Label>
+                                        <Input
+                                            id="manual_invoice_number"
+                                            name="manual_invoice_number"
+                                            maxLength={64}
+                                            placeholder="Optional reference"
+                                        />
+                                        <InputError
+                                            message={
+                                                errors.manual_invoice_number
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="invoice_date">
+                                            Invoice date
+                                        </Label>
+                                        <input
+                                            id="invoice_date"
+                                            type="date"
+                                            name="invoice_date"
+                                            className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
+                                        />
+                                        <InputError
+                                            message={errors.invoice_date}
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="due_date">
+                                            Due date (defaults +{creditDays}d)
+                                        </Label>
+                                        <input
+                                            id="due_date"
+                                            type="date"
+                                            name="due_date"
+                                            className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
+                                        />
+                                        <InputError message={errors.due_date} />
+                                    </div>
                                 </div>
 
                                 {preview && (

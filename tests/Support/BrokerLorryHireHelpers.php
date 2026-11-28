@@ -58,6 +58,7 @@ if (! function_exists('brokerGrantInvoicePermissions')) {
         foreach ([
             PermissionCodes::BROKER_INVOICE_VIEW,
             PermissionCodes::BROKER_INVOICE_CREATE,
+            PermissionCodes::BROKER_INVOICE_EDIT,
             PermissionCodes::BROKER_INVOICE_CANCEL,
             PermissionCodes::BROKER_INVOICE_PRINT,
         ] as $code) {

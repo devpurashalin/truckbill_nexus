@@ -1149,11 +1149,21 @@ export default function LorryHireForm({
                         <div data-testid="lorry-hire-section-optional-details">
                             <LrfSection
                                 step={isEdit ? 4 : 3}
-                                title="Optional Details"
-                                description="E-way bill and remarks"
+                                title={
+                                    isEdit
+                                        ? 'Remarks & Edit Reason'
+                                        : 'Optional Details'
+                                }
+                                description={
+                                    isEdit
+                                        ? 'Optional note and mandatory audit reason for edit'
+                                        : 'E-way bill and remarks'
+                                }
                                 tone="optional"
-                                collapsible
-                                defaultOpen={form.data.remarks.trim() !== ''}
+                                collapsible={!isEdit}
+                                defaultOpen={
+                                    isEdit || form.data.remarks.trim() !== ''
+                                }
                             >
                                 <div className="space-y-1">
                                     <Label htmlFor="remarks">Remark</Label>

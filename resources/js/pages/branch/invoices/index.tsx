@@ -18,12 +18,15 @@ type InvoiceRow = {
     source: string;
     source_label: string;
     invoice_number: string;
+    manual_invoice_number?: string | null;
     invoice_date: string | null;
+    due_date?: string | null;
     billing_customer_name: string | null;
     lr_numbers: string[];
     invoice_status: string;
     payment_status: string;
     invoice_total: string;
+    paid_amount?: string | null;
     balance_due: string;
     urls: { show: string };
 };
@@ -83,7 +86,10 @@ export default function CustomerInvoicesIndex({
                 header: 'Invoice',
                 priority: 0,
                 className: 'whitespace-nowrap font-medium',
-                cell: (row) => row.invoice_number,
+                cell: (row) =>
+                    row.manual_invoice_number
+                        ? `${row.invoice_number} (${row.manual_invoice_number})`
+                        : row.invoice_number,
             },
             {
                 id: 'date',
@@ -121,6 +127,16 @@ export default function CustomerInvoicesIndex({
                 cell: (row) =>
                     permissions.can_view_freight
                         ? `₹${row.invoice_total}`
+                        : '—',
+            },
+            {
+                id: 'paid',
+                header: 'Paid',
+                priority: 2,
+                className: 'whitespace-nowrap tabular-nums',
+                cell: (row) =>
+                    permissions.can_view_freight && row.paid_amount
+                        ? `₹${row.paid_amount}`
                         : '—',
             },
             {

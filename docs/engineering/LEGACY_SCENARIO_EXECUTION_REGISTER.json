@@ -1,13 +1,13 @@
 {
     "version": 2,
     "description": "Full legacy scenario classification. Rebuild via php scripts/build-legacy-scenario-outcomes.php; preserve explicit PASS rows.",
-    "generated_at": "2026-11-28T16:31:44+00:00",
-    "nexus_head": "73f986d3aa1f095e49b81b71cca715fc57db1d28",
+    "generated_at": "2026-11-28T17:05:18+00:00",
+    "nexus_head": "ca7a3ed4d1eb503a222e324bad498e04d41c6ed2",
     "totals": {
         "scenarios": 1490,
         "SUPERSEDED_APPROVED": 2,
-        "PASS": 71,
-        "MAPPED_NOT_EXECUTED": 1318,
+        "PASS": 96,
+        "MAPPED_NOT_EXECUTED": 1293,
         "NOT_APPLICABLE": 38,
         "DEFERRED_PHASE_10": 61
     },
@@ -2189,230 +2189,230 @@
         },
         {
             "legacy_scenario_id": "LEG-BRO-00379",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00380",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00381",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00382",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00383",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00384",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00385",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00386",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00387",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00388",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00389",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00390",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00391",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00392",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00393",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00394",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00395",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00396",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00397",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00398",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00399",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00400",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00401",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00402",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00403",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+            "notes": "Verified complete InvoiceTest parity suite (25/25 tests, 272 assertions on nexus_mysql_test) plus Playwright broker complete-workflow invoice E2E on nexus_qa_browser."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00404",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00405",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00406",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00407",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00408",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00409",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00410",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00411",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00412",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00413",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00414",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00415",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00416",
             "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
             "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {

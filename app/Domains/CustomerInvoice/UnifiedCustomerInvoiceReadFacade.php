@@ -312,7 +312,7 @@ final class UnifiedCustomerInvoiceReadFacade
         int $page,
     ): LengthAwarePaginator {
         $builder = $this->brokerInvoiceSearchQuery($company, $branch, $filters)
-            ->with(['billingCustomer', 'lines.lorryReceipt'])
+            ->with(['billingCustomer', 'lines.lorryReceipt', 'payments'])
             ->orderByDesc('invoice_date')
             ->orderByDesc('created_at')
             ->orderByDesc('id');
@@ -419,7 +419,7 @@ final class UnifiedCustomerInvoiceReadFacade
                 ->where('company_id', $company->id)
                 ->where('branch_id', $branch->id)
                 ->whereIn('id', $brokerIds)
-                ->with(['billingCustomer', 'lines.lorryReceipt'])
+                ->with(['billingCustomer', 'lines.lorryReceipt', 'payments'])
                 ->get()
                 ->keyBy('id');
 
@@ -576,7 +576,7 @@ final class UnifiedCustomerInvoiceReadFacade
     private function applyBrokerInvoiceFilters(Builder $builder, array $filters): void
     {
         if (filled($filters['q'] ?? null)) {
-            CaseInsensitiveLike::whereContains($builder, 'invoice_number', (string) $filters['q']);
+            CaseInsensitiveLike::whereAnyContains($builder, ['invoice_number', 'manual_invoice_number'], (string) $filters['q']);
         }
 
         if (filled($filters['customer_id'] ?? null)) {
@@ -672,18 +672,23 @@ final class UnifiedCustomerInvoiceReadFacade
             ->values()
             ->all();
 
+        $settledTotal = $invoice->settledTotal();
+
         return [
             'id' => $invoice->id,
             'source' => CustomerInvoiceSource::Broker->value,
             'source_label' => CustomerInvoiceSource::Broker->label(),
             'invoice_number' => $invoice->invoice_number,
+            'manual_invoice_number' => $invoice->manual_invoice_number,
             'invoice_date' => $invoice->invoice_date?->format('d-m-Y'),
+            'due_date' => $invoice->effectiveDueDate()?->format('d-m-Y'),
             'billing_customer_name' => $invoice->billingCustomer?->name,
             'billing_customer_party_id' => $invoice->billing_customer_party_id,
             'lr_numbers' => $lrNumbers,
             'invoice_status' => $invoice->status->value,
             'payment_status' => $invoice->payment_status->value,
             'invoice_total' => $this->freightPresentation->presentAmount($invoice->invoice_total, $maySeeFreight),
+            'paid_amount' => $this->freightPresentation->presentAmount($settledTotal, $maySeeFreight),
             'balance_due' => $this->freightPresentation->presentAmount($invoice->balance_due, $maySeeFreight),
             'urls' => [
                 'show' => route('branch.broker.invoices.show', [$invoice], absolute: false),

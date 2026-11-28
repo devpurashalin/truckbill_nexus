@@ -820,6 +820,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
                     PermissionCodes::BROKER_ADJUSTMENT_CREATE,
                     PermissionCodes::BROKER_INVOICE_VIEW,
                     PermissionCodes::BROKER_INVOICE_CREATE,
+                    PermissionCodes::BROKER_INVOICE_EDIT,
                     PermissionCodes::BROKER_INVOICE_CANCEL,
                     PermissionCodes::BROKER_INVOICE_PRINT,
                     PermissionCodes::BROKER_LINKED_BILTY_VIEW,

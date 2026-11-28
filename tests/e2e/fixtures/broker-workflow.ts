@@ -19,7 +19,7 @@ function todayIsoDate(): string {
  */
 async function confirmFormDialog(page: Page): Promise<void> {
     const confirm = page.getByRole('button', {
-        name: /Confirm (create|save|delete)|Save Bilty/i,
+        name: /Confirm (create|save|delete)|Save changes|Save Bilty/i,
     });
     const visible = await confirm
         .waitFor({ state: 'visible', timeout: 5_000 })
@@ -429,7 +429,8 @@ export async function recordVoucherPaymentFromHire(
     await expect(amountInput).toHaveValue('');
     await amountInput.fill(amount);
     await dialog.locator('#voucher_payment_mode').selectOption('cash');
-    await dialog.getByRole('button', { name: 'Review payment' }).click();
+    await selectOptionAt(page, '#voucher_bank_cash_account_id', 0);
+    await dialog.getByRole('button', { name: 'Submit Payment' }).click();
     await page
         .getByRole('button', { name: 'Record payment', exact: true })
         .click();
@@ -493,7 +494,7 @@ export async function addBrokerLorryHireAdjustment(
     page: Page,
     amount: string,
 ): Promise<void> {
-    await page.getByRole('link', { name: 'Edit' }).click();
+    await page.getByRole('link', { name: /Edit Lorry Hire|^Edit$/i }).click();
     await expect(page.locator('#adj_detention')).toBeVisible({
         timeout: 15_000,
     });
@@ -521,17 +522,30 @@ export async function createBrokerCustomerInvoice(
 
     const lrLabel = page.locator('label').filter({ hasText: lrNumber }).first();
     await expect(lrLabel).toBeVisible({ timeout: 20_000 });
-    await lrLabel.locator('input[type="checkbox"]').check();
+    const lrText = (await lrLabel.innerText()).trim();
 
     const customerSelect = page.locator('#billing_customer_party_id');
-    const firstCustomer = customerSelect
+    const options = await customerSelect
         .locator('option[value]:not([value=""])')
-        .first();
-    const customerId = await firstCustomer.getAttribute('value');
+        .all();
+    let matchedCustomerId: string | null = null;
+    for (const option of options) {
+        const val = await option.getAttribute('value');
+        const label = ((await option.textContent()) ?? '').split('·')[0].trim();
+        if (val && label && lrText.includes(label)) {
+            matchedCustomerId = val;
+            break;
+        }
+    }
+    const customerId =
+        matchedCustomerId ?? (await options[0]?.getAttribute('value')) ?? null;
     if (!customerId) {
         throw new Error('No billing customer for broker invoice.');
     }
     await customerSelect.selectOption(customerId);
+
+    await lrLabel.locator('input[type="checkbox"]').check();
+    await expect(lrLabel.locator('input[type="checkbox"]')).toBeChecked();
 
     await page.locator('input[name="invoice_date"]').fill(todayIsoDate());
     await page.getByRole('button', { name: 'Issue invoice' }).click();
