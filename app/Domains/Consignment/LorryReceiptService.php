@@ -28,6 +28,8 @@ use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\DocumentNumberAllocation;
+use App\Models\LinkedBiltyGroup;
+use App\Models\LinkedBiltyGroupMember;
 use App\Models\LorryHire;
 use App\Models\LorryReceipt;
 use App\Models\LrAdditionalCharge;
@@ -404,41 +406,83 @@ final class LorryReceiptService
 
         $this->auditedTransaction->run(function () use ($company, $branch, $lorryReceipt, $deletionRemark): void {
             $this->withTenant($company, $branch, function () use ($lorryReceipt, $deletionRemark): void {
-                $before = [
-                    'lr_number' => $lorryReceipt->lr_number,
-                    'status' => $lorryReceipt->status->value,
-                ];
-
-                LorryHire::query()
+                $groupIds = LinkedBiltyGroupMember::query()
                     ->where('company_id', $lorryReceipt->company_id)
                     ->where('lorry_receipt_id', $lorryReceipt->id)
-                    ->where('status', LorryHireStatus::Cancelled->value)
                     ->whereNull('deleted_at')
-                    ->each(fn (LorryHire $hire) => $hire->delete());
+                    ->pluck('linked_bilty_group_id')
+                    ->unique()
+                    ->values();
 
-                Trip::query()
-                    ->where('company_id', $lorryReceipt->company_id)
-                    ->where('lorry_receipt_id', $lorryReceipt->id)
-                    ->where('status', TripStatus::Pending->value)
-                    ->whereNull('deleted_at')
-                    ->whereDoesntHave('expenses')
-                    ->each(function (Trip $trip): void {
-                        $trip->delete();
-                    });
+                $targetReceipts = collect([$lorryReceipt]);
 
-                $lorryReceipt->goodsRows()->each(fn (LrGoodsRow $row) => $row->delete());
-                $lorryReceipt->ewayBills()->each(fn (LrEwayBill $row) => $row->delete());
-                $lorryReceipt->additionalCharges()->each(fn (LrAdditionalCharge $row) => $row->delete());
-                $lorryReceipt->delete();
+                if ($groupIds->isNotEmpty()) {
+                    $memberReceiptIds = LinkedBiltyGroupMember::query()
+                        ->where('company_id', $lorryReceipt->company_id)
+                        ->whereIn('linked_bilty_group_id', $groupIds)
+                        ->whereNull('deleted_at')
+                        ->pluck('lorry_receipt_id')
+                        ->unique();
 
-                $this->audit->write(
-                    AuditAction::Deleted,
-                    LorryReceipt::class,
-                    $lorryReceipt->id,
-                    remark: $deletionRemark,
-                    before: $before,
-                    after: null,
-                );
+                    $siblings = LorryReceipt::query()
+                        ->where('company_id', $lorryReceipt->company_id)
+                        ->whereIn('id', $memberReceiptIds)
+                        ->whereKeyNot($lorryReceipt->id)
+                        ->whereNull('deleted_at')
+                        ->get();
+
+                    $targetReceipts = $targetReceipts->merge($siblings);
+
+                    LinkedBiltyGroupMember::query()
+                        ->where('company_id', $lorryReceipt->company_id)
+                        ->whereIn('linked_bilty_group_id', $groupIds)
+                        ->whereNull('deleted_at')
+                        ->each(fn (LinkedBiltyGroupMember $member) => $member->delete());
+
+                    LinkedBiltyGroup::query()
+                        ->where('company_id', $lorryReceipt->company_id)
+                        ->whereIn('id', $groupIds)
+                        ->whereNull('deleted_at')
+                        ->each(fn (LinkedBiltyGroup $group) => $group->delete());
+                }
+
+                foreach ($targetReceipts as $receipt) {
+                    $before = [
+                        'lr_number' => $receipt->lr_number,
+                        'status' => $receipt->status->value,
+                    ];
+
+                    LorryHire::query()
+                        ->where('company_id', $receipt->company_id)
+                        ->where('lorry_receipt_id', $receipt->id)
+                        ->where('status', LorryHireStatus::Cancelled->value)
+                        ->whereNull('deleted_at')
+                        ->each(fn (LorryHire $hire) => $hire->delete());
+
+                    Trip::query()
+                        ->where('company_id', $receipt->company_id)
+                        ->where('lorry_receipt_id', $receipt->id)
+                        ->where('status', TripStatus::Pending->value)
+                        ->whereNull('deleted_at')
+                        ->whereDoesntHave('expenses')
+                        ->each(function (Trip $trip): void {
+                            $trip->delete();
+                        });
+
+                    $receipt->goodsRows()->each(fn (LrGoodsRow $row) => $row->delete());
+                    $receipt->ewayBills()->each(fn (LrEwayBill $row) => $row->delete());
+                    $receipt->additionalCharges()->each(fn (LrAdditionalCharge $row) => $row->delete());
+                    $receipt->delete();
+
+                    $this->audit->write(
+                        AuditAction::Deleted,
+                        LorryReceipt::class,
+                        $receipt->id,
+                        remark: $deletionRemark,
+                        before: $before,
+                        after: null,
+                    );
+                }
             });
         });
     }

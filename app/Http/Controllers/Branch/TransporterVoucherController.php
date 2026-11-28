@@ -88,6 +88,19 @@ class TransporterVoucherController extends Controller
             endDate: $validated['end_date'] ?? null,
         );
 
+        $activeQuery = array_filter([
+            'search' => $validated['search'] ?? null,
+            'lr_number' => $validated['lr_number'] ?? null,
+            'hire_number' => $validated['hire_number'] ?? null,
+            'truck_no' => $validated['truck_no'] ?? null,
+            'transporter_party_id' => $validated['transporter_party_id'] ?? null,
+            'start_date' => $validated['start_date'] ?? null,
+            'end_date' => $validated['end_date'] ?? null,
+            'status' => $validated['status'] ?? null,
+            'payment_mode' => $validated['payment_mode'] ?? null,
+            'page' => $request->integer('page') > 1 ? $request->integer('page') : null,
+        ], static fn (mixed $value): bool => $value !== null && $value !== '');
+
         return Inertia::render('broker/vouchers/index', [
             'filters' => [
                 'search' => $request->string('search')->toString(),
@@ -108,7 +121,7 @@ class TransporterVoucherController extends Controller
             'paymentModeOptions' => $this->paymentModeOptions(),
             'vouchers' => [
                 'data' => collect($page->items())->map(
-                    fn (TransporterVoucher $row): array => $this->registerRows->row($row, $maySeeFreight),
+                    fn (TransporterVoucher $row): array => $this->registerRows->row($row, $maySeeFreight, $activeQuery),
                 )->values()->all(),
                 'meta' => [
                     'current_page' => $page->currentPage(),
@@ -233,19 +246,148 @@ class TransporterVoucherController extends Controller
 
         $voucher = $this->vouchers->findForBranch($company, $branch, $voucher->id);
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $preservedQuery = $this->preservedFilterQuery($request);
+        $permissions = $this->voucherPermissions($actor, $company, $branch, $maySeeFreight);
+        $canEditThis = $permissions['can_edit']
+            && $voucher->status !== VoucherStatus::Paid
+            && $voucher->linked_bilty_group_id === null;
 
         return Inertia::render('broker/vouchers/show', [
             'voucher' => $this->detailPayload($voucher, $maySeeFreight),
-            'permissions' => $this->voucherPermissions($actor, $company, $branch, $maySeeFreight),
+            'permissions' => array_merge($permissions, ['can_edit' => $canEditThis]),
             'statusOptions' => $this->statusOptions(),
             'nextStatus' => $this->nextStatus($voucher->status),
             'urls' => [
-                'index' => route('branch.broker.vouchers.index', absolute: false),
+                'index' => route('branch.broker.vouchers.index', $preservedQuery, absolute: false),
+                'edit' => $canEditThis
+                    ? route('branch.broker.vouchers.edit', array_merge([$voucher], $preservedQuery), absolute: false)
+                    : null,
                 'lorry_hire_show' => route('branch.broker.lorry-hires.show', [$voucher->lorry_hire_id], absolute: false),
+                'lr_show' => $voucher->lorryHire?->lorry_receipt_id
+                    ? route('branch.lorry-receipts.show', [$voucher->lorryHire->lorry_receipt_id], absolute: false)
+                    : null,
                 'status' => route('branch.broker.vouchers.status', [$voucher], absolute: false),
                 'print' => route('branch.broker.vouchers.print', [$voucher], absolute: false),
             ],
         ]);
+    }
+
+    public function edit(Request $request, TransporterVoucher $voucher, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_VOUCHER_EDIT);
+        $this->assertVoucher($voucher, $company, $branch);
+
+        $voucher = $this->vouchers->findForBranch($company, $branch, $voucher->id);
+        if ($voucher->status === VoucherStatus::Paid || $voucher->linked_bilty_group_id !== null) {
+            abort(409, 'This voucher cannot be edited.');
+        }
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $preservedQuery = $this->preservedFilterQuery($request);
+        $hire = $voucher->lorryHire;
+        $maxEditable = $hire !== null
+            ? bcadd(
+                $this->vouchers->allocatableAmount($hire),
+                number_format((float) $voucher->amount, 2, '.', ''),
+                2,
+            )
+            : number_format((float) $voucher->amount, 2, '.', '');
+
+        return Inertia::render('broker/vouchers/edit', [
+            'voucher' => [
+                'id' => $voucher->id,
+                'voucher_number' => $voucher->voucher_number,
+                'status' => $voucher->status->value,
+                'amount' => number_format((float) $voucher->amount, 2, '.', ''),
+                'payment_type' => $voucher->payment_type->value,
+                'payment_mode' => $voucher->payment_mode->value,
+                'voucher_date' => $voucher->voucher_date?->toDateString() ?? $this->vouchers->defaultVoucherDate($company),
+                'bank_cash_account_id' => $voucher->bank_cash_account_id ?? '',
+                'pump_reference' => $voucher->pump_reference ?? '',
+                'remark' => $voucher->remark ?? '',
+                'max_amount' => $maySeeFreight ? $maxEditable : null,
+                'hire_number' => $hire?->hire_number,
+                'lr_number' => $hire?->lorryReceipt?->lr_number,
+                'transporter_name' => $hire?->transporter?->name,
+            ],
+            'paymentTypeOptions' => $this->enumOptions(VoucherPaymentType::cases()),
+            'paymentModeOptions' => $this->enumOptions(VoucherPaymentMode::cases()),
+            'bankCashAccounts' => BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->where(function ($query) use ($branch): void {
+                    $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
+                })
+                ->whereNull('deleted_at')
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (BankCashAccount $account): array => ['id' => $account->id, 'name' => $account->name])
+                ->values()
+                ->all(),
+            'urls' => [
+                'show' => route('branch.broker.vouchers.show', array_merge([$voucher], $preservedQuery), absolute: false),
+                'update' => route('branch.broker.vouchers.update', array_merge([$voucher], $preservedQuery), absolute: false),
+            ],
+        ]);
+    }
+
+    public function update(Request $request, TransporterVoucher $voucher, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_VOUCHER_EDIT);
+        $this->assertVoucher($voucher, $company, $branch);
+
+        $validated = $request->validate([
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999.99'],
+            'payment_type' => ['required', Rule::enum(VoucherPaymentType::class)],
+            'payment_mode' => ['required', Rule::enum(VoucherPaymentMode::class)],
+            'voucher_date' => ['required', 'date'],
+            'bank_cash_account_id' => ['nullable', 'uuid'],
+            'pump_reference' => ['nullable', 'string', 'max:128', Rule::requiredIf(fn (): bool => $request->input('payment_mode') === VoucherPaymentMode::PaidToPump->value)],
+            'remark' => ['required', 'string', 'max:2000'],
+        ], [
+            'pump_reference.required' => 'Enter the Pump Name for Paid to Pump.',
+        ]);
+
+        try {
+            $this->vouchers->updateVoucher($voucher, $actor, $validated);
+        } catch (BrokerAuthorizationException|BrokerConflictException|BrokerDomainException $e) {
+            throw ValidationException::withMessages(['amount' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('branch.broker.vouchers.show', array_merge([$voucher], $this->preservedFilterQuery($request)))
+            ->with('success', 'Voucher updated.');
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function preservedFilterQuery(Request $request): array
+    {
+        $keys = [
+            'search',
+            'lr_number',
+            'hire_number',
+            'truck_no',
+            'transporter_party_id',
+            'start_date',
+            'end_date',
+            'status',
+            'payment_mode',
+            'page',
+        ];
+
+        $out = [];
+        foreach ($keys as $key) {
+            $raw = $request->query($key);
+            $val = is_scalar($raw) ? trim((string) $raw) : '';
+            if ($val !== '') {
+                $out[$key] = $val;
+            }
+        }
+
+        return $out;
     }
 
     public function print(

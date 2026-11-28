@@ -96,6 +96,108 @@ class BrokerInvoiceController extends Controller
         ]);
     }
 
+    public function createCustom(Request $request, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CREATE);
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+
+        $customers = Party::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->whereHas('roles', fn ($q) => $q->where('role', 'customer')->whereNull('deactivated_at'))
+            ->orderBy('name')
+            ->limit(100)
+            ->get(['id', 'name'])
+            ->map(fn (Party $party): array => ['id' => $party->id, 'name' => $party->name])
+            ->values()
+            ->all();
+
+        return Inertia::render('broker/invoices/custom-create', [
+            'billingCustomers' => $customers,
+            'creditDays' => BrokerInvoice::DEFAULT_CREDIT_DAYS,
+            'typeOptions' => [
+                ['value' => 'rate_difference', 'label' => 'Rate Difference'],
+                ['value' => 'shortage_damage', 'label' => 'Shortage / Damage'],
+            ],
+            'permissions' => $this->invoicePermissions($actor, $company, $branch, $maySeeFreight),
+            'urls' => [
+                'index' => route('branch.invoices.index', ['source' => 'broker'], absolute: false),
+                'store' => route('branch.broker.custom-invoices.store', absolute: false),
+                'lr_lookup' => route('branch.broker.custom-invoices.lr-by-number', absolute: false),
+                'parties_options' => route('branch.parties.options', absolute: false),
+            ],
+        ]);
+    }
+
+    public function lrByNumber(Request $request, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CREATE);
+
+        $validated = $request->validate([
+            'lr_number' => ['required', 'string', 'max:64'],
+        ]);
+
+        $lr = $this->invoices->lookupByLrNumber($company, $branch, (string) $validated['lr_number']);
+        if ($lr === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Lorry Receipt not found in this branch.',
+            ], 404);
+        }
+
+        return response()->json([
+            'success' => true,
+            'lr' => [
+                'id' => $lr->id,
+                'lr_number' => $lr->lr_number,
+                'lr_date' => $lr->lr_date?->toDateString(),
+                'from_text' => $lr->from_text,
+                'to_text' => $lr->to_text,
+            ],
+            'customer' => $lr->billingCustomer !== null ? [
+                'id' => $lr->billingCustomer->id,
+                'name' => $lr->billingCustomer->name,
+            ] : null,
+        ]);
+    }
+
+    public function storeCustom(Request $request, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CREATE);
+
+        $validated = $request->validate([
+            'custom_invoice_type' => ['required', 'string', 'in:rate_difference,shortage_damage'],
+            'lr_number' => ['required', 'string', 'max:64'],
+            'billing_customer_party_id' => ['required', 'uuid'],
+            'amount' => ['required', 'numeric', 'gt:0', 'max:999999999.99'],
+            'manual_invoice_number' => ['nullable', 'string', 'max:64'],
+            'invoice_date' => ['nullable', 'date'],
+            'due_date' => ['nullable', 'date'],
+            'portal_rate' => ['nullable', 'numeric', 'min:0'],
+            'diff' => ['nullable', 'numeric'],
+            'damage_qty' => ['nullable', 'numeric', 'min:0'],
+            'damage_rate' => ['nullable', 'numeric', 'min:0'],
+            'shortage_qty' => ['nullable', 'numeric', 'min:0'],
+            'remark' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $invoice = $this->invoices->createCustomInvoice($company, $branch, $actor, $validated);
+        } catch (BrokerAuthorizationException|ValidationException $e) {
+            throw $e;
+        } catch (BrokerConflictException|BrokerDomainException $e) {
+            throw ValidationException::withMessages(['custom_invoice_type' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('branch.invoices.index', ['source' => 'broker'])
+            ->with('success', 'Custom invoice '.$invoice->invoice_number.' created.');
+    }
+
     public function eligibleLrs(Request $request, Company $company, Branch $branch): JsonResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
@@ -527,6 +629,8 @@ class BrokerInvoiceController extends Controller
             'status' => $invoice->status->value,
             'payment_status' => $invoice->payment_status->value,
             'custom_invoice_type' => $invoice->custom_invoice_type,
+            'custom_invoice_details' => $invoice->custom_invoice_details,
+            'remark' => $invoice->remark,
             'invoice_date' => $invoice->invoice_date?->format('d-m-Y'),
             'invoice_date_iso' => $invoice->invoice_date?->toDateString(),
             'due_date' => $invoice->due_date?->format('d-m-Y'),

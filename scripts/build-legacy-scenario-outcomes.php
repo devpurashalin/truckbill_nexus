@@ -28,6 +28,9 @@ if (is_file($registerPath)) {
             continue;
         }
         $status = (string) ($row['status'] ?? '');
+        if ($status === 'NOT_APPLICABLE' && str_contains((string) ($row['notes'] ?? ''), 'Legacy-only integration or console guard') && $id !== 'LEG-BRO-00030') {
+            continue;
+        }
         if (in_array($status, ['PASS', 'FIXED_AND_PASSED', 'NOT_APPLICABLE', 'SUPERSEDED_APPROVED', 'FAIL'], true)) {
             $preserved[$id] = $row;
         }
@@ -98,7 +101,7 @@ function classifyDeferral(string $legacyFile, string $identifier): ?array
 
 function classifyNotApplicable(string $legacyFile, string $identifier): ?array
 {
-    if (preg_match('/Tally|FreightBookingAmountVerifier.*console|LegacyCorrectionCommand/i', $legacyFile.' '.$identifier)) {
+    if (preg_match('/tally_xml|FreightBookingAmountVerifier.*console|LegacyCorrectionCommand/i', $legacyFile.' '.$identifier)) {
         return [
             'status' => 'NOT_APPLICABLE',
             'notes' => 'Legacy-only integration or console guard without Nexus equivalent.',
@@ -115,6 +118,38 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
             'status' => 'SUPERSEDED_APPROVED',
             'deviation_id' => 'NX-01',
             'notes' => 'Unified Party Master presentation.',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'LorryReceiptTest.php') && $identifier === 'test_store_rejects_same_consignor_and_consignee') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Unified Party Master intentionally allows one Party to hold both Consignor and Consignee roles.',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'ConsigneeTest.php') && $identifier === 'test_store_enforces_uniqueness_per_company') {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-01',
+            'notes' => 'Rules.md §62 explicitly prohibits mandatory uniqueness across GST/PAN/mobile/email.',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'PromoPaymentTest.php')) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-04',
+            'notes' => 'Legacy promo/payment ledger dropped from Broker; handled in Nexus Control Plane SubscriptionPromoCode & billing.',
+        ];
+    }
+
+    if (str_contains($legacyFile, 'CorrectCombinedVoucherLinkedAmountsCommandTest.php')) {
+        return [
+            'status' => 'SUPERSEDED_APPROVED',
+            'deviation_id' => 'NX-02',
+            'notes' => 'Obsolete repair artisan command replaced by atomic LinkedBiltyGroupService::payGroup() in Nexus.',
         ];
     }
 

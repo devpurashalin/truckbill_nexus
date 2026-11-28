@@ -1,0 +1,505 @@
+import { Head, Link, useForm } from '@inertiajs/react';
+import { useState } from 'react';
+import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import type { FieldReview } from '@/components/form-confirmation/types';
+import InputError from '@/components/input-error';
+import { SearchablePartySelect } from '@/components/searchable-party-select';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    LrfPage,
+    LrfSection,
+} from '@/pages/branch/lorry-receipts/lr-form-sections';
+
+type Props = {
+    billingCustomers: Array<{ id: string; name: string }>;
+    creditDays?: number;
+    typeOptions: Array<{ value: string; label: string }>;
+    urls: {
+        index: string;
+        store: string;
+        lr_lookup: string;
+        parties_options?: string;
+    };
+};
+
+type CustomInvoiceFormData = {
+    custom_invoice_type: string;
+    lr_number: string;
+    billing_customer_party_id: string;
+    amount: string;
+    manual_invoice_number: string;
+    invoice_date: string;
+    due_date: string;
+    portal_rate: string;
+    diff: string;
+    damage_qty: string;
+    damage_rate: string;
+    shortage_qty: string;
+    remark: string;
+};
+
+export default function BrokerCustomInvoiceCreate({
+    billingCustomers,
+    typeOptions,
+    urls,
+}: Props) {
+    const [lookupError, setLookupError] = useState<string | null>(null);
+    const [lookupLoading, setLookupLoading] = useState(false);
+    const [lrSummary, setLrSummary] = useState<string | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+
+    const form = useForm<CustomInvoiceFormData>({
+        custom_invoice_type: typeOptions[0]?.value ?? 'rate_difference',
+        lr_number: '',
+        billing_customer_party_id: '',
+        amount: '',
+        manual_invoice_number: '',
+        invoice_date: new Date().toISOString().slice(0, 10),
+        due_date: '',
+        portal_rate: '',
+        diff: '',
+        damage_qty: '',
+        damage_rate: '',
+        shortage_qty: '',
+        remark: '',
+    });
+
+    const handleLrLookup = async () => {
+        const candidate = form.data.lr_number.trim();
+        if (!candidate) {
+            setLookupError('Enter an LR Number before lookup.');
+            setLrSummary(null);
+
+            return;
+        }
+
+        setLookupLoading(true);
+        setLookupError(null);
+
+        try {
+            const response = await fetch(
+                `${urls.lr_lookup}?lr_number=${encodeURIComponent(candidate)}`,
+                {
+                    headers: { Accept: 'application/json' },
+                },
+            );
+            const payload = await response.json();
+            if (!response.ok || !payload.success) {
+                setLookupError(
+                    payload.message ?? 'Lorry Receipt not found in branch.',
+                );
+                setLrSummary(null);
+
+                return;
+            }
+
+            if (payload.lr?.lr_number) {
+                form.setData('lr_number', String(payload.lr.lr_number));
+            }
+            if (payload.customer?.id) {
+                form.setData(
+                    'billing_customer_party_id',
+                    String(payload.customer.id),
+                );
+            }
+            const routeText = [payload.lr?.from_text, payload.lr?.to_text]
+                .filter(Boolean)
+                .join(' → ');
+            setLrSummary(
+                `${payload.lr?.lr_number}${routeText ? ` (${routeText})` : ''}${payload.customer?.name ? ` · ${payload.customer.name}` : ''}`,
+            );
+        } catch {
+            setLookupError('Unable to look up LR right now.');
+            setLrSummary(null);
+        } finally {
+            setLookupLoading(false);
+        }
+    };
+
+    const openConfirmation = (event: React.FormEvent) => {
+        event.preventDefault();
+        const typeLabel =
+            typeOptions.find((t) => t.value === form.data.custom_invoice_type)
+                ?.label ?? form.data.custom_invoice_type;
+        const customerName =
+            billingCustomers.find(
+                (c) => c.id === form.data.billing_customer_party_id,
+            )?.name ?? 'Selected customer';
+
+        setReviewFields([
+            { label: 'Custom invoice type', value: typeLabel },
+            { label: 'LR Number', value: form.data.lr_number || '—' },
+            { label: 'Billing customer', value: customerName },
+            { label: 'Amount', value: form.data.amount || '—' },
+            {
+                label: 'Invoice date',
+                value: form.data.invoice_date || '—',
+            },
+            { label: 'Remark', value: form.data.remark || '—' },
+        ]);
+        setConfirmOpen(true);
+    };
+
+    const isRateDifference =
+        form.data.custom_invoice_type === 'rate_difference';
+
+    return (
+        <>
+            <Head title="Create Custom Invoice" />
+            <LrfPage
+                title="Create Custom Invoice"
+                subtitle="Rate Difference or Shortage / Damage supplementary customer invoice."
+                backHref={urls.index}
+                backLabel="Invoices"
+            >
+                <form onSubmit={openConfirmation} className="space-y-4">
+                    <LrfSection
+                        step={1}
+                        tone="receipt"
+                        title="Invoice & LR details"
+                        description="Lookup an existing LR or select the customer manually."
+                    >
+                        <div className="grid gap-4 md:grid-cols-2">
+                            <div className="space-y-2">
+                                <Label htmlFor="custom_invoice_type" required>
+                                    Custom invoice type
+                                </Label>
+                                <select
+                                    id="custom_invoice_type"
+                                    name="custom_invoice_type"
+                                    value={form.data.custom_invoice_type}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'custom_invoice_type',
+                                            e.target.value,
+                                        )
+                                    }
+                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                    required
+                                >
+                                    {typeOptions.map((opt) => (
+                                        <option
+                                            key={opt.value}
+                                            value={opt.value}
+                                        >
+                                            {opt.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError
+                                    message={form.errors.custom_invoice_type}
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="lr_number" required>
+                                    LR Number
+                                </Label>
+                                <div className="flex gap-2">
+                                    <Input
+                                        id="lr_number"
+                                        name="lr_number"
+                                        value={form.data.lr_number}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'lr_number',
+                                                e.target.value,
+                                            )
+                                        }
+                                        placeholder="e.g. LR-2026-0001"
+                                        required
+                                    />
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={handleLrLookup}
+                                        disabled={lookupLoading}
+                                    >
+                                        {lookupLoading ? 'Checking…' : 'Lookup'}
+                                    </Button>
+                                </div>
+                                {lrSummary ? (
+                                    <p className="text-xs text-emerald-700">
+                                        {lrSummary}
+                                    </p>
+                                ) : null}
+                                {lookupError ? (
+                                    <p className="text-xs text-destructive">
+                                        {lookupError}
+                                    </p>
+                                ) : null}
+                                <InputError message={form.errors.lr_number} />
+                            </div>
+
+                            <div className="space-y-2">
+                                <SearchablePartySelect
+                                    id="billing_customer_party_id"
+                                    name="billing_customer_party_id"
+                                    label="Billing customer"
+                                    required
+                                    options={billingCustomers}
+                                    searchUrl={urls.parties_options}
+                                    role="customer"
+                                    value={form.data.billing_customer_party_id}
+                                    onValueChange={(value) =>
+                                        form.setData(
+                                            'billing_customer_party_id',
+                                            value,
+                                        )
+                                    }
+                                    emptyMessage="No Customers found in this branch."
+                                />
+                                <InputError
+                                    message={
+                                        form.errors.billing_customer_party_id
+                                    }
+                                />
+                            </div>
+
+                            <div className="space-y-2">
+                                <Label htmlFor="amount" required>
+                                    Taxable amount
+                                </Label>
+                                <Input
+                                    id="amount"
+                                    name="amount"
+                                    type="number"
+                                    step="0.01"
+                                    min="0.01"
+                                    value={form.data.amount}
+                                    onChange={(e) =>
+                                        form.setData('amount', e.target.value)
+                                    }
+                                    required
+                                />
+                                <InputError message={form.errors.amount} />
+                            </div>
+                        </div>
+                    </LrfSection>
+
+                    <LrfSection
+                        step={2}
+                        tone="goods"
+                        title={
+                            isRateDifference
+                                ? 'Rate Difference details'
+                                : 'Shortage / Damage details'
+                        }
+                    >
+                        {isRateDifference ? (
+                            <div className="grid gap-4 md:grid-cols-2">
+                                <div className="space-y-2">
+                                    <Label htmlFor="portal_rate">
+                                        Portal Rate
+                                    </Label>
+                                    <Input
+                                        id="portal_rate"
+                                        name="portal_rate"
+                                        type="number"
+                                        step="0.01"
+                                        value={form.data.portal_rate}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'portal_rate',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    <InputError
+                                        message={form.errors.portal_rate}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="diff">Difference</Label>
+                                    <Input
+                                        id="diff"
+                                        name="diff"
+                                        type="number"
+                                        step="0.01"
+                                        value={form.data.diff}
+                                        onChange={(e) =>
+                                            form.setData('diff', e.target.value)
+                                        }
+                                    />
+                                    <InputError message={form.errors.diff} />
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="grid gap-4 md:grid-cols-3">
+                                <div className="space-y-2">
+                                    <Label htmlFor="damage_qty">
+                                        Damage Qty
+                                    </Label>
+                                    <Input
+                                        id="damage_qty"
+                                        name="damage_qty"
+                                        type="number"
+                                        step="0.01"
+                                        value={form.data.damage_qty}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'damage_qty',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    <InputError
+                                        message={form.errors.damage_qty}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="damage_rate">
+                                        Damage Rate
+                                    </Label>
+                                    <Input
+                                        id="damage_rate"
+                                        name="damage_rate"
+                                        type="number"
+                                        step="0.01"
+                                        value={form.data.damage_rate}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'damage_rate',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    <InputError
+                                        message={form.errors.damage_rate}
+                                    />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="shortage_qty">
+                                        Shortage Qty
+                                    </Label>
+                                    <Input
+                                        id="shortage_qty"
+                                        name="shortage_qty"
+                                        type="number"
+                                        step="0.01"
+                                        value={form.data.shortage_qty}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'shortage_qty',
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    <InputError
+                                        message={form.errors.shortage_qty}
+                                    />
+                                </div>
+                            </div>
+                        )}
+                    </LrfSection>
+
+                    <LrfSection
+                        step={3}
+                        tone="optional"
+                        title="Dates, Numbering & Remark"
+                    >
+                        <div className="grid gap-4 md:grid-cols-3">
+                            <div className="space-y-2">
+                                <Label htmlFor="manual_invoice_number">
+                                    Manual Invoice No.
+                                </Label>
+                                <Input
+                                    id="manual_invoice_number"
+                                    name="manual_invoice_number"
+                                    value={form.data.manual_invoice_number}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'manual_invoice_number',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={form.errors.manual_invoice_number}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="invoice_date">
+                                    Invoice date
+                                </Label>
+                                <Input
+                                    id="invoice_date"
+                                    name="invoice_date"
+                                    type="date"
+                                    value={form.data.invoice_date}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'invoice_date',
+                                            e.target.value,
+                                        )
+                                    }
+                                />
+                                <InputError
+                                    message={form.errors.invoice_date}
+                                />
+                            </div>
+                            <div className="space-y-2">
+                                <Label htmlFor="due_date">Due date</Label>
+                                <Input
+                                    id="due_date"
+                                    name="due_date"
+                                    type="date"
+                                    value={form.data.due_date}
+                                    onChange={(e) =>
+                                        form.setData('due_date', e.target.value)
+                                    }
+                                />
+                                <InputError message={form.errors.due_date} />
+                            </div>
+                            <div className="space-y-2 md:col-span-3">
+                                <Label htmlFor="remark">Remark</Label>
+                                <textarea
+                                    id="remark"
+                                    name="remark"
+                                    rows={3}
+                                    value={form.data.remark}
+                                    onChange={(e) =>
+                                        form.setData('remark', e.target.value)
+                                    }
+                                    className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                />
+                                <InputError message={form.errors.remark} />
+                            </div>
+                        </div>
+                    </LrfSection>
+
+                    <div className="flex items-center justify-end gap-3">
+                        <Button asChild variant="outline">
+                            <Link href={urls.index}>Cancel</Link>
+                        </Button>
+                        <Button
+                            type="submit"
+                            variant="primary"
+                            disabled={form.processing}
+                        >
+                            Create Custom Invoice
+                        </Button>
+                    </div>
+                </form>
+
+                <FormConfirmationDialog
+                    mode="create"
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    title="Confirm Custom Invoice"
+                    description="Review the custom invoice values before generating the invoice."
+                    fields={reviewFields}
+                    confirmLabel="Create Custom Invoice"
+                    processing={form.processing}
+                    onConfirm={() => {
+                        setConfirmOpen(false);
+                        form.post(urls.store);
+                    }}
+                />
+            </LrfPage>
+        </>
+    );
+}

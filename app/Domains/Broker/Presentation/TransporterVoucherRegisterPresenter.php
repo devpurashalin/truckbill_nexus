@@ -17,12 +17,17 @@ final class TransporterVoucherRegisterPresenter
     ) {}
 
     /**
+     * @param  array<string, mixed>  $queryParams
      * @return array<string, mixed>
      */
-    public function row(TransporterVoucher $voucher, bool $maySeeFreight): array
+    public function row(TransporterVoucher $voucher, bool $maySeeFreight, array $queryParams = []): array
     {
         $hire = $voucher->lorryHire;
         $receipt = $hire?->lorryReceipt;
+        $cleanQuery = array_filter(
+            $queryParams,
+            static fn (mixed $value): bool => $value !== null && $value !== '',
+        );
 
         return [
             'id' => $voucher->id,
@@ -45,7 +50,7 @@ final class TransporterVoucherRegisterPresenter
             'created_at' => $voucher->created_at?->format('d-m-Y H:i'),
             'next_status' => $this->nextStatus($voucher->status),
             'urls' => [
-                'show' => route('branch.broker.vouchers.show', [$voucher], absolute: false),
+                'show' => route('branch.broker.vouchers.show', array_merge([$voucher], $cleanQuery), absolute: false),
                 'status' => route('branch.broker.vouchers.status', [$voucher], absolute: false),
             ],
         ];

@@ -10,6 +10,7 @@ use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\Voucher\TransporterBookBalanceService;
 use App\Domains\Broker\Voucher\TransporterVoucherService;
+use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
@@ -213,6 +214,21 @@ final class LorryHireCancellationService
                     'settle_outstanding' => $settleToBook,
                 ])->save();
 
+                $receipt = $locked->lorryReceipt()->lockForUpdate()->first();
+                if ($receipt !== null && $receipt->status === LrStatus::InProgress) {
+                    $hasOtherActiveHire = LorryHire::query()
+                        ->where('company_id', $company->id)
+                        ->where('lorry_receipt_id', $receipt->id)
+                        ->whereKeyNot($locked->id)
+                        ->whereNull('deleted_at')
+                        ->where('status', '!=', LorryHireStatus::Cancelled->value)
+                        ->exists();
+
+                    if (! $hasOtherActiveHire) {
+                        $receipt->forceFill(['status' => LrStatus::Pending])->save();
+                    }
+                }
+
                 $this->vouchers->refreshHireBalances($locked->fresh() ?? $locked);
 
                 $locked = $locked->fresh() ?? $locked;
@@ -248,6 +264,10 @@ final class LorryHireCancellationService
         });
     }
 
+    /**
+     * @param  numeric-string  $eligiblePaid
+     * @param  numeric-string  $eligibleAdvance
+     */
     private function settleYesDescription(string $eligiblePaid, string $eligibleAdvance): string
     {
         $parts = [];

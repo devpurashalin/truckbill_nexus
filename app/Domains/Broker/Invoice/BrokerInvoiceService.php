@@ -169,6 +169,230 @@ final class BrokerInvoiceService
         return $result;
     }
 
+    public function lookupByLrNumber(Company $company, Branch $branch, string $lrNumber): ?LorryReceipt
+    {
+        $this->ensureTenantMatches($company, $branch);
+
+        $normalized = trim($lrNumber);
+        if ($normalized === '') {
+            return null;
+        }
+
+        return LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('branch_id', $branch->id)
+            ->whereNull('deleted_at')
+            ->where('status', '!=', LrStatus::Cancelled->value)
+            ->whereRaw('LOWER(lr_number) = ?', [strtolower($normalized)])
+            ->with(['billingCustomer', 'lorryHire'])
+            ->first();
+    }
+
+    /**
+     * Create a standalone Custom Invoice (Rate Difference / Shortage-Damage) linked to an existing LR
+     * without altering the LR's standard invoice lifecycle or status.
+     *
+     * @param  array{
+     *     custom_invoice_type: string,
+     *     lr_number: string,
+     *     billing_customer_party_id: string,
+     *     amount: numeric-string|float|int,
+     *     manual_invoice_number?: string|null,
+     *     invoice_date?: string|null,
+     *     due_date?: string|null,
+     *     portal_rate?: numeric-string|float|int|null,
+     *     diff?: numeric-string|float|int|null,
+     *     damage_qty?: numeric-string|float|int|null,
+     *     damage_rate?: numeric-string|float|int|null,
+     *     shortage_qty?: numeric-string|float|int|null,
+     *     remark?: string|null
+     * }  $payload
+     */
+    public function createCustomInvoice(Company $company, Branch $branch, User $actor, array $payload): BrokerInvoice
+    {
+        $this->ensureTenantMatches($company, $branch);
+        $this->assertCanCreate($actor, $company, $branch);
+        $this->assertBrokerEntitled($company);
+
+        $type = trim((string) $payload['custom_invoice_type']);
+        if (! in_array($type, ['rate_difference', 'shortage_damage'], true)) {
+            throw ValidationException::withMessages([
+                'custom_invoice_type' => 'Custom invoice type must be rate_difference or shortage_damage.',
+            ]);
+        }
+
+        $lrNumber = trim((string) $payload['lr_number']);
+        $lr = $this->lookupByLrNumber($company, $branch, $lrNumber);
+        if ($lr === null) {
+            throw ValidationException::withMessages([
+                'lr_number' => 'Selected LR Number was not found in this branch.',
+            ]);
+        }
+
+        $billingCustomerId = (string) $payload['billing_customer_party_id'];
+        $billingCustomer = Party::query()
+            ->where('company_id', $company->id)
+            ->whereKey($billingCustomerId)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if ($billingCustomer === null) {
+            throw ValidationException::withMessages([
+                'billing_customer_party_id' => 'Selected billing customer is invalid.',
+            ]);
+        }
+
+        $amount = $this->storedDecimal($payload['amount']);
+        if (bccomp($amount, '0', 2) <= 0) {
+            throw ValidationException::withMessages([
+                'amount' => 'Custom invoice amount must be greater than zero.',
+            ]);
+        }
+
+        ['invoice_date' => $invoiceDate, 'due_date' => $dueDate, 'manual_invoice_number' => $manualNumber] =
+            $this->validateDatesAndManualNumber($company, $payload);
+
+        $remark = filled($payload['remark'] ?? null) ? trim((string) $payload['remark']) : null;
+        $details = $this->buildCustomInvoiceDetails($type, $lr, $payload);
+
+        try {
+            return $this->auditedTransaction->run(function () use (
+                $company,
+                $branch,
+                $actor,
+                $lr,
+                $billingCustomer,
+                $type,
+                $details,
+                $amount,
+                $invoiceDate,
+                $dueDate,
+                $manualNumber,
+                $remark,
+            ): BrokerInvoice {
+                return $this->withTenant($company, $branch, function () use (
+                    $company,
+                    $branch,
+                    $actor,
+                    $lr,
+                    $billingCustomer,
+                    $type,
+                    $details,
+                    $amount,
+                    $invoiceDate,
+                    $dueDate,
+                    $manualNumber,
+                    $remark,
+                ): BrokerInvoice {
+                    [$taxable, $gstAmount, $invoiceTotal, $gstSnapshot] = $this->computeTaxTotals(
+                        $company,
+                        $branch,
+                        $amount,
+                        '0.00',
+                        $billingCustomer,
+                    );
+
+                    try {
+                        $allocation = $this->numbers->allocateNext(
+                            companyId: $company->id,
+                            documentType: DocumentNumberType::BrokerInvoice,
+                            scopeType: DocumentNumberScopeType::Company,
+                            branchId: null,
+                        );
+                    } catch (DocumentNumberConflictException $e) {
+                        throw new BrokerConflictException($e->getMessage(), previous: $e);
+                    }
+
+                    $invoice = BrokerInvoice::query()->create([
+                        'id' => (string) Str::uuid(),
+                        'company_id' => $company->id,
+                        'branch_id' => $branch->id,
+                        'lorry_receipt_id' => $lr->id,
+                        'lorry_hire_id' => $lr->lorryHire?->id,
+                        'billing_customer_party_id' => $billingCustomer->id,
+                        'invoice_number' => $allocation['number'],
+                        'manual_invoice_number' => $manualNumber,
+                        'status' => BrokerInvoiceStatus::Issued,
+                        'payment_status' => BrokerInvoicePaymentStatus::Unpaid->value,
+                        'custom_invoice_type' => $type,
+                        'custom_invoice_details' => $details,
+                        'remark' => $remark,
+                        'invoice_date' => $invoiceDate,
+                        'due_date' => $dueDate,
+                        'taxable_total' => $taxable,
+                        'gst_amount' => $gstAmount,
+                        'invoice_total' => $invoiceTotal,
+                        'amount_received' => '0.00',
+                        'customer_tds_amount' => '0.00',
+                        'balance_due' => $invoiceTotal,
+                        'gst_rate_snapshot' => $gstSnapshot,
+                        'created_by_user_id' => $actor->id,
+                    ]);
+
+                    $typeLabel = $type === 'rate_difference' ? 'Rate Difference' : 'Shortage / Damage';
+
+                    BrokerInvoiceLine::query()->create([
+                        'id' => (string) Str::uuid(),
+                        'company_id' => $company->id,
+                        'broker_invoice_id' => $invoice->id,
+                        'lorry_receipt_id' => null,
+                        'lorry_hire_id' => $lr->lorryHire?->id,
+                        'memo_number' => null,
+                        'pod_number' => null,
+                        'description' => 'Custom ('.$typeLabel.') — LR '.$lr->lr_number,
+                        'freight_amount' => $taxable,
+                        'charges_amount' => '0.00',
+                        'shortage_damage_amount' => '0.00',
+                        'line_total' => $taxable,
+                        'amount' => $taxable,
+                        'position' => 1,
+                    ]);
+
+                    $this->audit->write(
+                        AuditAction::Created,
+                        BrokerInvoice::class,
+                        $invoice->id,
+                        remark: $remark ?? 'Create Broker custom invoice',
+                        before: null,
+                        after: $invoice->fresh(['lines', 'billingCustomer'])?->toArray(),
+                    );
+
+                    $this->accounting->postBrokerInvoiceIssued($invoice->fresh() ?? $invoice, $actor);
+
+                    return $invoice->fresh(['lines', 'payments', 'billingCustomer']) ?? $invoice;
+                });
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            throw ValidationException::withMessages([
+                'manual_invoice_number' => 'This manual invoice number is already used in this company.',
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function buildCustomInvoiceDetails(string $type, LorryReceipt $lr, array $payload): array
+    {
+        $details = [
+            'lr_number' => $lr->lr_number,
+            'lorry_receipt_id' => $lr->id,
+        ];
+
+        $keys = $type === 'rate_difference'
+            ? ['portal_rate', 'diff']
+            : ['damage_qty', 'damage_rate', 'shortage_qty'];
+
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $payload) && $payload[$key] !== null && $payload[$key] !== '') {
+                $details[$key] = is_numeric($payload[$key]) ? $this->storedDecimal($payload[$key]) : trim((string) $payload[$key]);
+            }
+        }
+
+        return $details;
+    }
+
     /**
      * @return Collection<int, BrokerInvoice>
      */

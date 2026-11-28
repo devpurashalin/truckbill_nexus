@@ -91,11 +91,13 @@ class CustomerInvoiceController extends Controller
             ];
         }
 
+        $canCreateBroker = $this->invoices->canCreateBroker($actor, $company, $branch);
+
         return Inertia::render('branch/invoices/index', [
             'filters' => $filters,
             'permissions' => [
                 'can_create_own_fleet' => $this->invoices->canCreateOwnFleet($actor, $company, $branch),
-                'can_create_broker' => $this->invoices->canCreateBroker($actor, $company, $branch),
+                'can_create_broker' => $canCreateBroker,
                 'can_create_partload' => $this->invoices->canCreatePartload($actor, $company, $branch),
                 'can_view_own_fleet' => $this->invoices->canViewOwnFleet($actor, $company, $branch),
                 'can_view_broker' => $this->invoices->canViewBroker($actor, $company, $branch),
@@ -116,6 +118,9 @@ class CustomerInvoiceController extends Controller
             'urls' => [
                 'index' => route('branch.invoices.index', absolute: false),
                 'create' => route('branch.invoices.create', absolute: false),
+                'create_custom' => $canCreateBroker
+                    ? route('branch.broker.custom-invoices.create', absolute: false)
+                    : null,
                 'parties_options' => route('branch.parties.options', absolute: false),
             ],
             'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',

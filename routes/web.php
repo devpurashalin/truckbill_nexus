@@ -343,6 +343,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/broker/vouchers/payment-context', [TransporterVoucherController::class, 'paymentContext'])->name('branch.broker.vouchers.payment-context');
             Route::post('/broker/vouchers', [TransporterVoucherController::class, 'store'])->name('branch.broker.vouchers.store');
             Route::get('/broker/vouchers/{voucher}/print', [TransporterVoucherController::class, 'print'])->name('branch.broker.vouchers.print');
+            Route::get('/broker/vouchers/{voucher}/edit', [TransporterVoucherController::class, 'edit'])->name('branch.broker.vouchers.edit');
+            Route::match(['put', 'patch'], '/broker/vouchers/{voucher}', [TransporterVoucherController::class, 'update'])->name('branch.broker.vouchers.update');
             Route::get('/broker/vouchers/{voucher}', [TransporterVoucherController::class, 'show'])->name('branch.broker.vouchers.show');
             Route::post('/broker/vouchers/{voucher}/status', [TransporterVoucherController::class, 'updateStatus'])->name('branch.broker.vouchers.status');
         });
@@ -363,6 +365,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::middleware('company.capability:broker.invoices')->group(function () {
             Route::get('/broker/invoices', [BrokerInvoiceController::class, 'index'])->name('branch.broker.invoices.index');
             Route::get('/broker/invoices/create', [BrokerInvoiceController::class, 'create'])->name('branch.broker.invoices.create');
+            Route::get('/broker/custom-invoices/create', [BrokerInvoiceController::class, 'createCustom'])->name('branch.broker.custom-invoices.create');
+            Route::get('/broker/custom-invoices/lr-by-number', [BrokerInvoiceController::class, 'lrByNumber'])->name('branch.broker.custom-invoices.lr-by-number');
+            Route::post('/broker/custom-invoices', [BrokerInvoiceController::class, 'storeCustom'])->name('branch.broker.custom-invoices.store');
             Route::get('/broker/invoices/eligible-lrs', [BrokerInvoiceController::class, 'eligibleLrs'])->name('branch.broker.invoices.eligible-lrs');
             Route::get('/broker/invoices/numbers', [BrokerInvoiceController::class, 'numbers'])->name('branch.broker.invoices.numbers');
             Route::post('/broker/invoices/preview', [BrokerInvoiceController::class, 'preview'])->name('branch.broker.invoices.preview');

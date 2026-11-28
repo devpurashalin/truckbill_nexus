@@ -58,10 +58,11 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Voucher/VoucherPaymentTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php",
                 "tests/Feature/Broker/VoucherServiceTest.php",
                 "tests/Feature/VoucherPaymentHttpTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",
@@ -78,19 +79,21 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/LR/LorryReceiptTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php",
                 "tests/Feature/Phase4/LorryReceiptServiceTest.php",
                 "tests/Feature/UnifiedBiltyWorkflowTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Invoice/",
             "nexus_tests": [
                 "tests/Feature/Broker/BrokerInvoiceServiceTest.php",
-                "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php"
+                "tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
+                "tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",
@@ -113,10 +116,21 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Payments/",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php",
                 "tests/Feature/Broker/VoucherServiceTest.php",
                 "tests/Feature/Broker/LorryHireCancellationTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-BRO-",
+            "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/Consignee/ConsigneeTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php",
+                "tests/Feature/PartyMasterTest.php"
+            ],
+            "coverage": "complete",
+            "superseded": ["NX-01 unified Party"]
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",
@@ -131,10 +145,11 @@
             "legacy_ids_prefix": "LEG-BRO-",
             "legacy_file_contains": "legacy/truckbill_broker/tests/Feature/LR/LorryReceiptDeleteCascadeTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php",
                 "tests/Feature/Phase4/LorryReceiptServiceTest.php",
                 "tests/Feature/Broker/LorryHireCancellationTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",

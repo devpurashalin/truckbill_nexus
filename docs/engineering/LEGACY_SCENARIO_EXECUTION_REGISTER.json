@@ -1,14 +1,14 @@
 {
     "version": 2,
     "description": "Full legacy scenario classification. Rebuild via php scripts/build-legacy-scenario-outcomes.php; preserve explicit PASS rows.",
-    "generated_at": "2026-11-28T17:05:18+00:00",
-    "nexus_head": "ca7a3ed4d1eb503a222e324bad498e04d41c6ed2",
+    "generated_at": "2026-11-28T17:36:55+00:00",
+    "nexus_head": "6c951b61f23c24ca8c3287fd1e702b6ab6972926",
     "totals": {
         "scenarios": 1490,
-        "SUPERSEDED_APPROVED": 2,
-        "PASS": 96,
-        "MAPPED_NOT_EXECUTED": 1293,
-        "NOT_APPLICABLE": 38,
+        "SUPERSEDED_APPROVED": 10,
+        "PASS": 148,
+        "MAPPED_NOT_EXECUTED": 1270,
+        "NOT_APPLICABLE": 1,
         "DEFERRED_PHASE_10": 61
     },
     "outcomes": [
@@ -178,188 +178,225 @@
         },
         {
             "legacy_scenario_id": "LEG-BRO-00031",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00032",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00033",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00034",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00035",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00036",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00037",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00038",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00039",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00040",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00041",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00042",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00043",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00044",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00045",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00046",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00047",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00048",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00049",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00050",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00051",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00052",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00053",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00054",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00055",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00056",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00057",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00058",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00059",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00060",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00061",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00062",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00063",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00064",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00065",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00066",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00067",
-            "status": "NOT_APPLICABLE",
-            "notes": "Legacy-only integration or console guard without Nexus equivalent."
+            "status": "MAPPED_NOT_EXECUTED",
+            "nexus_test": "tests/Feature/Accounting/OperationalPostingBridgeTest.php",
+            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00068",
@@ -378,39 +415,39 @@
         },
         {
             "legacy_scenario_id": "LEG-BRO-00071",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-04",
+            "notes": "Legacy promo/payment ledger dropped from Broker; handled in Nexus Control Plane SubscriptionPromoCode & billing."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00072",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-04",
+            "notes": "Legacy promo/payment ledger dropped from Broker; handled in Nexus Control Plane SubscriptionPromoCode & billing."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00073",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-04",
+            "notes": "Legacy promo/payment ledger dropped from Broker; handled in Nexus Control Plane SubscriptionPromoCode & billing."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00074",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php, tests/Feature/LorryHireIndependentFreightTest.php, tests/Feature/VoucherPaymentHttpTest.php, tests/Feature/Financial/FinancialInvariantsTest.php, tests/Feature/PoCriticalBusinessRulesCorrectionTest.php, tests/LegacyParity/Broker",
-            "notes": "Stage default batch (3-broker); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-04",
+            "notes": "Legacy promo/payment ledger dropped from Broker; handled in Nexus Control Plane SubscriptionPromoCode & billing."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00075",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00076",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00077",
@@ -1331,57 +1368,57 @@
         },
         {
             "legacy_scenario_id": "LEG-BRO-00236",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00237",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00238",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00239",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00240",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00241",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00242",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00243",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00244",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php, tests/Feature/Broker/VoucherServiceTest.php, tests/Feature/VoucherPaymentHttpTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerVoucherAndAdvanceParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00245",
@@ -1511,135 +1548,135 @@
         },
         {
             "legacy_scenario_id": "LEG-BRO-00266",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00267",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00268",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Unified Party Master intentionally allows one Party to hold both Consignor and Consignee roles."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00269",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00270",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00271",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00272",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00273",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00274",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00275",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00276",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00277",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00278",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00279",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00280",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00281",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00282",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/UnifiedBiltyWorkflowTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00283",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00284",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00285",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00286",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00287",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php, tests/Feature/Phase4/LorryReceiptServiceTest.php, tests/Feature/Broker/LorryHireCancellationTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerLorryReceiptFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00288",
@@ -1691,51 +1728,51 @@
         },
         {
             "legacy_scenario_id": "LEG-BRO-00296",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00297",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00298",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00299",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00300",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-01",
+            "notes": "Rules.md \u00a762 explicitly prohibits mandatory uniqueness across GST/PAN/mobile/email."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00301",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00302",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00303",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/PartyMasterTest.php, tests/Feature/PartyRoleAttributesTest.php, tests/Feature/PartyOptionQueryTest.php, tests/Feature/PartySelectorEligibilityTest.php, tests/Feature/Phase3MastersUiTest.php, tests/Feature/MasterDataBatchBTest.php, tests/Feature/MasterCompanyVisibilityTest.php, tests/Feature/BranchMasterIsolationTest.php, tests/Feature/GeographyMasterTest.php, tests/Feature/GeographyMasterEnforcementTest.php, tests/Feature/Station/StationQuickCreateTest.php, tests/Feature/VehicleOptionsEndpointTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php, tests/Feature/Master/TyreLayoutMasterTest.php, tests/Feature/Broker/DriverMasterAndCapabilityTest.php, tests/Feature/Broker/TransporterBookBalanceManagementTest.php",
-            "notes": "Stage default batch (2-masters); map refined when Nexus twin identified."
+            "status": "PASS",
+            "nexus_test": "tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php, tests/Feature/PartyMasterTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerConsigneeFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00304",
@@ -2339,93 +2376,93 @@
         },
         {
             "legacy_scenario_id": "LEG-BRO-00404",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00405",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00406",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00407",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00408",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00409",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00410",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00411",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00412",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00413",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00414",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00415",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00416",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php",
-            "notes": "Coverage: adapted; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "PASS",
+            "nexus_test": "tests/Feature/Broker/BrokerInvoiceServiceTest.php, tests/LegacyParity/Broker/LegacyBrokerInvoiceFeatureParityTest.php, tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php",
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/Broker/LegacyBrokerCustomInvoiceFeatureParityTest.php."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00417",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "",
-            "notes": "Legacy console correction \u2014 NOT_APPLICABLE at scenario level via build script. Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-02",
+            "notes": "Obsolete repair artisan command replaced by atomic LinkedBiltyGroupService::payGroup() in Nexus."
         },
         {
             "legacy_scenario_id": "LEG-BRO-00418",
-            "status": "MAPPED_NOT_EXECUTED",
-            "nexus_test": "",
-            "notes": "Legacy console correction \u2014 NOT_APPLICABLE at scenario level via build script. Coverage: partial; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php."
+            "status": "SUPERSEDED_APPROVED",
+            "deviation_id": "NX-02",
+            "notes": "Obsolete repair artisan command replaced by atomic LinkedBiltyGroupService::payGroup() in Nexus."
         },
         {
             "legacy_scenario_id": "LEG-OWN-00419",

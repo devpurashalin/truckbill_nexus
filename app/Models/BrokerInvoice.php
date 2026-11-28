@@ -19,6 +19,8 @@ use Illuminate\Support\Str;
  * @property Carbon|null $due_date
  * @property string|null $manual_invoice_number
  * @property string|null $custom_invoice_type
+ * @property array<string, mixed>|null $custom_invoice_details
+ * @property string|null $remark
  * @property array<string, mixed>|null $gst_rate_snapshot
  */
 class BrokerInvoice extends Model
@@ -35,6 +37,7 @@ class BrokerInvoice extends Model
         'id', 'company_id', 'branch_id', 'lorry_receipt_id', 'lorry_hire_id',
         'billing_customer_party_id', 'invoice_number', 'manual_invoice_number',
         'status', 'payment_status', 'custom_invoice_type',
+        'custom_invoice_details', 'remark',
         'invoice_date', 'due_date', 'taxable_total', 'gst_amount', 'invoice_total',
         'amount_received', 'customer_tds_amount', 'balance_due', 'gst_rate_snapshot',
         'cancelled_at', 'cancellation_remark', 'created_by_user_id',
@@ -53,6 +56,7 @@ class BrokerInvoice extends Model
             'amount_received' => 'decimal:2',
             'customer_tds_amount' => 'decimal:2',
             'balance_due' => 'decimal:2',
+            'custom_invoice_details' => 'array',
             'gst_rate_snapshot' => 'array',
             'cancelled_at' => 'immutable_datetime',
         ];

@@ -25,6 +25,7 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LorryHire;
 use App\Models\Party;
+use App\Models\TransporterBookBalanceEntry;
 use App\Models\TransporterVoucher;
 use App\Models\User;
 use App\Support\Audit\AuditAction;
@@ -386,6 +387,209 @@ final class TransporterVoucherService
         } catch (UniqueConstraintViolationException $e) {
             throw new BrokerConflictException('Voucher number conflict.', previous: $e);
         }
+    }
+
+    /**
+     * Update a non-Paid single Transporter Voucher and recalculate Lorry Hire balances.
+     *
+     * @param  array{
+     *     amount: string|float|int,
+     *     payment_type?: string|null,
+     *     payment_mode?: string|null,
+     *     voucher_date?: string|null,
+     *     bank_cash_account_id?: string|null,
+     *     pump_reference?: string|null,
+     *     remark: string,
+     * }  $payload
+     */
+    public function updateVoucher(
+        TransporterVoucher $voucher,
+        User $actor,
+        array $payload,
+    ): TransporterVoucher {
+        $company = Company::query()->findOrFail($voucher->company_id);
+        $branch = Branch::query()->findOrFail($voucher->branch_id);
+
+        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_VOUCHER_EDIT, $company, $branch)) {
+            throw new BrokerAuthorizationException('Not authorized to edit transporter vouchers.');
+        }
+        $this->assertBrokerEntitled($company);
+
+        $remark = trim((string) $payload['remark']);
+        if ($remark === '') {
+            throw ValidationException::withMessages(['remark' => 'An edit remark is required.']);
+        }
+
+        $amount = $this->positiveMoney($payload['amount'], 'amount');
+        $paymentType = filled($payload['payment_type'] ?? null)
+            ? VoucherPaymentType::tryFrom((string) $payload['payment_type'])
+            : $voucher->payment_type;
+        $paymentMode = filled($payload['payment_mode'] ?? null)
+            ? VoucherPaymentMode::tryFrom((string) $payload['payment_mode'])
+            : $voucher->payment_mode;
+
+        if ($paymentType === null || $paymentMode === null) {
+            throw ValidationException::withMessages(['payment_type' => 'Invalid payment type or mode.']);
+        }
+
+        $voucherDate = filled($payload['voucher_date'] ?? null)
+            ? CarbonImmutable::parse((string) $payload['voucher_date'])->startOfDay()
+            : ($voucher->voucher_date?->toImmutable()->startOfDay() ?? CarbonImmutable::parse($this->defaultVoucherDate($company)));
+
+        return $this->auditedTransaction->run(function () use (
+            $voucher,
+            $company,
+            $branch,
+            $actor,
+            $payload,
+            $amount,
+            $paymentType,
+            $paymentMode,
+            $voucherDate,
+            $remark,
+        ): TransporterVoucher {
+            return $this->withTenant($company, $branch, function () use (
+                $voucher,
+                $company,
+                $branch,
+                $actor,
+                $payload,
+                $amount,
+                $paymentType,
+                $paymentMode,
+                $voucherDate,
+                $remark,
+            ): TransporterVoucher {
+                $locked = TransporterVoucher::query()
+                    ->whereKey($voucher->id)
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($locked->status === VoucherStatus::Paid) {
+                    throw new BrokerConflictException('Paid vouchers are terminal and cannot be edited.');
+                }
+
+                if ($locked->linked_bilty_group_id !== null) {
+                    throw new BrokerConflictException('Linked Bilty combined vouchers cannot be edited individually.');
+                }
+
+                $lockedHire = LorryHire::query()
+                    ->whereKey($locked->lorry_hire_id)
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($lockedHire->status === LorryHireStatus::Cancelled) {
+                    throw new BrokerConflictException('Cannot edit a voucher for a cancelled Lorry Hire.');
+                }
+
+                $oldAmount = $this->money($locked->amount);
+                $oldMode = $locked->payment_mode;
+                $maxAllowed = bcadd($this->allocatableAmount($lockedHire), $oldAmount, 2);
+
+                if (bccomp($amount, $maxAllowed, 2) === 1) {
+                    throw new BrokerConflictException(
+                        'Payment amount cannot exceed the remaining payable of '.Money::inr($maxAllowed)
+                        .' for Lorry Hire '.$lockedHire->hire_number.'.',
+                    );
+                }
+
+                if ($oldMode === VoucherPaymentMode::AdjustInAdvance || $paymentMode === VoucherPaymentMode::AdjustInAdvance) {
+                    $this->bookBalance->lockTransporter($company, (string) $lockedHire->transporter_party_id);
+                    $existingEntry = TransporterBookBalanceEntry::query()
+                        ->where('company_id', $company->id)
+                        ->where('source_type', TransporterBookBalanceService::SOURCE_VOUCHER_ADJUST)
+                        ->where('source_id', $locked->id)
+                        ->whereNull('deleted_at')
+                        ->lockForUpdate()
+                        ->first();
+
+                    if ($oldMode === VoucherPaymentMode::AdjustInAdvance && $paymentMode === VoucherPaymentMode::AdjustInAdvance) {
+                        $delta = bcsub($amount, $oldAmount, 2);
+                        if (bccomp($delta, '0', 2) === 1) {
+                            $this->bookBalance->assertAdjustmentWithinBalance(
+                                $company,
+                                $branch,
+                                (string) $lockedHire->transporter_party_id,
+                                $delta,
+                            );
+                        }
+                        if ($existingEntry !== null) {
+                            $existingEntry->forceFill([
+                                'amount' => bcmul($amount, '-1', 2),
+                                'entry_date' => $voucherDate->toDateString(),
+                            ])->save();
+                        } else {
+                            $this->bookBalance->createSignedEntry($company, $branch, $actor, [
+                                'transporter_party_id' => $lockedHire->transporter_party_id,
+                                'lorry_hire_id' => $lockedHire->id,
+                                'transporter_voucher_id' => $locked->id,
+                                'amount' => bcmul($amount, '-1', 2),
+                                'entry_type' => BookBalanceEntryType::AdjustInAdvanceVoucher,
+                                'entry_date' => $voucherDate->toDateString(),
+                                'payment_mode' => $paymentMode->value,
+                                'reference_number' => $locked->voucher_number,
+                                'source_type' => TransporterBookBalanceService::SOURCE_VOUCHER_ADJUST,
+                                'source_id' => $locked->id,
+                                'remark' => 'Adjust in Advance voucher '.$locked->voucher_number,
+                            ]);
+                        }
+                    } elseif ($oldMode === VoucherPaymentMode::AdjustInAdvance) {
+                        $existingEntry?->delete();
+                    } else {
+                        $this->bookBalance->assertAdjustmentWithinBalance(
+                            $company,
+                            $branch,
+                            (string) $lockedHire->transporter_party_id,
+                            $amount,
+                        );
+                        $this->bookBalance->createSignedEntry($company, $branch, $actor, [
+                            'transporter_party_id' => $lockedHire->transporter_party_id,
+                            'lorry_hire_id' => $lockedHire->id,
+                            'transporter_voucher_id' => $locked->id,
+                            'amount' => bcmul($amount, '-1', 2),
+                            'entry_type' => BookBalanceEntryType::AdjustInAdvanceVoucher,
+                            'entry_date' => $voucherDate->toDateString(),
+                            'payment_mode' => $paymentMode->value,
+                            'reference_number' => $locked->voucher_number,
+                            'source_type' => TransporterBookBalanceService::SOURCE_VOUCHER_ADJUST,
+                            'source_id' => $locked->id,
+                            'remark' => 'Adjust in Advance voucher '.$locked->voucher_number,
+                        ]);
+                    }
+                }
+
+                $before = $locked->toArray();
+
+                $locked->forceFill([
+                    'amount' => $amount,
+                    'payment_type' => $paymentType,
+                    'payment_mode' => $paymentMode,
+                    'voucher_date' => $voucherDate,
+                    'bank_cash_account_id' => $paymentMode === VoucherPaymentMode::Bank && filled($payload['bank_cash_account_id'] ?? null)
+                        ? (string) $payload['bank_cash_account_id']
+                        : null,
+                    'pump_reference' => $paymentMode === VoucherPaymentMode::PaidToPump && filled($payload['pump_reference'] ?? null)
+                        ? trim((string) $payload['pump_reference'])
+                        : null,
+                    'remark' => $remark,
+                ])->save();
+
+                $this->refreshHireBalances($lockedHire);
+
+                $this->audit->write(
+                    AuditAction::Updated,
+                    TransporterVoucher::class,
+                    $locked->id,
+                    remark: $remark,
+                    before: $before,
+                    after: $locked->fresh()?->toArray(),
+                );
+
+                return $locked->fresh(['lorryHire']) ?? $locked;
+            });
+        });
     }
 
     public function transitionStatus(

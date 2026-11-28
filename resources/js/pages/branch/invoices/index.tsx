@@ -51,7 +51,12 @@ type Props = {
         data: InvoiceRow[];
         meta: { total: number };
     };
-    urls: { index: string; create: string; parties_options?: string };
+    urls: {
+        index: string;
+        create: string;
+        create_custom?: string | null;
+        parties_options?: string;
+    };
     sampleBanner: string;
 };
 
@@ -166,12 +171,27 @@ export default function CustomerInvoicesIndex({
                 description="Customer billing across Own Fleet and Broker lorry receipts."
                 actions={
                     canCreate ? (
-                        <Button asChild variant="primary" className="gap-2">
-                            <Link href={urls.create}>
-                                <Plus className="size-4" />
-                                Create invoice
-                            </Link>
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                            {permissions.can_create_broker &&
+                            urls.create_custom ? (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="gap-2"
+                                >
+                                    <Link href={urls.create_custom}>
+                                        <Plus className="size-4" />
+                                        Create custom invoice
+                                    </Link>
+                                </Button>
+                            ) : null}
+                            <Button asChild variant="primary" className="gap-2">
+                                <Link href={urls.create}>
+                                    <Plus className="size-4" />
+                                    Create invoice
+                                </Link>
+                            </Button>
+                        </div>
                     ) : null
                 }
             >

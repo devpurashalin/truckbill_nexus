@@ -24,6 +24,9 @@ type Props = {
         id: string;
         invoice_number: string;
         manual_invoice_number?: string | null;
+        custom_invoice_type?: string | null;
+        custom_invoice_details?: Record<string, string | number | null> | null;
+        remark?: string | null;
         status: string;
         payment_status: string;
         invoice_date: string | null;
@@ -189,6 +192,95 @@ export default function BrokerInvoiceShow({
                                     />
                                 </FbInfoGrid>
                             </FbDetailCard>
+
+                            {invoice.custom_invoice_type ? (
+                                <FbDetailCard title="Custom invoice details">
+                                    <FbInfoGrid>
+                                        <FbInfoItem
+                                            label="Type"
+                                            value={
+                                                invoice.custom_invoice_type ===
+                                                'rate_difference'
+                                                    ? 'Rate Difference'
+                                                    : 'Shortage / Damage'
+                                            }
+                                        />
+                                        {invoice.custom_invoice_details
+                                            ?.lr_number ? (
+                                            <FbInfoItem
+                                                label="LR No."
+                                                value={String(
+                                                    invoice
+                                                        .custom_invoice_details
+                                                        .lr_number,
+                                                )}
+                                            />
+                                        ) : null}
+                                        {invoice.custom_invoice_details
+                                            ?.portal_rate ? (
+                                            <FbInfoItem
+                                                label="Portal Rate"
+                                                value={String(
+                                                    invoice
+                                                        .custom_invoice_details
+                                                        .portal_rate,
+                                                )}
+                                            />
+                                        ) : null}
+                                        {invoice.custom_invoice_details
+                                            ?.diff ? (
+                                            <FbInfoItem
+                                                label="Diff"
+                                                value={String(
+                                                    invoice
+                                                        .custom_invoice_details
+                                                        .diff,
+                                                )}
+                                            />
+                                        ) : null}
+                                        {invoice.custom_invoice_details
+                                            ?.damage_qty ? (
+                                            <FbInfoItem
+                                                label="Damage Qty"
+                                                value={String(
+                                                    invoice
+                                                        .custom_invoice_details
+                                                        .damage_qty,
+                                                )}
+                                            />
+                                        ) : null}
+                                        {invoice.custom_invoice_details
+                                            ?.damage_rate ? (
+                                            <FbInfoItem
+                                                label="Damage Rate"
+                                                value={String(
+                                                    invoice
+                                                        .custom_invoice_details
+                                                        .damage_rate,
+                                                )}
+                                            />
+                                        ) : null}
+                                        {invoice.custom_invoice_details
+                                            ?.shortage_qty ? (
+                                            <FbInfoItem
+                                                label="Shortage Qty"
+                                                value={String(
+                                                    invoice
+                                                        .custom_invoice_details
+                                                        .shortage_qty,
+                                                )}
+                                            />
+                                        ) : null}
+                                        {invoice.remark ? (
+                                            <FbInfoItem
+                                                label="Remark"
+                                                value={invoice.remark}
+                                                full
+                                            />
+                                        ) : null}
+                                    </FbInfoGrid>
+                                </FbDetailCard>
+                            ) : null}
 
                             <FbDetailCard title="Tax Breakup">
                                 <FbInfoGrid>

@@ -500,7 +500,7 @@ class PartyController extends Controller
             ->with('success', $returnToDrivers ? 'Driver created.' : 'Party created.');
     }
 
-    public function show(Request $request, Party $party, Company $company, Branch $branch): Response
+    public function show(Request $request, Party $party, Company $company, Branch $branch): Response|JsonResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertParty($company, $branch, $party);
@@ -513,6 +513,12 @@ class PartyController extends Controller
         }
 
         $party->load(['roles' => fn ($q) => $q->orderByDesc('created_at')]);
+
+        if ($request->expectsJson() && ! $request->header('X-Inertia')) {
+            return response()->json([
+                'data' => $this->partyDetailPayload($party),
+            ]);
+        }
 
         $isTransporter = $party->roles->contains(
             fn (PartyRole $role): bool => (string) $role->role === PartyRoleType::Transporter->value

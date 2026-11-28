@@ -32,6 +32,13 @@ final class LrFinancialImmutabilityService
             return;
         }
 
+        if ($this->payeeChanged($lorryReceipt, $normalized)) {
+            throw ValidationException::withMessages([
+                'intended_payee_party_id' => 'Payee is locked because '.$reasons[0]
+                    .' Cancel the downstream record before changing the payee.',
+            ]);
+        }
+
         if (! $this->financialFieldsChanged($lorryReceipt, $normalized)) {
             return;
         }
@@ -40,6 +47,15 @@ final class LrFinancialImmutabilityService
             'freight_total' => 'Financial fields are locked because '.$reasons[0]
                 .' Edit route, stations, parties, or e-way bills only — or cancel the downstream record first.',
         ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $normalized
+     */
+    private function payeeChanged(LorryReceipt $lorryReceipt, array $normalized): bool
+    {
+        return (string) ($normalized['intended_payee_type'] ?? '') !== (string) ($lorryReceipt->intended_payee_type ?? '')
+            || (string) ($normalized['intended_payee_party_id'] ?? '') !== (string) ($lorryReceipt->intended_payee_party_id ?? '');
     }
 
     /**

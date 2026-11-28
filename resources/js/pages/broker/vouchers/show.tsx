@@ -9,7 +9,7 @@ import {
     FbInfoGrid,
     FbInfoItem,
 } from '@/components/fb-detail';
-import { ArrowLeft, Eye, FileText } from 'lucide-react';
+import { ArrowLeft, Eye, FileText, Pencil } from 'lucide-react';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
@@ -64,10 +64,11 @@ type Props = {
             in_progress_voucher_amount?: string | null;
         } | null;
     };
-    permissions: { can_status: boolean };
+    permissions: { can_status: boolean; can_edit?: boolean };
     nextStatus: string | null;
     urls: {
         index: string;
+        edit?: string | null;
         lorry_hire_show: string;
         status: string;
         lr_show?: string | null;
@@ -106,11 +107,29 @@ export default function VoucherShow({
                                     <>
                                         <AppIconAction
                                             icon={ArrowLeft}
-                                            label="Back to vouchers"
+                                            label="Back"
                                             href={urls.index}
                                             variant="outline"
                                             size="sm"
                                         />
+                                        <Button
+                                            asChild
+                                            variant="outline"
+                                            size="sm"
+                                        >
+                                            <Link href={urls.index}>
+                                                Back to List
+                                            </Link>
+                                        </Button>
+                                        {permissions.can_edit && urls.edit ? (
+                                            <AppIconAction
+                                                icon={Pencil}
+                                                label="Edit voucher"
+                                                href={urls.edit}
+                                                variant="warning"
+                                                size="sm"
+                                            />
+                                        ) : null}
                                         {hire ? (
                                             <AppIconAction
                                                 icon={Eye}
