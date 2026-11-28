@@ -3,6 +3,8 @@
 namespace App\Domains\OwnFleet\Invoice;
 
 use App\Domains\Accounting\OperationalAccountingPoster;
+use App\Domains\Company\Enums\GstRegistrationType;
+use App\Domains\Company\Enums\TaxLiability;
 use App\Domains\Company\MasterDataVisibilityResolver;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
@@ -32,6 +34,7 @@ use App\Models\GstRate;
 use App\Models\LorryReceipt;
 use App\Models\Party;
 use App\Models\PartyRole;
+use App\Models\State;
 use App\Models\Trip;
 use App\Models\TripInvoice;
 use App\Models\TripInvoiceCharge;
@@ -286,9 +289,14 @@ final class TripInvoiceService
 
                 $invoiceCompany = Company::query()->findOrFail($locked->company_id);
                 $invoiceBranch = Branch::query()->findOrFail($locked->branch_id);
+                $billingCustomer = Party::query()
+                    ->where('company_id', $locked->company_id)
+                    ->whereKey($locked->billing_customer_party_id)
+                    ->first();
                 [$taxable, $gstAmount, $invoiceTotal, $gstSnapshot] = $this->computeTaxTotals(
                     $invoiceCompany,
                     $invoiceBranch,
+                    $billingCustomer,
                     $baseFreight,
                     $additional,
                 );
@@ -471,7 +479,13 @@ final class TripInvoiceService
                     $additional = bcadd($additional, $charge['amount'], 2);
                 }
 
-                [$taxable, $gstAmount, $invoiceTotal, $gstSnapshot] = $this->computeTaxTotals($company, $branch, $baseFreight, $additional);
+                [$taxable, $gstAmount, $invoiceTotal, $gstSnapshot] = $this->computeTaxTotals(
+                    $company,
+                    $branch,
+                    $billingCustomer,
+                    $baseFreight,
+                    $additional,
+                );
                 $tdsRate = $this->tdsResolver->resolvePercent($billingCustomer);
 
                 $invoice = TripInvoice::query()->create([
@@ -658,36 +672,93 @@ final class TripInvoiceService
      * @param  numeric-string  $additional
      * @return array{numeric-string, numeric-string, numeric-string, array<string, mixed>|null}
      */
-    private function computeTaxTotals(Company $company, Branch $branch, string $baseFreight, string $additional): array
-    {
+    private function computeTaxTotals(
+        Company $company,
+        Branch $branch,
+        ?Party $billingCustomer,
+        string $baseFreight,
+        string $additional,
+    ): array {
         $taxable = bcadd($baseFreight, $additional, 2);
         $effective = $this->gstResolver->resolve($company, $branch);
-        $snapshot = is_array($effective->gstRateSnapshot) ? $effective->gstRateSnapshot : null;
-        $gstAmount = '0.00';
+        $snapshot = is_array($effective->gstRateSnapshot) ? $effective->gstRateSnapshot : [];
+        $ratePercent = '0.0000';
 
-        if (is_array($snapshot) && filled($snapshot['rate_percent'] ?? null)) {
-            $gstAmount = bcmul($taxable, bcdiv((string) $snapshot['rate_percent'], '100', 6), 2);
+        if (filled($snapshot['rate_percent'] ?? null)) {
+            $ratePercent = number_format((float) $snapshot['rate_percent'], 4, '.', '');
         } elseif (filled($effective->gstRateId)) {
             $rate = GstRate::query()->find($effective->gstRateId);
             if ($rate !== null) {
                 $snapshot = $rate->toSnapshot();
-                $gstAmount = bcmul($taxable, bcdiv((string) $rate->rate_percent, '100', 6), 2);
+                $ratePercent = number_format((float) $rate->rate_percent, 4, '.', '');
             }
         }
 
-        $invoiceTotal = bcadd($taxable, $gstAmount, 2);
-        $snapshot = is_array($snapshot) ? array_merge($snapshot, [
+        $registration = $effective->registrationType;
+        $taxLiability = $effective->taxLiability ?? TaxLiability::Fcm;
+
+        $taxableForGst = $registration !== GstRegistrationType::Unregistered
+            && $registration !== GstRegistrationType::Composition
+            && bccomp($ratePercent, '0.0000', 4) === 1;
+
+        $cgst = '0.00';
+        $sgst = '0.00';
+        $igst = '0.00';
+        $gstAmount = '0.00';
+        $supplyType = null;
+        $cgstRate = null;
+        $sgstRate = null;
+        $igstRate = null;
+
+        if ($taxableForGst) {
+            $supplierState = strtoupper(trim((string) ($effective->supplierState ?? '')));
+            $supplierGstCode = trim((string) ($effective->supplierStateGstCode ?? ''));
+            $customerStateModel = $billingCustomer !== null && filled($billingCustomer->state_id)
+                ? State::query()->whereKey($billingCustomer->state_id)->first()
+                : null;
+            $customerState = strtoupper(trim((string) ($customerStateModel !== null ? $customerStateModel->name : ($billingCustomer !== null ? ($billingCustomer->state ?? '') : ''))));
+            $customerGstCode = trim((string) ($customerStateModel !== null ? $customerStateModel->gst_code : ''));
+            $intraState = ($supplierGstCode !== '' && $customerGstCode !== '' && $supplierGstCode === $customerGstCode)
+                || ($supplierState !== '' && $customerState !== '' && $supplierState === $customerState);
+
+            $supplyType = $intraState ? 'intra_state' : 'inter_state';
+
+            if ($intraState) {
+                $halfRate = bcdiv($ratePercent, '2', 4);
+                $cgstRate = $halfRate;
+                $sgstRate = $halfRate;
+                $cgst = bcmul($taxable, bcdiv($halfRate, '100', 6), 2);
+                $sgst = bcmul($taxable, bcdiv($halfRate, '100', 6), 2);
+                $gstAmount = bcadd($cgst, $sgst, 2);
+            } else {
+                $igstRate = $ratePercent;
+                $igst = bcmul($taxable, bcdiv($ratePercent, '100', 6), 2);
+                $gstAmount = $igst;
+            }
+        }
+
+        // Forward Charge collects GST; RCM shows tax in snapshot while invoicing taxable freight only.
+        $invoiceTotal = $taxLiability === TaxLiability::Rcm
+            ? $taxable
+            : bcadd($taxable, $gstAmount, 2);
+
+        $snapshot = array_merge($snapshot, [
+            'rate_percent' => $ratePercent,
+            'tax_liability' => $taxLiability->value,
+            'gst_registration_type' => $registration?->value,
             'supplier_gstin' => $effective->gstin,
             'supplier_state' => $effective->supplierState,
             'supplier_state_gst_code' => $effective->supplierStateGstCode,
             'gst_mode' => $effective->mode->value,
+            'supply_type' => $supplyType,
+            'cgst_rate' => $cgstRate,
+            'sgst_rate' => $sgstRate,
+            'igst_rate' => $igstRate,
+            'cgst_amount' => $cgst,
+            'sgst_amount' => $sgst,
+            'igst_amount' => $igst,
             'gst_amount' => $gstAmount,
-        ]) : [
-            'supplier_gstin' => $effective->gstin,
-            'supplier_state' => $effective->supplierState,
-            'gst_mode' => $effective->mode->value,
-            'gst_amount' => $gstAmount,
-        ];
+        ]);
 
         return [$taxable, $gstAmount, $invoiceTotal, $snapshot];
     }
@@ -744,7 +815,12 @@ final class TripInvoiceService
             $query->where('branch_id', $branch->id);
         }
 
-        $latest = $query->orderByDesc('created_at')->first();
+        $latest = $query
+            ->orderByDesc('created_at')
+            ->orderByRaw('LENGTH(invoice_number) DESC')
+            ->orderByDesc('invoice_number')
+            ->orderByDesc('id')
+            ->first();
         if ($latest === null || $latest->id !== $invoice->id) {
             throw new TripInvoiceConflictException('Only the latest eligible invoice in scope can be deleted.');
         }

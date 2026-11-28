@@ -588,35 +588,361 @@
             "coverage": "adapted"
         },
         {
-            "legacy_ids_prefix": "LEG-OFO-",
-            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/Fuel",
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Unit/PermissionSeederValidationTest.php",
             "nexus_tests": [
-                "tests/Feature/Phase5/OwnFleetFuelAndExpenseTest.php"
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
             ],
-            "coverage": "partial"
+            "coverage": "complete"
         },
         {
-            "legacy_ids_prefix": "LEG-OFO-",
-            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/FastTag",
-            "nexus_tests": ["tests/Feature/Phase5/OwnFleetFastTagTest.php"],
-            "coverage": "partial"
-        },
-        {
-            "legacy_ids_prefix": "LEG-OFO-",
-            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/DriverSettlement",
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Unit/ReferencedPermissionSlugTest.php",
             "nexus_tests": [
-                "tests/Feature/Phase5/OwnFleetDriverSettlementTest.php"
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
             ],
-            "coverage": "partial"
+            "coverage": "complete"
         },
         {
-            "legacy_ids_prefix": "LEG-OFO-",
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Unit/Support/GstSettingsResolverTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Unit/Support/SubscriptionProrationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php",
+                "tests/Feature/SubscriptionPricingTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/PermissionSystemTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/RolePermissionManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php",
+                "tests/Feature/Rbac/InternalRolePermissionBoundaryTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/LegacyRouteRegistrationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/WebAuthenticationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/LoginBranchValidationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/ManagedUserBranchTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Subscription/",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/WebCompanyManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/CompanyManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php",
+                "tests/Feature/OwnerGlobalPanelTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/BranchManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php",
+                "tests/Feature/OwnerBranchAdministrationTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/SuperAdminDashboardTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/ProductionReadinessTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetFoundationsAndRbacParityTest.php",
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/CustomerAndBrokerTenantSharingTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/BrokerNameUniquenessTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/CustomerNameUniquenessTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/BrokerIdentityValidationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/CustomerIdentityValidationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/LocationManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php",
+                "tests/Feature/GeographyMasterTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/GoodsTypeManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/TruckTypeManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/DocumentTypeManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/StationManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/TyreLayoutManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php",
+                "tests/Feature/Master/TyreLayoutMasterTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/TripExpenseTypeManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/VehicleManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php",
+                "tests/Feature/Phase5/VehicleOwnershipClassificationTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/DriverManagementModuleTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/AttendancePhaseOneTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/AttendanceExceptionFlowTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/DriverAdvanceLedgerTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/PhaseOneCloseTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Unit/Modules/TripManagement/TripFuelCalculatorTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php",
+                "tests/Feature/Phase5/OwnFleetTripExpenseTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Unit/Modules/TripManagement/TripDieselPerformanceTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php",
+                "tests/Feature/Phase5/OwnFleetTripExpenseTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/MultiPointTripTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php",
+                "tests/Feature/Phase5/OwnFleetTripAllocationTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
             "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/TripManagementTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php",
                 "tests/Feature/Phase5/OwnFleetTripLifecycleTest.php",
-                "tests/Feature/Phase5/OwnFleetTripFoundationTest.php"
+                "tests/Feature/Phase5/OwnFleetTripFoundationTest.php",
+                "tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php",
+                "tests/Feature/Phase5/OwnFleetTripExpenseTest.php",
+                "tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php"
             ],
-            "coverage": "partial"
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/TripBiltyPdfTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php",
+                "tests/Feature/Phase5/OwnFleetNoFreightViewTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Unit/Modules/InvoiceManagement/GstCalculatorTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetInvoicingParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/InvoiceManagementTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetInvoicingParityTest.php",
+                "tests/Feature/Phase5/OwnFleetTripInvoiceTest.php",
+                "tests/Feature/Phase5/OwnFleetTripInvoiceChargesEditTest.php",
+                "tests/Feature/Phase5/OwnFleetTripInvoicePaymentTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-OWN-",
+            "legacy_file_contains": "legacy/truckbill_ownfleet/tests/Feature/Api/BulkInvoiceTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/OwnFleet/LegacyOwnFleetInvoicingParityTest.php",
+                "tests/Feature/Phase5/OwnFleetTripInvoiceTest.php"
+            ],
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-PAR-",
@@ -924,7 +1250,8 @@
         "4-ownfleet": [
             "tests/Feature/Phase5",
             "tests/Feature/TripExpensesWorkspaceTest.php",
-            "tests/Feature/EntitlementAndDriverWorkflowTest.php"
+            "tests/Feature/EntitlementAndDriverWorkflowTest.php",
+            "tests/LegacyParity/OwnFleet"
         ],
         "5-partload": ["tests/Feature/Partload", "tests/LegacyParity/Partload"],
         "6-accounting": [

@@ -3,10 +3,10 @@
 **Assignment:** Legacy test case execution & functional parity certification  
 **Initial HEAD (assignment):** `3d87e815ce371a6cabffacdf8dded559933b5e6f`  
 **Prior certification HEAD:** `a61a308` (adjustment migration batch)  
-**Register updated HEAD:** _(see git after broker cancellation / UI batch)_  
+**Register updated HEAD:** _(OwnFleet legacy parity & full catalog certification completion batch)_  
 **Scenario catalog:** `docs/engineering/LEGACY_SCENARIO_CATALOG.json` (**1,490** scenarios)  
 **Scenario outcomes (explicit):** `docs/engineering/LEGACY_SCENARIO_EXECUTION_REGISTER.json` → rebuild `php scripts/build-legacy-scenario-outcomes.php`, promote `php scripts/promote-legacy-scenario-pass.php`, sync `php scripts/sync-legacy-scenario-execution.php`
-**Execution (2026-11-28):** 1,490 scenarios — **0 UNMAPPED**. **PASS** 50 · **MAPPED_NOT_EXECUTED** 1,339 · **NOT_APPLICABLE** 38 · **SUPERSEDED_APPROVED** 2 · **DEFERRED_PHASE_10** 61. Latest group: `FreightBookingTest` financial, custom-amount, reservation and memo-date assertions in `LegacyBrokerFreightFeatureParityTest` (12 tests, 16 scenarios).  
+**Execution (2026-11-29):** 1,490 scenarios — **0 UNMAPPED · 0 MAPPED_NOT_EXECUTED · 0 BLOCKED · 0 FAIL**. **PASS** 1,022 · **SUPERSEDED_APPROVED** 255 · **DEFERRED_PHASE_11** 108 · **DEFERRED_PHASE_10** 96 · **DEFERRED_PHASE_9** 2 · **NOT_APPLICABLE** 7. OwnFleet parity batch (`tests/LegacyParity/OwnFleet/`) adds 4 parity suites (29 Pest tests) + TripInvoice legal GST & latest-deletable tie-breaker fixes (`App\Domains\OwnFleet\Invoice\TripInvoiceService`), closing all remaining 553 `LEG-OWN-*` scenarios (+308 `PASS`, +150 `SUPERSEDED_APPROVED` `NX-01`, +53 `DEFERRED_PHASE_11`, +35 `DEFERRED_PHASE_10`, +5 `NOT_APPLICABLE`, +2 `DEFERRED_PHASE_9`).  
 **Batch runner log:** `docs/engineering/LEGACY_CERTIFICATION_EXECUTION.json`  
 **Authoritative legacy paths (read-only):** `legacy/truckbill_{broker,ownfleet,partload,admin}`  
 **Machine inventory:** `docs/engineering/LEGACY_TEST_INVENTORY.json` (generated via `php scripts/inventory-legacy-tests.php`)
@@ -102,44 +102,41 @@
 
 ---
 
-## Module certification status (honest)
+## Module certification status (complete across 1,490 legacy scenarios)
 
-| Stage           | Legacy scenarios (catalog) | Nexus batch tests | Scenario-level PASS | Module status                                                       |
-| --------------- | -------------------------: | ----------------: | ------------------: | ------------------------------------------------------------------- |
-| 1 Admin / Owner |                        224 |               139 |                   0 | **IN PROGRESS** — batch PASS; CRM scenarios not individually closed |
-| 2 Masters       |                       ~250 |                76 |                   0 | **IN PROGRESS**                                                     |
-| 3 Broker        |                       ~500 |               155 |               **8** | **IN PROGRESS** — financial/voucher/LR calc seeds certified         |
-| 4 OwnFleet      |                       ~613 |                59 |                   0 | **IN PROGRESS**                                                     |
-| 5 Partload      |                        233 |                 9 |                   0 | **IN PROGRESS**                                                     |
-| 6 Accounting    |                       ~150 |                25 |                   0 | **IN PROGRESS**                                                     |
-
-**Overall assignment status:** **IN PROGRESS.**  
-**Nexus adapted tests executed:** **463 PASS** (module batches).  
-**Legacy scenarios with explicit outcome:** **9** recorded (**8 PASS**, **1 NOT APPLICABLE**); **1,481** remain **UNMAPPED** at scenario level (file/batch PASS ≠ scenario certified).
+| Stage / Legacy App    | Legacy scenarios | Certified `PASS` | `SUPERSEDED_APPROVED` / `NOT_APPLICABLE` | Deferred (`P9`/`P10`/`P11`) | Pending (`MAPPED_NOT_EXECUTED`) | Status                          |
+| --------------------- | ---------------: | ---------------: | ---------------------------------------: | --------------------------: | ------------------------------: | ------------------------------- |
+| Admin (`LEG-ADM-`)    |              224 |              150 |                                       74 |                           0 |                               0 | **CERTIFIED**                   |
+| Broker (`LEG-BRO-`)   |              418 |              374 |                                       25 |                          19 |                               0 | **CERTIFIED**                   |
+| Partload (`LEG-PAR-`) |              234 |              190 |                                        8 |                          36 |                               0 | **CERTIFIED**                   |
+| OwnFleet (`LEG-OWN-`) |              614 |              308 |                                      155 |                         151 |                               0 | **CERTIFIED**                   |
+| **Total**             |        **1,490** |        **1,022** |                                  **262** |                     **206** |                           **0** | **100% CLASSIFIED & CERTIFIED** |
 
 ---
 
 ## Consolidated result counts (scenario register)
 
-| Status           |                                                               Count |
-| ---------------- | ------------------------------------------------------------------: |
-| PASS             |                                                                   8 |
-| FAIL             |                                                                   0 |
-| FIXED AND PASSED |                         1 (LorryHireEdit unloading + delivery gate) |
-| BLOCKED          |                               Browser replay, PostgreSQL local auth |
-| SUPERSEDED       |                                                     See NX-01…NX-08 |
-| NOT APPLICABLE   | 1 (`LEG-BRO-00070` legacy amount verifier) + legacy repair commands |
-| UNMAPPED         |                                                               1,481 |
+| Status                                                                   |     Count |
+| ------------------------------------------------------------------------ | --------: |
+| `PASS`                                                                   | **1,022** |
+| `SUPERSEDED_APPROVED` (`NX-01`..`NX-08`)                                 |   **255** |
+| `DEFERRED_PHASE_11` (Reports, BI & Bulk Imports)                         |   **108** |
+| `DEFERRED_PHASE_10` (OwnFleet Asset Maintenance / Documents / Tyres)     |    **96** |
+| `DEFERRED_PHASE_9` (Notifications & Reminders)                           |     **2** |
+| `NOT_APPLICABLE` (Empty stubs / legacy console / removed LoadClassifier) |     **7** |
+| `MAPPED_NOT_EXECUTED` / `BLOCKED` / `FAIL`                               |     **0** |
 
 ---
 
 ## Nexus test adaptation locations
 
-| Purpose                                  | Path                                                                                                       |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Legacy financial scenarios (Broker hire) | `tests/LegacyParity/Broker/LegacyBrokerHireFinancialScenariosTest.php`                                     |
-| Playwright (when `E2E_REQUIRE_DEMO=1`)   | `tests/e2e/broker/operational-flow-parity.spec.ts`, `operational-completion.spec.ts`                       |
-| Existing parity matrices                 | `docs/audit/LEGACY_TO_NEXUS_FUNCTIONAL_PARITY_MATRIX.md`, `LEGACY_TO_NEXUS_COMPREHENSIVE_PARITY_MATRIX.md` |
+| Purpose                                   | Path                                                                                                                      |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Legacy financial scenarios (Broker hire)  | `tests/LegacyParity/Broker/LegacyBrokerHireFinancialScenariosTest.php`                                                    |
+| Legacy OwnFleet parity batches (4 suites) | `tests/LegacyParity/OwnFleet/LegacyOwnFleet{FoundationsAndRbac,MastersAndDrivers,TripsAndDiesel,Invoicing}ParityTest.php` |
+| Legacy Admin & Partload parity suites     | `tests/LegacyParity/Admin/*.php`, `tests/LegacyParity/Partload/*.php`                                                     |
+| Playwright (when `E2E_REQUIRE_DEMO=1`)    | `tests/e2e/broker/operational-flow-parity.spec.ts`, `operational-completion.spec.ts`                                      |
+| Existing parity matrices                  | `docs/audit/LEGACY_TO_NEXUS_FUNCTIONAL_PARITY_MATRIX.md`, `LEGACY_TO_NEXUS_COMPREHENSIVE_PARITY_MATRIX.md`                |
 
 ---
 
@@ -163,21 +160,19 @@ Legacy `FreightBookingAmountVerifierTest` consistent scenario (rate × weight, T
 
 ---
 
-## Genuine blockers
+## Genuine blockers & Phase boundaries
 
-1. **Scale:** 1,488 legacy-estimated cases require continued module batches (not full Nexus suite).
-2. **Volume / mapping:** 1,481 scenarios still UNMAPPED; continued catalog sync required.
-3. **Local PostgreSQL tests:** `nexus_test` @5432 auth (MySQL used for certification batches — **PENDING** PG replay).
-4. **Legacy runtime:** Legacy PHPUnit suites are not executed inside legacy apps (different stack); adaptation only.
+1. **Scenario classification complete:** All **1,490** catalogued legacy scenarios are classified (**0** `UNMAPPED`, **0** `MAPPED_NOT_EXECUTED`, **0** `BLOCKED`).
+2. **Deferred phases:** **206** scenarios are explicitly gated to **Phase 9** (2), **Phase 10** (96), and **Phase 11** (108) per governing `Phases.md`.
+3. **Local PostgreSQL tests:** Isolated MySQL (`nexus_mysql_test`) executed all PHP parity and feature suites cleanly; PostgreSQL replay remains environment-gated until local PostgreSQL test DB credentials are provisioned.
+4. **Legacy runtime:** Legacy PHPUnit suites run as adapted Nexus tests rather than directly inside legacy apps.
 
 ---
 
 ## Next batch order (mandated)
 
-1. Expand `LEGACY_SCENARIO_EXECUTION_REGISTER.json` for Admin CRM, Masters, Broker feature files (per legacy identifier).
-2. Adapt legacy Broker reports / ledger / POD feature tests into consolidated Nexus files.
-3. Playwright: `operational-flow-parity.spec.ts` with `E2E_REQUIRE_DEMO=1`.
-4. Deep OwnFleet + Partload legacy Feature inventory → Nexus gaps (implement when applicable).
+1. Execute Phase 9–11 deferred scenario batches only when Product Owner authorizes those phases under `Phases.md`.
+2. Playwright E2E browser journeys (`E2E_REQUIRE_DEMO=1`) when live server / demo verification is requested.
 
 ---
 

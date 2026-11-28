@@ -139,6 +139,64 @@ function classifyDeferral(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if (str_contains($legacyFile, 'truckbill_ownfleet/')) {
+        if ((str_contains($legacyFile, 'InvoiceManagementTest.php') && $identifier === 'test_due_reminder_command_creates_app_notifications')
+            || (str_contains($legacyFile, 'PhaseOneCloseTest.php') && $identifier === 'test_document_alert_notifier_creates_live_and_email_notifications')) {
+            return [
+                'status' => 'DEFERRED_PHASE_9',
+                'notes' => 'Notifications, due reminders, and email/live document alerts — Phase 9 scope (Phases.md §9).',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'VehicleMaintenanceTest.php')
+            || str_contains($legacyFile, 'VehicleDocumentStorageTest.php')
+            || str_contains($legacyFile, 'Unit/VehicleDocumentStatusTest.php')
+            || (str_contains($legacyFile, 'ProductionReadinessTest.php') && $identifier === 'test_compliance_emi_endpoint_requires_permission')
+            || (str_contains($legacyFile, 'DriverManagementModuleTest.php') && $identifier === 'test_license_expiring_endpoint_returns_drivers_within_days_filter')
+            || (str_contains($legacyFile, 'SuperAdminDashboardTest.php') && $identifier === 'test_overdue_service_marks_truck_as_maintenance_and_raises_attention')
+            || (str_contains($legacyFile, 'PhaseOneCloseTest.php') && in_array($identifier, [
+                'test_expiring_documents_count_appears_for_roles_with_document_view',
+                'test_expired_documents_count_appears_for_roles_with_document_view',
+                'test_tyre_dashboard_stats_return_status_counts_for_admin',
+                'test_dashboard_stats_return_tyre_period_totals_for_selected_period',
+                'test_compliance_alerts_list_expired_and_expiring_documents',
+                'test_compliance_alerts_include_due_services',
+                'test_super_admin_can_update_document_alert_settings_per_user',
+            ], true))) {
+            return [
+                'status' => 'DEFERRED_PHASE_10',
+                'notes' => 'OwnFleet vehicle maintenance, document expiry alerts, EMI compliance, and tyre operations — Phase 10 Asset Management (Phases.md §10 / PRD §17).',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'BulkUploadTest.php')
+            || str_contains($legacyFile, 'TripExpenseImportTest.php')
+            || str_contains($legacyFile, 'FleetMonthlyReportTest.php')
+            || str_contains($legacyFile, 'VehicleUtilizationReportTest.php')
+            || str_contains($legacyFile, 'FuelPerformanceReportTest.php')
+            || str_contains($legacyFile, 'FuelAlertsTest.php')
+            || str_contains($legacyFile, 'Unit/ReportDateRangeTest.php')
+            || str_contains($legacyFile, 'Unit/ReportPaginatorTest.php')
+            || (str_contains($legacyFile, 'TripManagementTest.php') && in_array($identifier, [
+                'test_trip_profitability_report_returns_calculated_rows',
+                'test_vehicle_wise_trip_report_includes_trip_count',
+                'test_expense_summary_report_includes_trip_count',
+                'test_route_profitability_report_uses_stored_leg_distances',
+                'test_trip_report_export_returns_excel_for_selected_filters',
+                'test_trip_report_export_excludes_trips_outside_date_range',
+            ], true))
+            || (str_contains($legacyFile, 'PhaseOneCloseTest.php') && in_array($identifier, [
+                'test_moderator_can_access_attendance_reports',
+                'test_admin_can_export_attendance_report_csv',
+            ], true))
+            || (str_contains($legacyFile, 'AttendanceExceptionFlowTest.php') && $identifier === 'test_settlement_sheet_can_be_exported_as_excel')) {
+            return [
+                'status' => 'DEFERRED_PHASE_11',
+                'notes' => 'Reports, Excel/CSV exports, fuel analytics, and bulk/FASTag CSV import wizards — Phase 11 Reporting & Import Pack (Phases.md §11 / PO-LGC-005).',
+            ];
+        }
+    }
+
     return null;
 }
 
@@ -156,6 +214,16 @@ function classifyNotApplicable(string $legacyFile, string $identifier): ?array
             'status' => 'NOT_APPLICABLE',
             'notes' => 'Partload accounting test helper trait (BuildsAccountingContext) with zero test assertions.',
         ];
+    }
+
+    if (str_contains($legacyFile, 'truckbill_ownfleet/')) {
+        if (str_contains($legacyFile, 'tests/Feature/Feature/Api/')
+            || str_contains($legacyFile, 'Unit/Modules/TripManagement/LoadClassifierTest.php')) {
+            return [
+                'status' => 'NOT_APPLICABLE',
+                'notes' => 'Legacy empty scaffold test or removed Empty/Half/Full LoadClassifier without Nexus equivalent.',
+            ];
+        }
     }
 
     return null;
@@ -440,6 +508,189 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
                 'status' => 'SUPERSEDED_APPROVED',
                 'deviation_id' => 'NX-01',
                 'notes' => 'Rules.md §8 intentionally includes nullable branch_id on parties, vehicles, and bank_cash_accounts to enforce company_shared vs branch_isolated data visibility.',
+            ];
+        }
+    }
+
+    if (str_contains($legacyFile, 'truckbill_ownfleet/')) {
+        if (str_contains($legacyFile, 'AdminSubscriptionApiTest.php')
+            || str_contains($legacyFile, 'VueAppTest.php')
+            || str_contains($legacyFile, 'Unit/ApiResponseTest.php')
+            || (str_contains($legacyFile, 'WebCompanyManagementTest.php') && $identifier === 'test_company_datatable_returns_json_for_ui_list')
+            || (str_contains($legacyFile, 'LoginBranchValidationTest.php') && str_contains($identifier, 'api_token_endpoint'))
+            || (str_contains($legacyFile, 'PermissionSystemTest.php') && $identifier === 'test_me_endpoint_includes_permissions')
+            || (str_contains($legacyFile, 'AttendancePhaseOneTest.php') && in_array($identifier, [
+                'test_month_overview_returns_grouped_lightweight_payload',
+                'test_month_overview_is_available_on_app_api_prefix',
+            ], true))
+            || (str_contains($legacyFile, 'CompanyManagementTest.php') && in_array($identifier, [
+                'test_tenant_id_and_company_id_alias_match_on_driver',
+                'test_company_creation_provisions_trial_subscription_even_when_admin_api_is_unreachable',
+            ], true))) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'ADR-001 / ADR-006 web-only React+Inertia modular monolith replaces Vue SPA, DataTables JSON, Sanctum API tokens, /api/me, and remote admin_api HMAC fallback.',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'PayrollPayDaysSettingTest.php')
+            || str_contains($legacyFile, 'Unit/MonthlyWageAccrualTest.php')
+            || str_contains($legacyFile, 'Unit/MonthlySettlementCalculatorTest.php')
+            || str_contains($legacyFile, 'MonthlyExpenseTest.php')
+            || (str_contains($legacyFile, 'CompanyManagementTest.php') && $identifier === 'test_master_admin_can_set_company_payroll_pay_days_mode')
+            || (str_contains($legacyFile, 'DriverAdvanceLedgerTest.php') && in_array($identifier, [
+                'test_close_month_does_not_deduct_wallet_from_net_salary',
+                'test_settlement_sheet_includes_advance_fields',
+                'test_settlement_patch_can_set_advance_deducted',
+                'test_settlement_patch_bonus_increases_net_salary',
+                'test_settlement_patch_diesel_deduction_reduces_net_salary',
+            ], true))
+            || (str_contains($legacyFile, 'DriverManagementModuleTest.php') && in_array($identifier, [
+                'test_attendance_marking_sets_wage_owner_driver_and_wage_amount',
+                'test_admin_can_delete_driver_assignment_without_paid_attendance',
+                'test_admin_can_delete_driver_assignment_when_wage_is_paid_in_attendance',
+                'test_admin_can_update_driver_assignment_without_paid_attendance',
+            ], true))
+            || (str_contains($legacyFile, 'AttendancePhaseOneTest.php') && in_array($identifier, [
+                'test_attendance_auto_sets_wage_for_present_driver',
+                'test_absent_with_alternate_driver_credits_primary_and_records_substitute_payment',
+                'test_cannot_mark_wage_paid_when_no_wage_is_due',
+                'test_moderator_can_manage_attendance_but_not_close_month',
+                'test_moderator_cannot_view_monthly_settlement',
+                'test_accountant_can_view_and_export_settlement_but_not_manage_wages',
+                'test_close_month_creates_monthly_wage_summary_from_attendance',
+                'test_close_month_credits_primary_for_substitute_days_and_records_substitute_reference',
+                'test_mark_monthly_wage_paid_updates_monthly_and_daily_status',
+            ], true))
+            || (str_contains($legacyFile, 'AttendanceExceptionFlowTest.php') && in_array($identifier, [
+                'test_absent_exception_reduces_auto_present_and_close_month_uses_present_days_pay',
+                'test_close_month_rejects_current_and_future_months',
+                'test_exceptions_are_blocked_after_month_is_closed',
+                'test_settlement_sheet_vehicle_matrix_shows_day_marks',
+                'test_substitute_only_line_has_zero_payroll_gross',
+                'test_all_substitute_marked_days_count_even_when_wage_owner_missing',
+                'test_mark_all_paid_reopen_and_unlock_month',
+                'test_closed_month_freezes_settlement_snapshot_and_assignment_history',
+            ], true))) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'PRD §11 & VehicleDriverAttendanceService exclude driver HR/monthly wage payroll accrual and settlement runs from Nexus OwnFleet.',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'ChallanManagementTest.php')
+            || (str_contains($legacyFile, 'ProductionReadinessTest.php') && $identifier === 'test_duplicate_challan_number_is_rejected_per_tenant')) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Legacy OwnFleet RTO traffic-violation challans excluded; Challans in Nexus belong exclusively to Phase 6 Partload dispatch.',
+            ];
+        }
+
+        if ((str_contains($legacyFile, 'BrokerIdentityValidationTest.php') && $identifier === 'test_cannot_create_reference_with_duplicate_identity_in_same_tenant')
+            || (str_contains($legacyFile, 'CustomerIdentityValidationTest.php') && $identifier === 'test_cannot_create_customer_with_duplicate_identity_in_same_tenant')
+            || (str_contains($legacyFile, 'DriverManagementModuleTest.php') && $identifier === 'test_cannot_create_driver_with_duplicate_identity_in_same_tenant')
+            || (str_contains($legacyFile, 'CompanyManagementTest.php') && in_array($identifier, [
+                'test_cannot_create_company_with_duplicate_gst_or_pan',
+                'test_company_can_keep_its_own_gst_and_pan_on_update',
+                'test_cannot_update_company_to_use_another_companys_gst_or_pan',
+                'test_cannot_create_company_with_invalid_or_duplicate_contact_number',
+            ], true))
+            || (str_contains($legacyFile, 'BranchManagementTest.php') && $identifier === 'test_branch_cannot_use_another_companys_contact_number')) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Rules.md §62 explicitly abolishes mandatory uniqueness on PAN/GSTIN/mobile across Parties, Companies, and Branches.',
+            ];
+        }
+
+        if ((str_contains($legacyFile, 'CompanyManagementTest.php') && $identifier === 'test_company_document_color_can_be_set_and_updated')
+            || (str_contains($legacyFile, 'BranchManagementTest.php') && in_array($identifier, [
+                'test_branch_deletion_impact_returns_truck_and_driver_counts',
+                'test_deleting_branch_clears_assigned_user_branch_id',
+                'test_unique_branch_number_cannot_be_reused',
+                'test_branch_number_settings_can_be_set_on_create',
+                'test_branch_number_settings_can_change_after_trips_exist',
+                'test_branch_can_use_company_logo_or_own_logo',
+                'test_branch_update_keeps_existing_logo_when_no_file_is_provided',
+            ], true))
+            || (str_contains($legacyFile, 'VehicleManagementTest.php') && in_array($identifier, [
+                'test_vehicle_creation_is_blocked_when_subscription_vehicle_limit_reached',
+                'test_deleting_a_vehicle_frees_a_subscription_truck_slot',
+                'test_admin_creating_deleted_vehicle_creates_new_entry_and_leaves_archived',
+                'test_admin_can_update_vehicle_fuel_tank_capacity',
+                'test_user_can_view_vehicle_fuel_history_and_summary',
+                'test_user_can_view_archived_vehicles_for_current_branch',
+                'test_user_can_restore_archived_vehicle',
+                'test_archived_vehicle_resource_has_can_restore_flag',
+            ], true))) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.',
+            ];
+        }
+
+        if ((str_contains($legacyFile, 'Unit/Modules/InvoiceManagement/GstCalculatorTest.php') && $identifier === 'test_broker_customer_skips_gst_even_for_regular_forward_charge')
+            || (str_contains($legacyFile, 'InvoiceManagementTest.php') && in_array($identifier, [
+                'test_combined_invoice_pdf_lists_all_route_consignors_and_consignees',
+                'test_combined_invoice_pdf_deduplicates_identical_consignors_and_consignees',
+                'test_broker_customer_invoice_skips_gst_for_regular_company',
+                'test_customer_is_broker_flag_can_be_set_and_updated',
+            ], true))) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Unified PartyRoleType replaces customer_is_broker_flag, and TripInvoice CombinedFreight LR annexure replaces legacy route-leg consignor/consignee deduplication PDF layout.',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'TripManagementTest.php') && in_array($identifier, [
+            'test_next_trip_number_preview_returns_sequential_format',
+            'test_trip_numbers_are_scoped_per_branch_within_same_company',
+            'test_stop_expense_route_leg_sequence_is_persisted_and_returned',
+            'test_trip_update_can_clear_route_leg_customer_without_changing_route_structure',
+            'test_trip_update_persists_route_leg_distance_km_without_changing_route_structure',
+            'test_trip_create_and_update_allow_optional_route_leg_distance_km',
+            'test_trip_create_requires_customer_on_loaded_route_leg',
+            'test_trip_create_allows_empty_return_leg_without_customer',
+            'test_trip_update_rejects_clearing_customer_on_loaded_route_leg',
+            'test_trip_update_with_unchanged_route_legs_preserves_expense_trip_route_leg_id',
+            'test_single_leg_trip_auto_assigns_loading_and_unloading_to_stop',
+            'test_trip_number_accepts_sequence_override',
+            'test_trip_number_uses_document_date_and_rejects_duplicate_sequence',
+            'test_trip_number_blank_year_omits_second_separator',
+            'test_trip_number_financial_year_uses_april_march_boundary',
+            'test_archived_trip_numbers_are_not_reused',
+            'test_status_change_preserves_trip_expenses_and_route_leg_links',
+            'test_cannot_update_route_when_leg_has_expenses',
+            'test_trip_list_can_filter_by_trip_type',
+            'test_trip_persists_snapshot_fields_and_runtime_load_classification',
+            'test_update_trip_prohibits_vehicle_and_driver_changes',
+            'test_update_trip_allows_meter_reading_changes_on_edit',
+            'test_update_trip_succeeds_when_driver_assignment_changed_but_start_date_unchanged',
+            'test_update_trip_allows_start_date_change_without_driver_revalidation',
+            'test_check_trip_window_reports_vehicle_overlap_for_open_trip',
+            'test_check_trip_window_allows_dates_after_open_trip_ends',
+            'test_check_trip_window_blocks_future_dates_when_open_trip_has_no_end_date',
+            'test_check_trip_window_ignores_cancelled_trip',
+            'test_pending_trip_update_allows_optional_start_meter_reading',
+            'test_in_progress_trip_update_requires_start_meter_reading',
+            'test_complete_trip_allows_future_start_and_completion_dates',
+            'test_one_way_trip_skips_return_to_start_validation',
+            'test_round_trip_still_requires_return_to_start',
+            'test_archived_trip_can_still_be_viewed',
+            'test_archived_trip_archive_impact_returns_not_found',
+            'test_admin_can_restore_archived_trip',
+            'test_admin_cannot_restore_active_trip',
+            'test_moderator_cannot_restore_archived_trip',
+        ], true)) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.',
             ];
         }
     }
