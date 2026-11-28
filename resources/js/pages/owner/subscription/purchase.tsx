@@ -194,6 +194,7 @@ export default function SubscriptionPurchase({
     const [tenure, setTenure] = useState<string>(
         initialQuote?.tenure ?? 'yearly',
     );
+    const [promoCode, setPromoCode] = useState<string>('');
     const [quote, setQuote] = useState<Quote | null>(initialQuote);
     const [loadingQuote, setLoadingQuote] = useState(false);
     const [submitting, setSubmitting] = useState(false);
@@ -253,6 +254,7 @@ export default function SubscriptionPurchase({
                         addon_quantities: addonQuantities,
                         tenure,
                         mode,
+                        promo_code: promoCode.trim() || null,
                     }),
                     signal: controller.signal,
                 });
@@ -281,6 +283,7 @@ export default function SubscriptionPurchase({
         addonQuantities,
         tenure,
         mode,
+        promoCode,
         links.quote,
     ]);
 
@@ -341,6 +344,7 @@ export default function SubscriptionPurchase({
                 addon_quantities: addonQuantities,
                 tenure,
                 mode,
+                promo_code: promoCode.trim() || null,
             },
             {
                 onFinish: () => setSubmitting(false),
@@ -836,6 +840,24 @@ export default function SubscriptionPurchase({
                                         Calculating…
                                     </span>
                                 ) : null}
+                            </div>
+
+                            <div className="space-y-1.5 border-b border-border pb-3">
+                                <Label htmlFor="purchase_promo_code">
+                                    Promo Code (optional)
+                                </Label>
+                                <input
+                                    id="purchase_promo_code"
+                                    type="text"
+                                    value={promoCode}
+                                    onChange={(e) =>
+                                        setPromoCode(
+                                            e.target.value.toUpperCase(),
+                                        )
+                                    }
+                                    placeholder="Enter coupon code"
+                                    className="flex h-8 w-full rounded-md border border-input bg-background px-2.5 font-mono text-xs"
+                                />
                             </div>
 
                             {quoteError ? (

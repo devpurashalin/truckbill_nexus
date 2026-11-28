@@ -15,6 +15,8 @@ use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditEntry;
 use App\Support\Audit\AuditWriter;
+use App\Support\Observability\CorrelationContext;
+use App\Support\Observability\CorrelationId;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Illuminate\Support\Collection;
@@ -492,6 +494,7 @@ final class RolePermissionManagementService
                     remark: $remark,
                     before: ['permissions' => $beforeCodes],
                     after: ['permissions' => $afterCodes],
+                    correlationId: CorrelationContext::get() ?? CorrelationId::generate(),
                 );
 
                 $this->cache->bumpGlobal();

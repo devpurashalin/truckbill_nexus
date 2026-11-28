@@ -306,6 +306,94 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
         ];
     }
 
+    if (str_contains($legacyFile, 'truckbill_admin/tests/Feature/')) {
+        $adminCrossAppRemoteProxyIdentifiers = [
+            'broker signing secret cannot be used to authenticate requests to ownfleet or parchun',
+            'company update requests are strictly routed to the corresponding product api domain',
+            'provisioning orchestrator and retry job error conditions',
+            'product api client rejects unsupported http methods',
+            'verify product signature middleware handles empty signing secret with 503',
+            'product subscription controller catalog method covers line 18',
+            'subscription web controller rethrows unexpected product api exceptions lines 306, 377, 411',
+            'verify product signature handles route param that is already a product enum instance line 18',
+            'provisioning orchestrator summarize response body covers JSON message, errors and plain text lines 133-141',
+            'product api middleware rejects request for unknown product with 404',
+            'product api middleware rejects missing signature headers with 401',
+            'product api middleware rejects non-numeric timestamp with 401',
+            'product api middleware rejects expired timestamp skew with 401',
+            'product api middleware rejects tampered request payload or mismatched signature with 401',
+            'product api middleware accepts valid hmac-signed requests',
+            'subscription web controller handles remote 422 error payloads gracefully on offline payment and trial extension',
+            'product subscription controller handles promo code increment endpoint with success and 422 failure',
+            'product API returns 422 errors and extracts meaningful messages for web display',
+            'provisioning orchestrator retry fails fast when session password hash is missing',
+            'provisioning log error messages truncate excessive length to prevent memory leaks',
+            'provisioning orchestrator executes hmac-signed provisioning and creates provisioning log',
+            'provisioning orchestrator is strictly idempotent and does not repeat successful api calls',
+            'provisioning failure marks log as failed and dispatches retry job',
+            'updating customer-level subscription handles 422 no-change response gracefully',
+            'provisioning error handling captures html or json error responses without leaking raw crashes',
+            'retry provisioning job reconciles a previously failed provisioning',
+            'retry job safely skips already successful logs without repeating api call',
+            'companies dashboard aggregates multi-product subscriptions and gracefully tolerates individual product api outage',
+            'company detail view fetches live subscription state from product api and merges with plan catalog',
+            'product api retrieves active catalog and tax settings',
+            'orchestrator safely handles network timeouts and schedules background recovery',
+            'product api client handles 504 gateway timeout with runtime exception',
+        ];
+
+        if (in_array($identifier, $adminCrossAppRemoteProxyIdentifiers, true)) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'ADR-001 Modular Monolith replaces legacy cross-app HTTP HMAC product API client/middleware and ProvisioningOrchestrator retry queue.',
+            ];
+        }
+
+        if (str_contains($legacyFile, 'AdminApiFullCoverageTest.php')
+            || in_array($identifier, [
+                'lead api controller covers manager scope, follow up filter, assignment logic and updates',
+                'subscription catalog api controller covers identical payload line 50',
+            ], true)) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'ADR-006 enforces web-only browser sessions and excludes Sanctum bearer Admin API endpoints.',
+            ];
+        }
+
+        if (in_array($identifier, [
+            'transaction rolls back cleanly when partner onboarding encounters an error',
+            'partner onboarding web controller store handles invalid or expired token line 37',
+            'partner onboarding rejects invalid PAN number format and non-numeric mobile',
+            'uat journey 2: sales partner invitation, kyc onboarding, and quote generation',
+        ], true)) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Legacy Sales Partner affiliate KYC & /partner-onboarding/{token} replaced by Nexus internal role boundary.',
+            ];
+        }
+
+        if (in_array($identifier, [
+            'user without companies permission cannot extend trial',
+            'companies manager can extend trial via product api',
+            'extend trial requires trial end and amount',
+            'offline payment forwards a valid coupon to the product api',
+            'offline payment rejects an invalid coupon without calling the product api',
+            'admin can record offline payment specifically for paid add-ons',
+            'admin can set customer-level overrides for included limits, lr credits and status',
+            'admin can extend trial date and amount via product api forward',
+            'extending trial rejects past date',
+        ], true)) {
+            return [
+                'status' => 'SUPERSEDED_APPROVED',
+                'deviation_id' => 'NX-01',
+                'notes' => 'Rules §15 fixed 15-day first-company trial & verified Razorpay payment rule replace offline payment bypass, trial extensions, and customer quota overrides.',
+            ];
+        }
+    }
+
     return null;
 }
 

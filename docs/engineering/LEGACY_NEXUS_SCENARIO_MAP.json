@@ -80,19 +80,133 @@
             "legacy_ids_prefix": "LEG-ADM-",
             "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/ControlPlane/CustomerOnboardingProvisioningTest.php",
             "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php",
                 "tests/Feature/OwnerGlobalPanelTest.php",
                 "tests/Feature/InvitationLifecycleTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-ADM-",
             "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Subscriptions/",
             "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php",
                 "tests/Feature/Subscription/SubscriptionCatalogueAdministrationTest.php",
                 "tests/Feature/SubscriptionPricingTest.php"
             ],
-            "coverage": "adapted"
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Unit/Support/MoneyAndCalculationUnitTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Database/DatabaseIntegrityAndTransactionsTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/MultiTenant/MultiProductIsolationTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/UnitAndModelsDeepCoverageTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/FinalFullCoverageTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Security/SecurityAndHmacSignatureTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Web/WebControllersAndCoverageTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Subscriptions/PromoCodeSoftDeleteTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/ComprehensiveFailureScenariosTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Audit/AuditLogAndSensitiveMaskingTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/ControlPlane/",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Reliability/ReliabilityAndTimeoutRecoveryTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/Performance/PerformanceAndDashboardLoadTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
+        },
+        {
+            "legacy_ids_prefix": "LEG-ADM-",
+            "legacy_file_contains": "legacy/truckbill_admin/tests/Feature/E2E/CompleteUserJourneysUatTest.php",
+            "nexus_tests": [
+                "tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php"
+            ],
+            "coverage": "complete"
         },
         {
             "legacy_ids_prefix": "LEG-BRO-",

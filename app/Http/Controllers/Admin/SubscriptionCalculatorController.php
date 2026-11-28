@@ -99,6 +99,7 @@ class SubscriptionCalculatorController extends Controller
             'partload_lr_credits' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'total_storage_gb' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'state_id' => ['nullable', 'uuid'],
+            'promo_code' => ['nullable', 'string', 'max:64'],
         ]);
 
         try {

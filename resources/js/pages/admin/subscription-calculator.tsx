@@ -37,6 +37,7 @@ type Inputs = {
     partload_lr_credits: string;
     total_storage_gb: string;
     state_id: string;
+    promo_code: string;
 };
 
 type LineItem = {
@@ -105,6 +106,7 @@ export default function SubscriptionCalculator({
             partload_lr_credits: '',
             total_storage_gb: String(included.storage_gb),
             state_id: '',
+            promo_code: '',
         }),
         [included],
     );
@@ -152,6 +154,7 @@ export default function SubscriptionCalculator({
                         : null,
                     total_storage_gb: toInt(inputs.total_storage_gb),
                     state_id: inputs.state_id || null,
+                    promo_code: inputs.promo_code.trim() || null,
                 }),
             })
                 .then(async (response) => {
@@ -384,6 +387,22 @@ export default function SubscriptionCalculator({
                                         </option>
                                     ))}
                                 </select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="promo_code">
+                                    Promo Code (optional)
+                                </Label>
+                                <Input
+                                    id="promo_code"
+                                    value={inputs.promo_code}
+                                    onChange={(e) =>
+                                        update(
+                                            'promo_code',
+                                            e.target.value.toUpperCase(),
+                                        )
+                                    }
+                                    placeholder="e.g. TRUCK10"
+                                />
                             </div>
                         </FormSection>
                     </div>

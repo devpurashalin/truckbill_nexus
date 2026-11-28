@@ -119,6 +119,9 @@ class SubscriptionCatalogueController extends Controller
             'links' => [
                 'calculator' => route('admin.subscription-calculator'),
                 'store_plan' => $canManage ? route('admin.subscription-catalogue.plans.store') : null,
+                'promo_codes' => $this->internalAuth->allowsAny($actor, SubscriptionPromoCodeController::VIEW_PERMISSIONS)
+                    ? route('admin.subscription-promo-codes.index')
+                    : null,
             ],
         ]);
     }

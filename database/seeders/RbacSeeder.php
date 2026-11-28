@@ -248,6 +248,8 @@ class RbacSeeder extends Seeder
             [PermissionCodes::INTERNAL_TDS_MANAGE, 'tds', 'rules', 'Manage TDS Rules', 'Deactivate/manage TDS rule entries'],
             [PermissionCodes::INTERNAL_SUBSCRIPTION_BILLING_VIEW, 'subscription_billing', 'billing', 'View Subscription Billing', 'View platform billing profile and subscription invoices'],
             [PermissionCodes::INTERNAL_SUBSCRIPTION_BILLING_MANAGE, 'subscription_billing', 'billing', 'Manage Subscription Billing', 'Configure platform billing profile, approve numbers and issue credit notes'],
+            [PermissionCodes::INTERNAL_SUBSCRIPTION_PROMOS_VIEW, 'subscription_billing', 'promo_codes', 'View Subscription Promo Codes', 'View promotional discount codes'],
+            [PermissionCodes::INTERNAL_SUBSCRIPTION_PROMOS_MANAGE, 'subscription_billing', 'promo_codes', 'Manage Subscription Promo Codes', 'Create, edit and soft-delete promotional discount codes'],
             [PermissionCodes::INTERNAL_SETTINGS_VIEW, 'system_settings', 'roles', 'View System Settings & RBAC', 'View centralized Internal and Customer role definitions'],
             [PermissionCodes::INTERNAL_SETTINGS_MANAGE, 'system_settings', 'roles', 'Manage System Settings & RBAC', 'Create/edit roles and configure permissions within authority ceiling'],
             [PermissionCodes::INTERNAL_AUDIT_VIEW, 'audit', 'logs', 'View Platform Audit', 'View platform audit trails and role change logs'],

@@ -236,6 +236,10 @@ final class PermissionCodes
 
     public const INTERNAL_SUBSCRIPTION_BILLING_MANAGE = 'internal.subscription_billing.manage';
 
+    public const INTERNAL_SUBSCRIPTION_PROMOS_VIEW = 'internal.subscription_promos.view';
+
+    public const INTERNAL_SUBSCRIPTION_PROMOS_MANAGE = 'internal.subscription_promos.manage';
+
     public const INTERNAL_SETTINGS_VIEW = 'internal.settings.view';
 
     public const INTERNAL_SETTINGS_MANAGE = 'internal.settings.manage';
@@ -440,6 +444,8 @@ final class PermissionCodes
             self::INTERNAL_TDS_MANAGE,
             self::INTERNAL_SUBSCRIPTION_BILLING_VIEW,
             self::INTERNAL_SUBSCRIPTION_BILLING_MANAGE,
+            self::INTERNAL_SUBSCRIPTION_PROMOS_VIEW,
+            self::INTERNAL_SUBSCRIPTION_PROMOS_MANAGE,
             self::INTERNAL_SETTINGS_VIEW,
             self::INTERNAL_SETTINGS_MANAGE,
             self::INTERNAL_AUDIT_VIEW,

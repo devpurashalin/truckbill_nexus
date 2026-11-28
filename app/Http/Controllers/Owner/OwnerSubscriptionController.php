@@ -136,6 +136,7 @@ class OwnerSubscriptionController extends Controller
             'addon_quantities.*' => ['integer', 'min:0', 'max:500'],
             'tenure' => ['nullable', Rule::enum(SubscriptionTenure::class)],
             'mode' => ['nullable', Rule::in(['initial', 'upgrade', 'renewal'])],
+            'promo_code' => ['nullable', 'string', 'max:64'],
         ]);
 
         try {
@@ -163,6 +164,7 @@ class OwnerSubscriptionController extends Controller
             'addon_quantities.*' => ['integer', 'min:0', 'max:500'],
             'tenure' => ['nullable', Rule::enum(SubscriptionTenure::class)],
             'mode' => ['nullable', Rule::in(['initial', 'upgrade', 'renewal'])],
+            'promo_code' => ['nullable', 'string', 'max:64'],
         ]);
 
         try {

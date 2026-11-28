@@ -77,6 +77,7 @@ use App\Models\Station;
 use App\Models\SubscriptionAddon;
 use App\Models\SubscriptionCatalogueVersion;
 use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionPromoCode;
 use App\Models\TransporterVoucher;
 use App\Models\Trip;
 use App\Models\TripInvoice;
@@ -1752,6 +1753,23 @@ class LocalDemoWorkspaceSeeder extends Seeder
             'website' => 'https://truckbill.in',
             'notes_terms' => 'Subscription charges are non-refundable except as governed by statutory GST credit notes.',
         ]);
+
+        SubscriptionPromoCode::query()->firstOrCreate(
+            ['code' => 'TRUCK10'],
+            [
+                'id' => (string) Str::uuid(),
+                'discount_type' => SubscriptionPromoCode::TYPE_PERCENTAGE,
+                'discount_value' => '10.00',
+                'extra_months' => 0,
+                'applicable_modules' => ['broker', 'ownfleet', 'partload'],
+                'starts_on' => now()->subDay()->toDateString(),
+                'ends_on' => now()->addYear()->toDateString(),
+                'max_uses' => 500,
+                'uses_count' => 0,
+                'is_active' => true,
+                'created_by_user_id' => $sa->id,
+            ],
+        );
     }
 
     private function ensureExtendedPartyFixtures(

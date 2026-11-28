@@ -15,6 +15,7 @@ import {
     Percent,
     Receipt,
     Settings,
+    Tag,
     Ticket,
     Truck,
     UserCog,
@@ -619,6 +620,18 @@ export function AppSidebar() {
                                         title: 'Subscription Calculator',
                                         href: subscriptionCalculator.url(),
                                         icon: Calculator,
+                                    },
+                                ]
+                              : []),
+                          ...(hasInternal(
+                              'internal.subscription_promos.view',
+                              'internal.subscription_promos.manage',
+                          )
+                              ? [
+                                    {
+                                        title: 'Promo Codes',
+                                        href: '/admin/subscription-promo-codes',
+                                        icon: Tag,
                                     },
                                 ]
                               : []),

@@ -1,5 +1,5 @@
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
-import { Calculator, Pencil, Plus } from 'lucide-react';
+import { Calculator, Pencil, Plus, Tag } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { PortalFlashBanner } from '@/components/admin/portal-feedback';
 import {
@@ -73,7 +73,11 @@ type Props = {
         options: { id: string; label: string }[];
         update_url: string | null;
     };
-    links: { calculator: string; store_plan: string | null };
+    links: {
+        calculator: string;
+        store_plan: string | null;
+        promo_codes?: string | null;
+    };
 };
 
 type EditTarget =
@@ -105,12 +109,22 @@ export default function SubscriptionCatalogue({
                         : 'No active subscription catalogue is configured.'
                 }
                 actions={
-                    <Button asChild variant="outline" size="sm">
-                        <Link href={links.calculator}>
-                            <Calculator className="size-4" aria-hidden />
-                            Open Calculator
-                        </Link>
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                        {links.promo_codes ? (
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={links.promo_codes}>
+                                    <Tag className="size-4" aria-hidden />
+                                    Promo Codes
+                                </Link>
+                            </Button>
+                        ) : null}
+                        <Button asChild variant="outline" size="sm">
+                            <Link href={links.calculator}>
+                                <Calculator className="size-4" aria-hidden />
+                                Open Calculator
+                            </Link>
+                        </Button>
+                    </div>
                 }
             >
                 <PortalFlashBanner message={flash?.success} />

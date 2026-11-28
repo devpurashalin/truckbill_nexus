@@ -30,7 +30,8 @@ final class SubscriptionCalculatorService
      *     broker_lr_credits?: int|null,
      *     partload_lr_credits?: int|null,
      *     total_storage_gb?: int|null,
-     *     state_id?: string|null
+     *     state_id?: string|null,
+     *     promo_code?: string|null
      * }  $requirements
      * @return array{quote: array<string, mixed>, derived: list<array{code: string, name: string, quantity: int}>, additional_charges: string, subscription_amount: string}
      */
@@ -85,6 +86,7 @@ final class SubscriptionCalculatorService
             'addon_ids' => $addonIds,
             'addon_quantities' => $addonQuantities,
             'tenure' => $requirements['tenure'] ?? null,
+            'promo_code' => $requirements['promo_code'] ?? null,
         ], $requirements['state_id'] ?? null);
 
         $additionalCharges = '0.00';

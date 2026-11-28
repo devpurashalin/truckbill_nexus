@@ -3,6 +3,7 @@
 namespace App\Support\Audit;
 
 use App\Support\Audit\Exceptions\AuditRemarkRequiredException;
+use App\Support\Observability\CorrelationContext;
 use App\Support\Tenant\TenantContextHolder;
 use Closure;
 use Illuminate\Contracts\Auth\Authenticatable;
@@ -107,7 +108,7 @@ class AuditWriter
                 ? trim((string) $cancellationReason)
                 : null,
             'cancellation_at' => $action->requiresCancellationDetails() ? $cancellationAt : null,
-            'correlation_id' => $correlationId,
+            'correlation_id' => $correlationId ?? CorrelationContext::get(),
         ]);
     }
 

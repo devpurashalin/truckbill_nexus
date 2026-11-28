@@ -5,6 +5,7 @@ namespace App\Domains\Subscription\Purchase;
 use App\Domains\Accounting\AccountingActivationLifecycleService;
 use App\Domains\Subscription\Billing\PlatformBillingProfileService;
 use App\Domains\Subscription\Capacity\CompanyCapacityService;
+use App\Domains\Subscription\Catalogue\SubscriptionPromoCodeService;
 use App\Domains\Subscription\Contract\CompanySubscriptionContractService;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
@@ -21,6 +22,7 @@ use App\Models\PaymentIntent;
 use App\Models\SubscriptionAddon;
 use App\Models\SubscriptionCatalogueVersion;
 use App\Models\SubscriptionPlan;
+use App\Models\SubscriptionPromoCode;
 use App\Models\User;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
@@ -42,6 +44,7 @@ final class SubscriptionPurchaseService
         private readonly SubscriptionClock $clock = new SubscriptionClock,
         private readonly AuditedTransaction $tx = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
+        private readonly SubscriptionPromoCodeService $promoCodes = new SubscriptionPromoCodeService,
     ) {}
 
     /**
@@ -52,7 +55,8 @@ final class SubscriptionPurchaseService
      *     addon_ids?: list<string>,
      *     addon_quantities?: array<string, int>,
      *     tenure?: string|null,
-     *     mode?: string|null
+     *     mode?: string|null,
+     *     promo_code?: string|null
      * }  $input
      * @return array<string, mixed>
      */
@@ -61,6 +65,7 @@ final class SubscriptionPurchaseService
         $catalogue = $this->activeCatalogueOrFail();
         $activeSubscription = $this->activeSubscription($company);
         $requestedMode = (string) ($input['mode'] ?? '');
+        $rawPromoCode = trim((string) ($input['promo_code'] ?? ''));
 
         $mode = match (true) {
             $activeSubscription !== null && $requestedMode === 'renewal' => 'renewal',
@@ -162,6 +167,7 @@ final class SubscriptionPurchaseService
                 $activeModuleSet,
                 $activePlanIds,
                 $activeAddonCodes,
+                $rawPromoCode,
             );
         }
 
@@ -177,6 +183,7 @@ final class SubscriptionPurchaseService
                 $activeModuleSet,
                 $activePlanIds,
                 $activeAddonCodes,
+                $rawPromoCode,
             );
         }
 
@@ -187,6 +194,7 @@ final class SubscriptionPurchaseService
             $selectedPlansByModule,
             $selectedAddons,
             $addonQuantities,
+            $rawPromoCode,
         );
     }
 
@@ -198,7 +206,8 @@ final class SubscriptionPurchaseService
      *     plan_ids?: list<string>,
      *     addon_ids?: list<string>,
      *     addon_quantities?: array<string, int>,
-     *     tenure?: string|null
+     *     tenure?: string|null,
+     *     promo_code?: string|null
      * }  $input
      * @return array<string, mixed>
      */
@@ -218,7 +227,8 @@ final class SubscriptionPurchaseService
      *     addon_ids?: list<string>,
      *     addon_quantities?: array<string, int>,
      *     tenure?: string|null,
-     *     mode?: string|null
+     *     mode?: string|null,
+     *     promo_code?: string|null
      * }  $input
      * @return array{intent: PaymentIntent, subscription: CompanySubscription, quote: array<string, mixed>}
      */
@@ -300,6 +310,7 @@ final class SubscriptionPurchaseService
             'plans' => $quote['payable_plan_ids'] ?? [],
             'addons' => $quote['payable_addon_quantities'] ?? [],
             'tenure' => $quote['tenure'],
+            'promo' => $quote['promo']['code'] ?? null,
             'total' => $quote['total_payable'],
             'date' => $this->clock->now()->toDateString(),
         ], JSON_THROW_ON_ERROR));
@@ -316,6 +327,9 @@ final class SubscriptionPurchaseService
                 'payable_addon_ids' => $quote['payable_addon_ids'] ?? [],
                 'payable_addon_quantities' => $quote['payable_addon_quantities'] ?? [],
                 'purchase_type' => $quote['purchase_type'] ?? $purpose,
+                'promo_code_id' => $quote['promo']['id'] ?? null,
+                'promo_code' => $quote['promo']['code'] ?? null,
+                'promo_extra_months' => $quote['promo']['extra_months'] ?? 0,
             ],
         );
 
@@ -489,20 +503,39 @@ final class SubscriptionPurchaseService
         Collection $selectedPlansByModule,
         Collection $selectedAddons,
         array $addonQuantities,
+        string $rawPromoCode = '',
     ): array {
-        $selectedModules = $selectedPlansByModule->keys()->values()->all();
+        $selectedModules = array_values(array_map('strval', $selectedPlansByModule->keys()->values()->all()));
         $serviceStart = $today->toDateString();
         $renewalDate = $today->addMonthsNoOverflow($tenure->months())->subDay();
         $serviceEnd = $renewalDate->toDateString();
 
         if ($selectedPlansByModule->isEmpty()) {
+            if ($rawPromoCode !== '') {
+                $this->promoCodes->validateForQuote($rawPromoCode, [], $today);
+            }
+
             return $this->emptyQuote($company, 'initial', $tenure, $serviceStart, $serviceEnd, 'Select at least one core module (Broker, OwnFleet, or Partload).');
         }
+
+        $promo = $rawPromoCode !== ''
+            ? $this->promoCodes->validateForQuote($rawPromoCode, $selectedModules, $today)
+            : null;
+        [$couponPercent, $couponFixed, $couponExtraMonths] = $this->promoCalculationArgs($promo);
+        $renewalDate = $today->addMonthsNoOverflow($tenure->months() + $couponExtraMonths)->subDay();
+        $serviceEnd = $renewalDate->toDateString();
 
         $planPrices = array_values(
             $selectedPlansByModule->map(fn (SubscriptionPlan $plan): string => DecimalMath::of((string) $plan->annual_price, 2))->all()
         );
-        $coreCalc = $this->pricing->calculate($planPrices, $tenure, false);
+        $coreCalc = $this->pricing->calculate(
+            $planPrices,
+            $tenure,
+            false,
+            $couponPercent,
+            $couponFixed,
+            $couponExtraMonths,
+        );
 
         $lineItems = [];
         $subtotal = DecimalMath::of($coreCalc['period_before_tenure'], 2);
@@ -544,7 +577,7 @@ final class SubscriptionPurchaseService
         $addonResult = $this->priceSelectedAddons(
             addons: $selectedAddons,
             addonQuantities: $addonQuantities,
-            selectedModules: array_values($selectedModules),
+            selectedModules: $selectedModules,
             tenure: $tenure,
             prorateActivation: null,
             prorateRenewal: null,
@@ -594,9 +627,13 @@ final class SubscriptionPurchaseService
                 'tenure_percent' => $coreCalc['tenure_percent'],
                 'renewal_percent' => $coreCalc['renewal_percent'],
                 'mid_term_discount_percent' => '0',
+                'coupon_percent' => $couponPercent ?? '0',
+                'coupon_monetary_applied' => $coreCalc['coupon_monetary_applied'],
+                'coupon_extra_months' => $coreCalc['coupon_extra_months'],
                 'prorated' => false,
                 'proration_days' => null,
             ],
+            promoSummary: $this->formatPromoSummary($promo, $coreCalc['coupon_monetary_applied'], $coreCalc['coupon_extra_months']),
             includedCapacity: $this->buildIncludedCapacity(
                 $company,
                 $selectedPlansByModule->values(),
@@ -630,6 +667,7 @@ final class SubscriptionPurchaseService
         array $activeModuleSet,
         array $activePlanIds,
         array $activeAddonCodes,
+        string $rawPromoCode = '',
     ): array {
         $tenure = SubscriptionTenure::tryFrom((string) $activeSubscription->tenure) ?? SubscriptionTenure::Yearly;
         $renewalDate = $activeSubscription->common_renewal_date !== null
@@ -701,10 +739,14 @@ final class SubscriptionPurchaseService
             ];
         }
 
-        $effectiveModules = array_values(array_unique([
+        $effectiveModules = array_values(array_unique(array_map('strval', [
             ...array_keys($activeModuleSet),
             ...$selectedPlansByModule->keys()->all(),
-        ]));
+        ])));
+
+        $promo = $rawPromoCode !== ''
+            ? $this->promoCodes->validateForQuote($rawPromoCode, $effectiveModules, $today)
+            : null;
 
         $addonResult = $this->priceSelectedAddons(
             addons: $selectedAddons,
@@ -726,6 +768,21 @@ final class SubscriptionPurchaseService
         $discountAmount = DecimalMath::sub($subtotal, $taxableAmount, 2);
         if (DecimalMath::compare($discountAmount, '0', 2) < 0) {
             $discountAmount = '0.00';
+        }
+
+        $couponMonetaryApplied = '0.00';
+        [$couponPercent, $couponFixed, $couponExtraMonths] = $this->promoCalculationArgs($promo);
+        if ($promo !== null && DecimalMath::compare($taxableAmount, '0', 2) > 0) {
+            $monetaryCap = DecimalMath::percentOf($subtotal, SubscriptionPricingCalculator::MONETARY_DISCOUNT_CAP_PERCENT, 2);
+            $remainingCap = DecimalMath::sub($monetaryCap, $discountAmount, 2);
+            if (DecimalMath::compare($remainingCap, '0', 2) > 0) {
+                $requested = $couponPercent !== null
+                    ? DecimalMath::percentOf($taxableAmount, $couponPercent, 2)
+                    : ($couponFixed !== null ? DecimalMath::of($couponFixed, 2) : '0.00');
+                $couponMonetaryApplied = DecimalMath::min($requested, $remainingCap, 2);
+                $taxableAmount = DecimalMath::sub($taxableAmount, $couponMonetaryApplied, 2);
+                $discountAmount = DecimalMath::add($discountAmount, $couponMonetaryApplied, 2);
+            }
         }
 
         $hasChanges = $payablePlans->isNotEmpty() || $addonResult['payable_addons']->isNotEmpty();
@@ -776,9 +833,13 @@ final class SubscriptionPurchaseService
                 'tenure_percent' => '0',
                 'renewal_percent' => '0',
                 'mid_term_discount_percent' => $midTermDiscount,
+                'coupon_percent' => $couponPercent ?? '0',
+                'coupon_monetary_applied' => $couponMonetaryApplied,
+                'coupon_extra_months' => 0,
                 'prorated' => true,
                 'proration_days' => $remainingDays,
             ],
+            promoSummary: $this->formatPromoSummary($promo, $couponMonetaryApplied, 0),
             includedCapacity: $this->buildIncludedCapacity(
                 $company,
                 $payablePlans,
@@ -814,6 +875,7 @@ final class SubscriptionPurchaseService
         array $activeModuleSet,
         array $activePlanIds,
         array $activeAddonCodes,
+        string $rawPromoCode = '',
     ): array {
         $baseRenewalStart = $activeSubscription->paid_through_date !== null
             ? CarbonImmutable::parse($activeSubscription->paid_through_date->toDateString())->addDay()
@@ -830,13 +892,31 @@ final class SubscriptionPurchaseService
         }
 
         if ($selectedPlansByModule->isEmpty()) {
+            if ($rawPromoCode !== '') {
+                $this->promoCodes->validateForQuote($rawPromoCode, [], $today);
+            }
+
             return $this->emptyQuote($company, 'renewal', $tenure, $baseRenewalStart->toDateString(), $newRenewalEnd->toDateString(), 'Select at least one core module for renewal.');
         }
+
+        $selectedModuleKeys = array_values($selectedPlansByModule->keys()->map(fn (mixed $k): string => (string) $k)->all());
+        $promo = $rawPromoCode !== ''
+            ? $this->promoCodes->validateForQuote($rawPromoCode, $selectedModuleKeys, $today)
+            : null;
+        [$couponPercent, $couponFixed, $couponExtraMonths] = $this->promoCalculationArgs($promo);
+        $newRenewalEnd = $baseRenewalStart->addMonthsNoOverflow($tenure->months() + $couponExtraMonths)->subDay();
 
         $planPrices = array_values(
             $selectedPlansByModule->map(fn (SubscriptionPlan $plan): string => DecimalMath::of((string) $plan->annual_price, 2))->all()
         );
-        $coreCalc = $this->pricing->calculate($planPrices, $tenure, renewalEligible: true);
+        $coreCalc = $this->pricing->calculate(
+            $planPrices,
+            $tenure,
+            renewalEligible: true,
+            couponPercent: $couponPercent,
+            couponFixed: $couponFixed,
+            couponExtraMonths: $couponExtraMonths,
+        );
         $rawPeriod = $this->pricing->periodAmountBeforeTenureDiscount($coreCalc['base_annual'], $tenure);
 
         $lineItems = [];
@@ -859,7 +939,7 @@ final class SubscriptionPurchaseService
         $addonResult = $this->priceSelectedAddons(
             addons: $selectedAddons,
             addonQuantities: $addonQuantities,
-            selectedModules: array_values($selectedPlansByModule->keys()->map(fn (mixed $k): string => (string) $k)->all()),
+            selectedModules: $selectedModuleKeys,
             tenure: $tenure,
             prorateActivation: null,
             prorateRenewal: null,
@@ -903,9 +983,13 @@ final class SubscriptionPurchaseService
                 'tenure_percent' => $coreCalc['tenure_percent'],
                 'renewal_percent' => $coreCalc['renewal_percent'],
                 'mid_term_discount_percent' => '0',
+                'coupon_percent' => $couponPercent ?? '0',
+                'coupon_monetary_applied' => $coreCalc['coupon_monetary_applied'],
+                'coupon_extra_months' => $coreCalc['coupon_extra_months'],
                 'prorated' => false,
                 'proration_days' => null,
             ],
+            promoSummary: $this->formatPromoSummary($promo, $coreCalc['coupon_monetary_applied'], $coreCalc['coupon_extra_months']),
             includedCapacity: $this->buildIncludedCapacity(
                 $company,
                 $selectedPlansByModule->values(),
@@ -1108,6 +1192,7 @@ final class SubscriptionPurchaseService
      * @param  array<string, mixed>  $tax
      * @param  array<string, mixed>  $discountDetails
      * @param  array<string, mixed>  $includedCapacity
+     * @param  array<string, mixed>|null  $promoSummary
      * @return array<string, mixed>
      */
     private function finalizeQuotePayload(
@@ -1132,6 +1217,7 @@ final class SubscriptionPurchaseService
         array $includedCapacity,
         bool $payable,
         ?string $validationMessage,
+        ?array $promoSummary = null,
     ): array {
         return [
             'mode' => $mode,
@@ -1154,6 +1240,7 @@ final class SubscriptionPurchaseService
             'discount_amount' => $discountAmount,
             'taxable_amount' => $taxableAmount,
             'discount_details' => $discountDetails,
+            'promo' => $promoSummary,
             'included_capacity' => $includedCapacity,
             'gst' => $tax,
             'total_payable' => (string) $tax['grand_total'],
@@ -1168,6 +1255,41 @@ final class SubscriptionPurchaseService
                 'purchased_branches' => $includedCapacity['purchased_branches'],
                 'purchased_seats' => $includedCapacity['purchased_seats'],
             ], $discountDetails),
+        ];
+    }
+
+    /**
+     * @return array{0: string|null, 1: string|null, 2: int}
+     */
+    private function promoCalculationArgs(?SubscriptionPromoCode $promo): array
+    {
+        if ($promo === null) {
+            return [null, null, 0];
+        }
+
+        return [
+            $promo->discount_type === SubscriptionPromoCode::TYPE_PERCENTAGE ? (string) $promo->discount_value : null,
+            $promo->discount_type === SubscriptionPromoCode::TYPE_FIXED ? (string) $promo->discount_value : null,
+            $promo->discount_type === SubscriptionPromoCode::TYPE_EXTRA_MONTHS ? (int) $promo->extra_months : 0,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function formatPromoSummary(?SubscriptionPromoCode $promo, string $monetaryApplied, int $extraMonths): ?array
+    {
+        if ($promo === null) {
+            return null;
+        }
+
+        return [
+            'id' => $promo->id,
+            'code' => $promo->code,
+            'discount_type' => $promo->discount_type,
+            'discount_value' => (string) $promo->discount_value,
+            'coupon_monetary_applied' => $monetaryApplied,
+            'extra_months' => $extraMonths,
         ];
     }
 

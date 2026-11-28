@@ -17,6 +17,7 @@ use App\Http\Controllers\Admin\RolePermissionController;
 use App\Http\Controllers\Admin\SubscriptionCalculatorController;
 use App\Http\Controllers\Admin\SubscriptionCatalogueController;
 use App\Http\Controllers\Admin\SubscriptionInvoiceController;
+use App\Http\Controllers\Admin\SubscriptionPromoCodeController;
 use App\Http\Controllers\Admin\SummaryDashboardController;
 use App\Http\Controllers\Admin\TdsRuleController;
 use App\Http\Controllers\Api\EnquiryV1ApiController;
@@ -853,6 +854,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('admin.subscription-calculator');
     Route::post('/admin/subscription-calculator/quote', [SubscriptionCalculatorController::class, 'quote'])
         ->name('admin.subscription-calculator.quote');
+    Route::get('/admin/subscription-promo-codes', [SubscriptionPromoCodeController::class, 'index'])
+        ->name('admin.subscription-promo-codes.index');
+    Route::post('/admin/subscription-promo-codes', [SubscriptionPromoCodeController::class, 'store'])
+        ->name('admin.subscription-promo-codes.store');
+    Route::put('/admin/subscription-promo-codes/{promoCode}', [SubscriptionPromoCodeController::class, 'update'])
+        ->name('admin.subscription-promo-codes.update');
+    Route::delete('/admin/subscription-promo-codes/{promoCode}', [SubscriptionPromoCodeController::class, 'destroy'])
+        ->name('admin.subscription-promo-codes.destroy');
 
     Route::get('/admin/gst-rates', [GstRateController::class, 'index'])
         ->name('admin.gst-rates');

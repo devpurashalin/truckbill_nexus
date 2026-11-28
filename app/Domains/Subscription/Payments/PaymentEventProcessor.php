@@ -3,6 +3,7 @@
 namespace App\Domains\Subscription\Payments;
 
 use App\Domains\Subscription\Billing\SubscriptionInvoiceService;
+use App\Domains\Subscription\Catalogue\SubscriptionPromoCodeService;
 use App\Domains\Subscription\Contract\CompanySubscriptionContractService;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Domains\Subscription\Exceptions\SubscriptionDomainException;
@@ -313,6 +314,18 @@ final class PaymentEventProcessor
         }
 
         CompanyCapabilityResolver::invalidate($company);
+
+        $intentMeta = is_array($intent->meta) ? $intent->meta : [];
+        if (
+            isset($intentMeta['promo_code_id'])
+            && is_string($intentMeta['promo_code_id'])
+            && $intentMeta['promo_code_id'] !== ''
+            && empty($intentMeta['promo_consumed_at'])
+        ) {
+            (new SubscriptionPromoCodeService)->consumeRedemption($intentMeta['promo_code_id']);
+            $intentMeta['promo_consumed_at'] = now()->toIso8601String();
+            $intent->forceFill(['meta' => $intentMeta])->save();
+        }
 
         // Queue Pending Approval subscription invoice record without issuing an approved invoice.
         try {
