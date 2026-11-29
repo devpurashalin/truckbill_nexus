@@ -6158,25 +6158,25 @@
             "legacy_scenario_id": "LEG-PAR-01053",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php, tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php, tests/Feature/Accounting/AccountingWorkspaceTest.php, tests/Feature/Accounting/AccountingFinancialStatementsTest.php, tests/Feature/Accounting/AccountingAddonLifecycleAndReconciliationTest.php, tests/Feature/Accounting/GlLedgerQuickCreateTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (9 assertions)."
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (10 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01054",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php, tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php, tests/Feature/Accounting/AccountingWorkspaceTest.php, tests/Feature/Accounting/AccountingFinancialStatementsTest.php, tests/Feature/Accounting/AccountingAddonLifecycleAndReconciliationTest.php, tests/Feature/Accounting/GlLedgerQuickCreateTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (9 assertions)."
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (10 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01055",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php, tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php, tests/Feature/Accounting/AccountingWorkspaceTest.php, tests/Feature/Accounting/AccountingFinancialStatementsTest.php, tests/Feature/Accounting/AccountingAddonLifecycleAndReconciliationTest.php, tests/Feature/Accounting/GlLedgerQuickCreateTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (9 assertions)."
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (10 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01056",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php, tests/Feature/Accounting/OperationalPostingBridgeTest.php, tests/Feature/Accounting/AccountingFoundationTest.php, tests/Feature/Accounting/AccountingWorkspaceTest.php, tests/Feature/Accounting/AccountingFinancialStatementsTest.php, tests/Feature/Accounting/AccountingAddonLifecycleAndReconciliationTest.php, tests/Feature/Accounting/GlLedgerQuickCreateTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (9 assertions)."
+            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php :: LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check (10 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-PAR-01057",
@@ -7981,43 +7981,43 @@
             "legacy_scenario_id": "LEG-ADM-01363",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
-            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (42 assertions)."
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (43 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01364",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
-            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (42 assertions)."
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (43 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01365",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
-            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (42 assertions)."
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (43 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01366",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
-            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (42 assertions)."
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (43 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01367",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
-            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (42 assertions)."
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (43 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01368",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
-            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (42 assertions)."
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (43 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01369",
             "status": "PASS",
             "nexus_test": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php, tests/Feature/CrmLeadManagementTest.php, tests/Feature/PublicLeadCaptureTest.php",
-            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (42 assertions)."
+            "notes": "Nexus internal CRM + public lead API + dashboard metrics. Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php :: [LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete (43 assertions)."
         },
         {
             "legacy_scenario_id": "LEG-ADM-01370",
@@ -8746,5 +8746,5 @@
             "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Verified executed: tests/LegacyParity/Admin/LegacyAdminSubscriptionsControlPlaneParityTest.php :: LEG-ADM-01490 negative testing: invalid inputs, missing fields and invalid states are rejected with validation errors (9 assertions)."
         }
     ],
-    "promoted_at": "2026-11-29T02:09:41+00:00"
+    "promoted_at": "2026-11-29T03:44:07+00:00"
 }

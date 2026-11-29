@@ -117,6 +117,26 @@
             },
             "verified_passed_test_cases": 15,
             "stderr_tail": ""
+        },
+        {
+            "stage": "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+            "exit_code": 0,
+            "duration_ms": 36768,
+            "nexus_files": [
+                "tests/LegacyParity/Admin/LegacyAdminCrmAuthSettingsParityTest.php",
+                "tests/LegacyParity/Broker/LegacyBrokerAuditAndDashboardParityTest.php",
+                "tests/LegacyParity/Partload/LegacyPartloadAccountingParityTest.php"
+            ],
+            "pest_summary": {
+                "tool": "pest",
+                "result": "passed",
+                "tests": 30,
+                "passed": 30,
+                "assertions": 885,
+                "duration_ms": 36463
+            },
+            "verified_passed_test_cases": 30,
+            "stderr_tail": ""
         }
     ],
     "verified_passed_tests": {
@@ -159,7 +179,7 @@
             "LEG-ADM-01345 LEG-ADM-01346 LEG-ADM-01347 LEG-ADM-01348 public leads api capture and validation": 17,
             "LEG-ADM-01349 LEG-ADM-01350 LEG-ADM-01351 LEG-ADM-01352 lead show attribution manual no notification and dashboard metrics": 40,
             "[LEG-ADM-01353..01362] leads index pagination sorting filtering follow-ups and last action": 130,
-            "[LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete": 42,
+            "[LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete": 43,
             "[LEG-ADM-01370..01378, LEG-ADM-01461..01462] lead permissions and scoping": 63,
             "LEG-ADM-01379 LEG-ADM-01380 LEG-ADM-01381 LEG-ADM-01382 onboarding token invite complete and converted trial guard": 15,
             "[LEG-ADM-01389..01393, LEG-ADM-01395] internal user management roles and lifecycle": 28
@@ -647,7 +667,7 @@
             "LEG-PAR-01065 LEG-PAR-01066 LEG-PAR-01067 LEG-PAR-01068 LEG-PAR-01069 accounting financial year lifecycle": 17,
             "LEG-PAR-01046 LEG-PAR-01047 LEG-PAR-01048 LEG-PAR-01049 LEG-PAR-01050 paid bilty store, edit, payment-term switch, cancel and delete sync GL": 17,
             "LEG-PAR-01051 LEG-PAR-01052 partload inward forward challan crossing and delivery receipt settlement post balanced GL": 14,
-            "LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check": 9,
+            "LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, company isolation, unique source link and exact paise balance check": 10,
             "LEG-PAR-01070 LEG-PAR-01071 LEG-PAR-01072 accounting reports reconcile, enforce branch scoping, and render all Inertia screens": 132,
             "LEG-PAR-01073 LEG-PAR-01074 LEG-PAR-01075 LEG-PAR-01103 LEG-PAR-01139 LEG-PAR-01217 voucher index filters, voucher show source drill-down, reversal audit trail, and permission gate": 45,
             "LEG-PAR-01076 LEG-PAR-01077 LEG-PAR-01078 LEG-PAR-01079 LEG-PAR-01080 manual voucher create, store, validation, and reversal constraints": 28,
@@ -735,6 +755,6 @@
             "LEG-PAR-01261 delivery receipt create page lists gr sources with consignee in label and gst rate": 14
         }
     },
-    "updated_at": "2026-11-29T02:09:40+00:00",
-    "nexus_head": "a1cda2ab274a1c68d6293c9451745a394876a652"
+    "updated_at": "2026-11-29T03:44:07+00:00",
+    "nexus_head": "64a2a3446fcfff1d2c66ce1b108b9e90d7f70e54"
 }

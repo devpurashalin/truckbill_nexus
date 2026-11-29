@@ -12,6 +12,7 @@ use App\Models\TransporterVoucher;
 use App\Models\User;
 use App\Support\Audit\AuditEntry;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -101,9 +102,13 @@ class OwnerGlobalAuditController extends Controller
         $hireIds = [];
         $voucherIds = [];
         $invoiceIds = [];
+        $companyIds = array_values(array_unique(array_map(
+            fn (AuditEntry $entry): string => (string) $entry->company_id,
+            $entries,
+        )));
 
         foreach ($entries as $entry) {
-            if ($entry->subject_id === '') {
+            if (! Str::isUuid($entry->subject_id)) {
                 continue;
             }
             $base = class_basename($entry->subject_type);
@@ -120,31 +125,43 @@ class OwnerGlobalAuditController extends Controller
 
         $vouchers = $voucherIds === []
             ? []
-            : TransporterVoucher::withTrashed()->whereIn('id', array_unique($voucherIds))->get()->keyBy('id')->all();
+            : TransporterVoucher::withTrashed()
+                ->whereIn('company_id', $companyIds)
+                ->whereIn('id', array_unique($voucherIds))
+                ->get()->keyBy('id')->all();
 
         foreach ($vouchers as $voucher) {
-            if ($voucher->lorry_hire_id !== '') {
+            if (Str::isUuid($voucher->lorry_hire_id)) {
                 $hireIds[] = $voucher->lorry_hire_id;
             }
         }
 
         $hires = $hireIds === []
             ? []
-            : LorryHire::withTrashed()->whereIn('id', array_unique($hireIds))->get()->keyBy('id')->all();
+            : LorryHire::withTrashed()
+                ->whereIn('company_id', $companyIds)
+                ->whereIn('id', array_unique($hireIds))
+                ->get()->keyBy('id')->all();
 
         foreach ($hires as $hire) {
-            if ($hire->lorry_receipt_id !== '') {
+            if (Str::isUuid($hire->lorry_receipt_id)) {
                 $lrIds[] = $hire->lorry_receipt_id;
             }
         }
 
         $lrs = $lrIds === []
             ? []
-            : LorryReceipt::withTrashed()->whereIn('id', array_unique($lrIds))->get()->keyBy('id')->all();
+            : LorryReceipt::withTrashed()
+                ->whereIn('company_id', $companyIds)
+                ->whereIn('id', array_unique($lrIds))
+                ->get()->keyBy('id')->all();
 
         $invoices = $invoiceIds === []
             ? []
-            : BrokerInvoice::withTrashed()->whereIn('id', array_unique($invoiceIds))->get()->keyBy('id')->all();
+            : BrokerInvoice::withTrashed()
+                ->whereIn('company_id', $companyIds)
+                ->whereIn('id', array_unique($invoiceIds))
+                ->get()->keyBy('id')->all();
 
         return [
             'lrs' => $lrs,

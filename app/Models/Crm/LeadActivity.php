@@ -5,6 +5,7 @@ namespace App\Models\Crm;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Database\Factories\Crm\LeadActivityFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -12,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property string $id
+ * @property int $sequence
  * @property string $lead_id
  * @property int|null $actor_user_id
  * @property string $activity_type
@@ -52,6 +54,15 @@ class LeadActivity extends Model
             'created_at' => 'datetime',
             'updated_at' => 'datetime',
         ];
+    }
+
+    /**
+     * @param  Builder<LeadActivity>  $query
+     * @return Builder<LeadActivity>
+     */
+    public function scopeNewestFirst(Builder $query): Builder
+    {
+        return $query->orderByDesc('created_at')->orderByDesc('sequence');
     }
 
     protected static function newFactory(): LeadActivityFactory

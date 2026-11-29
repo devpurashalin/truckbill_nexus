@@ -95,7 +95,7 @@ test('upload attach download and storage accounting', function () {
     docActingAsCustomer($owner);
 
     $vehicle = app(VehicleService::class)->create($owner, $company, null, ownVehicleMasterPayload($owner, [
-        'registration_number' => 'MH14DOC001',
+        'registration_number' => validVehicleRegistration('DOC001'),
         'vehicle_type' => 'truck',
     ]));
 
@@ -133,7 +133,7 @@ test('cross-company file attach and download denied', function () {
 
     docActingAsCustomer($owner);
     $vehicle = app(VehicleService::class)->create($owner, $company, null, ownVehicleMasterPayload($owner, [
-        'registration_number' => 'MH14DOC002',
+        'registration_number' => validVehicleRegistration('DOC002'),
     ]));
 
     $file = app(DocumentAttachmentService::class)->uploadAndAttach(

@@ -29,6 +29,20 @@ GRANT ALL PRIVILEGES ON DATABASE nexus_test TO nexus_user;
 
 On PostgreSQL 15+, also grant schema usage on `public` for the role as required by your server policy.
 
+### Disposable PostgreSQL for tests
+
+When the developer PostgreSQL instance cannot host `nexus_test`, `tests/bootstrap.php` honours `NEXUS_TEST_DB_PORT` (plus optional `NEXUS_TEST_DB_HOST`, `NEXUS_TEST_DB_USERNAME`, `NEXUS_TEST_DB_PASSWORD`, defaulting to `nexus_user` / `secret`) and forces `pgsql` + `nexus_test`. A throwaway cluster matching CI (PostgreSQL 18) never touches development data:
+
+```bash
+initdb -D /tmp/nexus-pg-test -U postgres --auth=trust -E UTF8
+pg_ctl -D /tmp/nexus-pg-test -o "-p 5434 -k /tmp -c listen_addresses=127.0.0.1" -l /tmp/nexus-pg-test/server.log start
+psql -h 127.0.0.1 -p 5434 -U postgres -c "CREATE ROLE nexus_user LOGIN PASSWORD 'secret' CREATEDB;" -c "CREATE DATABASE nexus_test OWNER nexus_user;"
+NEXUS_TEST_DB_PORT=5434 DB_CONNECTION=pgsql php artisan test --compact tests/Feature/SomeTest.php
+pg_ctl -D /tmp/nexus-pg-test stop && rm -rf /tmp/nexus-pg-test
+```
+
+Use any free port (5433 is often taken by SSH tunnels).
+
 ## Bootstrap
 
 ```bash

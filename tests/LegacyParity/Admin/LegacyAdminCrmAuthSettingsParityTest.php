@@ -557,8 +557,11 @@ test('[LEG-ADM-01363..01369] lead edits support readonly exclusive followups rem
         ->and($lead->company_name)->toBe('New Logistics')
         ->and($lead->city)->toBe('Pune')
         ->and($lead->state)->toBe('Maharashtra')
-        ->and($lead->status)->toBe(LeadStatus::Contacted)
-        ->and(LeadActivity::query()->where('lead_id', $lead->id)->latest('created_at')->value('body'))->toContain('Name updated');
+        ->and($lead->status)->toBe(LeadStatus::Contacted);
+
+    $timeline = LeadActivity::query()->where('lead_id', $lead->id)->newestFirst()->get();
+    expect($timeline->pluck('activity_type')->all())->toBe(['updated', 'status_changed', 'created'])
+        ->and($timeline->first()->body)->toContain('Name updated');
 
     // LEG-ADM-01364: edit requires name and valid email
     $this->patch(route('admin.crm.leads.update', $lead), [

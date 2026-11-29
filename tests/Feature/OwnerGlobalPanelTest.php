@@ -2,11 +2,18 @@
 
 use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Company\Enums\DataVisibility;
+use App\Models\BrokerInvoice;
 use App\Models\Company;
+use App\Models\LorryReceipt;
 use App\Models\User;
+use App\Support\Audit\AuditAction;
+use App\Support\Audit\AuditWriter;
+use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia;
 
 beforeEach(function () {
     TenantContextHolder::clear();
@@ -230,6 +237,61 @@ test('owner global users and audit lists are scoped to owned companies', functio
     $this->get(route('owner.audit.all'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('owner/audit/all'));
+});
+
+test('owner audit resolves only valid owned subject references and keeps unresolved entries', function () {
+    $owner = User::factory()->customer()->create([
+        'password' => Hash::make('owner-secret'),
+        'email_verified_at' => now(),
+    ]);
+    $company = globalPanelWorkspace()->createCompany($owner, 'Audit Context Co');
+    $branch = $company->branches()->firstOrFail();
+    $foreignOwner = User::factory()->customer()->create();
+    $foreign = globalPanelWorkspace()->createCompany($foreignOwner, 'Foreign Audit Co');
+    $foreignBranch = $foreign->branches()->firstOrFail();
+
+    $lr = fn (Company $c, string $branchId, string $number): LorryReceipt => LorryReceipt::query()->create([
+        'id' => (string) Str::uuid(),
+        'company_id' => $c->id,
+        'branch_id' => $branchId,
+        'workflow_context' => 'broker',
+        'ownership_mode' => 'market',
+        'lr_number' => $number,
+        'lr_date' => now()->toDateString(),
+        'from_text' => 'Raipur',
+        'to_text' => 'Nagpur',
+        'freight_total' => '1000.00',
+        'status' => 'pending',
+    ]);
+    $ownedLr = $lr($company, $branch->id, 'OWN-501');
+    $foreignLr = $lr($foreign, $foreignBranch->id, 'FOREIGN-777');
+    $missingId = (string) Str::uuid();
+
+    TenantContextHolder::inject(new TenantContext(companyId: $company->id, branchId: $branch->id, ownerId: (string) $owner->id));
+    $audit = app(AuditWriter::class);
+    $audit->write(AuditAction::Updated, LorryReceipt::class, $ownedLr->id, 'valid owned');
+    $audit->write(AuditAction::Updated, LorryReceipt::class, $foreignLr->id, 'foreign reference');
+    $audit->write(AuditAction::Updated, LorryReceipt::class, $missingId, 'missing subject');
+    $audit->write(AuditAction::Updated, LorryReceipt::class, 'legacy-lr-7', 'legacy reference', null, ['lr_number' => 'L-7']);
+    $audit->write(AuditAction::Updated, BrokerInvoice::class, 'inv-legacy', 'malformed invoice');
+    TenantContextHolder::clear();
+
+    globalPanelLogin($owner);
+
+    $entries = collect();
+    $this->get(route('owner.audit.all', ['company' => $company->id]))
+        ->assertOk()
+        ->assertInertia(function (AssertableInertia $page) use (&$entries): void {
+            $entries = collect($page->toArray()['props']['entries']['data'])->keyBy('remark');
+        });
+
+    expect($entries->keys()->all())->toContain('valid owned', 'foreign reference', 'missing subject', 'legacy reference', 'malformed invoice')
+        ->and($entries['valid owned']['summary'])->toContain('LR OWN-501')
+        ->and($entries['foreign reference']['summary'])->not->toContain('FOREIGN-777')
+        ->and($entries['foreign reference']['subject_id'])->toBe($foreignLr->id)
+        ->and($entries['missing subject']['summary'])->toContain($missingId)
+        ->and($entries['legacy reference']['summary'])->toContain('LR L-7')
+        ->and($entries['malformed invoice']['summary'])->toContain('inv-legacy');
 });
 
 test('shared data visibility default is recorded on owned company rows', function () {

@@ -159,13 +159,13 @@ test('[LEG-BRO-00289..00295] owner audit log scoping search exact lr filter and 
     $audit = app(AuditWriter::class);
 
     TenantContextHolder::inject(new TenantContext(companyId: $coA->id, branchId: $branchA->id, ownerId: (string) $coA->owner_user_id));
-    $audit->write(AuditAction::Updated, BrokerInvoice::class, 'inv-a', 'Shared term log - Co A', ['status' => 'pending'], ['status' => 'partial']);
+    $audit->write(AuditAction::Updated, BrokerInvoice::class, (string) Str::uuid(), 'Shared term log - Co A', ['status' => 'pending'], ['status' => 'partial']);
 
     TenantContextHolder::inject(new TenantContext(companyId: $coB->id, branchId: $branchB->id, ownerId: (string) $coB->owner_user_id));
-    $audit->write(AuditAction::Updated, BrokerInvoice::class, 'inv-b', 'Shared term log - Co B', ['status' => 'pending'], ['status' => 'partial']);
+    $audit->write(AuditAction::Updated, BrokerInvoice::class, (string) Str::uuid(), 'Shared term log - Co B', ['status' => 'pending'], ['status' => 'partial']);
 
     TenantContextHolder::inject(new TenantContext(companyId: $foreign->id, branchId: $branchF->id, ownerId: (string) $foreign->owner_user_id));
-    $audit->write(AuditAction::Updated, BrokerInvoice::class, 'inv-f', 'Shared term log - Foreign');
+    $audit->write(AuditAction::Updated, BrokerInvoice::class, (string) Str::uuid(), 'Shared term log - Foreign');
 
     TenantContextHolder::inject(new TenantContext(companyId: $coA->id, branchId: $branchA->id, ownerId: (string) $coA->owner_user_id));
     $lr369 = LorryReceipt::query()->create([

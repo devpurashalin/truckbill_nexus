@@ -85,20 +85,33 @@ test('install allows one active fixed adjustment while preserving soft-deleted h
             ->count(),
     )->toBe(2);
 
-    expect(function () use ($hire, $ctx): void {
-        DB::table('broker_adjustments')->insert([
-            'id' => (string) Str::uuid(),
-            'company_id' => $hire->company_id,
-            'branch_id' => $hire->branch_id,
-            'lorry_hire_id' => $hire->id,
-            'type' => BrokerAdjustmentType::MiscExpense->value,
-            'amount' => '25.00',
-            'created_by_user_id' => $ctx['member']->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-            'deleted_at' => null,
-        ]);
-    })->toThrow(QueryException::class);
+    $insertSecondActive = fn () => DB::table('broker_adjustments')->insert([
+        'id' => (string) Str::uuid(),
+        'company_id' => $hire->company_id,
+        'branch_id' => $hire->branch_id,
+        'lorry_hire_id' => $hire->id,
+        'type' => BrokerAdjustmentType::MiscExpense->value,
+        'amount' => '25.00',
+        'created_by_user_id' => $ctx['member']->id,
+        'created_at' => now(),
+        'updated_at' => now(),
+        'deleted_at' => null,
+    ]);
+
+    // PostgreSQL aborts the enclosing test transaction on a failed statement, so isolate it
+    // in a savepoint. MySQL DDL in install() already implicitly committed, leaving no savepoint.
+    expect(DB::connection()->getDriverName() === 'pgsql'
+        ? fn () => DB::transaction($insertSecondActive)
+        : $insertSecondActive)->toThrow(QueryException::class);
+
+    expect(
+        BrokerAdjustment::query()
+            ->where('lorry_hire_id', $hire->id)
+            ->where('type', BrokerAdjustmentType::MiscExpense)
+            ->pluck('amount')
+            ->map(fn ($amount): string => (string) $amount)
+            ->all(),
+    )->toBe(['75.00']);
 });
 
 test('reconcile active duplicates keeps the latest row and soft-deletes superseded rows', function () {

@@ -152,6 +152,14 @@
 - **Database Upgrade Check:** Executed isolated MySQL baseline-to-HEAD upgrade (`nexus_mysql_upgrade_check`) with historical data across pre-`2026_11_28` tables, deduplicated `broker_adjustments` (preserving soft-deleted rows), `lorry_hire_custom_amounts` backfill, and `partload_delivery_receipts.gst_on` migration. PostgreSQL compatibility inspected across `SoftDeleteUniqueIndex`, `BrokerAdjustmentActiveUniqueness`, and new migrations; local PostgreSQL server remains credential-gated (CI covers PostgreSQL).
 - **CI Integration:** Added `LegacyParity` suite to `phpunit.xml` and executed `tests/LegacyParity` + audit regressions in `.github/workflows/tests.yml`; formatted `scripts/inventory-legacy-tests.php` and resolved Larastan findings (`E2eEnsureBrokerJourneyCommand`, `BrokerAdjustmentController`, `2026_11_28_073205`).
 
+## PostgreSQL CI Correction (2026-11-29, after `64a2a34`)
+
+GitHub Actions run `46216615765` (PostgreSQL job) failed 7 tests that passed on MySQL. Corrected without changing any scenario classification:
+
+- **Production:** `OwnerGlobalAuditController` resolves audit subject context only for UUID-shaped references and only within the entries' owned companies (malformed / legacy / missing / foreign references keep their audit row with snapshot or raw-id labels instead of HTTP 500). `crm_lead_activities.sequence` (migration `2026_11_29_033229`, backfilled in `(created_at, id)` order) gives the Lead timeline a deterministic tie-breaker via `LeadActivity::newestFirst()`.
+- **Tests:** expected unique-constraint violations isolated in savepoints (PostgreSQL aborts the enclosing transaction); valid `validVehicleRegistration()` fixtures in `DocumentAttachmentTest`; catalogue coverage asserts uniqueness + set equality (87 codes incl. `broker.invoice.edit`, `partload.delivery_receipt.edit|delete`) instead of a fixed count; UUID invoice audit fixtures.
+- **Evidence:** affected parity files re-executed on disposable PostgreSQL 18 (30/30 tests, 885 assertions); register totals unchanged (**PASS 1,016**).
+
 ---
 
 ## Financial reconciliation (Batch C)

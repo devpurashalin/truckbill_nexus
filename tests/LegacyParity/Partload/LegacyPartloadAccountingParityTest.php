@@ -111,6 +111,7 @@ use Database\Seeders\TdsReferenceRulesSeeder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -861,15 +862,21 @@ test('LEG-PAR-01053 LEG-PAR-01054 LEG-PAR-01055 LEG-PAR-01056 closed year lock, 
     }
 
     // 01055: DB uniqueness on active AccountingPostingLink prevents duplicate posting links
-    expect(fn () => AccountingPostingLink::query()->create([
+    $issuedVoucherId = parAccPostedLink(PartloadInvoice::class, $invA->id, 'partload_invoice_issued')->accounting_voucher_id;
+    expect(fn () => DB::transaction(fn () => AccountingPostingLink::query()->create([
         'id' => (string) Str::uuid(),
         'company_id' => $ctxA['company']->id,
         'source_type' => PartloadInvoice::class,
         'source_id' => $invA->id,
         'posting_purpose' => 'partload_invoice_issued',
-        'accounting_voucher_id' => parAccPostedLink(PartloadInvoice::class, $invA->id, 'partload_invoice_issued')->accounting_voucher_id,
+        'accounting_voucher_id' => $issuedVoucherId,
         'status' => AccountingPostingStatus::Posted,
-    ]))->toThrow(UniqueConstraintViolationException::class);
+    ])))->toThrow(UniqueConstraintViolationException::class);
+    expect(AccountingPostingLink::query()
+        ->where('source_type', PartloadInvoice::class)
+        ->where('source_id', $invA->id)
+        ->where('posting_purpose', 'partload_invoice_issued')
+        ->count())->toBe(1);
 
     // 01053: closing FY rejects subsequent postings (payment / receipt) while preserving existing posted voucher
     parAccSetTenant($ctxA);

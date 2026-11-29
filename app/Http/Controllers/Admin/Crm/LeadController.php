@@ -318,10 +318,13 @@ class LeadController extends Controller
 
         $lead->load([
             'assignee:id,name,email',
-            'activities' => fn ($q) => $q->with('actor:id,name,email')->orderByDesc('created_at')->limit(50),
             'followUps' => fn ($q) => $q->with('assignee:id,name,email')->orderByDesc('due_at'),
             'convertedCompany:id,name',
         ]);
+        $lead->setRelation(
+            'activities',
+            $lead->activities()->with('actor:id,name,email')->newestFirst()->limit(50)->get(),
+        );
 
         $statusTransitions = array_values(array_filter(
             $lead->status->allowedTransitions(),

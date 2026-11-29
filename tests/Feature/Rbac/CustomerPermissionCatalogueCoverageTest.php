@@ -93,10 +93,23 @@ function activeCodesForRole(Role $role): array
 test('every PermissionCodes customer constant is registered in Permission Master', function () {
     $fromClass = permissionCodesClassCustomerConstants();
     $fromCatalogues = customerCatalogueCodes();
+    $catalogueEntries = array_merge(
+        PermissionCodes::customerPlatformCatalogue(),
+        PermissionCodes::customerMastersAndReportsCatalogue(),
+        PermissionCodes::customerPhase4Catalogue(),
+        PermissionCodes::customerPhase5Catalogue(),
+        PermissionCodes::customerPhase6Catalogue(),
+        PermissionCodes::customerPartloadCatalogue(),
+        PermissionCodes::customerAccountingCatalogue(),
+    );
 
-    expect($fromClass)->toHaveCount(84)
-        ->and($fromCatalogues)->toHaveCount(84)
-        ->and($fromClass)->toEqualCanonicalizing($fromCatalogues);
+    expect($catalogueEntries)->toHaveCount(count($fromCatalogues))
+        ->and($fromClass)->toEqualCanonicalizing($fromCatalogues)
+        ->and(PermissionCodes::customerPhase6Catalogue())->toContain(PermissionCodes::BROKER_INVOICE_EDIT)
+        ->and(PermissionCodes::customerPartloadCatalogue())->toContain(
+            PermissionCodes::PARTLOAD_DR_EDIT,
+            PermissionCodes::PARTLOAD_DR_DELETE,
+        );
 
     foreach ($fromCatalogues as $code) {
         $permission = Permission::query()->where('code', $code)->first();
