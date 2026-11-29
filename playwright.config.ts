@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { e2eApplicationEnv } from './tests/e2e/e2e-environment';
 
 const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:8000';
 
@@ -6,9 +7,9 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? 'http://127.0.0.1:8000';
  * Playwright E2E — Chromium only (PO-P1-DEPS-E2E).
  * Non-production environments only. Do not point at production.
  *
- * Prefer Playwright Chromium when installed (`npx playwright install chromium`).
- * Local fallback uses installed Google Chrome via `channel: 'chrome'` when
- * `PLAYWRIGHT_USE_SYSTEM_CHROME=1` (or when Playwright browser cache is incomplete).
+ * Uses Playwright-managed Chromium (`npx playwright install chromium`), resolved by
+ * Playwright itself on every OS (honours PLAYWRIGHT_BROWSERS_PATH). Set
+ * `PLAYWRIGHT_USE_SYSTEM_CHROME=1` to use installed Google Chrome (`channel: 'chrome'`).
  */
 const useSystemChrome =
     process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === '1' ||
@@ -57,6 +58,7 @@ export default defineConfig({
               command:
                   'php artisan serve --host=127.0.0.1 --port=8000 --no-reload',
               url: `${baseURL}/login`,
+              env: e2eApplicationEnv(),
               reuseExistingServer: !process.env.CI,
               timeout: 180_000,
               stdout: 'pipe',

@@ -160,6 +160,16 @@ GitHub Actions run `46216615765` (PostgreSQL job) failed 7 tests that passed on 
 - **Tests:** expected unique-constraint violations isolated in savepoints (PostgreSQL aborts the enclosing transaction); valid `validVehicleRegistration()` fixtures in `DocumentAttachmentTest`; catalogue coverage asserts uniqueness + set equality (87 codes incl. `broker.invoice.edit`, `partload.delivery_receipt.edit|delete`) instead of a fixed count; UUID invoice audit fixtures.
 - **Evidence:** affected parity files re-executed on disposable PostgreSQL 18 (30/30 tests, 885 assertions); register totals unchanged (**PASS 1,016**).
 
+## Playwright CI Correction (2026-11-29, after `d38a2e7`)
+
+GitHub Actions run `46222726038` (Playwright smoke step) failed in global setup: it silently redirected `e2e:ensure-broker-journey` to a non-existent `nexus` database with `APP_ENV=local`, assumed the macOS browser cache path, and required Broker fixtures for the login smoke. Corrected without changing business functionality or scenario classifications:
+
+- **Database:** web server and fixture command share `tests/e2e/e2e-environment.ts` (explicit `E2E_CONNECTION` / `E2E_DEV_DATABASE` / `E2E_APP_ENV` overrides only); the PHPUnit-database refusal in `e2e:ensure-broker-journey` is unchanged.
+- **Fixtures:** Broker fixture provisioning runs only with `E2E_REQUIRE_DEMO=1`.
+- **Browser:** Playwright resolves Chromium itself on every OS; system Chrome only via explicit `PLAYWRIGHT_USE_SYSTEM_CHROME=1`.
+- **Sessions:** the CI Playwright step uses `SESSION_DRIVER=file` / `CACHE_STORE=file` (the job-level `array` drivers return CSRF 419 in a browser); the smoke now performs a real sign-in, reload and sign-out as the bootstrap Internal Super Admin, and the invalid-credentials test asserts the server's rejection message.
+- **Evidence:** CI-equivalent local run (disposable PostgreSQL 18 `nexus_test`, `APP_ENV=testing`, `migrate:fresh --seed`, Playwright Chromium, `CI=true`): `npm run test:e2e:smoke` **3 passed, 1 skipped** (demo owner); the same run with `array` sessions fails, and unmodified `d38a2e7` reproduces the CI error. Operational regression on isolated `nexus_qa_browser` (`E2E_REQUIRE_DEMO=1`): login smoke, Owner branch entry, Broker complete workflow and linked bilty payment **7 passed, 1 skipped** (super admin not seeded there).
+
 ---
 
 ## Financial reconciliation (Batch C)

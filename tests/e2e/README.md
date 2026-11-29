@@ -1,7 +1,7 @@
 # Playwright E2E
 
 **Status:** **Authorized** (`PO-P1-DEPS-E2E` via `PO-P1-P5-FULLSTACK-AUTH`).  
-**Package:** `@playwright/test@1.57.0` (pinned).  
+**Package:** `@playwright/test` (pinned in `package.json`).  
 **Browser:** Chromium.
 
 ## Commands
@@ -48,12 +48,14 @@ When **Demo Logistics Alpha** is missing from the dev database, `php artisan e2e
 
 **Branch entry:** Owner Branches requires the **Enter this branch?** confirmation before the workspace context POST. Helpers in `tests/e2e/fixtures/branch-entry.ts` follow that flow (no raw fetch bypass).
 
-**Browsers:** Global setup ensures `~/Library/Caches/ms-playwright` exists and defaults to `PLAYWRIGHT_USE_SYSTEM_CHROME=1` when bundled Chromium is not installed. Run `npx playwright install chromium` only when you need Playwright-managed browsers.
+**Browsers:** Playwright-managed Chromium by default, resolved by Playwright on every OS (honours `PLAYWRIGHT_BROWSERS_PATH`; install with `npx playwright install chromium`). System Chrome is used only when `PLAYWRIGHT_USE_SYSTEM_CHROME=1` is set explicitly (e.g. `npm run test:e2e:smoke:local`).
 
-**Database:** Playwright hits the **development** database via `e2e:ensure-broker-journey`. If `.env` points at `nexus_test`, set `E2E_DEV_DATABASE=nexus` (or your dev schema). The command refuses to seed or write fixtures into PHPUnit databases unless `E2E_FORCE_TEST_DATABASE=1`.
+**Database:** The web server and `e2e:ensure-broker-journey` use the same environment: the shell/`.env` `DB_*` and `APP_ENV`, optionally overridden by `E2E_CONNECTION`, `E2E_DEV_DATABASE` and `E2E_APP_ENV` (`tests/e2e/e2e-environment.ts`). Nothing is substituted implicitly. Global setup provisions the Broker auth fixture only when `E2E_REQUIRE_DEMO=1`; the command refuses to seed or write fixtures into PHPUnit databases unless `E2E_FORCE_TEST_DATABASE=1`.
+
+**Sessions:** Browser runs need a persistent session store (`file`, `database` or `redis`). The `array` driver drops the session between requests (CSRF 419, no login).
 
 ## CI
 
-GitHub Actions installs Chromium and runs `npm run test:e2e:smoke` after the app build.
+GitHub Actions installs Chromium and runs `npm run test:e2e:smoke` after the app build, against the freshly seeded CI PostgreSQL database with `SESSION_DRIVER=file` / `CACHE_STORE=file` on that step. The smoke signs in and out as the bootstrap Internal Super Admin (`INTERNAL_SUPER_ADMIN_EMAIL` / `INTERNAL_SUPER_ADMIN_PASSWORD` from the environment); no Broker fixtures are required.
 
 **CI #75 root cause:** `PLAYWRIGHT_SKIP_WEBSERVER: '0'` is truthy in JavaScript, so Playwright never started `php artisan serve` → `net::ERR_CONNECTION_REFUSED`. Fix: treat only `1` / `true` / `yes` as skip; omit the env var in CI and let Playwright manage the webServer (ready URL `/login`, 180s timeout, piped logs).

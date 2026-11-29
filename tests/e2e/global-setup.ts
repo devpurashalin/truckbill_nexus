@@ -1,86 +1,36 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { e2eApplicationEnv } from './e2e-environment';
 
 const FIXTURE_PATH = path.resolve(
     process.cwd(),
     'storage/app/e2e/broker-journey-auth.json',
 );
 
-function ensurePlaywrightCacheDir(): void {
-    const cacheRoot =
-        process.env.PLAYWRIGHT_BROWSERS_PATH ??
-        path.join(os.homedir(), 'Library/Caches/ms-playwright');
-
-    if (!fs.existsSync(cacheRoot)) {
-        fs.mkdirSync(cacheRoot, { recursive: true });
-    }
-}
-
-function defaultSystemChromeWhenBundledBrowserMissing(): void {
-    if (
-        process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === '1' ||
-        process.env.PLAYWRIGHT_USE_SYSTEM_CHROME === 'true'
-    ) {
-        return;
-    }
-
-    const cacheRoot = path.join(os.homedir(), 'Library/Caches/ms-playwright');
-    if (!fs.existsSync(cacheRoot)) {
-        process.env.PLAYWRIGHT_USE_SYSTEM_CHROME = '1';
-
-        return;
-    }
-
-    const hasChromium = fs
-        .readdirSync(cacheRoot)
-        .some(
-            (entry) =>
-                entry.startsWith('chromium') ||
-                entry.startsWith('chromium_headless_shell'),
-        );
-
-    if (!hasChromium) {
-        process.env.PLAYWRIGHT_USE_SYSTEM_CHROME = '1';
-        // eslint-disable-next-line no-console
-        console.warn(
-            '[e2e] No Playwright Chromium in cache — set PLAYWRIGHT_USE_SYSTEM_CHROME=1 for this run.',
-        );
-    }
-}
-
 /**
- * Ensure Broker Playwright credentials on the dev database and load
- * them into the worker environment (global setup env is not inherited by workers).
+ * Demo-dependent journeys (E2E_REQUIRE_DEMO=1) need the Broker auth fixture on the
+ * same database the Playwright web server uses. Other runs (e.g. CI login smoke)
+ * need no operational fixtures. Global setup env is not inherited by workers, so
+ * fixture values are exported here for the worker processes.
  */
 export default async function globalSetup(): Promise<void> {
+    if (process.env.E2E_REQUIRE_DEMO !== '1') {
+        return;
+    }
+
     const root = path.resolve(
         path.dirname(fileURLToPath(import.meta.url)),
         '../..',
     );
-
-    ensurePlaywrightCacheDir();
-    defaultSystemChromeWhenBundledBrowserMissing();
 
     try {
         execFileSync('php', ['artisan', 'e2e:ensure-broker-journey'], {
             cwd: root,
             stdio: ['ignore', 'pipe', 'pipe'],
             timeout: 120_000,
-            env: {
-                ...process.env,
-                APP_ENV: process.env.E2E_APP_ENV ?? 'local',
-                ...(process.env.DB_DATABASE === 'nexus_test' ||
-                process.env.DB_DATABASE === 'nexus_mysql_test'
-                    ? {
-                          E2E_CONNECTION: process.env.E2E_CONNECTION ?? 'pgsql',
-                          E2E_DEV_DATABASE:
-                              process.env.E2E_DEV_DATABASE ?? 'nexus',
-                      }
-                    : {}),
-            },
+            env: { ...process.env, ...e2eApplicationEnv() },
         });
     } catch (error: unknown) {
         const err = error as { stderr?: string; stdout?: string };

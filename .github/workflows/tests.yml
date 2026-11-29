@@ -126,6 +126,10 @@ jobs:
           DB_DATABASE: nexus_test
           DB_USERNAME: nexus_user
           DB_PASSWORD: secret
+          # Browser sessions span requests (CSRF, login redirects, logout); the job-level
+          # array drivers only suit in-process Pest requests.
+          SESSION_DRIVER: file
+          CACHE_STORE: file
 
   # Disposable CI MySQL only — never run against production/customer DBs.
   mysql:
