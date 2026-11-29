@@ -20,7 +20,6 @@ use App\Models\LorryHire;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -62,7 +61,7 @@ class BrokerAdjustmentController extends Controller
         ]);
     }
 
-    public function store(Request $request, LorryHire $lorryHire, Company $company, Branch $branch): RedirectResponse
+    public function store(Request $request, LorryHire $lorryHire, Company $company, Branch $branch): never
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_ADJUSTMENT_CREATE);
@@ -87,10 +86,6 @@ class BrokerAdjustmentController extends Controller
         } catch (BrokerConflictException|BrokerDomainException $e) {
             throw ValidationException::withMessages(['type' => $e->getMessage()]);
         }
-
-        return redirect()
-            ->route('branch.broker.lorry-hires.show', [$lorryHire])
-            ->with('success', 'Adjustment recorded.');
     }
 
     private function assertLorryHire(LorryHire $lorryHire, Company $company, Branch $branch): void

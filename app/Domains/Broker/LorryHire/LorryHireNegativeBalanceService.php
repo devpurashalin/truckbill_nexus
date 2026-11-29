@@ -118,48 +118,58 @@ final class LorryHireNegativeBalanceService
             ->lockForUpdate()
             ->get();
 
-        $groupNet = '0.00';
+        $rawGroupNet = '0.00';
+        /** @var array<string, numeric-string> $alreadyAdjustedByHire */
+        $alreadyAdjustedByHire = [];
         /** @var list<array{hire: LorryHire, outstanding: numeric-string}> $negatives */
         $negatives = [];
 
         foreach ($lockedHires as $memberHire) {
             $memberHire->load(['adjustments', 'vouchers', 'bookBalanceEntries', 'customAmounts', 'lorryReceipt']);
+            $alreadyAdjusted = $this->rawExcessAdjusted($memberHire);
+            $alreadyAdjustedByHire[$memberHire->id] = $alreadyAdjusted;
             $summary = $this->calculations->summarize($memberHire);
-            $outstanding = $summary['outstanding_amount'];
-            $groupNet = bcadd($groupNet, $outstanding, 2);
+            // Evaluate each member's pre-excess balance so upward revisions reverse stale excess adjustments.
+            $rawBalance = bcsub($summary['outstanding_amount'], $alreadyAdjusted, 2);
+            $rawGroupNet = bcadd($rawGroupNet, $rawBalance, 2);
 
-            if (bccomp($outstanding, '0.00', 2) < 0 && $memberHire->transporter_party_id !== null) {
+            if (bccomp($rawBalance, '0.00', 2) < 0 && $memberHire->transporter_party_id !== null) {
                 $negatives[] = [
                     'hire' => $memberHire,
-                    'outstanding' => $outstanding,
+                    'outstanding' => $rawBalance,
                 ];
             }
         }
 
-        if (bccomp($groupNet, '-0.01', 2) >= 0) {
-            return;
-        }
+        $requiredGroupExcess = bccomp($rawGroupNet, '-0.01', 2) < 0
+            ? bcmul($rawGroupNet, '-1', 2)
+            : '0.00';
 
-        $deficit = bcmul($groupNet, '-1', 2);
-        $totalNegativeAbs = '0.00';
-        foreach ($negatives as $item) {
-            $totalNegativeAbs = bcadd($totalNegativeAbs, bcmul($item['outstanding'], '-1', 2), 2);
-        }
-
-        if (bccomp($totalNegativeAbs, '0.01', 2) < 0 || $negatives === []) {
-            return;
-        }
-
-        $allocations = $this->allocateDeficitProportionally($negatives, $deficit, $totalNegativeAbs);
-
-        foreach ($negatives as $index => $item) {
-            $share = $allocations[$index] ?? '0.00';
-            if (bccomp($share, '0.01', 2) < 0) {
-                continue;
+        /** @var array<string, numeric-string> $targetsByHire */
+        $targetsByHire = [];
+        if (bccomp($requiredGroupExcess, '0.01', 2) >= 0 && $negatives !== []) {
+            $totalNegativeAbs = '0.00';
+            foreach ($negatives as $item) {
+                $totalNegativeAbs = bcadd($totalNegativeAbs, bcmul($item['outstanding'], '-1', 2), 2);
             }
 
-            $this->recordExcessEntry($item['hire'], $company, $branch, $actor, $share);
-            $this->syncOutstanding($item['hire']);
+            if (bccomp($totalNegativeAbs, '0.01', 2) >= 0) {
+                $allocations = $this->allocateDeficitProportionally($negatives, $requiredGroupExcess, $totalNegativeAbs);
+                foreach ($negatives as $index => $item) {
+                    $targetsByHire[$item['hire']->id] = $allocations[$index] ?? '0.00';
+                }
+            }
+        }
+
+        foreach ($lockedHires as $memberHire) {
+            $already = $alreadyAdjustedByHire[$memberHire->id] ?? '0.00';
+            $target = $targetsByHire[$memberHire->id] ?? '0.00';
+            $delta = bcsub($target, $already, 2);
+
+            if (bccomp($this->absMoney($delta), '0.01', 2) >= 0 && $memberHire->transporter_party_id !== null) {
+                $this->recordExcessEntry($memberHire, $company, $branch, $actor, $delta);
+            }
+            $this->syncOutstanding($memberHire);
         }
     }
 

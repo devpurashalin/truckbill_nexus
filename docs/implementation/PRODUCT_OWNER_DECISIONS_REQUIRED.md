@@ -189,6 +189,20 @@ Latest Product Owner directive supersedes conflicting earlier cells (including P
 
 ---
 
+## PO-LGC-019…021 — Remaining OwnFleet / Partload Acceptance Gaps (**Pending**, 29 November 2026)
+
+Identified during the Final Legacy Alignment Acceptance Audit (`a1cda2a`): 55 legacy scenarios remain `BLOCKED` pending explicit Product Owner policy decisions (48 under `PO-LGC-005` bulk CSV/XLSX imports; 7 under the three items below):
+
+| ID             | Legacy Scenarios                                           | Policy Question                                                                                                                             | Option A (Preserve Current)                                                                      | Option B (Add Legacy Parity)                                                                                           |
+| -------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| **PO-LGC-019** | `LEG-OWN-00663..00664, 00667` (`VehicleManagementTest`)    | Vehicle-level `default_mileage` and `fuel_tank_capacity_ltr` (Nexus implements `capacity_mt` and `TripExpense.planned_efficiency` per trip) | Confirm trip-level `planned_efficiency` only; mark vehicle-level fields intentionally superseded | Add optional `default_mileage` and `fuel_tank_capacity_ltr` to `vehicles` + UI + validation                            |
+| **PO-LGC-020** | `LEG-OWN-00552` (`TripManagementTest`)                     | Upper ceiling on `TripExpense.planned_efficiency` (km/L)                                                                                    | No arbitrary upper ceiling beyond positive decimal validation                                    | Enforce an explicit PO-defined upper km/L ceiling                                                                      |
+| **PO-LGC-021** | `LEG-OWN-00678..00679, 00681` (`TyreLayoutManagementTest`) | Automatic seeding / endpoint creation of standard Tyre Layout presets per company                                                           | Manual `TyreLayoutService::create()` only                                                        | Seed / expose standard Tyre Layout presets (e.g. 6-tyre, 10-tyre, 12-tyre) on company bootstrap or via preset endpoint |
+
+_Note: Bulk CSV/XLSX imports (`BulkUploadTest`, `AgentBulkUploadTest`, `PartyBulkUploadTest`, `TruckBulkUploadTest` — 48 scenarios) remain governed by `PO-LGC-005` (`Pending`) rather than silently deferred to Phase 11._
+
+---
+
 ## Recommended PO response format
 
 ```text
@@ -203,6 +217,9 @@ PO-LGC-008: Phase 10 | Exclude
 PO-LGC-009: (reference existing EX decision)
 PO-LGC-010: (reference AUD-CON-006 process)
 PO-LGC-017: Accepted (24 Nov 2026)
+PO-LGC-019: A | B
+PO-LGC-020: A | B
+PO-LGC-021: A | B
 ```
 
 ---

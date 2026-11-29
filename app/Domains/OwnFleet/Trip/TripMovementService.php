@@ -24,6 +24,9 @@ use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -54,9 +57,18 @@ final class TripMovementService
 
         $stationId = $payload['station_id'];
         $weight = $this->requirePositiveDecimal($payload['weight'], 'weight', 3);
-        $pickupDate = $payload['pickup_date'];
-        if ($pickupDate === '') {
+        $rawPickupDate = trim((string) $payload['pickup_date']);
+        if ($rawPickupDate === '') {
             throw ValidationException::withMessages(['pickup_date' => 'Pickup date is required.']);
+        }
+        try {
+            $parsedPickup = CarbonImmutable::createFromFormat('!Y-m-d', $rawPickupDate);
+            if ($parsedPickup === null) {
+                throw ValidationException::withMessages(['pickup_date' => 'Pickup date must be a valid YYYY-MM-DD date.']);
+            }
+            $pickupDate = $parsedPickup->toDateString();
+        } catch (InvalidFormatException) {
+            throw ValidationException::withMessages(['pickup_date' => 'Pickup date must be a valid YYYY-MM-DD date.']);
         }
 
         $company = Company::query()->findOrFail($trip->company_id);
@@ -68,9 +80,34 @@ final class TripMovementService
         }
 
         return $this->auditedTransaction->run(function () use ($trip, $company, $branch, $stationId, $consignorId, $payload, $weight, $pickupDate): TripPickup {
-            return $this->withTenant($company, $branch, function () use ($trip, $stationId, $consignorId, $payload, $weight, $pickupDate): TripPickup {
+            return $this->withTenant($company, $branch, function () use ($trip, $company, $stationId, $consignorId, $payload, $weight, $pickupDate): TripPickup {
                 $locked = Trip::query()->whereKey($trip->id)->lockForUpdate()->firstOrFail();
                 $this->assertTripMutable($locked);
+
+                $priorPickupDate = TripPickup::query()
+                    ->where('trip_id', $locked->id)
+                    ->whereNull('deleted_at')
+                    ->max('pickup_date');
+                if ($priorPickupDate !== null) {
+                    $priorDateStr = $priorPickupDate instanceof CarbonInterface
+                        ? $priorPickupDate->toDateString()
+                        : CarbonImmutable::parse((string) $priorPickupDate)->toDateString();
+                    if ($pickupDate < $priorDateStr) {
+                        throw ValidationException::withMessages([
+                            'pickup_date' => "Pickup date cannot be earlier than the previous pickup date ({$priorDateStr}).",
+                        ]);
+                    }
+                }
+
+                if ($locked->actual_arrival_at !== null) {
+                    $timezone = $company->timezone ?: 'Asia/Kolkata';
+                    $tripEndDate = CarbonImmutable::instance($locked->actual_arrival_at)->timezone($timezone)->toDateString();
+                    if ($pickupDate > $tripEndDate) {
+                        throw ValidationException::withMessages([
+                            'pickup_date' => "Pickup date cannot be later than Trip arrival date ({$tripEndDate}).",
+                        ]);
+                    }
+                }
 
                 $position = (int) TripPickup::query()
                     ->where('trip_id', $locked->id)

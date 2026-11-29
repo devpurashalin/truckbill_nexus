@@ -88,6 +88,11 @@ class VehicleDriverAssignment extends Model
     ): void {
         $query->where('is_primary', true)
             ->whereNull('deleted_at')
+            ->where(function (Builder $activeSpan): void {
+                $activeSpan->whereNull('assigned_to')
+                    ->orWhereColumn('assigned_to', '>', 'assigned_from');
+            })
+            ->whereHas('driver', fn (Builder $driverQuery) => $driverQuery->whereNull('deleted_at'))
             ->where(function (Builder $overlap) use ($periodFrom, $periodTo): void {
                 if ($periodTo !== null) {
                     $overlap->whereDate('assigned_from', '<=', $periodTo);
@@ -109,6 +114,11 @@ class VehicleDriverAssignment extends Model
 
         $query->where('is_primary', true)
             ->whereNull('deleted_at')
+            ->where(function (Builder $activeSpan): void {
+                $activeSpan->whereNull('assigned_to')
+                    ->orWhereColumn('assigned_to', '>', 'assigned_from');
+            })
+            ->whereHas('driver', fn (Builder $driverQuery) => $driverQuery->whereNull('deleted_at'))
             ->whereDate('assigned_from', '<=', $asOf)
             ->where(function (Builder $dateQuery) use ($asOf): void {
                 $dateQuery->whereNull('assigned_to')
@@ -121,12 +131,12 @@ class VehicleDriverAssignment extends Model
         $from = $this->assigned_from->toDateString();
         $to = $this->assigned_to?->toDateString();
 
-        if ($from > $asOfDate) {
-            return 'scheduled';
+        if ($to !== null && ($to <= $from || $to <= $asOfDate)) {
+            return 'ended';
         }
 
-        if ($to !== null && $to <= $asOfDate) {
-            return 'ended';
+        if ($from > $asOfDate) {
+            return 'scheduled';
         }
 
         return 'active';

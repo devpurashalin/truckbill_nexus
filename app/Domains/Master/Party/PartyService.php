@@ -4,17 +4,22 @@ namespace App\Domains\Master\Party;
 
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Consignment\Enums\PartloadChargeType;
+use App\Domains\Document\DocumentParentTypes;
+use App\Domains\Document\DocumentTypeCatalog;
 use App\Domains\Geography\Concerns\ResolvesAddressGeography;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\Exceptions\PartyDomainException;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
+use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
+use App\Domains\Subscription\Enums\SubscriptionLifecycleStatus;
 use App\Domains\Tax\Exceptions\TaxDomainException;
 use App\Domains\Tax\TransporterTdsCalculationResult;
 use App\Domains\Tax\TransporterTdsCalculationService;
 use App\Models\Branch;
 use App\Models\BranchRoleAssignment;
 use App\Models\Company;
+use App\Models\DocumentAttachment;
 use App\Models\Party;
 use App\Models\PartyRole;
 use App\Models\State;
@@ -28,6 +33,7 @@ use App\Support\Database\CaseInsensitiveLike;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -104,19 +110,31 @@ final class PartyService
         array $attributes,
         array $roles,
         string $remark = 'Create party',
+        ?Branch $contextBranch = null,
     ): Party {
-        $this->assertCanMutate($actor, $company, $branch);
-
-        if ($roles === []) {
-            throw ValidationException::withMessages(['roles' => 'At least one party role is required.']);
-        }
+        $this->assertSubscriptionWritable($company);
 
         if ($branch !== null && $branch->company_id !== $company->id) {
             throw new PartyDomainException('Branch does not belong to company.');
         }
 
+        if ($contextBranch !== null && $contextBranch->company_id !== $company->id) {
+            throw new PartyDomainException('Branch does not belong to company.');
+        }
+
+        if ($branch !== null && $contextBranch !== null && $branch->id !== $contextBranch->id) {
+            throw new PartyDomainException('Branch does not match active branch context.');
+        }
+
+        $authBranch = $branch ?? $contextBranch;
+        $this->assertCanCreate($actor, $company, $authBranch);
+
+        if ($roles === []) {
+            throw ValidationException::withMessages(['roles' => 'At least one party role is required.']);
+        }
+
         $attributes = $this->withResolvedGeography($attributes);
-        $attributes = $this->sanitizeDefaultChargeAttributes($actor, $company, $branch, $attributes);
+        $attributes = $this->sanitizeDefaultChargeAttributes($actor, $company, $authBranch, $attributes);
         $normalizedRoles = $this->normalizeRolePayloads($roles, $attributes);
         $this->roleAttributes->validatePartyAttributes(
             $attributes,
@@ -170,19 +188,19 @@ final class PartyService
         array $attributes,
         string $remark,
         ?array $roles = null,
+        ?Branch $contextBranch = null,
     ): Party {
         $company = $party->company()->firstOrFail();
-        $branch = $party->branch_id !== null
-            ? Branch::query()->where('company_id', $company->id)->whereKey($party->branch_id)->first()
-            : null;
+        $this->assertSubscriptionWritable($company);
+        $targetBranch = $this->resolveTargetBranch($company, $party, $contextBranch);
 
-        $this->assertCanEdit($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
+        $this->assertCanEdit($actor, $company, $targetBranch);
 
         $attributes = $this->withResolvedGeography($attributes);
         $attributes = $this->sanitizeDefaultChargeAttributes(
             $actor,
             $company,
-            $branch ?? $this->resolveActorBranch($actor, $company),
+            $targetBranch ?? $this->resolveActorBranch($actor, $company),
             $attributes,
             isUpdate: true,
         );
@@ -208,6 +226,8 @@ final class PartyService
         } else {
             $this->roleAttributes->validatePartyAttributes($mergedPartyAttributes, $this->activeRoleValues($party));
         }
+
+        $branch = $targetBranch;
 
         return $this->auditedTransaction->run(function () use ($actor, $party, $company, $branch, $attributes, $remark, $normalizedRoles): Party {
             return $this->withTenant($actor, $company, $branch, function () use ($party, $company, $attributes, $remark, $normalizedRoles): Party {
@@ -235,14 +255,13 @@ final class PartyService
         });
     }
 
-    public function softDelete(User $actor, Party $party, string $remark): void
+    public function softDelete(User $actor, Party $party, string $remark, ?Branch $contextBranch = null): void
     {
         $company = $party->company()->firstOrFail();
-        $branch = $party->branch_id !== null
-            ? Branch::query()->where('company_id', $company->id)->whereKey($party->branch_id)->first()
-            : null;
+        $this->assertSubscriptionWritable($company);
+        $branch = $this->resolveTargetBranch($company, $party, $contextBranch);
 
-        $this->assertCanDelete($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
+        $this->assertCanDelete($actor, $company, $branch);
 
         $this->auditedTransaction->run(function () use ($actor, $party, $company, $branch, $remark): void {
             $this->withTenant($actor, $company, $branch, function () use ($actor, $company, $party, $remark): void {
@@ -253,6 +272,12 @@ final class PartyService
                     ->where('company_id', $company->id)
                     ->where('driver_party_id', $party->id)
                     ->whereNull('deleted_at')
+                    ->when($party->branch_id !== null, function (Builder $query) use ($party): void {
+                        $query->where(function (Builder $branchScope) use ($party): void {
+                            $branchScope->whereNull('branch_id')
+                                ->orWhere('branch_id', $party->branch_id);
+                        });
+                    })
                     ->where(function (Builder $query) use ($today): void {
                         $query->whereNull('assigned_to')
                             ->orWhereDate('assigned_to', '>=', $today);
@@ -260,6 +285,7 @@ final class PartyService
                     ->get();
 
                 foreach ($openAssignments as $assignment) {
+                    $assignmentBefore = $assignment->toArray();
                     $closedTo = $assignment->assigned_from->toDateString() > $today
                         ? $assignment->assigned_from->toDateString()
                         : $today;
@@ -267,12 +293,27 @@ final class PartyService
                         'assigned_to' => $closedTo,
                         'updated_by_user_id' => $actor->id,
                     ])->save();
+
+                    $this->audit->write(
+                        AuditAction::Updated,
+                        VehicleDriverAssignment::class,
+                        $assignment->id,
+                        remark: 'Closed driver assignment upon driver soft delete',
+                        before: $assignmentBefore,
+                        after: $assignment->fresh()?->toArray(),
+                    );
                 }
 
                 Vehicle::query()
                     ->where('company_id', $company->id)
                     ->where('primary_driver_party_id', $party->id)
                     ->whereNull('deleted_at')
+                    ->when($party->branch_id !== null, function (Builder $query) use ($party): void {
+                        $query->where(function (Builder $branchScope) use ($party): void {
+                            $branchScope->whereNull('branch_id')
+                                ->orWhere('branch_id', $party->branch_id);
+                        });
+                    })
                     ->update(['primary_driver_party_id' => null]);
 
                 $party->delete();
@@ -302,6 +343,7 @@ final class PartyService
         ?string $stateId = null,
         ?string $city = null,
         bool $deleted = false,
+        ?int $licenseExpiringWithinDays = null,
     ): LengthAwarePaginator {
         $this->assertCanView($actor, $company, $branch);
 
@@ -316,6 +358,11 @@ final class PartyService
             $builder->whereHas('roles', function ($q) use ($role): void {
                 $q->where('role', $role)->whereNull('deactivated_at');
             });
+        }
+
+        if ($licenseExpiringWithinDays !== null && $role === PartyRoleType::Driver->value) {
+            $matchingIds = $this->driverIdsWithLicenceExpiringWithin($company, max(0, $licenseExpiringWithinDays));
+            $builder->whereIn('id', $matchingIds === [] ? ['00000000-0000-0000-0000-000000000000'] : $matchingIds);
         }
 
         if ($stateId !== null && $stateId !== '') {
@@ -333,6 +380,69 @@ final class PartyService
         }
 
         return $builder->paginate($perPage);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function driverIdsWithLicenceExpiringWithin(Company $company, int $days): array
+    {
+        $timezone = $company->timezone ?: 'Asia/Kolkata';
+        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $cutoff = $today->addDays($days);
+
+        $roles = PartyRole::query()
+            ->where('company_id', $company->id)
+            ->where('role', PartyRoleType::Driver->value)
+            ->whereNull('deleted_at')
+            ->whereNull('deactivated_at')
+            ->get(['party_id', 'role_attributes']);
+
+        $partyIds = $roles->pluck('party_id')->all();
+        if ($partyIds === []) {
+            return [];
+        }
+
+        $docExpiries = [];
+        $attachments = DocumentAttachment::query()
+            ->where('company_id', $company->id)
+            ->where('parent_type', DocumentParentTypes::PARTY)
+            ->whereIn('parent_id', $partyIds)
+            ->where('document_type', DocumentTypeCatalog::DRIVING_LICENCE)
+            ->where('is_current', true)
+            ->whereNull('deleted_at')
+            ->orderByDesc('created_at')
+            ->get(['parent_id', 'expires_on']);
+
+        foreach ($attachments as $attachment) {
+            if (! isset($docExpiries[$attachment->parent_id]) && $attachment->expires_on !== null) {
+                $docExpiries[$attachment->parent_id] = $attachment->expires_on->toDateString();
+            }
+        }
+
+        $matching = [];
+        foreach ($roles as $role) {
+            $attrs = is_array($role->role_attributes) ? $role->role_attributes : [];
+            $rawExpiry = filled($attrs['license_expiry'] ?? null)
+                ? (string) $attrs['license_expiry']
+                : ($docExpiries[$role->party_id] ?? null);
+
+            if (! is_string($rawExpiry) || trim($rawExpiry) === '') {
+                continue;
+            }
+
+            try {
+                $expiryDate = CarbonImmutable::createFromFormat('!Y-m-d', trim($rawExpiry));
+            } catch (InvalidFormatException) {
+                continue;
+            }
+
+            if ($expiryDate !== null && $expiryDate->betweenIncluded($today, $cutoff)) {
+                $matching[] = (string) $role->party_id;
+            }
+        }
+
+        return array_values(array_unique($matching));
     }
 
     /**
@@ -392,14 +502,13 @@ final class PartyService
      *     result: TransporterTdsCalculationResult
      * }
      */
-    public function refreshTransporterTds(User $actor, Party $party): array
+    public function refreshTransporterTds(User $actor, Party $party, ?Branch $contextBranch = null): array
     {
         $company = $party->company()->firstOrFail();
-        $branch = $party->branch_id !== null
-            ? Branch::query()->where('company_id', $company->id)->whereKey($party->branch_id)->first()
-            : null;
+        $this->assertSubscriptionWritable($company);
+        $branch = $this->resolveTargetBranch($company, $party, $contextBranch);
 
-        $this->assertCanEdit($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
+        $this->assertCanEdit($actor, $company, $branch);
 
         $mismatch = $this->transporterTdsMismatch($party);
         if ($mismatch === null) {
@@ -666,14 +775,14 @@ final class PartyService
         }
     }
 
-    private function assertCanMutate(User $actor, Company $company, ?Branch $branch): void
+    private function assertCanCreate(User $actor, Company $company, ?Branch $branch): void
     {
         $this->assertBranchOrCompanyPermission(
             $actor,
             $company,
             $branch,
-            [PermissionCodes::PLATFORM_CREATE, PermissionCodes::PLATFORM_EDIT],
-            'Not authorized to manage parties.',
+            [PermissionCodes::PLATFORM_CREATE],
+            'Not authorized to create parties.',
         );
     }
 
@@ -745,23 +854,54 @@ final class PartyService
 
     private function assertCanDelete(User $actor, Company $company, ?Branch $branch): void
     {
-        if ($branch === null) {
-            if ($this->access->isCompanyOwner($actor, $company) && $company->isActive()) {
-                return;
+        $this->assertBranchOrCompanyPermission(
+            $actor,
+            $company,
+            $branch,
+            [PermissionCodes::PLATFORM_DELETE],
+            'Not authorized to delete parties.',
+        );
+    }
+
+    private function assertSubscriptionWritable(Company $company): void
+    {
+        $decision = app(SubscriptionEntitlementGate::class)->evaluate($company);
+        if (in_array($decision['status'], [
+            SubscriptionLifecycleStatus::PaidGrace,
+            SubscriptionLifecycleStatus::Restricted,
+            SubscriptionLifecycleStatus::Cancelled,
+            SubscriptionLifecycleStatus::PendingPayment,
+        ], true)) {
+            throw new PartyDomainException(
+                $decision['restriction_reason'] ?? 'Current subscription status does not permit party modifications.',
+            );
+        }
+    }
+
+    private function resolveTargetBranch(Company $company, Party $party, ?Branch $contextBranch): ?Branch
+    {
+        if ($contextBranch !== null && $contextBranch->company_id !== $company->id) {
+            throw new PartyDomainException('Branch does not belong to company.');
+        }
+
+        if ($party->branch_id !== null) {
+            $partyBranch = Branch::query()
+                ->where('company_id', $company->id)
+                ->whereKey($party->branch_id)
+                ->first();
+
+            if ($partyBranch === null) {
+                throw new PartyDomainException('Party branch is missing or inaccessible.');
             }
 
-            throw new PartyDomainException('Not authorized to delete parties.');
+            if ($contextBranch !== null && $contextBranch->id !== $partyBranch->id) {
+                throw new PartyDomainException('Party does not belong to the selected branch.');
+            }
+
+            return $partyBranch;
         }
 
-        $this->assertCompanyBranchAccess($actor, $company, $branch);
-
-        if ($this->access->isCompanyOwner($actor, $company)) {
-            return;
-        }
-
-        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::PLATFORM_DELETE, $company, $branch)) {
-            throw new PartyDomainException('Not authorized to delete parties.');
-        }
+        return $contextBranch;
     }
 
     private function assertCompanyBranchAccess(User $actor, Company $company, Branch $branch): void

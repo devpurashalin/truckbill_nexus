@@ -455,6 +455,10 @@ class PartyController extends Controller
     public function store(Request $request, Company $company, Branch $branch): RedirectResponse|JsonResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $permissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
+        if (! $permissions['can_create']) {
+            abort(403, 'Not authorized to create parties.');
+        }
 
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -482,6 +486,7 @@ class PartyController extends Controller
                 attributes: $attributes,
                 roles: $roles,
                 remark: $validated['remark'] ?? 'Create party',
+                contextBranch: $branch,
             );
         } catch (PartyDomainException $e) {
             abort(403, $e->getMessage());
@@ -656,10 +661,14 @@ class PartyController extends Controller
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertParty($company, $branch, $party);
+        $permissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
+        if (! $permissions['can_edit']) {
+            abort(403, 'Not authorized to edit parties.');
+        }
 
         try {
-            $outcome = DB::transaction(function () use ($actor, $party, $company): array {
-                $refreshed = $this->parties->refreshTransporterTds($actor, $party);
+            $outcome = DB::transaction(function () use ($actor, $party, $company, $branch): array {
+                $refreshed = $this->parties->refreshTransporterTds($actor, $party, $branch);
                 $revisionService = app(LorryHireRevisionService::class);
                 $syncedCount = 0;
 
@@ -726,6 +735,10 @@ class PartyController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
+        $permissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
+        if (! $permissions['can_edit']) {
+            abort(403, 'Not authorized to edit parties.');
+        }
 
         $validated = $request->validate([
             'name' => ['sometimes', 'string', 'max:255'],
@@ -756,6 +769,7 @@ class PartyController extends Controller
                 $attributes,
                 $validated['remark'],
                 $roles,
+                $branch,
             );
         } catch (PartyDomainException $e) {
             abort(403, $e->getMessage());
@@ -782,6 +796,10 @@ class PartyController extends Controller
 
         /** @var User $actor */
         $actor = $request->user();
+        $permissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
+        if (! $permissions['can_delete']) {
+            abort(403, 'Not authorized to delete parties.');
+        }
 
         $validated = $request->validate([
             'remark' => ['required', 'string', 'max:1000'],
@@ -789,7 +807,7 @@ class PartyController extends Controller
         ]);
 
         try {
-            $this->parties->softDelete($actor, $party, $validated['remark']);
+            $this->parties->softDelete($actor, $party, $validated['remark'], $branch);
         } catch (PartyDomainException $e) {
             abort(403, $e->getMessage());
         }

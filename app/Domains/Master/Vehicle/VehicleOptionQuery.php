@@ -4,8 +4,10 @@ namespace App\Domains\Master\Vehicle;
 
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
+use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\Trip;
 use App\Models\Vehicle;
 use App\Support\Database\CaseInsensitiveLike;
 
@@ -26,7 +28,10 @@ final class VehicleOptionQuery
      *     owner_name: string|null,
      *     owner_declaration_missing: bool,
      *     primary_driver_party_id: string|null,
-     *     primary_driver_name: string|null
+     *     primary_driver_name: string|null,
+     *     has_active_trip?: bool,
+     *     selectable?: bool,
+     *     ineligible_reason?: string|null
      * }>
      */
     public function forBranch(
@@ -37,8 +42,21 @@ final class VehicleOptionQuery
         ?string $selectedId = null,
         ?array $ownerships = null,
         bool $activeOnly = true,
+        bool $withTripEligibility = false,
     ): array {
         $limit = max(1, min(300, $limit));
+
+        $busyVehicleMap = [];
+        if ($withTripEligibility) {
+            /** @var list<string> $busyVehicleIds */
+            $busyVehicleIds = Trip::query()
+                ->where('company_id', $company->id)
+                ->whereNull('deleted_at')
+                ->whereIn('status', [TripStatus::Pending->value, TripStatus::InProgress->value])
+                ->pluck('vehicle_id')
+                ->all();
+            $busyVehicleMap = array_fill_keys($busyVehicleIds, true);
+        }
 
         $builder = Vehicle::query()
             ->visibleInBranch($company->id, $branch->id)
@@ -78,8 +96,20 @@ final class VehicleOptionQuery
         $options = [];
         $seen = [];
         foreach ($vehicles as $vehicle) {
-            $options[] = $this->optionPayload($vehicle);
+            $options[] = $this->optionPayload($vehicle, $withTripEligibility, $busyVehicleMap);
             $seen[$vehicle->id] = true;
+        }
+
+        if ($withTripEligibility) {
+            usort($options, static function (array $a, array $b): int {
+                $selA = (bool) ($a['selectable'] ?? true);
+                $selB = (bool) ($b['selectable'] ?? true);
+                if ($selA !== $selB) {
+                    return $selA ? -1 : 1;
+                }
+
+                return strcmp($a['registration_number'], $b['registration_number']);
+            });
         }
 
         if ($selectedId !== null && $selectedId !== '' && ! isset($seen[$selectedId])) {
@@ -96,7 +126,7 @@ final class VehicleOptionQuery
                 ->first();
 
             if ($selected !== null) {
-                array_unshift($options, $this->optionPayload($selected));
+                array_unshift($options, $this->optionPayload($selected, $withTripEligibility, $busyVehicleMap));
             }
         }
 
@@ -104,6 +134,7 @@ final class VehicleOptionQuery
     }
 
     /**
+     * @param  array<string, bool>  $busyVehicleMap
      * @return array{
      *     id: string,
      *     registration_number: string,
@@ -114,10 +145,13 @@ final class VehicleOptionQuery
      *     owner_name: string|null,
      *     owner_declaration_missing: bool,
      *     primary_driver_party_id: string|null,
-     *     primary_driver_name: string|null
+     *     primary_driver_name: string|null,
+     *     has_active_trip?: bool,
+     *     selectable?: bool,
+     *     ineligible_reason?: string|null
      * }
      */
-    private function optionPayload(Vehicle $vehicle): array
+    private function optionPayload(Vehicle $vehicle, bool $withTripEligibility = false, array $busyVehicleMap = []): array
     {
         $ownership = $vehicle->ownership;
         $owner = $vehicle->ownerParty;
@@ -132,7 +166,7 @@ final class VehicleOptionQuery
             }
         }
 
-        return [
+        $payload = [
             'id' => $vehicle->id,
             'registration_number' => (string) $vehicle->registration_number,
             'ownership' => $ownership?->value,
@@ -141,8 +175,17 @@ final class VehicleOptionQuery
             'owner_party_id' => $vehicle->owner_party_id,
             'owner_name' => $owner?->name,
             'owner_declaration_missing' => $declarationMissing,
-            'primary_driver_party_id' => $vehicle->primary_driver_party_id,
+            'primary_driver_party_id' => $vehicle->primaryDriver?->id,
             'primary_driver_name' => $vehicle->primaryDriver?->name,
         ];
+
+        if ($withTripEligibility) {
+            $hasActiveTrip = $ownership === VehicleOwnership::Own && isset($busyVehicleMap[$vehicle->id]);
+            $payload['has_active_trip'] = $hasActiveTrip;
+            $payload['selectable'] = ! $hasActiveTrip;
+            $payload['ineligible_reason'] = $hasActiveTrip ? 'Vehicle already has an active OwnFleet Trip.' : null;
+        }
+
+        return $payload;
     }
 }

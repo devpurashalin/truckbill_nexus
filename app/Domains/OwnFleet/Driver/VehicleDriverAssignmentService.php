@@ -83,11 +83,15 @@ final class VehicleDriverAssignmentService
         foreach ($vehicles as $vehicle) {
             /** @var VehicleDriverAssignment|null $activeAssignment */
             $activeAssignment = $vehicle->driverAssignments->first(
-                fn (VehicleDriverAssignment $row): bool => $row->statusOn($asOf) === 'active',
+                fn (VehicleDriverAssignment $row): bool => $row->driver !== null
+                    && ! $row->driver->trashed()
+                    && $row->statusOn($asOf) === 'active',
             );
             /** @var VehicleDriverAssignment|null $scheduledAssignment */
             $scheduledAssignment = $vehicle->driverAssignments->first(
-                fn (VehicleDriverAssignment $row): bool => $row->statusOn($asOf) === 'scheduled',
+                fn (VehicleDriverAssignment $row): bool => $row->driver !== null
+                    && ! $row->driver->trashed()
+                    && $row->statusOn($asOf) === 'scheduled',
             );
 
             $driver = ($activeAssignment !== null && $activeAssignment->driver !== null)
@@ -532,6 +536,12 @@ final class VehicleDriverAssignmentService
             ->where('vehicle_id', '!=', $vehicleId)
             ->where('is_primary', true)
             ->whereNull('deleted_at')
+            ->where(function ($query): void {
+                $query->whereNull('assigned_to')
+                    ->orWhereColumn('assigned_to', '>', 'assigned_from');
+            })
+            ->whereHas('driver', fn ($driverQuery) => $driverQuery->whereNull('deleted_at'))
+            ->whereHas('vehicle', fn ($vehicleQuery) => $vehicleQuery->whereNull('deleted_at'))
             ->whereDate('assigned_from', '>', $assignedFrom)
             ->orderBy('assigned_from')
             ->first();
@@ -617,6 +627,7 @@ final class VehicleDriverAssignmentService
             ->get();
 
         foreach ($assignments as $assignment) {
+            $before = $assignment->toArray();
             $from = CarbonImmutable::parse($assignment->assigned_from->toDateString());
             $closedTo = $from->lt($newFrom)
                 ? $newFrom->subDay()->toDateString()
@@ -626,6 +637,15 @@ final class VehicleDriverAssignmentService
                 'assigned_to' => $closedTo,
                 'updated_by_user_id' => $actor->id,
             ])->save();
+
+            $this->audit->write(
+                AuditAction::Updated,
+                VehicleDriverAssignment::class,
+                $assignment->id,
+                remark: 'Closed prior primary driver assignment upon new assignment',
+                before: $before,
+                after: $assignment->fresh()?->toArray(),
+            );
         }
     }
 

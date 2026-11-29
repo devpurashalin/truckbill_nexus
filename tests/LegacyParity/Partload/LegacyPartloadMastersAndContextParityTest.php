@@ -586,7 +586,7 @@ it('manages company-scoped default transporter mappings on station store, update
 //   01173..01175, 01201..01204, 01214..01215, 01218..01221, 01247..01248)
 // =============================================================================
 
-it('enforces view permissions across master show/index screens and user/company details (LEG-PAR-01147..01248)', function (): void {
+it('enforces view permissions across master show/index screens and user/company details (LEG-PAR-01147..01148, LEG-PAR-01150..01151, LEG-PAR-01156..01157, LEG-PAR-01173..01175, LEG-PAR-01201..01204, LEG-PAR-01214..01215, LEG-PAR-01218..01221, LEG-PAR-01247..01248)', function (): void {
     $ctx = partloadWorkspace();
     tripActivatePaidModules($ctx['owner'], $ctx['company'], ['partload', 'ownfleet']);
     parMasterSetTenant($ctx['company'], $ctx['branch']);

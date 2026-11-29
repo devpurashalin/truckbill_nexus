@@ -52,6 +52,8 @@ foreach ($catalog['scenarios'] as &$scenario) {
     }
     if (isset($patch['deviation_id'])) {
         $scenario['deviation_id'] = $patch['deviation_id'];
+    } else {
+        unset($scenario['deviation_id']);
     }
     $updated++;
 }

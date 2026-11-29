@@ -42,7 +42,7 @@ class E2eEnsureBrokerJourneyCommand extends Command
         $databaseName = (string) DB::connection()->getDatabaseName();
         if (
             in_array($databaseName, ['nexus_test', 'nexus_mysql_test'], true)
-            && ! filter_var(env('E2E_FORCE_TEST_DATABASE'), FILTER_VALIDATE_BOOL)
+            && ! config('local_demo.e2e.force_test_database', false)
         ) {
             $this->error(
                 "Refused: E2E fixtures must not use the PHPUnit database ({$databaseName}). Set E2E_DEV_DATABASE to your development schema (e.g. nexus) or point .env at dev.",
@@ -65,7 +65,7 @@ class E2eEnsureBrokerJourneyCommand extends Command
             ->first();
 
         if ($company === null) {
-            if (filter_var(env('E2E_ALLOW_DEMO_SEED', false), FILTER_VALIDATE_BOOL)) {
+            if (config('local_demo.e2e.allow_demo_seed', false)) {
                 $this->warn('Demo Logistics Alpha missing — running LocalDemoWorkspaceSeeder (E2E_ALLOW_DEMO_SEED).');
                 $this->call('db:seed', ['--class' => LocalDemoWorkspaceSeeder::class, '--no-interaction' => true]);
                 $company = Company::query()
@@ -123,14 +123,14 @@ class E2eEnsureBrokerJourneyCommand extends Command
 
     private function useDevelopmentDatabaseForE2eWhenConfigured(): void
     {
-        $e2eConnection = trim((string) env('E2E_CONNECTION', ''));
+        $e2eConnection = trim((string) config('local_demo.e2e.connection', ''));
 
         if ($e2eConnection !== '') {
             config(['database.default' => $e2eConnection]);
         }
 
         $connection = (string) config('database.default');
-        $devDatabase = trim((string) env('E2E_DEV_DATABASE', ''));
+        $devDatabase = trim((string) config('local_demo.e2e.dev_database', ''));
 
         if ($devDatabase !== '') {
             config([

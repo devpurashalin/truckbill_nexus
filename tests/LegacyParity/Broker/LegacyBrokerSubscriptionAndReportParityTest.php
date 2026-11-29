@@ -125,7 +125,7 @@ function brokerReportGrantAccounting(): void
     }
 }
 
-test('LEG-BRO-00014 00015 00016 subscription proration non-leap leap and same-day edge cases', function () {
+test('[LEG-BRO-00014..00016] subscription proration non-leap leap and same-day edge cases', function () {
     $calc = new SubscriptionPricingCalculator;
 
     // LEG-BRO-00014: Full annual and 184/365 proration
@@ -173,7 +173,7 @@ test('LEG-BRO-00014 00015 00016 subscription proration non-leap leap and same-da
     ))->toThrow(InvalidArgumentException::class);
 });
 
-test('LEG-BRO-00017 00019 00020 listing filters preserve clean query string across pagination', function () {
+test('[LEG-BRO-00017, 00019..00020] listing filters preserve clean query string across pagination', function () {
     $ctx = brokerWorkspace();
     $market = brokerCreateTransporterAndMarketVehicle($ctx);
     for ($i = 1; $i <= 30; $i++) {
@@ -218,7 +218,7 @@ test('LEG-BRO-00017 00019 00020 listing filters preserve clean query string acro
         });
 });
 
-test('LEG-BRO-00171 to 00175 and 00179 to 00184 and 00187 subscription lifecycle entitlement and coupon quote', function () {
+test('[LEG-BRO-00171..00175, 00179..00184, 00187] subscription lifecycle entitlement and coupon quote', function () {
     $workspace = app(CompanyWorkspaceService::class);
     $rbac = app(RoleAssignmentService::class);
 
@@ -379,7 +379,7 @@ test('LEG-BRO-00171 to 00175 and 00179 to 00184 and 00187 subscription lifecycle
     $this->withCredentials()->getJson(route('branch.vehicle-drivers.index'))->assertStatus(403);
 });
 
-test('LEG-BRO-00304 00306 to 00308 00311 to 00315 00318 00319 00321 00324 operational and accounting reports', function () {
+test('[LEG-BRO-00304, 00306..00308, 00311..00315, 00318..00319, 00321, 00324] operational and accounting reports', function () {
     $ctx = brokerWorkspace(['accounting']);
     brokerGrantInvoicePermissions();
     brokerGrantVoucherPermissions();
@@ -716,4 +716,49 @@ test('LEG-BRO-00304 00306 to 00308 00311 to 00315 00318 00319 00321 00324 operat
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page
             ->where('lorryReceipts.data.0.freight_total', null));
+});
+
+test('[LEG-BRO-00322..00323] invoice register infers customer on invoice search and uses async selectable party options without bulk customer dump', function () {
+    $ctx = brokerWorkspace();
+    brokerGrantInvoicePermissions();
+    $market = brokerCreateTransporterAndMarketVehicle($ctx);
+    $lr = brokerCreateBrokerLrOnVehicle($ctx, $market['vehicle']);
+    app(LorryHireService::class)->createFromLorryReceipt(
+        $lr,
+        $ctx['member'],
+        brokerHirePayloadFromLr($lr),
+    );
+    $delivered = brokerDeliverLr($lr, $ctx, 'MEMO-PB-INF');
+
+    $invoice = app(BrokerInvoiceService::class)->createInvoice($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'lorry_receipt_ids' => [$delivered->id],
+        'billing_customer_party_id' => $delivered->billing_customer_party_id,
+        'invoice_date' => now()->toDateString(),
+        'manual_invoice_number' => 'INV-PB-INF',
+        'gst_tax_mode' => 'rcm',
+    ]);
+
+    brokerSubLogin($ctx['member'], 'member-secret');
+    $this->post(route('workspace.context.branch', ['company' => $ctx['company'], 'branch' => $ctx['branch']]))->assertRedirect();
+
+    // LEG-BRO-00322: searching by invoice number alone infers and displays the billing customer without customer_id.
+    $this->get(route('branch.invoices.index', ['source' => 'broker', 'q' => 'INV-PB-INF']))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('invoices.data.0.invoice_number', $invoice->invoice_number)
+            ->where('invoices.data.0.billing_customer_name', $delivered->billingCustomer->name)
+            ->has('customerOptions', 0));
+
+    // LEG-BRO-00323: passing customer_id resolves only that selected customer while party lookup uses async branch.parties.options.
+    $this->get(route('branch.invoices.index', ['source' => 'broker', 'customer_id' => $delivered->billing_customer_party_id]))
+        ->assertOk()
+        ->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('customerOptions', 1)
+            ->where('customerOptions.0.id', $delivered->billing_customer_party_id)
+            ->where('urls.parties_options', route('branch.parties.options', absolute: false)));
+
+    $this->withCredentials()
+        ->getJson(route('branch.parties.options', ['role' => 'customer', 'q' => $delivered->billingCustomer->name]))
+        ->assertOk()
+        ->assertJsonPath('data.0.id', $delivered->billing_customer_party_id);
 });

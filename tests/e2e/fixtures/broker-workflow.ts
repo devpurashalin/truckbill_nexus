@@ -626,7 +626,11 @@ export async function createLinkedBiltyGroup(
     await page.locator('#group_date').dispatchEvent('change');
 
     for (const lrNumber of lrNumbers) {
-        const row = page.locator('tbody tr').filter({ hasText: lrNumber });
+        const row = page.locator('tbody tr').filter({
+            has: page.locator('td:nth-child(2)').getByText(lrNumber, {
+                exact: true,
+            }),
+        });
         await expect(row.first()).toBeVisible({ timeout: 20_000 });
         await row.first().locator('input[type="checkbox"]').check();
     }
@@ -668,13 +672,17 @@ export async function recordLinkedBiltyGroupPayment(
     await page.locator('#remark').fill('E2E linked group payment');
 
     await page.getByRole('button', { name: 'Preview allocation' }).click();
-    await expect(page.getByText(/allocation|eligible/i).first()).toBeVisible({
+    await expect(page.getByText('Payment total', { exact: true })).toBeVisible({
         timeout: 20_000,
     });
 
     await page.getByRole('button', { name: 'Record group payment' }).click();
     await confirmFormDialog(page);
-    await expect(page.getByText(/payment|voucher/i).first()).toBeVisible({
+    await expect(
+        page
+            .getByText(/transporter vouchers created for group payment/i)
+            .first(),
+    ).toBeVisible({
         timeout: 20_000,
     });
 }

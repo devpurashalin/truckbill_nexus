@@ -540,20 +540,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/parties', [PartyController::class, 'index'])->name('branch.parties.index');
             Route::get('/parties/options', [PartyController::class, 'options'])->name('branch.parties.options');
             Route::get('/parties/tds-for-payee', [PartyController::class, 'tdsForPayee'])->name('branch.parties.tds-for-payee');
-            Route::get('/parties/create', [PartyController::class, 'create'])->name('branch.parties.create');
+            Route::get('/parties/create', [PartyController::class, 'create'])
+                ->middleware('company.capability:masters.parties,mutate')
+                ->name('branch.parties.create');
             Route::post('/parties/tds-preview', [PartyController::class, 'previewTds'])->name('branch.parties.tds-preview');
             Route::post('/parties', [PartyController::class, 'store'])->name('branch.parties.store');
             Route::get('/parties/{party}', [PartyController::class, 'show'])->name('branch.parties.show');
-            Route::get('/parties/{party}/edit', [PartyController::class, 'edit'])->name('branch.parties.edit');
+            Route::get('/parties/{party}/edit', [PartyController::class, 'edit'])
+                ->middleware('company.capability:masters.parties,mutate')
+                ->name('branch.parties.edit');
             Route::post('/parties/{party}/refresh-tds', [PartyController::class, 'refreshTds'])->name('branch.parties.refresh-tds');
             Route::patch('/parties/{party}', [PartyController::class, 'update'])->name('branch.parties.update');
             Route::delete('/parties/{party}', [PartyController::class, 'destroy'])->name('branch.parties.destroy');
 
             Route::middleware('company.capability:masters.parties.driver_role')->group(function () {
                 Route::get('/drivers', [DriverMasterController::class, 'index'])->name('branch.drivers.index');
-                Route::get('/drivers/create', [DriverMasterController::class, 'create'])->name('branch.drivers.create');
+                Route::get('/drivers/create', [DriverMasterController::class, 'create'])
+                    ->middleware('company.capability:masters.parties,mutate')
+                    ->name('branch.drivers.create');
                 Route::get('/drivers/{party}', [DriverMasterController::class, 'show'])->name('branch.drivers.show');
-                Route::get('/drivers/{party}/edit', [DriverMasterController::class, 'edit'])->name('branch.drivers.edit');
+                Route::get('/drivers/{party}/edit', [DriverMasterController::class, 'edit'])
+                    ->middleware('company.capability:masters.parties,mutate')
+                    ->name('branch.drivers.edit');
             });
         });
 

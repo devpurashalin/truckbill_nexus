@@ -16,10 +16,11 @@ declare(strict_types=1);
  * - TruckTypeManagementTest.php (LEG-OWN-00871..00872)
  * - DocumentTypeManagementTest.php (LEG-OWN-00873..00874)
  * - StationManagementTest.php (LEG-OWN-00905..00906)
- * - TyreLayoutManagementTest.php (LEG-OWN-00676..00681)
+ * - TyreLayoutManagementTest.php (LEG-OWN-00676..00677, 00680; 00678/679/681 presets remain BLOCKED)
+ * - VehicleDocumentStorageTest.php (LEG-OWN-00998, 01001..01002)
  * - TripExpenseTypeManagementTest.php (LEG-OWN-00824..00836)
  * - VehicleManagementTest.php (LEG-OWN-00648..00653, 00656..00662, 00665..00666)
- * - DriverManagementModuleTest.php (LEG-OWN-00759..00760, 00762..00764, 00767..00771, 00773..00775, 00777, 00783..00789)
+ * - DriverManagementModuleTest.php (LEG-OWN-00759..00760, 00762..00764, 00766..00771, 00773..00777, 00783..00789)
  * - AttendancePhaseOneTest.php (LEG-OWN-00975, 00981..00988, 00994..00995)
  * - AttendanceExceptionFlowTest.php (LEG-OWN-00924, 00926, 00928, 00933..00936)
  * - DriverAdvanceLedgerTest.php (LEG-OWN-00735..00736)
@@ -32,6 +33,9 @@ use App\Domains\Company\OwnerBranchAdministrationService;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\LorryReceiptService;
+use App\Domains\Document\DocumentAttachmentService;
+use App\Domains\Document\DocumentTypeCatalog;
+use App\Domains\Document\DocumentValidity;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Catalogue\OwnerCatalogueService;
 use App\Domains\Master\Exceptions\MasterDomainException;
@@ -48,17 +52,22 @@ use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\OwnFleet\Trip\OwnFleetOperationalOverview;
 use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\Rbac\Enums\PermissionDomain;
+use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Rbac\RoleAssignmentService;
 use App\Models\BankCashAccount;
 use App\Models\City;
 use App\Models\CustomerWebSession;
+use App\Models\DocumentAttachment;
 use App\Models\OwnerCatalogueItem;
 use App\Models\OwnerTyreLayout;
+use App\Models\Permission;
 use App\Models\Role;
+use App\Models\RolePermission;
 use App\Models\State;
 use App\Models\Station;
 use App\Models\User;
 use App\Models\Vehicle;
+use App\Models\VehicleDriverAssignment;
 use App\Models\VehicleDriverAttendance;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
@@ -67,9 +76,12 @@ use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../../Support/OwnFleetTripHelpers.php';
 require_once __DIR__.'/../../Support/PartloadHelpers.php';
@@ -235,7 +247,7 @@ test('[LEG-OWN-00865..00870] geography lookup routes serve seeded India states a
     expect(Route::has('geography.states.destroy'))->toBeFalse();
 });
 
-test('[LEG-OWN-00732..00734, 00824..00836, 00871..00874, 00905..00906] catalogues, stations, and tyre layouts enforce isolation, uniqueness, deactivation, and soft-delete rules', function () {
+test('[LEG-OWN-00676..00677, 00680, 00732..00734, 00824..00836, 00871..00874, 00905..00906] catalogues, stations, and tyre layouts enforce isolation, uniqueness, deactivation, and soft-delete rules', function () {
     $ctx = tripWorkspace();
     $otherCtx = tripWorkspace();
     $catalogues = app(OwnerCatalogueService::class);
@@ -297,6 +309,15 @@ test('[LEG-OWN-00732..00734, 00824..00836, 00871..00874, 00905..00906] catalogue
     ]);
     expect($layout->drive_tyre_count)->toBe(10)
         ->and(OwnerTyreLayout::query()->where('owner_user_id', $ctx['owner']->id)->whereKey($layout->id)->exists())->toBeTrue();
+
+    ownFleetDriverHttpAs($ctx['owner'], $ctx);
+    $this->get(route('branch.tyre-layouts.index'))->assertOk();
+    ownFleetDriverHttpAs($ctx['owner'], $ctx);
+    $this->postJson(route('branch.tyre-layouts.store'), [
+        'name' => 'Branch Entered Layout',
+        'spare_tyre_count' => 1,
+        'axles' => [['sequence' => 1, 'configuration' => 'single'], ['sequence' => 2, 'configuration' => 'dual']],
+    ])->assertCreated();
 });
 
 test('[LEG-OWN-00648..00653, 00656..00662, 00665..00666] vehicle master validates registration normalization, duplicates, soft-delete re-create, tyre layout, filters, operator perms, and year specs', function () {
@@ -805,4 +826,188 @@ test('[LEG-OWN-00735..00736, 00844..00845, 00848..00850, 00853, 00855..00856, 00
         ->and($overview['metrics']['own_vehicles'])->toBe(1)
         ->and($overview['metrics']['vehicles_on_trip'])->toBe(1)
         ->and($overview['metrics']['trips_in_progress'])->toBe(1);
+});
+
+test('[LEG-OWN-00766, 00776] driver licence expiry window filter and new primary assignment cancelling scheduled future assignments', function () {
+    Storage::fake('local');
+    $ctx = tripWorkspace();
+    $parties = app(PartyService::class);
+    $assignments = app(VehicleDriverAssignmentService::class);
+    $documents = app(DocumentAttachmentService::class);
+
+    $today = CarbonImmutable::now('Asia/Kolkata');
+
+    // LEG-OWN-00766: Driver A expires in 10 days (role attr), Driver B expires in 20 days (document attachment), Driver C expires in 90 days.
+    $expiringAttr = $parties->create($ctx['member'], $ctx['company'], null, [
+        'name' => 'Expiring Role Driver',
+        'contact_number' => '9810008001',
+    ], [[
+        'role' => PartyRoleType::Driver->value,
+        'attributes' => [
+            'driver_type' => 'permanent',
+            'license_number' => 'MH12EXP8001',
+            'license_expiry' => $today->addDays(10)->toDateString(),
+            'joining_date' => $today->subDays(30)->toDateString(),
+        ],
+    ]], 'Expiring via role attribute');
+
+    $expiringDoc = $parties->create($ctx['member'], $ctx['company'], null, [
+        'name' => 'Expiring Doc Driver',
+        'contact_number' => '9810008002',
+    ], [[
+        'role' => PartyRoleType::Driver->value,
+        'attributes' => [
+            'driver_type' => 'permanent',
+            'license_number' => 'MH12EXP8002',
+            'joining_date' => $today->subDays(30)->toDateString(),
+        ],
+    ]], 'Expiring via document attachment');
+    $documents->uploadAndAttach(
+        $ctx['member'],
+        $ctx['company'],
+        $ctx['branch'],
+        'party',
+        $expiringDoc->id,
+        UploadedFile::fake()->create('licence.pdf', 50, 'application/pdf'),
+        DocumentTypeCatalog::DRIVING_LICENCE,
+        null,
+        'Attach licence',
+        new DocumentValidity(
+            documentNumber: 'MH12EXP8002',
+            issuedOn: $today->subYear(),
+            expiresOn: $today->addDays(20),
+        ),
+    );
+
+    $farDriver = $parties->create($ctx['member'], $ctx['company'], null, [
+        'name' => 'Far Expiry Driver',
+        'contact_number' => '9810008003',
+    ], [[
+        'role' => PartyRoleType::Driver->value,
+        'attributes' => [
+            'driver_type' => 'permanent',
+            'license_number' => 'MH12EXP8003',
+            'license_expiry' => $today->addDays(90)->toDateString(),
+            'joining_date' => $today->subDays(30)->toDateString(),
+        ],
+    ]], 'Far expiry');
+
+    ownFleetDriverHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.drivers.index', ['expiring_within_days' => 30]))
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use ($expiringAttr, $expiringDoc, $farDriver): void {
+            $ids = collect($page->toArray()['props']['drivers']['data'])->pluck('id')->all();
+            expect($ids)->toContain($expiringAttr->id)
+                ->toContain($expiringDoc->id)
+                ->not->toContain($farDriver->id);
+        });
+
+    // LEG-OWN-00776: Assigning a new primary driver on the same vehicle cancels any future scheduled assignment.
+    $scheduledFuture = $assignments->assignPrimaryDriver(
+        $ctx['member'],
+        $ctx['company'],
+        $ctx['branch'],
+        $ctx['vehicle'],
+        $expiringAttr->id,
+        $today->addDays(10)->toDateString(),
+    );
+    $replacement = $assignments->assignPrimaryDriver(
+        $ctx['member'],
+        $ctx['company'],
+        $ctx['branch'],
+        $ctx['vehicle'],
+        $expiringDoc->id,
+        $today->toDateString(),
+    );
+
+    $closedFuture = VehicleDriverAssignment::query()->findOrFail($scheduledFuture->id);
+    expect($closedFuture->assigned_to?->toDateString())->toBe($closedFuture->assigned_from?->toDateString())
+        ->and($replacement->driver_party_id)->toBe($expiringDoc->id)
+        ->and($assignments->currentPrimaryForVehicle($ctx['company'], $ctx['vehicle']->fresh(), $today->addDays(12)->toDateString())?->driver_party_id)
+        ->toBe($expiringDoc->id);
+});
+
+test('[LEG-OWN-00998, 01001..01002] vehicle documents upload under tenant path, enforce create/edit vs delete RBAC, and allow admin replacement and soft delete', function () {
+    Storage::fake('local');
+    $ctx = tripWorkspace();
+    $workspace = app(CompanyWorkspaceService::class);
+    $rbac = app(RoleAssignmentService::class);
+
+    // Moderator-equivalent role: can view + create + edit master documents, but CANNOT delete.
+    $modRole = Role::query()->create([
+        'domain' => PermissionDomain::Customer->value,
+        'name' => 'Branch Document Moderator',
+        'slug' => 'customer.doc_moderator_'.uniqid(),
+        'is_system' => false,
+        'is_active' => true,
+    ]);
+    $permIds = Permission::query()
+        ->whereIn('code', [
+            PermissionCodes::MASTERS_VIEW,
+            PermissionCodes::PLATFORM_CREATE,
+            PermissionCodes::PLATFORM_EDIT,
+        ])
+        ->pluck('id')
+        ->all();
+    foreach ($permIds as $pid) {
+        RolePermission::query()->create(['role_id' => $modRole->id, 'permission_id' => $pid]);
+    }
+    $moderator = User::factory()->customer()->create();
+    $modMem = $workspace->addMembership($ctx['company'], $moderator, 'Join doc mod');
+    $modAssign = $workspace->assignBranch($modMem, $ctx['branch'], 'Assign doc mod');
+    $rbac->assignCustomerBranchRole($ctx['owner'], $modMem, $ctx['branch'], $modAssign, $modRole, 'Grant doc mod');
+
+    // LEG-OWN-00998 & 01001: Moderator uploads under tenant vehicle path, updates/replaces, and cannot delete (403).
+    ownFleetDriverHttpAs($moderator, $ctx);
+    $this->post(route('branch.documents.store', ['parentType' => 'vehicle', 'parentId' => $ctx['vehicle']->id]), [
+        'document_type' => DocumentTypeCatalog::INSURANCE,
+        'document_number' => 'INS-2026-001',
+        'issued_on' => now()->subMonth()->toDateString(),
+        'expires_on' => now()->addMonths(6)->toDateString(),
+        'file' => UploadedFile::fake()->create('insurance.pdf', 80, 'application/pdf'),
+        'remark' => 'Initial upload',
+    ])->assertRedirect();
+
+    $attachment = DocumentAttachment::query()
+        ->where('company_id', $ctx['company']->id)
+        ->where('parent_type', 'vehicle')
+        ->where('parent_id', $ctx['vehicle']->id)
+        ->where('is_current', true)
+        ->with('storedFile')
+        ->firstOrFail();
+    expect($attachment->storedFile->path)->toStartWith($ctx['company']->id.'/');
+
+    ownFleetDriverHttpAs($moderator, $ctx);
+    $this->post(route('branch.documents.replace', [$attachment]), [
+        'file' => UploadedFile::fake()->create('insurance-v2.pdf', 90, 'application/pdf'),
+        'remark' => 'Moderator renewal update',
+    ])->assertRedirect();
+
+    $replaced = DocumentAttachment::query()
+        ->where('company_id', $ctx['company']->id)
+        ->where('parent_type', 'vehicle')
+        ->where('parent_id', $ctx['vehicle']->id)
+        ->where('is_current', true)
+        ->firstOrFail();
+
+    ownFleetDriverHttpAs($moderator, $ctx);
+    $this->delete(route('branch.documents.destroy', [$replaced]), ['remark' => 'Blocked mod delete'])
+        ->assertForbidden();
+
+    // LEG-OWN-01002: Admin without explicit delete permission is blocked, while company owner can download and soft-delete vehicle document.
+    ownFleetDriverHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.documents.download', [$replaced]))->assertOk();
+    ownFleetDriverHttpAs($ctx['member'], $ctx);
+    $this->delete(route('branch.documents.destroy', [$replaced]), ['remark' => 'Blocked without explicit delete'])
+        ->assertForbidden();
+
+    ownFleetDriverHttpAs($ctx['owner'], $ctx);
+    $this->get(route('branch.documents.download', [$replaced]))->assertOk();
+
+    ownFleetDriverHttpAs($ctx['owner'], $ctx);
+    $this->delete(route('branch.documents.destroy', [$replaced]), ['remark' => 'Superseded policy'])
+        ->assertRedirect();
+
+    expect(DocumentAttachment::query()->whereKey($replaced->id)->exists())->toBeFalse()
+        ->and(DocumentAttachment::withTrashed()->find($replaced->id)?->trashed())->toBeTrue();
 });

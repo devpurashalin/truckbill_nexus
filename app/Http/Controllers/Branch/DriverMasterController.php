@@ -61,9 +61,11 @@ class DriverMasterController extends Controller
             'state_id' => ['nullable', 'uuid'],
             'city' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::in(['active', 'deleted'])],
+            'expiring_within_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
         $status = $filters['status'] ?? 'active';
+        $expiringWithinDays = isset($filters['expiring_within_days']) ? (int) $filters['expiring_within_days'] : null;
 
         try {
             $page = $this->parties->search(
@@ -76,6 +78,7 @@ class DriverMasterController extends Controller
                 stateId: $filters['state_id'] ?? null,
                 city: $filters['city'] ?? null,
                 deleted: $status === 'deleted',
+                licenseExpiringWithinDays: $expiringWithinDays,
             );
         } catch (PartyDomainException $e) {
             abort(403, $e->getMessage());
@@ -97,6 +100,7 @@ class DriverMasterController extends Controller
                 'state_id' => $filters['state_id'] ?? '',
                 'city' => $filters['city'] ?? '',
                 'status' => $status,
+                'expiring_within_days' => $expiringWithinDays !== null ? (string) $expiringWithinDays : '',
             ],
             'stateOptions' => State::query()
                 ->where('is_active', true)

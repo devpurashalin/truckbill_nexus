@@ -506,6 +506,7 @@ final class PartloadDeliveryReceiptService
         ): PartloadDeliveryReceipt {
             return $this->withTenant($company, $branch, function () use (
                 $company,
+                $branch,
                 $actor,
                 $dr,
                 $mode,
@@ -514,7 +515,15 @@ final class PartloadDeliveryReceiptService
                 $charges,
                 $editRemark,
             ): PartloadDeliveryReceipt {
-                $before = $dr->toArray();
+                $locked = PartloadDeliveryReceipt::query()
+                    ->where('company_id', $company->id)
+                    ->where('branch_id', $branch->id)
+                    ->whereKey($dr->id)
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $before = $locked->toArray();
 
                 $dueFromId = $mode === PartloadDeliveryPaymentMode::Due
                     ? (string) $payload['payment_due_from_party_id']
@@ -523,39 +532,39 @@ final class PartloadDeliveryReceiptService
                     ? (string) $payload['bank_cash_account_id']
                     : null;
 
-                $financialChanged = ($dr->dr_date?->toDateString() !== $newDate)
-                    || ($dr->payment_mode !== $mode)
-                    || ($dr->payment_due_from_party_id !== $dueFromId)
-                    || ($dr->bank_cash_account_id !== $bankAccountId)
-                    || ((string) $dr->final_amount !== $charges['final_amount'])
-                    || ((string) $dr->gst_amount !== $charges['gst_amount'])
-                    || ((string) $dr->freight !== $charges['freight'])
-                    || ((string) $dr->handling_charge !== $charges['handling_charge'])
-                    || ((string) $dr->delivery_charge !== $charges['delivery_charge'])
-                    || ((string) $dr->stationery_charge !== $charges['stationery_charge'])
-                    || ((string) $dr->demurrage !== $charges['demurrage'])
-                    || ((string) $dr->cartage_charge !== $charges['cartage_charge'])
-                    || ((string) $dr->other_charge !== $charges['other_charge'])
-                    || ((string) $dr->gst_on !== $charges['gst_on'])
-                    || ((string) $dr->gst_pay_by !== $charges['gst_pay_by'])
-                    || ((string) $dr->less_amount !== $charges['less_amount']);
+                $financialChanged = ($locked->dr_date?->toDateString() !== $newDate)
+                    || ($locked->payment_mode !== $mode)
+                    || ($locked->payment_due_from_party_id !== $dueFromId)
+                    || ($locked->bank_cash_account_id !== $bankAccountId)
+                    || ((string) $locked->final_amount !== $charges['final_amount'])
+                    || ((string) $locked->gst_amount !== $charges['gst_amount'])
+                    || ((string) $locked->freight !== $charges['freight'])
+                    || ((string) $locked->handling_charge !== $charges['handling_charge'])
+                    || ((string) $locked->delivery_charge !== $charges['delivery_charge'])
+                    || ((string) $locked->stationery_charge !== $charges['stationery_charge'])
+                    || ((string) $locked->demurrage !== $charges['demurrage'])
+                    || ((string) $locked->cartage_charge !== $charges['cartage_charge'])
+                    || ((string) $locked->other_charge !== $charges['other_charge'])
+                    || ((string) $locked->gst_on !== $charges['gst_on'])
+                    || ((string) $locked->gst_pay_by !== $charges['gst_pay_by'])
+                    || ((string) $locked->less_amount !== $charges['less_amount']);
 
-                $dr->forceFill([
+                $locked->forceFill([
                     'dr_date' => $newDate,
                     'haste' => array_key_exists('haste', $payload)
                         ? (filled($payload['haste']) ? trim((string) $payload['haste']) : null)
-                        : $dr->haste,
+                        : $locked->haste,
                     'payment_mode' => $mode,
                     'payment_due_from_party_id' => $dueFromId,
                     'bank_cash_account_id' => $bankAccountId,
                     ...$charges,
                     'remark' => array_key_exists('remark', $payload)
                         ? (filled($payload['remark']) ? trim((string) $payload['remark']) : null)
-                        : $dr->remark,
+                        : $locked->remark,
                     'edit_remark' => $editRemark,
                 ])->save();
 
-                $updated = $dr->fresh(['lorryReceipt', 'consignee', 'dueFromParty']) ?? $dr;
+                $updated = $locked->fresh(['lorryReceipt', 'consignee', 'dueFromParty']) ?? $locked;
 
                 $this->audit->write(
                     AuditAction::Updated,
@@ -607,36 +616,44 @@ final class PartloadDeliveryReceiptService
 
         $this->assertPeriodOpen($company, $dr->dr_date?->toDateString() ?? now()->toDateString());
 
-        $linkedInvoiceExists = PartloadInvoiceLine::query()
-            ->where('company_id', $company->id)
-            ->whereNull('deleted_at')
-            ->where(function (Builder $q) use ($dr): void {
-                $q->where('partload_delivery_receipt_id', $dr->id)
-                    ->orWhere('lorry_receipt_id', $dr->lorry_receipt_id);
-            })
-            ->whereHas('invoice', fn (Builder $inv) => $inv->whereNull('deleted_at')->where('status', '!=', 'cancelled'))
-            ->exists();
-
-        if ($linkedInvoiceExists) {
-            throw new PartloadConflictException('Cannot delete Delivery Receipt linked to an active invoice.');
-        }
-
         $this->auditedTransaction->run(function () use ($company, $branch, $actor, $dr, $remark): void {
-            $this->withTenant($company, $branch, function () use ($actor, $dr, $remark): void {
-                $before = $dr->toArray();
+            $this->withTenant($company, $branch, function () use ($company, $branch, $actor, $dr, $remark): void {
+                $locked = PartloadDeliveryReceipt::query()
+                    ->where('company_id', $company->id)
+                    ->where('branch_id', $branch->id)
+                    ->whereKey($dr->id)
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $linkedInvoiceExists = PartloadInvoiceLine::query()
+                    ->where('company_id', $company->id)
+                    ->whereNull('deleted_at')
+                    ->where(function (Builder $q) use ($locked): void {
+                        $q->where('partload_delivery_receipt_id', $locked->id)
+                            ->orWhere('lorry_receipt_id', $locked->lorry_receipt_id);
+                    })
+                    ->whereHas('invoice', fn (Builder $inv) => $inv->whereNull('deleted_at')->where('status', '!=', 'cancelled'))
+                    ->exists();
+
+                if ($linkedInvoiceExists) {
+                    throw new PartloadConflictException('Cannot delete Delivery Receipt linked to an active invoice.');
+                }
+
+                $before = $locked->toArray();
 
                 $this->accounting->reversePartloadDeliveryReceipt(
-                    $dr,
+                    $locked,
                     $actor,
-                    'Delete Delivery Receipt '.$dr->dr_number.': '.$remark,
+                    'Delete Delivery Receipt '.$locked->dr_number.': '.$remark,
                 );
 
-                $dr->forceFill(['delete_remark' => $remark])->save();
-                $dr->delete();
+                $locked->forceFill(['delete_remark' => $remark])->save();
+                $locked->delete();
 
-                $lr = LorryReceipt::query()->find($dr->lorry_receipt_id);
+                $lr = LorryReceipt::query()->whereKey($locked->lorry_receipt_id)->lockForUpdate()->first();
                 if ($lr !== null && $lr->status === LrStatus::Delivered) {
-                    $hasInwardOrDispatched = $dr->partload_inward_line_id !== null
+                    $hasInwardOrDispatched = $locked->partload_inward_line_id !== null
                         || PartloadChallanLine::query()
                             ->where('company_id', $lr->company_id)
                             ->where('lorry_receipt_id', $lr->id)
@@ -656,7 +673,7 @@ final class PartloadDeliveryReceiptService
                 $this->audit->write(
                     AuditAction::Deleted,
                     PartloadDeliveryReceipt::class,
-                    $dr->id,
+                    $locked->id,
                     remark: $remark,
                     before: $before,
                     after: null,

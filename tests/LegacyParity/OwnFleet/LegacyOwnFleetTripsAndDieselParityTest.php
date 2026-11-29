@@ -10,8 +10,8 @@ declare(strict_types=1);
  * - Unit/Modules/TripManagement/TripDieselPerformanceTest.php (LEG-OWN-00459..00462)
  * - Feature/Api/MultiPointTripTest.php (LEG-OWN-01005..01013)
  * - Feature/Api/ProductionReadinessTest.php (LEG-OWN-00499..00504)
- * - Feature/Api/TripManagementTest.php (executable subset: LEG-OWN-00542, 00554..00555, 00563, 00565..00567,
- *   00569, 00571..00572, 00578..00580, 00582, 00589, 00594, 00597, 00604, 00611..00616, 00622..00628)
+ * - Feature/Api/TripManagementTest.php (executable subset: LEG-OWN-00542, 00554..00555, 00557, 00563..00567,
+ *   00569, 00571..00576, 00578..00580, 00582, 00589, 00593..00600, 00604, 00611..00619, 00622..00628)
  * - Feature/Api/TripBiltyPdfTest.php (LEG-OWN-00746..00751 via Inertia Bilty Print)
  */
 
@@ -21,6 +21,7 @@ use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
+use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Enums\TripTimingPerformance;
 use App\Domains\OwnFleet\Trip\Exceptions\TripAuthorizationException;
@@ -38,16 +39,20 @@ use App\Models\Station;
 use App\Models\Trip;
 use App\Models\TripExpense;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\Files\FileScanStatus;
 use App\Support\Files\StoredFile;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../../Support/OwnFleetTripHelpers.php';
 require_once __DIR__.'/../../Support/RbacPersonaHelpers.php';
@@ -498,4 +503,231 @@ test('[LEG-OWN-00746..00751] OwnFleet Bilty print renders with/without freight b
             ->component('branch/lorry-receipts/print')
             ->where('gstSummary', null)
             ->where('lorryReceipt.freight_total', null));
+});
+
+test('[LEG-OWN-00557, 00564, 00573..00576] trip expense date bounds and trip search by substitute driver, overlapping window, and open-ended dates', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $trips = app(TripService::class);
+    $movements = app(TripMovementService::class);
+    $expenses = app(TripExpenseService::class);
+
+    $otherCat = OwnerCatalogueItem::factory()->create([
+        'owner_user_id' => $ctx['owner']->id,
+        'catalogue_type' => OwnerCatalogueType::ExpenseCategory->value,
+        'name' => 'Date Bound Toll',
+        'code' => 'DBT-'.substr(uniqid(), -4),
+        'is_active' => true,
+    ]);
+    $fuelCat = OwnerCatalogueItem::factory()->create([
+        'owner_user_id' => $ctx['owner']->id,
+        'catalogue_type' => OwnerCatalogueType::ExpenseCategory->value,
+        'name' => 'Date Bound Diesel',
+        'code' => 'DBD-'.substr(uniqid(), -4),
+        'is_active' => true,
+    ]);
+
+    $lr1 = tripCreateOwnFleetLr($ctx);
+    $trip1 = $trips->createFromLorryReceipt($lr1, $ctx['member'], [
+        'vehicle_id' => $ctx['vehicle']->id,
+        'use_substitute_driver' => true,
+        'substitute_driver_party_id' => $ctx['substituteDriver']->id,
+    ]);
+    $trip1 = $trips->dispatch($trip1->fresh(), $ctx['member'], [
+        'starting_odometer' => '1000.0',
+        'departure_at' => '2026-06-10 08:00:00',
+    ]);
+    $p1 = $movements->addPickup($trip1, $ctx['member'], [
+        'station_id' => $ctx['fromStation']->id,
+        'weight' => '100',
+        'pickup_date' => '2026-06-10',
+    ]);
+    $d1 = $movements->addDrop($trip1, $ctx['member'], ['station_id' => $ctx['toStation']->id]);
+    $movements->upsertAllocation($trip1, $ctx['member'], [
+        'trip_pickup_id' => $p1->id,
+        'trip_drop_id' => $d1->id,
+        'allocation_weight' => '100',
+        'freight' => '10000',
+    ]);
+    $trip1 = $trips->complete($trip1->fresh(), $ctx['member'], [
+        'ending_odometer' => '1200.0',
+        'actual_arrival_at' => '2026-06-15 18:00:00',
+    ]);
+
+    // LEG-OWN-00557 & 00564: Expense and diesel dates outside [2026-06-10, 2026-06-15] are rejected; inside window succeed.
+    expect(fn () => $expenses->add($trip1, $ctx['member'], [
+        'expense_category_id' => $fuelCat->id,
+        'expense_date' => '2026-06-09',
+        'is_diesel' => true,
+        'diesel_litres' => '10.000',
+        'diesel_rate_per_litre' => '95.0000',
+        'diesel_odometer' => '1100.0',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => $expenses->add($trip1, $ctx['member'], [
+        'expense_category_id' => $otherCat->id,
+        'expense_date' => '2026-06-16',
+        'amount' => '150.00',
+    ]))->toThrow(ValidationException::class);
+
+    $inWindowDiesel = $expenses->add($trip1, $ctx['member'], [
+        'expense_category_id' => $fuelCat->id,
+        'expense_date' => '2026-06-12',
+        'is_diesel' => true,
+        'diesel_litres' => '20.000',
+        'diesel_rate_per_litre' => '95.0000',
+        'diesel_odometer' => '1100.0',
+    ]);
+    $inWindowExpense = $expenses->add($trip1, $ctx['member'], [
+        'expense_category_id' => $otherCat->id,
+        'expense_date' => '2026-06-15',
+        'amount' => '250.00',
+    ]);
+    expect($inWindowDiesel->expense_date->toDateString())->toBe('2026-06-12')
+        ->and($inWindowExpense->expense_date->toDateString())->toBe('2026-06-15');
+
+    // Second open-ended active trip (started 2026-06-14, no arrival yet).
+    $lr2 = tripCreateOwnFleetLr($ctx);
+    $openTrip = $trips->createFromLorryReceipt($lr2, $ctx['member'], [
+        'vehicle_id' => $ctx['vehicle']->id,
+    ]);
+    $openTrip = $trips->dispatch($openTrip->fresh(), $ctx['member'], [
+        'starting_odometer' => '1300.0',
+        'departure_at' => '2026-06-14 07:00:00',
+    ]);
+
+    // LEG-OWN-00573: Search matches substitute driver name.
+    $bySub = $trips->search($ctx['company'], $ctx['branch'], query: $ctx['substituteDriver']->name);
+    expect($bySub->getCollection()->pluck('id')->all())->toContain($trip1->id)
+        ->not->toContain($openTrip->id);
+
+    // LEG-OWN-00574: Date range excludes trips completely outside window.
+    $beforeWindow = $trips->search($ctx['company'], $ctx['branch'], fromDate: '2026-06-01', toDate: '2026-06-05');
+    expect($beforeWindow->getCollection()->pluck('id')->all())->toBe([]);
+
+    // LEG-OWN-00575: Overlapping trip returned when query window overlaps [departure_at, actual_arrival_at].
+    $overlapWindow = $trips->search($ctx['company'], $ctx['branch'], fromDate: '2026-06-12', toDate: '2026-06-13');
+    expect($overlapWindow->getCollection()->pluck('id')->all())->toContain($trip1->id)
+        ->not->toContain($openTrip->id);
+
+    // LEG-OWN-00576: Open-ended active trip returned for future query window while closed trip is excluded.
+    $futureWindow = $trips->search($ctx['company'], $ctx['branch'], fromDate: '2026-06-20', toDate: '2026-06-25');
+    expect($futureWindow->getCollection()->pluck('id')->all())->toContain($openTrip->id)
+        ->not->toContain($trip1->id);
+});
+
+test('[LEG-OWN-00593, 00595..00596, 00598..00600, 00617..00619] positive freight, pickup ordering, vehicle eligibility sorting, vehicle/driver immutability, and odometer rules', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $trips = app(TripService::class);
+    $movements = app(TripMovementService::class);
+
+    // Second Own vehicle (free while $ctx['vehicle'] has an active trip).
+    $freeVehicle = Vehicle::query()->create([
+        'company_id' => $ctx['company']->id,
+        'registration_number' => 'MH12AAA0002',
+        'is_active' => true,
+        'ownership' => VehicleOwnership::Own->value,
+        'truck_type_id' => $ctx['vehicle']->truck_type_id,
+        'tyre_layout_id' => $ctx['vehicle']->tyre_layout_id,
+        'primary_driver_party_id' => $ctx['primaryDriver']->id,
+    ]);
+    // Give $ctx['vehicle'] an earlier alphabetical reg prefix so sorting free-first proves eligibility order.
+    $ctx['vehicle']->forceFill(['registration_number' => 'MH12AAA0001'])->save();
+
+    $lr = tripCreateOwnFleetLr($ctx);
+    $trip = $trips->createFromLorryReceipt($lr, $ctx['member'], [
+        'vehicle_id' => $ctx['vehicle']->id,
+    ]);
+
+    // LEG-OWN-00617: Pending trip keeps starting_odometer null.
+    expect($trip->status)->toBe(TripStatus::Pending)
+        ->and($trip->starting_odometer)->toBeNull();
+
+    // LEG-OWN-00598 & 00599: OwnFleet LR create view surfaces eligibility metadata & sorts selectable free truck before busy truck.
+    ownFleetTripHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.lorry-receipts.create', ['context' => 'own_fleet']))
+        ->assertOk()
+        ->assertInertia(function (Assert $page) use ($freeVehicle, $ctx): void {
+            $vehicles = collect($page->toArray()['props']['formOptions']['vehicles']);
+            expect($vehicles)->toHaveCount(2)
+                ->and($vehicles->first()['id'])->toBe($freeVehicle->id)
+                ->and($vehicles->first()['selectable'])->toBeTrue()
+                ->and($vehicles->first()['has_active_trip'])->toBeFalse();
+
+            $busy = $vehicles->firstWhere('id', $ctx['vehicle']->id);
+            expect($busy['has_active_trip'])->toBeTrue()
+                ->and($busy['selectable'])->toBeFalse();
+        });
+
+    // LEG-OWN-00600: No trip vehicle/driver update endpoint; LR update preserves vehicle_id immutability.
+    expect(Route::has('branch.trips.update'))->toBeFalse();
+    ownFleetTripHttpAs($ctx['member'], $ctx);
+    $this->patch(url('/trips/'.$trip->id), ['vehicle_id' => $freeVehicle->id])->assertStatus(405);
+    expect($trip->fresh()->vehicle_id)->toBe($ctx['vehicle']->id)
+        ->and($trip->fresh()->driver_party_id)->toBe($ctx['primaryDriver']->id);
+
+    // LEG-OWN-00618: Dispatch (moving to InProgress) requires starting_odometer.
+    expect(fn () => $trips->dispatch($trip->fresh(), $ctx['member'], [
+        'departure_at' => '2027-02-01 09:00:00',
+    ]))->toThrow(ValidationException::class);
+
+    $dispatched = $trips->dispatch($trip->fresh(), $ctx['member'], [
+        'starting_odometer' => '1500.0',
+        'departure_at' => '2027-02-01 09:00:00',
+    ]);
+
+    // LEG-OWN-00595: Second pickup date cannot precede prior pickup date on same trip.
+    $p1 = $movements->addPickup($dispatched, $ctx['member'], [
+        'station_id' => $ctx['fromStation']->id,
+        'weight' => '50',
+        'pickup_date' => '2027-02-05',
+    ]);
+    expect(fn () => $movements->addPickup($dispatched, $ctx['member'], [
+        'station_id' => $ctx['fromStation']->id,
+        'weight' => '50',
+        'pickup_date' => '2027-02-04',
+    ]))->toThrow(ValidationException::class);
+
+    $d1 = $movements->addDrop($dispatched, $ctx['member'], ['station_id' => $ctx['toStation']->id]);
+
+    // LEG-OWN-00593: Positive total freight required to complete trip (0.00 freight allocation fails).
+    $movements->upsertAllocation($dispatched, $ctx['member'], [
+        'trip_pickup_id' => $p1->id,
+        'trip_drop_id' => $d1->id,
+        'allocation_weight' => '50',
+        'freight' => '0.00',
+    ]);
+    expect(fn () => $trips->complete($dispatched->fresh(), $ctx['member'], [
+        'ending_odometer' => '1700.0',
+        'actual_arrival_at' => '2027-02-06 18:00:00',
+    ]))->toThrow(ValidationException::class);
+
+    // LEG-OWN-00619 & 00596: Future completion succeeds with positive freight; pickup after actual_arrival_at is rejected.
+    $movements->upsertAllocation($dispatched, $ctx['member'], [
+        'trip_pickup_id' => $p1->id,
+        'trip_drop_id' => $d1->id,
+        'allocation_weight' => '50',
+        'freight' => '6500.00',
+    ]);
+    $completed = $trips->complete($dispatched->fresh(), $ctx['member'], [
+        'ending_odometer' => '1700.0',
+        'actual_arrival_at' => '2027-02-06 18:00:00',
+    ]);
+    expect($completed->status)->toBe(TripStatus::Completed);
+
+    // Force an InProgress arrival test case or verify pickup > arrival_at on completed trip before status lock.
+    $lrArrival = tripCreateOwnFleetLr($ctx);
+    $tripArrival = $trips->createFromLorryReceipt($lrArrival, $ctx['member'], ['vehicle_id' => $ctx['vehicle']->id]);
+    $tripArrival->forceFill([
+        'status' => TripStatus::InProgress,
+        'starting_odometer' => '2000.0',
+        'departure_at' => CarbonImmutable::parse('2027-03-01 08:00:00'),
+        'actual_arrival_at' => CarbonImmutable::parse('2027-03-04 18:00:00'),
+    ])->save();
+    expect(fn () => $movements->addPickup($tripArrival->fresh(), $ctx['member'], [
+        'station_id' => $ctx['fromStation']->id,
+        'weight' => '50',
+        'pickup_date' => '2027-03-05',
+    ]))->toThrow(ValidationException::class);
 });

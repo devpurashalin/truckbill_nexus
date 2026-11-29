@@ -839,6 +839,7 @@ class LorryReceiptController extends Controller
                 branch: $branch,
                 limit: 200,
                 ownerships: $ownershipFilter !== [] ? $ownershipFilter : null,
+                withTripEligibility: in_array(VehicleOwnership::Own, $ownershipFilter, true),
             );
         }
 

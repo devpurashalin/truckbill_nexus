@@ -134,7 +134,7 @@ test('LEG-BRO-00288 invoice update writes audit log row with changed fields', fu
             ->where('entries.data.0.remark', 'Updated invoice remark for audit'));
 });
 
-test('LEG-BRO-00289 to 00295 owner audit log scoping search exact lr filter and member denial', function () {
+test('[LEG-BRO-00289..00295] owner audit log scoping search exact lr filter and member denial', function () {
     $workspace = app(CompanyWorkspaceService::class);
     $rbac = app(RoleAssignmentService::class);
 
@@ -238,7 +238,7 @@ test('LEG-BRO-00289 to 00295 owner audit log scoping search exact lr filter and 
             ->where('entries.data.0.remark', 'LR 369 updated'));
 });
 
-test('LEG-BRO-00131 and 00132 deleted lr filter includes soft deleted lr hire and voucher audit entries', function () {
+test('[LEG-BRO-00131..00132] deleted lr filter includes soft deleted lr hire and voucher audit entries', function () {
     $ctx = brokerWorkspace();
     brokerGrantVoucherPermissions();
 
@@ -296,7 +296,7 @@ test('LEG-BRO-00131 and 00132 deleted lr filter includes soft deleted lr hire an
         });
 });
 
-test('LEG-BRO-00196 00197 00200 00201 nexus decision dashboards and role links', function () {
+test('[LEG-BRO-00196..00197, 00200..00201] nexus decision dashboards and role links', function () {
     $ctx = brokerWorkspace(['accounting']);
     brokerGrantInvoicePermissions();
     brokerGrantAccountingPerms();

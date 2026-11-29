@@ -22,9 +22,9 @@ return new class extends Migration
         LorryHireGoodsLine::query()
             ->whereNotNull('custom_amount')
             ->with(['lorryHire', 'lrGoodsRow'])
-            ->orderBy('created_at')
-            ->each(function (LorryHireGoodsLine $line) use ($calculations): void {
-                $override = number_format((float) $line->custom_amount, 2, '.', '');
+            ->eachById(function (LorryHireGoodsLine $line) use ($calculations): void {
+                $rawOverride = $line->getAttribute('custom_amount');
+                $override = number_format((float) (is_numeric($rawOverride) ? $rawOverride : 0), 2, '.', '');
 
                 $calculated = $calculations->goodsLineFreight([
                     'rate_type' => $line->rate_type,

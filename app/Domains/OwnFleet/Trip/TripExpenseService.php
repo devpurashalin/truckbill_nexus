@@ -25,6 +25,8 @@ use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\CarbonImmutable;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -51,9 +53,10 @@ final class TripExpenseService
         $normalized = $this->normalizePayload($company, $branch, $payload);
 
         return $this->auditedTransaction->run(function () use ($trip, $actor, $company, $branch, $normalized): TripExpense {
-            return $this->withTenant($company, $branch, function () use ($trip, $actor, $normalized): TripExpense {
+            return $this->withTenant($company, $branch, function () use ($trip, $actor, $company, $normalized): TripExpense {
                 $locked = Trip::query()->whereKey($trip->id)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
                 $this->assertTripAllowsExpenses($locked);
+                $this->assertExpenseDateInTripWindow($locked, $company, $normalized['expense_date']);
                 $this->assertDieselOdometerInTripRange($locked, $normalized);
 
                 $expense = TripExpense::query()->create([
@@ -258,9 +261,18 @@ final class TripExpenseService
         $categoryId = (string) ($payload['expense_category_id'] ?? '');
         $this->assertExpenseCategory($company, $categoryId);
 
-        $date = (string) ($payload['expense_date'] ?? '');
+        $date = trim((string) ($payload['expense_date'] ?? ''));
         if ($date === '') {
             throw ValidationException::withMessages(['expense_date' => 'Expense date is required.']);
+        }
+        try {
+            $parsedDate = CarbonImmutable::createFromFormat('!Y-m-d', $date);
+            if ($parsedDate === null) {
+                throw ValidationException::withMessages(['expense_date' => 'Expense date must be a valid YYYY-MM-DD date.']);
+            }
+            $date = $parsedDate->toDateString();
+        } catch (InvalidFormatException) {
+            throw ValidationException::withMessages(['expense_date' => 'Expense date must be a valid YYYY-MM-DD date.']);
         }
 
         $isCreditPayable = (bool) ($payload['is_credit_payable'] ?? false);
@@ -425,6 +437,29 @@ final class TripExpenseService
     {
         if ($trip->status === TripStatus::Cancelled) {
             throw new TripDomainException('Cannot change expenses on a cancelled Trip.');
+        }
+    }
+
+    private function assertExpenseDateInTripWindow(Trip $trip, Company $company, string $expenseDate): void
+    {
+        $timezone = $company->timezone ?: 'Asia/Kolkata';
+
+        if ($trip->departure_at !== null) {
+            $startDate = CarbonImmutable::instance($trip->departure_at)->timezone($timezone)->toDateString();
+            if ($expenseDate < $startDate) {
+                throw ValidationException::withMessages([
+                    'expense_date' => "Expense date cannot be earlier than Trip departure date ({$startDate}).",
+                ]);
+            }
+        }
+
+        if ($trip->actual_arrival_at !== null) {
+            $endDate = CarbonImmutable::instance($trip->actual_arrival_at)->timezone($timezone)->toDateString();
+            if ($expenseDate > $endDate) {
+                throw ValidationException::withMessages([
+                    'expense_date' => "Expense date cannot be later than Trip arrival date ({$endDate}).",
+                ]);
+            }
         }
     }
 

@@ -7,7 +7,6 @@ declare(strict_types=1);
  *
  * Usage: php scripts/inventory-legacy-tests.php > docs/engineering/LEGACY_TEST_INVENTORY.json
  */
-
 $legacyRoot = dirname(__DIR__).'/legacy';
 $apps = [
     'truckbill_broker' => 'Broker',

@@ -28,11 +28,14 @@ use App\Models\Vehicle;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
+use App\Support\Database\CaseInsensitiveLike;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -64,6 +67,9 @@ final class TripService
         Branch $branch,
         ?string $status = null,
         int $perPage = 15,
+        ?string $query = null,
+        ?string $fromDate = null,
+        ?string $toDate = null,
     ): LengthAwarePaginator {
         $this->ensureTenantMatches($company, $branch);
 
@@ -71,14 +77,88 @@ final class TripService
             ->where('company_id', $company->id)
             ->where('branch_id', $branch->id)
             ->whereNull('deleted_at')
-            ->with(['lorryReceipt.fromStation', 'lorryReceipt.toStation', 'vehicle', 'driver'])
+            ->with([
+                'lorryReceipt.fromStation',
+                'lorryReceipt.toStation',
+                'vehicle',
+                'driver',
+                'primaryDriver',
+                'substituteDriver',
+            ])
             ->orderByDesc('created_at');
 
         if (filled($status)) {
             $builder->where('status', $status);
         }
 
+        $q = trim((string) $query);
+        if ($q !== '') {
+            $builder->where(function (Builder $match) use ($q): void {
+                $match
+                    ->whereHas('lorryReceipt', fn (Builder $lr) => CaseInsensitiveLike::whereContains($lr, 'lr_number', $q))
+                    ->orWhereHas('vehicle', fn (Builder $v) => CaseInsensitiveLike::whereContains($v, 'registration_number', $q))
+                    ->orWhereHas('driver', fn (Builder $d) => CaseInsensitiveLike::whereContains($d, 'name', $q))
+                    ->orWhereHas('primaryDriver', fn (Builder $d) => CaseInsensitiveLike::whereContains($d, 'name', $q))
+                    ->orWhereHas('substituteDriver', fn (Builder $d) => CaseInsensitiveLike::whereContains($d, 'name', $q));
+            });
+        }
+
+        $fromYmd = filled($fromDate) ? $this->parseSearchDate((string) $fromDate, 'from_date') : null;
+        $toYmd = filled($toDate) ? $this->parseSearchDate((string) $toDate, 'to_date') : null;
+        if ($fromYmd !== null && $toYmd !== null && $fromYmd > $toYmd) {
+            throw ValidationException::withMessages(['to_date' => 'To date cannot be earlier than from date.']);
+        }
+
+        if ($fromYmd !== null || $toYmd !== null) {
+            $timezone = $this->companyTimezone($company);
+            $fromUtc = $fromYmd !== null
+                ? CarbonImmutable::createFromFormat('!Y-m-d', $fromYmd, $timezone)->startOfDay()->utc()
+                : null;
+            $toUtc = $toYmd !== null
+                ? CarbonImmutable::createFromFormat('!Y-m-d', $toYmd, $timezone)->endOfDay()->utc()
+                : null;
+
+            $builder->where(function (Builder $window) use ($fromUtc, $toUtc, $fromYmd, $toYmd): void {
+                $window->where(function (Builder $dispatched) use ($fromUtc, $toUtc): void {
+                    $dispatched->whereNotNull('departure_at');
+                    if ($toUtc !== null) {
+                        $dispatched->where('departure_at', '<=', $toUtc);
+                    }
+                    if ($fromUtc !== null) {
+                        $dispatched->where(function (Builder $end) use ($fromUtc): void {
+                            $end->whereNull('actual_arrival_at')
+                                ->orWhere('actual_arrival_at', '>=', $fromUtc);
+                        });
+                    }
+                })->orWhere(function (Builder $pending) use ($fromYmd, $toYmd): void {
+                    $pending->whereNull('departure_at')
+                        ->whereHas('lorryReceipt', function (Builder $lr) use ($fromYmd, $toYmd): void {
+                            if ($fromYmd !== null) {
+                                $lr->whereDate('lr_date', '>=', $fromYmd);
+                            }
+                            if ($toYmd !== null) {
+                                $lr->whereDate('lr_date', '<=', $toYmd);
+                            }
+                        });
+                });
+            });
+        }
+
         return $builder->paginate($perPage);
+    }
+
+    private function parseSearchDate(string $raw, string $field): string
+    {
+        try {
+            $parsed = CarbonImmutable::createFromFormat('!Y-m-d', trim($raw));
+            if ($parsed === null) {
+                throw ValidationException::withMessages([$field => 'Invalid date format (expected YYYY-MM-DD).']);
+            }
+
+            return $parsed->toDateString();
+        } catch (InvalidFormatException) {
+            throw ValidationException::withMessages([$field => 'Invalid date format (expected YYYY-MM-DD).']);
+        }
     }
 
     /**

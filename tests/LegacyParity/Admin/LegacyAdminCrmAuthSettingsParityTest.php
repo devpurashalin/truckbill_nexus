@@ -376,7 +376,7 @@ test('LEG-ADM-01349 LEG-ADM-01350 LEG-ADM-01351 LEG-ADM-01352 lead show attribut
  * - leads index supports sorting by last action
  * - lead follow-up can be scheduled and filtered
  */
-test('LEG-ADM-01353 to LEG-ADM-01362 leads index pagination sorting filtering follow-ups and last action', function (): void {
+test('[LEG-ADM-01353..01362] leads index pagination sorting filtering follow-ups and last action', function (): void {
     $sa = User::factory()->superAdmin()->create(['password' => Hash::make('password')]);
     $exec = adminParityCreateInternalUser($sa, 'internal.sales_executive', 'exec.filter.'.uniqid().'@example.com', [
         PermissionCodes::INTERNAL_CRM_VIEW,
@@ -516,7 +516,7 @@ test('LEG-ADM-01353 to LEG-ADM-01362 leads index pagination sorting filtering fo
  * - sales executive only sees assigned leads
  * - deleting a lead soft deletes the record
  */
-test('LEG-ADM-01363 to LEG-ADM-01369 lead edits support readonly exclusive followups remarks scope and soft delete', function (): void {
+test('[LEG-ADM-01363..01369] lead edits support readonly exclusive followups remarks scope and soft delete', function (): void {
     $sa = User::factory()->superAdmin()->create(['password' => Hash::make('password')]);
     $support = adminParityCreateInternalUser($sa, 'internal.support_executive', 'support.ro.'.uniqid().'@example.com', [
         PermissionCodes::INTERNAL_CRM_VIEW,
@@ -663,7 +663,7 @@ test('LEG-ADM-01363 to LEG-ADM-01369 lead edits support readonly exclusive follo
  * - sales partner role only has access to assigned leads and cannot see other leads
  * - sales partner cannot access admin subscription pricing or settings
  */
-test('LEG-ADM-01370 to LEG-ADM-01378 LEG-ADM-01461 LEG-ADM-01462 lead permissions and scoping', function (): void {
+test('[LEG-ADM-01370..01378, LEG-ADM-01461..01462] lead permissions and scoping', function (): void {
     $sa = User::factory()->superAdmin()->create(['password' => Hash::make('password')]);
     $support = adminParityCreateInternalUser($sa, 'internal.support_executive', 'support.perm.'.uniqid().'@example.com', [
         PermissionCodes::INTERNAL_CRM_VIEW,
@@ -908,7 +908,7 @@ test('LEG-ADM-01379 LEG-ADM-01380 LEG-ADM-01381 LEG-ADM-01382 onboarding token i
  * - admin can access roles page
  * - deleting a user soft deletes the record
  */
-test('LEG-ADM-01389 to LEG-ADM-01393 LEG-ADM-01395 internal user management roles and lifecycle', function (): void {
+test('[LEG-ADM-01389..01393, LEG-ADM-01395] internal user management roles and lifecycle', function (): void {
     $sa = User::factory()->superAdmin()->create(['password' => Hash::make('password')]);
     $salesRole = Role::query()->where('slug', 'internal.sales_executive')->where('domain', PermissionDomain::Internal->value)->firstOrFail();
 

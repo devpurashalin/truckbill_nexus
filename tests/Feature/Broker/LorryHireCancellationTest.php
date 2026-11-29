@@ -8,6 +8,7 @@ use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\LorryHire\LorryHireCancellationService;
+use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Broker\Voucher\TransporterBookBalanceService;
 use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Consignment\Enums\LrStatus;
@@ -181,7 +182,7 @@ test('active lorry hire blocks lr soft delete', function () {
         ->toThrow(LorryReceiptDomainException::class, 'Only pending Lorry Receipts can be soft-deleted.');
 });
 
-test('after hire cancelled lr cancel is allowed when not delivered', function () {
+test('[LEG-BRO-00147] after hire cancelled lr cancel and new lorry hire creation are allowed when not delivered', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $hire = brokerCreateLorryHire($ctx);
@@ -189,6 +190,22 @@ test('after hire cancelled lr cancel is allowed when not delivered', function ()
 
     app(LorryHireCancellationService::class)->cancel($hire, $ctx['member'], [
         'reason' => 'Release LR',
+        'settle_outstanding' => false,
+    ]);
+
+    expect($lr->fresh()->status)->toBe(LrStatus::Pending);
+
+    // Cancelled hire releases the LR so another hire can be booked or the LR can be cancelled.
+    $secondHire = app(LorryHireService::class)->createFromLorryReceipt(
+        $lr->fresh(),
+        $ctx['member'],
+        brokerHirePayloadFromLr($lr->fresh()),
+    );
+    expect($secondHire->id)->not->toBe($hire->id)
+        ->and($secondHire->status)->toBe(LorryHireStatus::Pending);
+
+    app(LorryHireCancellationService::class)->cancel($secondHire, $ctx['member'], [
+        'reason' => 'Cancel second hire',
         'settle_outstanding' => false,
     ]);
 

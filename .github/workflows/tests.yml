@@ -209,7 +209,12 @@ jobs:
           tests/Feature/CustomerInvoice/UnifiedInvoiceScalabilityTest.php
           tests/Feature/Financial/FinancialInvariantsTest.php
           tests/Feature/Financial/InvoiceFinancialConcurrencyTest.php
+          tests/Feature/Financial/FinancialIntegrityAuditRegressionTest.php
+          tests/Feature/PartyPermissionAndDriverLifecycleTest.php
           tests/Feature/Rbac/Phase5Phase6SensitiveMutationHttpTest.php
+
+      - name: Pest (MySQL — LegacyParity certification suite)
+        run: php artisan test --compact tests/LegacyParity
 
       - name: Verify fresh MySQL seeding
         run: php artisan migrate:fresh --seed --force --no-interaction

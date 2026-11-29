@@ -1,11 +1,16 @@
 <?php
 
+use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
+use App\Models\AccountingPostingLink;
+use App\Models\AccountingVoucher;
 use App\Models\BrokerInvoice;
 use App\Models\Company;
 use App\Models\Enquiry;
 use App\Models\EnquiryExternalReference;
 use App\Models\LinkedBiltyGroup;
+use App\Models\LinkedBiltyGroupMember;
+use App\Models\LinkedBiltyGroupPaymentIdempotency;
 use App\Models\LorryHire;
 use App\Models\LorryHireCustomAmount;
 use App\Models\LorryHireRevision;
@@ -167,10 +172,39 @@ test('local demo seeder creates isolated companies roles masters and enquiries i
     $companyACount = Company::query()->where('name', LocalDemoWorkspaceSeeder::COMPANY_A_NAME)->count();
     $companyBrokerCount = Company::query()->where('name', LocalDemoWorkspaceSeeder::COMPANY_BROKER_NAME)->count();
     $brokerEntryCount = TransporterBookBalanceEntry::query()->where('company_id', $companyBroker->id)->count();
+    $companyABookEntries = TransporterBookBalanceEntry::query()->where('company_id', $companyA->id)->get();
+    $companyABookBalance = $companyABookEntries->reduce(
+        fn (string $carry, TransporterBookBalanceEntry $entry): string => bcadd($carry, (string) $entry->amount, 2),
+        '0.00',
+    );
+    $linkedGroupA = LinkedBiltyGroup::query()
+        ->where('company_id', $companyA->id)
+        ->whereNull('deleted_at')
+        ->with(['members.lorryReceipt.lorryHire'])
+        ->firstOrFail();
+    $linkedVouchersA = TransporterVoucher::query()
+        ->where('company_id', $companyA->id)
+        ->where('linked_bilty_group_id', $linkedGroupA->id)
+        ->whereNull('deleted_at')
+        ->orderByDesc('amount')
+        ->get();
+    $accountingVoucherCountA = AccountingVoucher::query()->where('company_id', $companyA->id)->count();
     $enquiryACount = Enquiry::query()->where('company_id', $companyA->id)->whereNull('deleted_at')->count();
     $userACount = User::query()->where('email', LocalDemoWorkspaceSeeder::OWNER_A_EMAIL)->count();
 
-    expect(app(CompanyCapabilityResolver::class)->resolve($companyBroker)['active_modules'])->toBe(['broker'])
+    expect($linkedVouchersA)->toHaveCount(2)
+        ->and($linkedVouchersA->pluck('amount')->all())->toBe(['310.00', '190.00'])
+        ->and($linkedGroupA->members->pluck('share_amount')->sort()->values()->all())->toBe(['190.00', '310.00'])
+        ->and($linkedGroupA->members->map(fn (LinkedBiltyGroupMember $m) => $m->lorryReceipt?->lorryHire?->paid_amount)->sort()->values()->all())
+        ->toBe(['190.00', '310.00'])
+        ->and($linkedGroupA->members->map(fn (LinkedBiltyGroupMember $m) => $m->lorryReceipt?->lorryHire?->outstanding_amount)->sort()->values()->all())
+        ->toBe(['3610.00', '5890.00'])
+        ->and($companyABookBalance)->toBe('9700.00')
+        ->and($accountingVoucherCountA)->toBeGreaterThanOrEqual(1)
+        ->and(AccountingPostingLink::query()->where('company_id', $companyA->id)->exists())->toBeTrue()
+        ->and(AccountingPostingLink::query()->where('company_id', $companyA->id)->whereIn('source_id', $linkedVouchersA->pluck('id')->all())->count())->toBe(2)
+        ->and(AccountingVoucher::query()->where('company_id', $companyBroker->id)->count())->toBe(0)
+        ->and(app(CompanyCapabilityResolver::class)->resolve($companyBroker)['active_modules'])->toBe(['broker'])
         ->and($brokerEntryCount)->toBeGreaterThanOrEqual(2);
 
     runLocalDemoSeeder('small');
@@ -178,11 +212,55 @@ test('local demo seeder creates isolated companies roles masters and enquiries i
     expect(Company::query()->where('name', LocalDemoWorkspaceSeeder::COMPANY_A_NAME)->count())->toBe($companyACount)
         ->and(Company::query()->where('name', LocalDemoWorkspaceSeeder::COMPANY_BROKER_NAME)->count())->toBe($companyBrokerCount)
         ->and(TransporterBookBalanceEntry::query()->where('company_id', $companyBroker->id)->count())->toBe($brokerEntryCount)
+        ->and(TransporterVoucher::query()->where('company_id', $companyA->id)->where('linked_bilty_group_id', $linkedGroupA->id)->whereNull('deleted_at')->count())->toBe(2)
+        ->and(AccountingVoucher::query()->where('company_id', $companyA->id)->count())->toBe($accountingVoucherCountA)
         ->and(Enquiry::query()->where('company_id', $companyA->id)->whereNull('deleted_at')->count())->toBe($enquiryACount)
         ->and(User::query()->where('email', LocalDemoWorkspaceSeeder::OWNER_A_EMAIL)->count())->toBe($userACount);
 
     Http::assertNothingSent();
     Mail::assertNothingSent();
+});
+
+test('local demo seeder upgrades existing workspace with unpaid linked bilty group via combined payment', function () {
+    runLocalDemoSeeder('small');
+
+    $companyA = Company::query()->where('name', LocalDemoWorkspaceSeeder::COMPANY_A_NAME)->firstOrFail();
+    $linkedGroup = LinkedBiltyGroup::query()
+        ->where('company_id', $companyA->id)
+        ->whereNull('deleted_at')
+        ->with('members.lorryReceipt.lorryHire')
+        ->firstOrFail();
+
+    TransporterVoucher::query()
+        ->where('company_id', $companyA->id)
+        ->where('linked_bilty_group_id', $linkedGroup->id)
+        ->forceDelete();
+    LinkedBiltyGroupPaymentIdempotency::query()
+        ->where('company_id', $companyA->id)
+        ->where('linked_bilty_group_id', $linkedGroup->id)
+        ->delete();
+
+    $vouchers = app(TransporterVoucherService::class);
+    foreach ($linkedGroup->members as $member) {
+        $member->forceFill(['share_amount' => '0.00'])->save();
+        $hire = $member->lorryReceipt?->lorryHire;
+        if ($hire !== null) {
+            $vouchers->refreshHireBalances($hire);
+        }
+    }
+
+    runLocalDemoSeeder('small');
+
+    $upgradedVouchers = TransporterVoucher::query()
+        ->where('company_id', $companyA->id)
+        ->where('linked_bilty_group_id', $linkedGroup->id)
+        ->whereNull('deleted_at')
+        ->orderByDesc('amount')
+        ->get();
+
+    expect($upgradedVouchers)->toHaveCount(2)
+        ->and($upgradedVouchers->pluck('amount')->all())->toBe(['310.00', '190.00'])
+        ->and($linkedGroup->fresh('members')->members->pluck('share_amount')->sort()->values()->all())->toBe(['190.00', '310.00']);
 });
 
 test('database seeder does not invoke local demo workspace seeder', function () {

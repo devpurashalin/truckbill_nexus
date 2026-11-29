@@ -624,12 +624,34 @@ final class VoucherPostingService
     private function nextNumber(Company $company, AccountingVoucherType $type): string
     {
         $prefix = strtoupper(substr($type->value, 0, 3));
-        $count = AccountingVoucher::query()
+        $existing = AccountingVoucher::query()
             ->where('company_id', $company->id)
             ->where('voucher_type', $type->value)
-            ->count() + 1;
+            ->whereNull('deleted_at')
+            ->lockForUpdate()
+            ->pluck('voucher_number');
 
-        return sprintf('%s-%06d', $prefix, $count);
+        $maxSequence = 0;
+        $used = [];
+        $pattern = '/^'.preg_quote($prefix, '/').'-(\d+)$/';
+        foreach ($existing as $voucherNumber) {
+            $number = (string) $voucherNumber;
+            $used[$number] = true;
+            if (preg_match($pattern, $number, $matches) === 1) {
+                $seq = (int) $matches[1];
+                if ($seq > $maxSequence) {
+                    $maxSequence = $seq;
+                }
+            }
+        }
+
+        $next = $maxSequence + 1;
+        do {
+            $candidate = sprintf('%s-%06d', $prefix, $next);
+            $next++;
+        } while (isset($used[$candidate]));
+
+        return $candidate;
     }
 
     /**
