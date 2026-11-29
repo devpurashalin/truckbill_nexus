@@ -329,6 +329,58 @@ export function LrfInnerPanel({
     );
 }
 
+export type PayeeDeclarationMeta = {
+    party_id: string;
+    declaration_received: boolean | null;
+};
+
+/**
+ * Pay To Owner with a Party Master declaration that is No / not submitted.
+ * Prefers the live Party Master lookup for the current owner; falls back to the
+ * flag delivered with the vehicle option until it has loaded.
+ */
+export function isOwnerDeclarationNotSubmitted({
+    payeeType,
+    ownerPartyId,
+    vehicleFlag,
+    meta,
+}: {
+    payeeType: string;
+    ownerPartyId: string | null | undefined;
+    vehicleFlag: boolean | undefined;
+    meta: PayeeDeclarationMeta | null;
+}): boolean {
+    if (payeeType !== 'owner' || !ownerPartyId) {
+        return false;
+    }
+    if (meta !== null && meta.party_id === ownerPartyId) {
+        return meta.declaration_received !== true;
+    }
+
+    return vehicleFlag === true;
+}
+
+/** Informational, non-blocking notice shown directly under the Payee selection. */
+export function LrfOwnerDeclarationWarning({ visible }: { visible: boolean }) {
+    if (!visible) {
+        return null;
+    }
+
+    return (
+        <div
+            className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-950"
+            role="status"
+            data-testid="owner-declaration-warning"
+        >
+            <p className="font-semibold">Declaration Not Submitted</p>
+            <p className="mt-0.5">
+                The selected Truck Owner has not submitted the TDS declaration.
+                Applicable TDS will be deducted as per the configured TDS rules.
+            </p>
+        </div>
+    );
+}
+
 export function LrfDriverTdsSummary({
     driverName,
     tdsLabel,

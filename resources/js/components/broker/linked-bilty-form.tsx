@@ -48,6 +48,9 @@ import { formatFixed, parseNumeric } from '@/lib/operational-weight';
 import {
     LrfActions,
     LrfDriverTdsSummary,
+    LrfOwnerDeclarationWarning,
+    isOwnerDeclarationNotSubmitted,
+    type PayeeDeclarationMeta,
     LrfInnerPanel,
     LrfPage,
     LrfPayPills,
@@ -324,10 +327,12 @@ export function LinkedBiltyForm({
         row: number;
     } | null>(null);
     const [tdsLabel, setTdsLabel] = useState('—');
-    const [tdsMeta, setTdsMeta] = useState<{
-        declaration_received: boolean | null;
-        party_edit_url: string | null;
-    } | null>(null);
+    const [tdsMeta, setTdsMeta] = useState<
+        | (PayeeDeclarationMeta & {
+              party_edit_url: string | null;
+          })
+        | null
+    >(null);
     const [payeeConfirmOpen, setPayeeConfirmOpen] = useState(false);
     const [showClientErrors, setShowClientErrors] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
@@ -417,6 +422,7 @@ export function LinkedBiltyForm({
                     const percent = payload.applicable_percent?.trim();
                     setTdsLabel(percent ? `${percent}%` : '—');
                     setTdsMeta({
+                        party_id: resolvedPayeePartyId,
                         declaration_received:
                             payload.declaration_received ?? null,
                         party_edit_url: payload.party_edit_url ?? null,
@@ -1152,20 +1158,17 @@ export function LinkedBiltyForm({
                                         </div>
                                     ) : null}
 
-                                    {tdsMeta?.declaration_received === false ||
-                                    vehicle?.owner_declaration_missing ? (
-                                        <p
-                                            className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-950"
-                                            role="status"
-                                        >
-                                            The payee&apos;s TDS declaration is
-                                            not on record, so TDS will be
-                                            deducted on the Lorry Hires. Update
-                                            the transporter declaration before
-                                            creating Lorry Hires if it has been
-                                            received.
-                                        </p>
-                                    ) : null}
+                                    <LrfOwnerDeclarationWarning
+                                        visible={isOwnerDeclarationNotSubmitted(
+                                            {
+                                                payeeType,
+                                                ownerPartyId,
+                                                vehicleFlag:
+                                                    vehicle?.owner_declaration_missing,
+                                                meta: tdsMeta,
+                                            },
+                                        )}
+                                    />
                                 </div>
                             </LrfReceiptCard>
                         </div>

@@ -157,13 +157,11 @@ final class VehicleOptionQuery
         $owner = $vehicle->ownerParty;
         $declarationMissing = false;
         if ($owner !== null) {
-            $transporterRole = $owner->roles->first();
-            if ($transporterRole !== null) {
-                $attrs = is_array($transporterRole->role_attributes)
-                    ? $transporterRole->role_attributes
-                    : [];
-                $declarationMissing = ! filter_var($attrs['declaration'] ?? false, FILTER_VALIDATE_BOOLEAN);
-            }
+            $attrs = $owner->roles->first()?->role_attributes;
+            $declarationMissing = ! filter_var(
+                is_array($attrs) ? ($attrs['declaration'] ?? false) : false,
+                FILTER_VALIDATE_BOOLEAN,
+            );
         }
 
         $payload = [

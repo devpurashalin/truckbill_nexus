@@ -311,6 +311,10 @@ class PartyController extends Controller
             ->first();
 
         $roleAttrs = is_array($role?->role_attributes) ? $role->role_attributes : [];
+        $declarationRaw = $roleAttrs['declaration'] ?? null;
+        $declarationReceived = $declarationRaw === null
+            ? null
+            : filter_var($declarationRaw, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
         $context = $this->transporterTds->buildContextFromTransporter(
             ['pan' => $party->pan],
             $roleAttrs,
@@ -322,13 +326,9 @@ class PartyController extends Controller
             return response()->json([
                 'applicable_percent' => null,
                 'explanation' => null,
+                'declaration_received' => $declarationReceived,
             ]);
         }
-
-        $declarationRaw = $roleAttrs['declaration'] ?? null;
-        $declarationReceived = $declarationRaw === null
-            ? null
-            : filter_var($declarationRaw, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
 
         return response()->json([
             'applicable_percent' => number_format((float) $result->applicableRate, 3, '.', ''),

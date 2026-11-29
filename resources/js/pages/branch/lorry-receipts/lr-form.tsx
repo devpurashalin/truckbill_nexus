@@ -56,6 +56,9 @@ import {
 import {
     LrfActions,
     LrfDriverTdsSummary,
+    LrfOwnerDeclarationWarning,
+    isOwnerDeclarationNotSubmitted,
+    type PayeeDeclarationMeta,
     LrfInnerPanel,
     LrfPage,
     LrfPartyCard,
@@ -510,10 +513,12 @@ export default function LrForm({
     const [payeeConfirmOpen, setPayeeConfirmOpen] = useState(false);
     const suppressAgencyDefaultRef = useRef(false);
     const [payeeGateError, setPayeeGateError] = useState<string | null>(null);
-    const [payeeTdsMeta, setPayeeTdsMeta] = useState<{
-        declaration_received: boolean | null;
-        party_edit_url: string | null;
-    } | null>(null);
+    const [payeeTdsMeta, setPayeeTdsMeta] = useState<
+        | (PayeeDeclarationMeta & {
+              party_edit_url: string | null;
+          })
+        | null
+    >(null);
     const [headerQuickCreate, setHeaderQuickCreate] =
         useState<QuickCreatePartyRole | null>(null);
     const [goodsTypes, setGoodsTypes] = useState<NamedOption[]>(
@@ -658,6 +663,14 @@ export default function LrForm({
         showPayTo &&
         (intendedPayeeType === 'owner' || intendedPayeeType === 'agency');
     const [tdsPreviewLabel, setTdsPreviewLabel] = useState('—');
+    const ownerDeclarationMissing =
+        showPayeeRow &&
+        isOwnerDeclarationNotSubmitted({
+            payeeType: intendedPayeeType,
+            ownerPartyId: selectedVehicle?.owner_party_id,
+            vehicleFlag: selectedVehicle?.owner_declaration_missing,
+            meta: payeeTdsMeta,
+        });
     const routeFromLabel =
         partyLocationText(consignorParty) || fromText.trim() || '—';
     const routeToLabel =
@@ -840,6 +853,7 @@ export default function LrForm({
                         percent && percent !== '' ? `${percent}%` : '—',
                     );
                     setPayeeTdsMeta({
+                        party_id: payeeId,
                         declaration_received:
                             payload.declaration_received ?? null,
                         party_edit_url: payload.party_edit_url ?? null,
@@ -1857,255 +1871,261 @@ export default function LrForm({
                                                 ) : null}
                                             </div>
 
-                                            {isOwnVehicle ? (
-                                                <div className="space-y-3">
-                                                    <div className="grid gap-3 sm:grid-cols-2">
-                                                        <div className="space-y-1.5">
-                                                            <Label>
-                                                                Assigned Primary
-                                                                Driver
-                                                            </Label>
-                                                            <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
-                                                                {selectedVehicle?.primary_driver_name ??
-                                                                    'No primary driver assigned'}
-                                                            </div>
-                                                            {mode ===
-                                                                'create' &&
-                                                            !selectedVehicle?.primary_driver_party_id ? (
-                                                                <p className="text-xs font-medium text-amber-600">
-                                                                    No primary
-                                                                    driver is
-                                                                    assigned to
-                                                                    this
-                                                                    vehicle.
-                                                                    Enable
-                                                                    Substitute
-                                                                    Driver below
-                                                                    or assign a
+                                            <div className="lrf-receipt-card__row space-y-3">
+                                                {isOwnVehicle ? (
+                                                    <div className="space-y-3">
+                                                        <div className="grid gap-3 sm:grid-cols-2">
+                                                            <div className="space-y-1.5">
+                                                                <Label>
+                                                                    Assigned
                                                                     Primary
-                                                                    Driver in
-                                                                    Vehicle
-                                                                    Drivers.
-                                                                </p>
-                                                            ) : null}
-                                                        </div>
-                                                        <div className="space-y-1.5">
-                                                            <Label>
-                                                                Ownership
-                                                            </Label>
-                                                            <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm">
-                                                                Own fleet — one
-                                                                driver per Trip
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    {mode === 'create' ? (
-                                                        <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
-                                                            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={
-                                                                        useSubstituteDriver
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) => {
-                                                                        const checked =
-                                                                            e
-                                                                                .target
-                                                                                .checked;
-                                                                        setUseSubstituteDriver(
-                                                                            checked,
-                                                                        );
-                                                                        if (
-                                                                            !checked
-                                                                        ) {
-                                                                            setSubstituteDriverPartyId(
-                                                                                '',
-                                                                            );
-                                                                        }
-                                                                    }}
-                                                                />
-                                                                Use substitute
-                                                                driver for this
-                                                                Trip
-                                                            </label>
-                                                            <input
-                                                                type="hidden"
-                                                                name="use_substitute_driver"
-                                                                value={
-                                                                    useSubstituteDriver
-                                                                        ? '1'
-                                                                        : '0'
-                                                                }
-                                                            />
-                                                            {useSubstituteDriver ? (
-                                                                <div className="space-y-1.5 pt-1">
-                                                                    <SearchablePartySelect
-                                                                        id="substitute_driver_party_id"
-                                                                        name="substitute_driver_party_id"
-                                                                        label="Substitute Driver"
-                                                                        options={
-                                                                            formOptions.drivers ??
-                                                                            []
-                                                                        }
-                                                                        searchUrl={
-                                                                            urls.parties_options
-                                                                        }
-                                                                        role="driver"
-                                                                        createStoreUrl={
-                                                                            urls.parties_store
-                                                                        }
-                                                                        createLabel="Add"
-                                                                        createRole="driver"
-                                                                        value={
-                                                                            substituteDriverPartyId
-                                                                        }
-                                                                        onValueChange={
-                                                                            setSubstituteDriverPartyId
-                                                                        }
-                                                                        required
-                                                                        emptyMessage="No eligible drivers in this branch."
-                                                                        error={
-                                                                            errors.substitute_driver_party_id
-                                                                        }
-                                                                    />
-                                                                    <p className="text-xs text-muted-foreground">
-                                                                        Applies
-                                                                        only to
-                                                                        this
-                                                                        Trip.
-                                                                        The
-                                                                        vehicle&apos;s
-                                                                        permanent
+                                                                    Driver
+                                                                </Label>
+                                                                <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
+                                                                    {selectedVehicle?.primary_driver_name ??
+                                                                        'No primary driver assigned'}
+                                                                </div>
+                                                                {mode ===
+                                                                    'create' &&
+                                                                !selectedVehicle?.primary_driver_party_id ? (
+                                                                    <p className="text-xs font-medium text-amber-600">
+                                                                        No
+                                                                        primary
+                                                                        driver
+                                                                        is
+                                                                        assigned
+                                                                        to this
+                                                                        vehicle.
+                                                                        Enable
+                                                                        Substitute
+                                                                        Driver
+                                                                        below or
+                                                                        assign a
                                                                         Primary
                                                                         Driver
-                                                                        assignment
-                                                                        will not
-                                                                        change.
+                                                                        in
+                                                                        Vehicle
+                                                                        Drivers.
                                                                     </p>
-                                                                </div>
-                                                            ) : null}
-                                                        </div>
-                                                    ) : null}
-                                                </div>
-                                            ) : null}
-
-                                            {showPayeeRow ? (
-                                                <div className="grid gap-3 sm:grid-cols-2">
-                                                    <div className="space-y-1.5">
-                                                        {intendedPayeeType ===
-                                                        'owner' ? (
-                                                            <>
+                                                                ) : null}
+                                                            </div>
+                                                            <div className="space-y-1.5">
                                                                 <Label>
-                                                                    Truck Owner
+                                                                    Ownership
                                                                 </Label>
+                                                                <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm">
+                                                                    Own fleet —
+                                                                    one driver
+                                                                    per Trip
+                                                                </div>
+                                                            </div>
+                                                        </div>
+
+                                                        {mode === 'create' ? (
+                                                            <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+                                                                <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={
+                                                                            useSubstituteDriver
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) => {
+                                                                            const checked =
+                                                                                e
+                                                                                    .target
+                                                                                    .checked;
+                                                                            setUseSubstituteDriver(
+                                                                                checked,
+                                                                            );
+                                                                            if (
+                                                                                !checked
+                                                                            ) {
+                                                                                setSubstituteDriverPartyId(
+                                                                                    '',
+                                                                                );
+                                                                            }
+                                                                        }}
+                                                                    />
+                                                                    Use
+                                                                    substitute
+                                                                    driver for
+                                                                    this Trip
+                                                                </label>
                                                                 <input
                                                                     type="hidden"
+                                                                    name="use_substitute_driver"
+                                                                    value={
+                                                                        useSubstituteDriver
+                                                                            ? '1'
+                                                                            : '0'
+                                                                    }
+                                                                />
+                                                                {useSubstituteDriver ? (
+                                                                    <div className="space-y-1.5 pt-1">
+                                                                        <SearchablePartySelect
+                                                                            id="substitute_driver_party_id"
+                                                                            name="substitute_driver_party_id"
+                                                                            label="Substitute Driver"
+                                                                            options={
+                                                                                formOptions.drivers ??
+                                                                                []
+                                                                            }
+                                                                            searchUrl={
+                                                                                urls.parties_options
+                                                                            }
+                                                                            role="driver"
+                                                                            createStoreUrl={
+                                                                                urls.parties_store
+                                                                            }
+                                                                            createLabel="Add"
+                                                                            createRole="driver"
+                                                                            value={
+                                                                                substituteDriverPartyId
+                                                                            }
+                                                                            onValueChange={
+                                                                                setSubstituteDriverPartyId
+                                                                            }
+                                                                            required
+                                                                            emptyMessage="No eligible drivers in this branch."
+                                                                            error={
+                                                                                errors.substitute_driver_party_id
+                                                                            }
+                                                                        />
+                                                                        <p className="text-xs text-muted-foreground">
+                                                                            Applies
+                                                                            only
+                                                                            to
+                                                                            this
+                                                                            Trip.
+                                                                            The
+                                                                            vehicle&apos;s
+                                                                            permanent
+                                                                            Primary
+                                                                            Driver
+                                                                            assignment
+                                                                            will
+                                                                            not
+                                                                            change.
+                                                                        </p>
+                                                                    </div>
+                                                                ) : null}
+                                                            </div>
+                                                        ) : null}
+                                                    </div>
+                                                ) : null}
+
+                                                {showPayeeRow ? (
+                                                    <div className="grid gap-3 sm:grid-cols-2">
+                                                        <div className="space-y-1.5">
+                                                            {intendedPayeeType ===
+                                                            'owner' ? (
+                                                                <>
+                                                                    <Label>
+                                                                        Truck
+                                                                        Owner
+                                                                    </Label>
+                                                                    <input
+                                                                        type="hidden"
+                                                                        name="intended_payee_party_id"
+                                                                        value={
+                                                                            intendedPayeePartyId
+                                                                        }
+                                                                    />
+                                                                    <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
+                                                                        {selectedVehicle?.owner_name ??
+                                                                            '—'}
+                                                                    </div>
+                                                                    {!selectedVehicle?.owner_party_id ? (
+                                                                        <p
+                                                                            className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-950"
+                                                                            role="status"
+                                                                        >
+                                                                            Truck
+                                                                            owner
+                                                                            is
+                                                                            missing
+                                                                            on
+                                                                            this
+                                                                            vehicle.
+                                                                            Link
+                                                                            an
+                                                                            owner
+                                                                            party
+                                                                            before
+                                                                            hire
+                                                                            /
+                                                                            TDS.
+                                                                        </p>
+                                                                    ) : null}
+                                                                </>
+                                                            ) : (
+                                                                <SearchablePartySelect
+                                                                    id="intended_payee_party_id"
                                                                     name="intended_payee_party_id"
+                                                                    label="Agency"
+                                                                    options={[]}
+                                                                    searchUrl={
+                                                                        urls.parties_options
+                                                                    }
+                                                                    role="transporter"
+                                                                    createStoreUrl={
+                                                                        urls.parties_store
+                                                                    }
+                                                                    createHref={
+                                                                        urls.parties_create
+                                                                    }
+                                                                    createLabel="Add"
+                                                                    createRole="transporter"
                                                                     value={
                                                                         intendedPayeePartyId
                                                                     }
-                                                                />
-                                                                <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
-                                                                    {selectedVehicle?.owner_name ??
-                                                                        '—'}
-                                                                </div>
-                                                                {!selectedVehicle?.owner_party_id ? (
-                                                                    <p
-                                                                        className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-950"
-                                                                        role="status"
-                                                                    >
-                                                                        Truck
-                                                                        owner is
-                                                                        missing
-                                                                        on this
-                                                                        vehicle.
-                                                                        Link an
-                                                                        owner
-                                                                        party
-                                                                        before
-                                                                        hire /
-                                                                        TDS.
-                                                                    </p>
-                                                                ) : null}
-                                                            </>
-                                                        ) : (
-                                                            <SearchablePartySelect
-                                                                id="intended_payee_party_id"
-                                                                name="intended_payee_party_id"
-                                                                label="Agency"
-                                                                options={[]}
-                                                                searchUrl={
-                                                                    urls.parties_options
-                                                                }
-                                                                role="transporter"
-                                                                createStoreUrl={
-                                                                    urls.parties_store
-                                                                }
-                                                                createHref={
-                                                                    urls.parties_create
-                                                                }
-                                                                createLabel="Add"
-                                                                createRole="transporter"
-                                                                value={
-                                                                    intendedPayeePartyId
-                                                                }
-                                                                onValueChange={(
-                                                                    next,
-                                                                ) => {
-                                                                    setConfirmedPayeeKey(
-                                                                        null,
-                                                                    );
-                                                                    setIntendedPayeePartyId(
+                                                                    onValueChange={(
                                                                         next,
-                                                                    );
-                                                                }}
-                                                                onPartyChange={
-                                                                    setAgencyPayeeParty
+                                                                    ) => {
+                                                                        setConfirmedPayeeKey(
+                                                                            null,
+                                                                        );
+                                                                        setIntendedPayeePartyId(
+                                                                            next,
+                                                                        );
+                                                                    }}
+                                                                    onPartyChange={
+                                                                        setAgencyPayeeParty
+                                                                    }
+                                                                    required
+                                                                    emptyMessage="Search transporter agency…"
+                                                                />
+                                                            )}
+                                                        </div>
+                                                        <div className="space-y-1.5">
+                                                            <Label>
+                                                                Driver / TDS
+                                                            </Label>
+                                                            <LrfDriverTdsSummary
+                                                                driverName={
+                                                                    selectedVehicle?.primary_driver_name
                                                                 }
-                                                                required
-                                                                emptyMessage="Search transporter agency…"
+                                                                tdsLabel={
+                                                                    tdsPreviewLabel
+                                                                }
                                                             />
-                                                        )}
+                                                        </div>
                                                     </div>
-                                                    <div className="space-y-1.5">
-                                                        <Label>
-                                                            Driver / TDS
-                                                        </Label>
-                                                        <LrfDriverTdsSummary
-                                                            driverName={
-                                                                selectedVehicle?.primary_driver_name
-                                                            }
-                                                            tdsLabel={
-                                                                tdsPreviewLabel
-                                                            }
-                                                        />
-                                                    </div>
-                                                </div>
-                                            ) : null}
+                                                ) : null}
 
-                                            {selectedVehicle?.owner_declaration_missing ? (
-                                                <p
-                                                    className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-950"
-                                                    role="status"
-                                                >
-                                                    Vehicle owner declaration is
-                                                    incomplete. Update the
-                                                    transporter declaration
-                                                    before creating Lorry Hire /
-                                                    TDS calculations.
-                                                    {selectedVehicle.owner_name
-                                                        ? ` Owner: ${selectedVehicle.owner_name}.`
-                                                        : ''}
-                                                </p>
-                                            ) : null}
-                                            <InputError
-                                                message={
-                                                    errors.workflow_context
-                                                }
-                                            />
+                                                <LrfOwnerDeclarationWarning
+                                                    visible={
+                                                        ownerDeclarationMissing
+                                                    }
+                                                />
+                                                <InputError
+                                                    message={
+                                                        errors.workflow_context
+                                                    }
+                                                />
+                                            </div>
                                         </LrfReceiptCard>
                                     ) : null}
                                 </div>
@@ -3799,6 +3819,7 @@ export default function LrForm({
                                         applicable_percent?: string | null;
                                     }) => {
                                         setPayeeTdsMeta({
+                                            party_id: payeeId,
                                             declaration_received:
                                                 payload.declaration_received ??
                                                 null,

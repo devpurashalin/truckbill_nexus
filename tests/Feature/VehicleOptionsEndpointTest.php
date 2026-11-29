@@ -138,3 +138,55 @@ test('json vehicle store returns option payload for quick create', function () {
             'data' => ['id', 'registration_number', 'ownership', 'label'],
         ]);
 });
+
+test('vehicle options flag a Pay To owner whose declaration is not submitted', function () {
+    $ctx = tripWorkspace([SubscriptionModule::Broker->value]);
+    tripActivate($ctx['company'], $ctx['branch']);
+    rbacHttpAs($ctx['owner'], $ctx);
+
+    TenantContextHolder::inject(new TenantContext(
+        companyId: $ctx['company']->id,
+        branchId: $ctx['branch']->id,
+        ownerId: (string) $ctx['company']->owner_user_id,
+    ));
+
+    $registrations = [];
+    foreach ([
+        'MH12DC1001' => ['declaration' => true, 'expected' => false],
+        'MH12DC1002' => ['declaration' => false, 'expected' => true],
+    ] as $registration => $case) {
+        $attributes = ['pan_status' => 'active', 'declaration' => $case['declaration']];
+        $ownerParty = app(PartyService::class)->create(
+            actor: $ctx['owner'],
+            company: $ctx['company'],
+            branch: null,
+            attributes: [
+                'name' => 'Declaration Owner '.$registration,
+                'contact_number' => '97776'.substr($registration, -5),
+                'pan' => 'DXOWN'.substr($registration, -4).'P',
+                'state' => 'MH',
+                'city' => 'Pune',
+            ],
+            roles: [['role' => PartyRoleType::Transporter->value, 'attributes' => $attributes]],
+            remark: 'Declaration owner',
+        );
+        Vehicle::query()->create([
+            'company_id' => $ctx['company']->id,
+            'branch_id' => null,
+            'registration_number' => $registration,
+            'is_active' => true,
+            'ownership' => VehicleOwnership::Market->value,
+            'owner_party_id' => $ownerParty->id,
+        ]);
+        $registrations[$registration] = $case['expected'];
+    }
+
+    rbacHttpAs($ctx['owner'], $ctx);
+    $flags = collect($this->getJson(route('branch.vehicles.options', ['q' => 'MH12DC', 'limit' => 20]))
+        ->assertOk()
+        ->json('data'))
+        ->mapWithKeys(fn (array $option): array => [$option['registration_number'] => $option['owner_declaration_missing']])
+        ->all();
+
+    expect($flags)->toBe($registrations);
+});

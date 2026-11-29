@@ -579,7 +579,7 @@ test('[LEG-BRO-00280] lorry receipt endpoints expose missing declaration warning
             ->has('urls.parties_tds_for_payee'));
 
     $lrFormSource = file_get_contents(resource_path('js/pages/branch/lorry-receipts/lr-form.tsx'));
-    expect($lrFormSource)->toContain('declarationMissing');
+    expect($lrFormSource)->toContain('declarationMissing')->toContain('LrfOwnerDeclarationWarning');
 });
 
 test('[LEG-BRO-00281] linked bilty group show displays members and supports member updates', function () {
