@@ -112,6 +112,7 @@ final class LorryReceiptService
                 'vehicle',
                 'trip',
                 'lorryHire',
+                'linkedBiltyMembership.group',
             ])
             ->orderByDesc('lr_date')
             ->orderByDesc('created_at');

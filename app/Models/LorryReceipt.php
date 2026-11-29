@@ -150,6 +150,12 @@ class LorryReceipt extends Model
         return $this->hasOne(LorryHire::class);
     }
 
+    /** @return HasOne<LinkedBiltyGroupMember, $this> */
+    public function linkedBiltyMembership(): HasOne
+    {
+        return $this->hasOne(LinkedBiltyGroupMember::class);
+    }
+
     /** @return HasOne<BrokerDelivery, $this> */
     public function delivery(): HasOne
     {

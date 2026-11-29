@@ -39,7 +39,7 @@ export default function LinkedBiltiesIndex({
             <Head title="Linked Bilties" />
             <AppIndexPage>
                 <AppIndexListCard
-                    title="Linked Bilty Groups"
+                    title="Linked Bilties"
                     toolbar={
                         permissions.can_create ? (
                             <Link
@@ -47,7 +47,7 @@ export default function LinkedBiltiesIndex({
                                 className="app-index-header-btn"
                             >
                                 <Plus className="h-3.5 w-3.5" />
-                                Create group
+                                Add Linked Bilty
                             </Link>
                         ) : null
                     }
@@ -56,10 +56,10 @@ export default function LinkedBiltiesIndex({
                         <table className="app-index-table min-w-full">
                             <thead>
                                 <tr>
-                                    <th>Group No</th>
+                                    <th>Linked Bilty No</th>
                                     <th>Date</th>
-                                    <th>Vehicle</th>
-                                    <th className="text-center">Members</th>
+                                    <th>Truck Number</th>
+                                    <th className="text-center">Bilties</th>
                                     <th>Status</th>
                                     <th className="text-center">Actions</th>
                                 </tr>
@@ -69,7 +69,7 @@ export default function LinkedBiltiesIndex({
                                     <tr>
                                         <td colSpan={6}>
                                             <p className="app-index-empty">
-                                                No linked bilty groups yet.
+                                                No Linked Bilties yet.
                                             </p>
                                         </td>
                                     </tr>
@@ -96,7 +96,7 @@ export default function LinkedBiltiesIndex({
                                                 <div className="flex justify-center">
                                                     <AppIconAction
                                                         icon={Eye}
-                                                        label="Open linked group"
+                                                        label="Open Linked Bilty"
                                                         href={row.urls.show}
                                                         variant="info"
                                                     />

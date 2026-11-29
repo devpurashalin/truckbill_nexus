@@ -11,8 +11,8 @@
 use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
-use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\Invoice\BrokerInvoiceService;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyCombinedPaymentService;
 use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Broker\Voucher\TransporterVoucherService;
@@ -29,6 +29,7 @@ use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\TdsReferenceRulesSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/../../Support/OwnFleetTripHelpers.php';
 require_once __DIR__.'/../../Support/BrokerLorryHireHelpers.php';
@@ -217,20 +218,22 @@ test('linked bilty group payment allocation stays consistent when vouchers are s
         'lorry_receipt_ids' => [$lrOne->id, $lrTwo->id],
     ]);
 
-    $groups = app(LinkedBiltyGroupService::class);
+    $payments = app(LinkedBiltyCombinedPaymentService::class);
 
-    DB::transaction(function () use ($groups, $group, $ctx): void {
-        $groups->payGroup($group->fresh(), $ctx['member'], [
+    DB::transaction(function () use ($payments, $group, $ctx): void {
+        $payments->pay($group->fresh(), $ctx['member'], [
             'amount' => '2000.00',
             'payment_type' => VoucherPaymentType::Advance->value,
             'payment_mode' => VoucherPaymentMode::Cash->value,
+            'idempotency_key' => 'concurrency-linked-1',
         ]);
 
-        expect(fn () => $groups->payGroup($group->fresh(), $ctx['member'], [
+        expect(fn () => $payments->pay($group->fresh(), $ctx['member'], [
             'amount' => '99999.00',
             'payment_type' => VoucherPaymentType::Final->value,
             'payment_mode' => VoucherPaymentMode::Cash->value,
-        ]))->toThrow(BrokerDomainException::class, 'Group payment cannot exceed total eligible outstanding');
+            'idempotency_key' => 'concurrency-linked-2',
+        ]))->toThrow(ValidationException::class, 'Combined payment cannot exceed the group payable balance');
     });
 
     expect($group->refresh()->id)->not->toBeEmpty();

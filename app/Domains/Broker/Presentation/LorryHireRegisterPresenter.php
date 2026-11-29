@@ -28,14 +28,17 @@ final class LorryHireRegisterPresenter
         bool $canCreateVoucher,
         bool $canAssignMemo,
         bool $canEdit,
+        bool $canPayCombined = false,
     ): array {
         $weightKg = $hire->goodsLines->sum(fn ($line): float => (float) ($line->loading_weight ?? 0));
         $primaryLine = $hire->goodsLines->first();
         $summary = $this->calculations->summarize($hire);
-        $payable = $canCreateVoucher
-            && $hire->status !== LorryHireStatus::Cancelled
-            && bccomp($summary['remaining_payable'], '0.00', 2) === 1;
         $receipt = $hire->lorryReceipt;
+        $linkedGroup = $receipt?->linkedBiltyMembership?->group;
+        $linkedOpen = $linkedGroup !== null && $linkedGroup->status === 'open';
+        $hasRemaining = $hire->status !== LorryHireStatus::Cancelled
+            && bccomp($summary['remaining_payable'], '0.00', 2) === 1;
+        $payable = $canCreateVoucher && $hasRemaining && ! $linkedOpen;
         $memoNumber = $receipt?->delivery?->memo_number;
         $memoPending = $canAssignMemo
             && $hire->status !== LorryHireStatus::Cancelled
@@ -87,6 +90,14 @@ final class LorryHireRegisterPresenter
             'memo_pending' => $memoPending,
             'voucher_count' => $hire->vouchers->count(),
             'voucher_numbers' => $hire->vouchers->pluck('voucher_number')->filter()->values()->all(),
+            'linked_group' => $linkedGroup === null ? null : [
+                'id' => $linkedGroup->id,
+                'group_number' => $linkedGroup->group_number,
+                'show_url' => route('branch.broker.linked-bilties.show', [$linkedGroup], absolute: false),
+                'combined_payment_url' => $canPayCombined && $linkedOpen && $hasRemaining
+                    ? route('branch.broker.linked-bilties.show', [$linkedGroup, 'pay' => 1], absolute: false)
+                    : null,
+            ],
             'urls' => [
                 'show' => route('branch.broker.lorry-hires.show', [$hire], absolute: false),
                 'edit' => $canEdit && $hire->status !== LorryHireStatus::Cancelled

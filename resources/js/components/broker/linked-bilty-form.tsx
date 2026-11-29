@@ -1,0 +1,1943 @@
+import { Head, Link, router, usePage } from '@inertiajs/react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { normalizeComparable } from '@/components/form-confirmation/diff';
+import type {
+    ChangeReview,
+    FieldReviewSection,
+} from '@/components/form-confirmation/types';
+import InputError from '@/components/input-error';
+import { PayeeConfirmationDialog } from '@/components/lorry-receipts/payee-confirmation-dialog';
+import {
+    QuickCreateCatalogueSheet,
+    type QuickCreatedCatalogueItem,
+} from '@/components/masters/quick-create-catalogue-sheet';
+import {
+    SearchableCombobox,
+    type ComboboxOption,
+} from '@/components/searchable-combobox';
+import {
+    SearchablePartySelect,
+    type PartyOption,
+} from '@/components/searchable-party-select';
+import {
+    SearchableVehicleSelect,
+    type VehicleSelectOption,
+} from '@/components/searchable-vehicle-select';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    computeFreightPreview,
+    emptyBiltyGoods,
+    goodsRowsToPayload,
+    mapGoodsFromReceipt,
+    partyLocationText,
+    syncGoodsRow,
+    type BiltyGoodsFieldSource,
+    type BiltyGoodsRow,
+    type PersistedBiltyGoodsRow,
+} from '@/lib/bilty-goods';
+import {
+    FREIGHT_RATE_TYPE_OPTIONS,
+    freightRateTypeLabel,
+} from '@/lib/freight-rate-type-options';
+import { formatInr } from '@/lib/money';
+import { formatFixed, parseNumeric } from '@/lib/operational-weight';
+import {
+    LrfActions,
+    LrfDriverTdsSummary,
+    LrfInnerPanel,
+    LrfPage,
+    LrfPayPills,
+    LrfReceiptCard,
+    LrfSection,
+    LrfSummaryMetrics,
+} from '@/pages/branch/lorry-receipts/lr-form-sections';
+
+type NamedOption = { id: string; name: string };
+type PayeeType = 'owner' | 'agency' | '';
+
+type MemberValues = {
+    lorry_receipt_id: string | null;
+    lr_number: string | null;
+    billing_customer_party_id: string | null;
+    consignor_party_id: string | null;
+    consignee_party_id: string | null;
+    from_text: string | null;
+    to_text: string | null;
+    external_gr_number: string | null;
+    client_invoice_number: string | null;
+    goods: PersistedBiltyGoodsRow[];
+};
+
+export type LinkedBiltyFormValues = {
+    lr_date: string | null;
+    vehicle_id: string | null;
+    vehicle: {
+        id: string;
+        registration_number: string;
+        ownership: string;
+        owner_party_id: string | null;
+        owner_name: string | null;
+    } | null;
+    payee_party: {
+        id: string;
+        name: string;
+        contact_number: string | null;
+    } | null;
+    intended_payee_type: string | null;
+    intended_payee_party_id: string | null;
+    reference_by_party_id: string | null;
+    reference_by: string | null;
+    remarks: string | null;
+    lrs: MemberValues[];
+};
+
+export type LinkedBiltyFormProps = {
+    mode: 'create' | 'edit';
+    formOptions: {
+        consignors: PartyOption[];
+        consignees: PartyOption[];
+        billingCustomers?: PartyOption[];
+        goodsTypes: NamedOption[];
+        vehicles?: VehicleSelectOption[];
+    };
+    permissions: {
+        can_view_freight: boolean;
+        can_quick_create_catalogues?: boolean;
+    };
+    limits: { min_members: number; max_members: number };
+    today: string;
+    group: {
+        id: string;
+        group_number: string;
+        vehicle_registration: string | null;
+        payee_locked_reason: string | null;
+    } | null;
+    values: LinkedBiltyFormValues | null;
+    editBlockReason: string | null;
+    urls: {
+        index: string;
+        submit: string;
+        cancel: string;
+        parties_options?: string | null;
+        parties_tds_for_payee?: string | null;
+        parties_create?: string | null;
+        parties_store?: string | null;
+        vehicles_options?: string | null;
+        vehicles_create?: string | null;
+        vehicles_store?: string | null;
+        goods_types_store?: string | null;
+    };
+};
+
+type CardState = {
+    key: string;
+    lorry_receipt_id: string | null;
+    lr_number: string;
+    external_gr_number: string;
+    client_invoice_number: string;
+    billing_customer_party_id: string;
+    consignor_party_id: string;
+    consignee_party_id: string;
+    from_text: string;
+    to_text: string;
+    goods: BiltyGoodsRow[];
+    chargedTouched: boolean[];
+};
+
+const PAY_TO_LABEL: Record<string, string> = {
+    owner: 'Truck Owner',
+    agency: 'Agency',
+};
+
+function newKey(): string {
+    return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random()}`;
+}
+
+function emptyCard(): CardState {
+    return {
+        key: newKey(),
+        lorry_receipt_id: null,
+        lr_number: '',
+        external_gr_number: '',
+        client_invoice_number: '',
+        billing_customer_party_id: '',
+        consignor_party_id: '',
+        consignee_party_id: '',
+        from_text: '',
+        to_text: '',
+        goods: [emptyBiltyGoods()],
+        chargedTouched: [false],
+    };
+}
+
+function cardFromValues(member: MemberValues): CardState {
+    const goods = mapGoodsFromReceipt(member.goods);
+
+    return {
+        key: member.lorry_receipt_id ?? newKey(),
+        lorry_receipt_id: member.lorry_receipt_id,
+        lr_number: member.lr_number ?? '',
+        external_gr_number: member.external_gr_number ?? '',
+        client_invoice_number: member.client_invoice_number ?? '',
+        billing_customer_party_id: member.billing_customer_party_id ?? '',
+        consignor_party_id: member.consignor_party_id ?? '',
+        consignee_party_id: member.consignee_party_id ?? '',
+        from_text: member.from_text ?? '',
+        to_text: member.to_text ?? '',
+        goods,
+        chargedTouched: goods.map(
+            (row) =>
+                row.charged_weight !== '' &&
+                row.actual_weight !== '' &&
+                row.charged_weight !== row.actual_weight,
+        ),
+    };
+}
+
+function sumBy<T>(rows: T[], pick: (row: T) => number | null): number {
+    return rows.reduce((total, row) => total + (pick(row) ?? 0), 0);
+}
+
+function cardFreight(card: CardState): number {
+    return sumBy(card.goods, computeFreightPreview);
+}
+
+function goodsSummaryText(
+    goods: BiltyGoodsRow[],
+    goodsTypes: NamedOption[],
+): string {
+    return goods
+        .map((row, index) =>
+            [
+                goodsTypes.find((option) => option.id === row.goods_type_id)
+                    ?.name ?? `Goods ${index + 1}`,
+                `Units ${row.package_count || '—'}`,
+                `Actual ${row.actual_weight || '—'} MT`,
+                `Charged ${row.charged_weight || '—'} MT`,
+                `Rate ${row.freight_rate || '—'} (${freightRateTypeLabel(row.freight_rate_type)})`,
+                row.goods_description ? `Desc ${row.goods_description}` : null,
+            ]
+                .filter((part): part is string => part !== null)
+                .join(' · '),
+        )
+        .join(' | ');
+}
+
+function pushChange(
+    changes: ChangeReview[],
+    label: string,
+    previousRaw: string,
+    nextRaw: string,
+    group: string,
+): void {
+    const previous = normalizeComparable(previousRaw);
+    const next = normalizeComparable(nextRaw);
+    if (previous === next) {
+        return;
+    }
+    changes.push({
+        label,
+        previous: previous || '—',
+        next: next || '—',
+        changeType:
+            previous === '' ? 'added' : next === '' ? 'removed' : 'modified',
+        group,
+    });
+}
+
+export function LinkedBiltyForm({
+    mode,
+    formOptions,
+    permissions,
+    limits,
+    today,
+    group,
+    values,
+    editBlockReason,
+    urls,
+}: LinkedBiltyFormProps) {
+    const isEdit = mode === 'edit';
+    const serverErrors = (usePage().props.errors ?? {}) as Record<
+        string,
+        string | undefined
+    >;
+    const initialCards = useMemo(
+        () =>
+            values?.lrs.length
+                ? values.lrs.map(cardFromValues)
+                : Array.from({ length: limits.min_members }, emptyCard),
+        // Initial snapshot only; later prop refreshes must not reset operator edits.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [],
+    );
+    const initialVehicle: VehicleSelectOption | null = values?.vehicle
+        ? { ...values.vehicle, label: values.vehicle.registration_number }
+        : null;
+
+    const [lrDate, setLrDate] = useState(values?.lr_date ?? today);
+    const [vehicleId, setVehicleId] = useState(values?.vehicle_id ?? '');
+    const [vehicle, setVehicle] = useState<VehicleSelectOption | null>(
+        initialVehicle,
+    );
+    const [payeeType, setPayeeType] = useState<PayeeType>(
+        (values?.intended_payee_type as PayeeType | null) ?? '',
+    );
+    const [payeePartyId, setPayeePartyId] = useState(
+        values?.intended_payee_party_id ?? '',
+    );
+    const [agencyParty, setAgencyParty] = useState<PartyOption | null>(
+        values?.payee_party && values.intended_payee_type === 'agency'
+            ? values.payee_party
+            : null,
+    );
+    const [referenceByPartyId, setReferenceByPartyId] = useState(
+        values?.reference_by_party_id ?? '',
+    );
+    const [referenceBy, setReferenceBy] = useState(values?.reference_by ?? '');
+    const [remarks, setRemarks] = useState(values?.remarks ?? '');
+    const [editRemark, setEditRemark] = useState('');
+    const [cards, setCards] = useState<CardState[]>(initialCards);
+    const [goodsTypes, setGoodsTypes] = useState(formOptions.goodsTypes);
+    const [partyNames, setPartyNames] = useState<Record<string, string>>(() => {
+        const names: Record<string, string> = {};
+        for (const party of [
+            ...formOptions.consignors,
+            ...formOptions.consignees,
+            ...(formOptions.billingCustomers ?? []),
+        ]) {
+            names[party.id] = party.name;
+        }
+        if (values?.payee_party) {
+            names[values.payee_party.id] = values.payee_party.name;
+        }
+
+        return names;
+    });
+    const [catalogueTarget, setCatalogueTarget] = useState<{
+        card: number;
+        row: number;
+    } | null>(null);
+    const [tdsLabel, setTdsLabel] = useState('—');
+    const [tdsMeta, setTdsMeta] = useState<{
+        declaration_received: boolean | null;
+        party_edit_url: string | null;
+    } | null>(null);
+    const [payeeConfirmOpen, setPayeeConfirmOpen] = useState(false);
+    const [showClientErrors, setShowClientErrors] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [processing, setProcessing] = useState(false);
+    const creationKey = useRef(newKey());
+
+    const payeeLocked = isEdit && group?.payee_locked_reason != null;
+    const ownerPartyId = vehicle?.owner_party_id ?? '';
+    const resolvedPayeePartyId =
+        payeeType === 'owner' ? ownerPartyId : payeePartyId;
+    const payeeName =
+        payeeType === 'owner'
+            ? (vehicle?.owner_name ?? '—')
+            : (agencyParty?.name ?? partyNames[payeePartyId] ?? '—');
+    const payeeKey =
+        vehicleId !== '' && payeeType !== '' && resolvedPayeePartyId !== ''
+            ? `${payeeType}:${resolvedPayeePartyId}`
+            : null;
+    const [confirmedPayeeKey, setConfirmedPayeeKey] = useState<string | null>(
+        isEdit ? payeeKey : null,
+    );
+
+    const rememberParty = (party: PartyOption | null) => {
+        if (party) {
+            setPartyNames((current) =>
+                current[party.id] === party.name
+                    ? current
+                    : { ...current, [party.id]: party.name },
+            );
+        }
+    };
+
+    useEffect(() => {
+        if (
+            isEdit ||
+            vehicleId === '' ||
+            ownerPartyId !== '' ||
+            payeeType === 'agency'
+        ) {
+            return;
+        }
+        setPayeeType('agency');
+        setPayeePartyId('');
+    }, [isEdit, ownerPartyId, payeeType, vehicleId]);
+
+    useEffect(() => {
+        if (
+            payeeLocked ||
+            payeeKey === null ||
+            payeeKey === confirmedPayeeKey ||
+            payeeConfirmOpen
+        ) {
+            return;
+        }
+        setPayeeConfirmOpen(true);
+    }, [confirmedPayeeKey, payeeConfirmOpen, payeeKey, payeeLocked]);
+
+    useEffect(() => {
+        const endpoint = urls.parties_tds_for_payee;
+        if (!endpoint || resolvedPayeePartyId === '') {
+            setTdsLabel('—');
+            setTdsMeta(null);
+            return;
+        }
+        const controller = new AbortController();
+        const timer = window.setTimeout(() => {
+            const query = new URLSearchParams({
+                party_id: resolvedPayeePartyId,
+            });
+            void fetch(`${endpoint}?${query.toString()}`, {
+                headers: {
+                    Accept: 'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+                signal: controller.signal,
+            })
+                .then(async (response) => {
+                    if (!response.ok) {
+                        throw new Error('TDS preview failed');
+                    }
+                    const payload = (await response.json()) as {
+                        applicable_percent?: string | null;
+                        declaration_received?: boolean | null;
+                        party_edit_url?: string | null;
+                    };
+                    const percent = payload.applicable_percent?.trim();
+                    setTdsLabel(percent ? `${percent}%` : '—');
+                    setTdsMeta({
+                        declaration_received:
+                            payload.declaration_received ?? null,
+                        party_edit_url: payload.party_edit_url ?? null,
+                    });
+                })
+                .catch((error: unknown) => {
+                    if (
+                        !(error instanceof DOMException) ||
+                        error.name !== 'AbortError'
+                    ) {
+                        setTdsLabel('—');
+                    }
+                });
+        }, 200);
+
+        return () => {
+            controller.abort();
+            window.clearTimeout(timer);
+        };
+    }, [resolvedPayeePartyId, urls.parties_tds_for_payee]);
+
+    const updateCard = (index: number, patch: Partial<CardState>) => {
+        setCards((current) =>
+            current.map((card, position) =>
+                position === index ? { ...card, ...patch } : card,
+            ),
+        );
+    };
+
+    const applyGoodsField = (
+        cardIndex: number,
+        rowIndex: number,
+        patch: Partial<BiltyGoodsRow>,
+        source: BiltyGoodsFieldSource,
+    ) => {
+        setCards((current) =>
+            current.map((card, position) => {
+                if (position !== cardIndex) {
+                    return card;
+                }
+                const chargedTouched = [...card.chargedTouched];
+                if (source === 'charged_weight') {
+                    chargedTouched[rowIndex] = true;
+                } else if (source === 'match_actual') {
+                    chargedTouched[rowIndex] = false;
+                }
+
+                return {
+                    ...card,
+                    chargedTouched,
+                    goods: card.goods.map((row, index) =>
+                        index === rowIndex
+                            ? syncGoodsRow(
+                                  row,
+                                  patch,
+                                  source,
+                                  chargedTouched[rowIndex] === true,
+                              )
+                            : row,
+                    ),
+                };
+            }),
+        );
+    };
+
+    const addGoodsRow = (cardIndex: number) => {
+        const card = cards[cardIndex];
+        updateCard(cardIndex, {
+            goods: [...card.goods, emptyBiltyGoods()],
+            chargedTouched: [...card.chargedTouched, false],
+        });
+    };
+
+    const removeGoodsRow = (cardIndex: number, rowIndex: number) => {
+        const card = cards[cardIndex];
+        updateCard(cardIndex, {
+            goods: card.goods.filter((_, index) => index !== rowIndex),
+            chargedTouched: card.chargedTouched.filter(
+                (_, index) => index !== rowIndex,
+            ),
+        });
+    };
+
+    const clientErrors = useMemo(() => {
+        const errors: Record<string, string> = {};
+        if (lrDate === '') {
+            errors.lr_date = 'Select the Bilty Date.';
+        }
+        if (!isEdit && vehicleId === '') {
+            errors.vehicle_id = 'Select the Market Vehicle.';
+        }
+        if (vehicleId !== '' && !payeeLocked) {
+            if (payeeType === '') {
+                errors.intended_payee_type = 'Select Pay To.';
+            } else if (payeeType === 'agency' && payeePartyId === '') {
+                errors.intended_payee_party_id = 'Select the Agency.';
+            } else if (payeeType === 'owner' && ownerPartyId === '') {
+                errors.intended_payee_type =
+                    'This truck has no owner on record. Pay the Agency instead.';
+            }
+        }
+        if (isEdit && editRemark.trim().length < 3) {
+            errors.edit_remark =
+                'Enter the reason for editing these Linked Bilties.';
+        }
+        cards.forEach((card, index) => {
+            const prefix = `lrs.${index}`;
+            if (card.billing_customer_party_id === '') {
+                errors[`${prefix}.billing_customer_party_id`] =
+                    'Select the Customer.';
+            }
+            if (card.consignor_party_id === '') {
+                errors[`${prefix}.consignor_party_id`] =
+                    'Select the Consignor.';
+            }
+            if (card.consignee_party_id === '') {
+                errors[`${prefix}.consignee_party_id`] =
+                    'Select the Consignee.';
+            }
+            if (card.goods.length === 0) {
+                errors[`${prefix}.goods`] = 'Add at least one goods row.';
+            }
+            card.goods.forEach((row, rowIndex) => {
+                const rowPrefix = `${prefix}.goods.${rowIndex}`;
+                const units = parseNumeric(row.package_count);
+                if (units === null || units < 1 || !Number.isInteger(units)) {
+                    errors[`${rowPrefix}.package_count`] =
+                        'Units must be a whole number of at least 1.';
+                }
+                if ((parseNumeric(row.actual_weight) ?? 0) <= 0) {
+                    errors[`${rowPrefix}.actual_weight`] =
+                        'Enter the Actual Weight.';
+                }
+                if ((parseNumeric(row.charged_weight) ?? 0) <= 0) {
+                    errors[`${rowPrefix}.charged_weight`] =
+                        'Enter the Charged Weight.';
+                }
+                if ((parseNumeric(row.freight_rate) ?? 0) <= 0) {
+                    errors[`${rowPrefix}.freight_rate`] =
+                        'Rate must be greater than zero.';
+                }
+            });
+        });
+
+        return errors;
+    }, [
+        cards,
+        editRemark,
+        isEdit,
+        lrDate,
+        ownerPartyId,
+        payeeLocked,
+        payeePartyId,
+        payeeType,
+        vehicleId,
+    ]);
+
+    const errorFor = (key: string): string | undefined =>
+        serverErrors[key] ?? (showClientErrors ? clientErrors[key] : undefined);
+
+    const cardHasErrors = (index: number): boolean =>
+        Object.keys({
+            ...serverErrors,
+            ...(showClientErrors ? clientErrors : {}),
+        }).some((key) => key.startsWith(`lrs.${index}.`));
+
+    const totals = useMemo(() => {
+        const allGoods = cards.flatMap((card) => card.goods);
+
+        return {
+            units: sumBy(allGoods, (row) => parseNumeric(row.package_count)),
+            actual: sumBy(allGoods, (row) => parseNumeric(row.actual_weight)),
+            charged: sumBy(allGoods, (row) => parseNumeric(row.charged_weight)),
+            freight: sumBy(cards, cardFreight),
+        };
+    }, [cards]);
+
+    const partyName = (id: string): string =>
+        id === '' ? '—' : (partyNames[id] ?? '—');
+    const referenceLabel =
+        referenceByPartyId !== ''
+            ? partyName(referenceByPartyId)
+            : referenceBy || '—';
+
+    const reviewSections: FieldReviewSection[] = [
+        {
+            title: 'Shared Transport Details',
+            tone: 'business',
+            fields: [
+                { label: 'Bilty Date', value: lrDate || '—' },
+                {
+                    label: 'Market Vehicle',
+                    value:
+                        vehicle?.registration_number ??
+                        group?.vehicle_registration ??
+                        '—',
+                },
+                { label: 'Pay To', value: PAY_TO_LABEL[payeeType] ?? '—' },
+                { label: 'Payee', value: payeeName },
+                { label: 'TDS', value: tdsLabel },
+                { label: 'Reference By', value: referenceLabel },
+                ...(remarks.trim() !== ''
+                    ? [{ label: 'Remarks', value: remarks.trim() }]
+                    : []),
+            ],
+        },
+        {
+            title: `Linked Bilties (${cards.length})`,
+            tone: 'route',
+            layout: 'full',
+            table: {
+                headers: [
+                    '#',
+                    'Bilty No',
+                    'Customer',
+                    'Consignor → Consignee',
+                    'From → To',
+                    'Units',
+                    'Actual (MT)',
+                    'Charged (MT)',
+                    ...(permissions.can_view_freight ? ['Freight'] : []),
+                ],
+                rows: cards.map((card, index) => [
+                    String(index + 1),
+                    card.lr_number || 'Auto',
+                    partyName(card.billing_customer_party_id),
+                    `${partyName(card.consignor_party_id)} → ${partyName(card.consignee_party_id)}`,
+                    `${card.from_text || '—'} → ${card.to_text || '—'}`,
+                    formatFixed(
+                        sumBy(card.goods, (row) =>
+                            parseNumeric(row.package_count),
+                        ),
+                        0,
+                    ),
+                    formatFixed(
+                        sumBy(card.goods, (row) =>
+                            parseNumeric(row.actual_weight),
+                        ),
+                        2,
+                    ),
+                    formatFixed(
+                        sumBy(card.goods, (row) =>
+                            parseNumeric(row.charged_weight),
+                        ),
+                        2,
+                    ),
+                    ...(permissions.can_view_freight
+                        ? [formatInr(cardFreight(card))]
+                        : []),
+                ]),
+            },
+        },
+        {
+            title: 'Consolidated Summary',
+            tone: 'financial',
+            fields: [
+                { label: 'Total Units', value: formatFixed(totals.units, 0) },
+                {
+                    label: 'Total Actual Weight',
+                    value: `${formatFixed(totals.actual, 2)} MT`,
+                },
+                {
+                    label: 'Total Charged Weight',
+                    value: `${formatFixed(totals.charged, 2)} MT`,
+                },
+                ...(permissions.can_view_freight
+                    ? [
+                          {
+                              label: 'Total Freight',
+                              value: formatInr(totals.freight),
+                              emphasis: 'total' as const,
+                          },
+                      ]
+                    : []),
+            ],
+        },
+    ];
+
+    const reviewChanges = useMemo((): ChangeReview[] => {
+        if (!isEdit || values === null) {
+            return [];
+        }
+        const changes: ChangeReview[] = [];
+        const shared = 'Shared Transport Details';
+        pushChange(changes, 'Bilty Date', values.lr_date ?? '', lrDate, shared);
+        pushChange(
+            changes,
+            'Pay To',
+            PAY_TO_LABEL[values.intended_payee_type ?? ''] ?? '',
+            PAY_TO_LABEL[payeeType] ?? '',
+            shared,
+        );
+        pushChange(
+            changes,
+            'Payee',
+            values.payee_party?.name ?? '',
+            payeeName === '—' ? '' : payeeName,
+            shared,
+        );
+        pushChange(
+            changes,
+            'Reference By',
+            values.reference_by_party_id
+                ? partyName(values.reference_by_party_id)
+                : (values.reference_by ?? ''),
+            referenceLabel === '—' ? '' : referenceLabel,
+            shared,
+        );
+        pushChange(changes, 'Remarks', values.remarks ?? '', remarks, shared);
+        cards.forEach((card, index) => {
+            const original = values.lrs[index];
+            if (!original) {
+                return;
+            }
+            const section = `Linked Bilty ${index + 1} (${card.lr_number || '—'})`;
+            pushChange(
+                changes,
+                'Customer',
+                partyName(original.billing_customer_party_id ?? ''),
+                partyName(card.billing_customer_party_id),
+                section,
+            );
+            pushChange(
+                changes,
+                'Consignor',
+                partyName(original.consignor_party_id ?? ''),
+                partyName(card.consignor_party_id),
+                section,
+            );
+            pushChange(
+                changes,
+                'Consignee',
+                partyName(original.consignee_party_id ?? ''),
+                partyName(card.consignee_party_id),
+                section,
+            );
+            pushChange(
+                changes,
+                'From',
+                original.from_text ?? '',
+                card.from_text,
+                section,
+            );
+            pushChange(
+                changes,
+                'To',
+                original.to_text ?? '',
+                card.to_text,
+                section,
+            );
+            pushChange(
+                changes,
+                'External GR No',
+                original.external_gr_number ?? '',
+                card.external_gr_number,
+                section,
+            );
+            pushChange(
+                changes,
+                'Invoice No',
+                original.client_invoice_number ?? '',
+                card.client_invoice_number,
+                section,
+            );
+            pushChange(
+                changes,
+                'Goods',
+                goodsSummaryText(
+                    mapGoodsFromReceipt(original.goods),
+                    goodsTypes,
+                ),
+                goodsSummaryText(card.goods, goodsTypes),
+                section,
+            );
+        });
+
+        return changes;
+        // partyName/referenceLabel/payeeName derive from the listed state.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cards, isEdit, lrDate, payeeType, payeeName, remarks, values]);
+
+    const openReview = () => {
+        setShowClientErrors(true);
+        if (
+            payeeKey !== null &&
+            payeeKey !== confirmedPayeeKey &&
+            !payeeLocked
+        ) {
+            setPayeeConfirmOpen(true);
+            return;
+        }
+        if (Object.keys(clientErrors).length > 0) {
+            return;
+        }
+        setConfirmOpen(true);
+    };
+
+    const submit = () => {
+        const payload = {
+            lr_date: lrDate,
+            ...(isEdit
+                ? { edit_remark: editRemark.trim() }
+                : {
+                      vehicle_id: vehicleId,
+                      creation_idempotency_key: creationKey.current,
+                  }),
+            intended_payee_type: payeeType,
+            intended_payee_party_id: resolvedPayeePartyId,
+            reference_by_party_id: referenceByPartyId,
+            reference_by:
+                referenceByPartyId !== ''
+                    ? partyName(referenceByPartyId)
+                    : referenceBy,
+            remarks,
+            lrs: cards.map((card) => ({
+                ...(isEdit
+                    ? { lorry_receipt_id: card.lorry_receipt_id }
+                    : card.lr_number.trim() !== ''
+                      ? { lr_number: card.lr_number.trim() }
+                      : {}),
+                billing_customer_party_id: card.billing_customer_party_id,
+                consignor_party_id: card.consignor_party_id,
+                consignee_party_id: card.consignee_party_id,
+                from_text: card.from_text,
+                to_text: card.to_text,
+                external_gr_number: card.external_gr_number,
+                client_invoice_number: card.client_invoice_number,
+                goods: goodsRowsToPayload(card.goods),
+            })),
+        };
+
+        router.visit(urls.submit, {
+            method: isEdit ? 'put' : 'post',
+            data: payload,
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setProcessing(true),
+            onFinish: () => setProcessing(false),
+            onError: () => setConfirmOpen(false),
+        });
+    };
+
+    const title = isEdit
+        ? `Edit Linked Bilty ${group?.group_number ?? ''}`
+        : 'Add Linked Bilty';
+    const goodsTypeOptions: ComboboxOption[] = goodsTypes.map((option) => ({
+        id: option.id,
+        label: option.name,
+    }));
+    const canAddCard = !isEdit && cards.length < limits.max_members;
+
+    if (isEdit && editBlockReason) {
+        return (
+            <>
+                <Head title={title} />
+                <LrfPage title={title} backHref={urls.cancel}>
+                    <p
+                        role="alert"
+                        className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-950"
+                    >
+                        {editBlockReason}
+                    </p>
+                </LrfPage>
+            </>
+        );
+    }
+
+    return (
+        <>
+            <Head title={title} />
+            <LrfPage
+                title={title}
+                subtitle="Shared transport details apply to every Linked Bilty; each card keeps its own customer, parties and goods."
+                backHref={urls.cancel}
+            >
+                <form
+                    noValidate
+                    data-testid="linked-bilty-form"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        openReview();
+                    }}
+                >
+                    <LrfSection
+                        step={1}
+                        title="Shared Transport Details"
+                        description="Bilty date, Market vehicle and payee shared by all Linked Bilties"
+                        tone="receipt"
+                    >
+                        <div className="grid gap-3 lg:grid-cols-2">
+                            <LrfReceiptCard title="Bilty Information">
+                                <div className="grid gap-3 sm:grid-cols-2">
+                                    <div className="space-y-1.5">
+                                        <Label htmlFor="lr_date" required>
+                                            Bilty Date
+                                        </Label>
+                                        <Input
+                                            id="lr_date"
+                                            type="date"
+                                            required
+                                            value={lrDate}
+                                            onChange={(event) =>
+                                                setLrDate(event.target.value)
+                                            }
+                                        />
+                                        <InputError
+                                            message={errorFor('lr_date')}
+                                        />
+                                    </div>
+                                    <div className="space-y-1.5">
+                                        <SearchablePartySelect
+                                            id="reference_by_party_id"
+                                            name="reference_by_party_id"
+                                            label="Reference By"
+                                            options={[]}
+                                            value={referenceByPartyId}
+                                            onValueChange={(next) => {
+                                                setReferenceByPartyId(next);
+                                                if (next === '') {
+                                                    setReferenceBy('');
+                                                }
+                                            }}
+                                            onPartyChange={rememberParty}
+                                            searchUrl={urls.parties_options}
+                                            role="general_vendor"
+                                            roles={[
+                                                'general_vendor',
+                                                'customer',
+                                                'transporter',
+                                            ]}
+                                            createStoreUrl={urls.parties_store}
+                                            createHref={urls.parties_create}
+                                            createLabel="Add"
+                                            createRole="customer"
+                                            emptyMessage="No eligible reference parties in this branch."
+                                        />
+                                        {referenceBy && !referenceByPartyId ? (
+                                            <p className="text-[11px] text-muted-foreground">
+                                                Historical text reference:{' '}
+                                                {referenceBy}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                </div>
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="linked_remarks">
+                                        Remarks
+                                    </Label>
+                                    <Input
+                                        id="linked_remarks"
+                                        value={remarks}
+                                        maxLength={2000}
+                                        onChange={(event) =>
+                                            setRemarks(event.target.value)
+                                        }
+                                    />
+                                </div>
+                            </LrfReceiptCard>
+
+                            <LrfReceiptCard title="Vehicle & Payee">
+                                <div className="lrf-receipt-card__row space-y-3">
+                                    <div className="grid gap-3 sm:grid-cols-2">
+                                        <div className="space-y-1.5">
+                                            <SearchableVehicleSelect
+                                                id="vehicle_id"
+                                                name="vehicle_id"
+                                                label="Market Vehicle"
+                                                options={
+                                                    initialVehicle
+                                                        ? [initialVehicle]
+                                                        : (formOptions.vehicles ??
+                                                          [])
+                                                }
+                                                searchUrl={
+                                                    urls.vehicles_options
+                                                }
+                                                ownership="market"
+                                                value={vehicleId}
+                                                onValueChange={(
+                                                    next,
+                                                    option,
+                                                ) => {
+                                                    setVehicleId(next);
+                                                    setVehicle(option);
+                                                    setPayeeType('');
+                                                    setPayeePartyId('');
+                                                    setAgencyParty(null);
+                                                    setConfirmedPayeeKey(null);
+                                                }}
+                                                required={!isEdit}
+                                                disabled={isEdit}
+                                                createStoreUrl={
+                                                    urls.vehicles_store
+                                                }
+                                                createHref={
+                                                    urls.vehicles_create
+                                                }
+                                                createLabel="Add"
+                                                partiesOptionsUrl={
+                                                    urls.parties_options
+                                                }
+                                                partiesStoreUrl={
+                                                    urls.parties_store
+                                                }
+                                                defaultOwnership="market"
+                                                allowOwnQuickCreate={false}
+                                                allowMarketQuickCreate
+                                                emptyMessage="No Market vehicles in this branch."
+                                                error={errorFor('vehicle_id')}
+                                            />
+                                        </div>
+                                        {vehicleId !== '' ? (
+                                            <div className="space-y-1.5">
+                                                <Label required={!payeeLocked}>
+                                                    Pay To
+                                                </Label>
+                                                <LrfPayPills
+                                                    value={payeeType}
+                                                    disabled={payeeLocked}
+                                                    ownerUnavailable={
+                                                        ownerPartyId === ''
+                                                    }
+                                                    onChange={(next) => {
+                                                        setConfirmedPayeeKey(
+                                                            null,
+                                                        );
+                                                        setPayeeType(next);
+                                                        if (next === 'agency') {
+                                                            setPayeePartyId('');
+                                                            setAgencyParty(
+                                                                null,
+                                                            );
+                                                        }
+                                                    }}
+                                                />
+                                                {ownerPartyId === '' ? (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        This truck has no owner
+                                                        on record, so payment
+                                                        goes to an Agency.
+                                                    </p>
+                                                ) : null}
+                                                {payeeLocked ? (
+                                                    <p className="text-xs text-muted-foreground">
+                                                        {
+                                                            group?.payee_locked_reason
+                                                        }
+                                                    </p>
+                                                ) : null}
+                                                <InputError
+                                                    message={errorFor(
+                                                        'intended_payee_type',
+                                                    )}
+                                                />
+                                            </div>
+                                        ) : null}
+                                    </div>
+
+                                    {vehicleId !== '' && payeeType !== '' ? (
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            <div className="space-y-1.5">
+                                                {payeeType === 'owner' ? (
+                                                    <>
+                                                        <Label>
+                                                            Truck Owner
+                                                        </Label>
+                                                        <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
+                                                            {vehicle?.owner_name ??
+                                                                '—'}
+                                                        </div>
+                                                    </>
+                                                ) : (
+                                                    <SearchablePartySelect
+                                                        id="intended_payee_party_id"
+                                                        name="intended_payee_party_id"
+                                                        label="Agency"
+                                                        options={
+                                                            agencyParty
+                                                                ? [agencyParty]
+                                                                : []
+                                                        }
+                                                        searchUrl={
+                                                            urls.parties_options
+                                                        }
+                                                        role="transporter"
+                                                        createStoreUrl={
+                                                            urls.parties_store
+                                                        }
+                                                        createHref={
+                                                            urls.parties_create
+                                                        }
+                                                        createLabel="Add"
+                                                        createRole="transporter"
+                                                        value={payeePartyId}
+                                                        onValueChange={(
+                                                            next,
+                                                        ) => {
+                                                            setConfirmedPayeeKey(
+                                                                null,
+                                                            );
+                                                            setPayeePartyId(
+                                                                next,
+                                                            );
+                                                        }}
+                                                        onPartyChange={(
+                                                            party,
+                                                        ) => {
+                                                            setAgencyParty(
+                                                                party,
+                                                            );
+                                                            rememberParty(
+                                                                party,
+                                                            );
+                                                        }}
+                                                        required
+                                                        disabled={payeeLocked}
+                                                        emptyMessage="Search transporter agency…"
+                                                        error={errorFor(
+                                                            'intended_payee_party_id',
+                                                        )}
+                                                    />
+                                                )}
+                                            </div>
+                                            <div className="space-y-1.5">
+                                                <Label>Driver / TDS</Label>
+                                                <LrfDriverTdsSummary
+                                                    driverName={
+                                                        vehicle?.primary_driver_name
+                                                    }
+                                                    tdsLabel={tdsLabel}
+                                                />
+                                            </div>
+                                        </div>
+                                    ) : null}
+
+                                    {tdsMeta?.declaration_received === false ||
+                                    vehicle?.owner_declaration_missing ? (
+                                        <p
+                                            className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-950"
+                                            role="status"
+                                        >
+                                            The payee&apos;s TDS declaration is
+                                            not on record, so TDS will be
+                                            deducted on the Lorry Hires. Update
+                                            the transporter declaration before
+                                            creating Lorry Hires if it has been
+                                            received.
+                                        </p>
+                                    ) : null}
+                                </div>
+                            </LrfReceiptCard>
+                        </div>
+                    </LrfSection>
+
+                    <LrfSection
+                        step={2}
+                        title="Linked Bilties"
+                        description={`Each Linked Bilty keeps its own customer, consignor, consignee and goods (minimum ${limits.min_members}).`}
+                        tone="route"
+                        headRight={
+                            canAddCard ? (
+                                <Button
+                                    type="button"
+                                    variant="secondary"
+                                    size="sm"
+                                    data-testid="linked-bilty-add-card"
+                                    onClick={() =>
+                                        setCards((current) => [
+                                            ...current,
+                                            emptyCard(),
+                                        ])
+                                    }
+                                >
+                                    <Plus className="size-4" aria-hidden />
+                                    Add Linked Bilty
+                                </Button>
+                            ) : null
+                        }
+                    >
+                        <InputError message={errorFor('lrs')} />
+                        <div className="space-y-4">
+                            {cards.map((card, cardIndex) => (
+                                <LinkedBiltyCard
+                                    key={card.key}
+                                    index={cardIndex}
+                                    card={card}
+                                    isEdit={isEdit}
+                                    hasErrors={cardHasErrors(cardIndex)}
+                                    canRemove={
+                                        !isEdit &&
+                                        cards.length > limits.min_members
+                                    }
+                                    mayViewFreight={
+                                        permissions.can_view_freight
+                                    }
+                                    formOptions={formOptions}
+                                    goodsTypeOptions={goodsTypeOptions}
+                                    canQuickCreateGoods={Boolean(
+                                        permissions.can_quick_create_catalogues &&
+                                        urls.goods_types_store,
+                                    )}
+                                    urls={urls}
+                                    errorFor={errorFor}
+                                    onChange={(patch) =>
+                                        updateCard(cardIndex, patch)
+                                    }
+                                    onPartyChange={rememberParty}
+                                    onRemove={() =>
+                                        setCards((current) =>
+                                            current.filter(
+                                                (_, position) =>
+                                                    position !== cardIndex,
+                                            ),
+                                        )
+                                    }
+                                    onGoodsField={(rowIndex, patch, source) =>
+                                        applyGoodsField(
+                                            cardIndex,
+                                            rowIndex,
+                                            patch,
+                                            source,
+                                        )
+                                    }
+                                    onAddGoods={() => addGoodsRow(cardIndex)}
+                                    onRemoveGoods={(rowIndex) =>
+                                        removeGoodsRow(cardIndex, rowIndex)
+                                    }
+                                    onQuickCreateGoods={(rowIndex) =>
+                                        setCatalogueTarget({
+                                            card: cardIndex,
+                                            row: rowIndex,
+                                        })
+                                    }
+                                />
+                            ))}
+                        </div>
+                    </LrfSection>
+
+                    <LrfSection
+                        step={3}
+                        title="Consolidated Summary"
+                        description="Totals across all Linked Bilties; the server recalculates freight on save"
+                        tone="goods"
+                    >
+                        <LrfSummaryMetrics
+                            items={[
+                                {
+                                    name: 'Linked Bilties',
+                                    value: String(cards.length),
+                                },
+                                {
+                                    name: 'Total Units',
+                                    value: formatFixed(totals.units, 0),
+                                },
+                                {
+                                    name: 'Actual Weight',
+                                    value: `${formatFixed(totals.actual, 2)} MT`,
+                                },
+                                {
+                                    name: 'Charged Weight',
+                                    value: `${formatFixed(totals.charged, 2)} MT`,
+                                },
+                                ...(permissions.can_view_freight
+                                    ? [
+                                          {
+                                              name: 'Total Freight',
+                                              value: formatInr(totals.freight),
+                                              hero: true,
+                                          },
+                                      ]
+                                    : []),
+                            ]}
+                        />
+                        {isEdit ? (
+                            <div className="mt-4 space-y-1.5">
+                                <Label htmlFor="edit_remark" required>
+                                    Edit Remark
+                                </Label>
+                                <Input
+                                    id="edit_remark"
+                                    required
+                                    maxLength={500}
+                                    value={editRemark}
+                                    placeholder="Why are these Linked Bilties being changed?"
+                                    onChange={(event) =>
+                                        setEditRemark(event.target.value)
+                                    }
+                                />
+                                <InputError message={errorFor('edit_remark')} />
+                            </div>
+                        ) : null}
+                    </LrfSection>
+
+                    <LrfActions>
+                        <Button
+                            variant="outline"
+                            asChild
+                            className="lrf-btn lrf-btn--outline"
+                        >
+                            <Link href={urls.cancel}>Cancel</Link>
+                        </Button>
+                        <Button
+                            type="submit"
+                            className="lrf-btn lrf-btn--brand"
+                            disabled={processing}
+                        >
+                            {isEdit
+                                ? 'Save Linked Bilties'
+                                : 'Save Linked Bilty'}
+                        </Button>
+                    </LrfActions>
+                </form>
+
+                {payeeKey !== null &&
+                (payeeType === 'owner' || payeeType === 'agency') ? (
+                    <PayeeConfirmationDialog
+                        open={payeeConfirmOpen}
+                        onOpenChange={setPayeeConfirmOpen}
+                        truckNumber={vehicle?.registration_number ?? '—'}
+                        payToType={payeeType}
+                        payeeName={payeeName}
+                        payeeContact={
+                            payeeType === 'agency'
+                                ? (agencyParty?.contact_number ?? null)
+                                : null
+                        }
+                        declarationMissing={
+                            tdsMeta?.declaration_received === false
+                        }
+                        partyEditUrl={tdsMeta?.party_edit_url ?? null}
+                        onConfirm={() => {
+                            setConfirmedPayeeKey(payeeKey);
+                            setPayeeConfirmOpen(false);
+                        }}
+                        onCancel={() => {
+                            setPayeeType(ownerPartyId === '' ? 'agency' : '');
+                            setPayeePartyId('');
+                            setAgencyParty(null);
+                            setConfirmedPayeeKey(null);
+                            setPayeeConfirmOpen(false);
+                        }}
+                    />
+                ) : null}
+
+                <FormConfirmationDialog
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    processing={processing}
+                    mode={isEdit ? 'edit' : 'create'}
+                    size="extraWide"
+                    title={
+                        isEdit
+                            ? 'Save Linked Bilty changes?'
+                            : `Create ${cards.length} Linked Bilties?`
+                    }
+                    description="Review the shared transport details and every Linked Bilty before saving. All Bilties are saved together or not at all."
+                    sections={reviewSections}
+                    changes={isEdit ? reviewChanges : undefined}
+                    remark={isEdit ? editRemark.trim() : undefined}
+                    onConfirm={submit}
+                    confirmLabel={
+                        isEdit ? 'Confirm save' : 'Save Linked Bilties'
+                    }
+                />
+
+                {catalogueTarget && urls.goods_types_store ? (
+                    <QuickCreateCatalogueSheet
+                        open
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                setCatalogueTarget(null);
+                            }
+                        }}
+                        title="Goods Type"
+                        storeUrl={urls.goods_types_store}
+                        onCreated={(item: QuickCreatedCatalogueItem) => {
+                            setGoodsTypes((current) =>
+                                current.some((entry) => entry.id === item.id)
+                                    ? current
+                                    : [
+                                          ...current,
+                                          { id: item.id, name: item.name },
+                                      ],
+                            );
+                            applyGoodsField(
+                                catalogueTarget.card,
+                                catalogueTarget.row,
+                                { goods_type_id: item.id },
+                                'other',
+                            );
+                            setCatalogueTarget(null);
+                        }}
+                    />
+                ) : null}
+            </LrfPage>
+        </>
+    );
+}
+
+type LinkedBiltyCardProps = {
+    index: number;
+    card: CardState;
+    isEdit: boolean;
+    hasErrors: boolean;
+    canRemove: boolean;
+    mayViewFreight: boolean;
+    formOptions: LinkedBiltyFormProps['formOptions'];
+    goodsTypeOptions: ComboboxOption[];
+    canQuickCreateGoods: boolean;
+    urls: LinkedBiltyFormProps['urls'];
+    errorFor: (key: string) => string | undefined;
+    onChange: (patch: Partial<CardState>) => void;
+    onPartyChange: (party: PartyOption | null) => void;
+    onRemove: () => void;
+    onGoodsField: (
+        rowIndex: number,
+        patch: Partial<BiltyGoodsRow>,
+        source: BiltyGoodsFieldSource,
+    ) => void;
+    onAddGoods: () => void;
+    onRemoveGoods: (rowIndex: number) => void;
+    onQuickCreateGoods: (rowIndex: number) => void;
+};
+
+function LinkedBiltyCard({
+    index,
+    card,
+    isEdit,
+    hasErrors,
+    canRemove,
+    mayViewFreight,
+    formOptions,
+    goodsTypeOptions,
+    canQuickCreateGoods,
+    urls,
+    errorFor,
+    onChange,
+    onPartyChange,
+    onRemove,
+    onGoodsField,
+    onAddGoods,
+    onRemoveGoods,
+    onQuickCreateGoods,
+}: LinkedBiltyCardProps) {
+    const prefix = `lrs.${index}`;
+    const idPrefix = `lrs_${index}`;
+    const freight = cardFreight(card);
+
+    return (
+        <div
+            data-testid={`linked-bilty-card-${index}`}
+            className={
+                hasErrors
+                    ? 'rounded-lg border-2 border-destructive/60'
+                    : 'rounded-lg'
+            }
+        >
+            <LrfInnerPanel
+                title={`Linked Bilty ${index + 1}${card.lr_number ? ` · ${card.lr_number}` : ''}`}
+                action={
+                    <div className="flex items-center gap-3">
+                        {mayViewFreight ? (
+                            <span className="text-sm font-semibold tabular-nums">
+                                {formatInr(freight)}
+                            </span>
+                        ) : null}
+                        {canRemove ? (
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                className="text-destructive"
+                                aria-label={`Remove Linked Bilty ${index + 1}`}
+                                onClick={onRemove}
+                            >
+                                <Trash2 className="size-4" aria-hidden />
+                            </Button>
+                        ) : null}
+                    </div>
+                }
+            >
+                <div className="space-y-4">
+                    <div>
+                        <h4 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                            Documents &amp; Customer
+                        </h4>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor={`${idPrefix}_lr_number`}>
+                                    Bilty No
+                                </Label>
+                                <Input
+                                    id={`${idPrefix}_lr_number`}
+                                    value={card.lr_number}
+                                    disabled={isEdit}
+                                    maxLength={64}
+                                    placeholder={isEdit ? '' : 'Auto'}
+                                    onChange={(event) =>
+                                        onChange({
+                                            lr_number: event.target.value,
+                                        })
+                                    }
+                                />
+                                <InputError
+                                    message={errorFor(`${prefix}.lr_number`)}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor={`${idPrefix}_external_gr`}>
+                                    External GR No
+                                </Label>
+                                <Input
+                                    id={`${idPrefix}_external_gr`}
+                                    value={card.external_gr_number}
+                                    maxLength={100}
+                                    onChange={(event) =>
+                                        onChange({
+                                            external_gr_number:
+                                                event.target.value,
+                                        })
+                                    }
+                                />
+                                <InputError
+                                    message={errorFor(
+                                        `${prefix}.external_gr_number`,
+                                    )}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor={`${idPrefix}_invoice`}>
+                                    Invoice No
+                                </Label>
+                                <Input
+                                    id={`${idPrefix}_invoice`}
+                                    value={card.client_invoice_number}
+                                    maxLength={100}
+                                    onChange={(event) =>
+                                        onChange({
+                                            client_invoice_number:
+                                                event.target.value,
+                                        })
+                                    }
+                                />
+                            </div>
+                            <SearchablePartySelect
+                                id={`${idPrefix}_customer`}
+                                name={`${prefix}.billing_customer_party_id`}
+                                label="Customer"
+                                options={formOptions.billingCustomers ?? []}
+                                searchUrl={urls.parties_options}
+                                role="customer"
+                                createStoreUrl={urls.parties_store}
+                                createHref={urls.parties_create}
+                                createLabel="Add"
+                                createRole="customer"
+                                required
+                                value={card.billing_customer_party_id}
+                                onValueChange={(next) =>
+                                    onChange({
+                                        billing_customer_party_id: next,
+                                    })
+                                }
+                                onPartyChange={onPartyChange}
+                                emptyMessage="No eligible Customers in this branch."
+                                error={errorFor(
+                                    `${prefix}.billing_customer_party_id`,
+                                )}
+                            />
+                        </div>
+                    </div>
+
+                    <div>
+                        <h4 className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                            Parties &amp; Destination
+                        </h4>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                            <SearchablePartySelect
+                                id={`${idPrefix}_consignor`}
+                                name={`${prefix}.consignor_party_id`}
+                                label="Consignor"
+                                options={formOptions.consignors}
+                                searchUrl={urls.parties_options}
+                                role="consignor"
+                                createStoreUrl={urls.parties_store}
+                                createHref={urls.parties_create}
+                                createLabel="Add"
+                                createRole="consignor"
+                                required
+                                value={card.consignor_party_id}
+                                onValueChange={(next) =>
+                                    onChange({ consignor_party_id: next })
+                                }
+                                onPartyChange={(party) => {
+                                    onPartyChange(party);
+                                    const location = partyLocationText(party);
+                                    if (location !== '') {
+                                        onChange({ from_text: location });
+                                    }
+                                }}
+                                emptyMessage="No eligible Consignors in this branch."
+                                error={errorFor(`${prefix}.consignor_party_id`)}
+                            />
+                            <SearchablePartySelect
+                                id={`${idPrefix}_consignee`}
+                                name={`${prefix}.consignee_party_id`}
+                                label="Consignee"
+                                options={formOptions.consignees}
+                                searchUrl={urls.parties_options}
+                                role="consignee"
+                                createStoreUrl={urls.parties_store}
+                                createHref={urls.parties_create}
+                                createLabel="Add"
+                                createRole="consignee"
+                                required
+                                value={card.consignee_party_id}
+                                onValueChange={(next) =>
+                                    onChange({ consignee_party_id: next })
+                                }
+                                onPartyChange={(party) => {
+                                    onPartyChange(party);
+                                    const location = partyLocationText(party);
+                                    if (location !== '') {
+                                        onChange({ to_text: location });
+                                    }
+                                }}
+                                emptyMessage="No eligible Consignees in this branch."
+                                error={errorFor(`${prefix}.consignee_party_id`)}
+                            />
+                            <div className="space-y-1.5">
+                                <Label htmlFor={`${idPrefix}_from`}>
+                                    From (City, State)
+                                </Label>
+                                <Input
+                                    id={`${idPrefix}_from`}
+                                    value={card.from_text}
+                                    maxLength={255}
+                                    onChange={(event) =>
+                                        onChange({
+                                            from_text: event.target.value,
+                                        })
+                                    }
+                                />
+                                <InputError
+                                    message={errorFor(`${prefix}.from_text`)}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor={`${idPrefix}_to`}>
+                                    To (City, State)
+                                </Label>
+                                <Input
+                                    id={`${idPrefix}_to`}
+                                    value={card.to_text}
+                                    maxLength={255}
+                                    onChange={(event) =>
+                                        onChange({
+                                            to_text: event.target.value,
+                                        })
+                                    }
+                                />
+                                <InputError
+                                    message={errorFor(`${prefix}.to_text`)}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div className="mb-2 flex items-center justify-between gap-2">
+                            <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                                Freight Details
+                            </h4>
+                            <Button
+                                type="button"
+                                variant="secondary"
+                                size="sm"
+                                onClick={onAddGoods}
+                            >
+                                Add goods row
+                            </Button>
+                        </div>
+                        <InputError message={errorFor(`${prefix}.goods`)} />
+                        <div className="space-y-3">
+                            {card.goods.map((row, rowIndex) => (
+                                <GoodsRowFields
+                                    key={row.id ?? `${card.key}-${rowIndex}`}
+                                    idPrefix={`${idPrefix}_goods_${rowIndex}`}
+                                    errorPrefix={`${prefix}.goods.${rowIndex}`}
+                                    row={row}
+                                    mayViewFreight={mayViewFreight}
+                                    goodsTypeOptions={goodsTypeOptions}
+                                    canRemove={card.goods.length > 1}
+                                    onQuickCreateGoods={
+                                        canQuickCreateGoods
+                                            ? () => onQuickCreateGoods(rowIndex)
+                                            : undefined
+                                    }
+                                    errorFor={errorFor}
+                                    onField={(patch, source) =>
+                                        onGoodsField(rowIndex, patch, source)
+                                    }
+                                    onRemove={() => onRemoveGoods(rowIndex)}
+                                />
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </LrfInnerPanel>
+        </div>
+    );
+}
+
+type GoodsRowFieldsProps = {
+    idPrefix: string;
+    errorPrefix: string;
+    row: BiltyGoodsRow;
+    mayViewFreight: boolean;
+    goodsTypeOptions: ComboboxOption[];
+    canRemove: boolean;
+    onQuickCreateGoods?: () => void;
+    errorFor: (key: string) => string | undefined;
+    onField: (
+        patch: Partial<BiltyGoodsRow>,
+        source: BiltyGoodsFieldSource,
+    ) => void;
+    onRemove: () => void;
+};
+
+function GoodsRowFields({
+    idPrefix,
+    errorPrefix,
+    row,
+    mayViewFreight,
+    goodsTypeOptions,
+    canRemove,
+    onQuickCreateGoods,
+    errorFor,
+    onField,
+    onRemove,
+}: GoodsRowFieldsProps) {
+    const freight = computeFreightPreview(row);
+    const numberField = (
+        field:
+            | 'package_count'
+            | 'weight_per_unit'
+            | 'actual_weight'
+            | 'charged_weight'
+            | 'goods_value'
+            | 'freight_rate',
+        label: string,
+        options: {
+            step: string;
+            min?: string;
+            required?: boolean;
+            source: BiltyGoodsFieldSource;
+        },
+    ) => (
+        <div className="space-y-1">
+            <Label
+                htmlFor={`${idPrefix}_${field}`}
+                className="text-xs"
+                required={options.required ?? false}
+            >
+                {label}
+            </Label>
+            <Input
+                id={`${idPrefix}_${field}`}
+                type="number"
+                inputMode="decimal"
+                min={options.min ?? '0'}
+                step={options.step}
+                required={options.required}
+                className="h-9 text-end tabular-nums"
+                value={row[field]}
+                onChange={(event) =>
+                    onField({ [field]: event.target.value }, options.source)
+                }
+            />
+            <InputError message={errorFor(`${errorPrefix}.${field}`)} />
+        </div>
+    );
+
+    return (
+        <div className="space-y-3 rounded-lg border border-border/70 p-3">
+            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-5">
+                <SearchableCombobox
+                    id={`${idPrefix}_goods_type_id`}
+                    name={`${errorPrefix}.goods_type_id`}
+                    label="Goods Type"
+                    options={goodsTypeOptions}
+                    value={row.goods_type_id}
+                    onValueChange={(next) =>
+                        onField({ goods_type_id: next }, 'other')
+                    }
+                    clearable
+                    placeholder="Select goods type…"
+                    emptyMessage="No goods types yet."
+                    error={errorFor(`${errorPrefix}.goods_type_id`)}
+                    addAction={
+                        onQuickCreateGoods
+                            ? { label: '+ Add', onClick: onQuickCreateGoods }
+                            : undefined
+                    }
+                />
+                <div className="space-y-1 xl:col-span-2">
+                    <Label
+                        htmlFor={`${idPrefix}_description`}
+                        className="text-xs"
+                    >
+                        Description
+                    </Label>
+                    <Input
+                        id={`${idPrefix}_description`}
+                        className="h-9"
+                        maxLength={255}
+                        value={row.goods_description}
+                        onChange={(event) =>
+                            onField(
+                                { goods_description: event.target.value },
+                                'other',
+                            )
+                        }
+                    />
+                </div>
+                {numberField('package_count', 'Units', {
+                    step: '1',
+                    min: '1',
+                    required: true,
+                    source: 'package_count',
+                })}
+                {numberField('weight_per_unit', 'Wt./Unit (MT)', {
+                    step: '0.001',
+                    source: 'weight_per_unit',
+                })}
+            </div>
+            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+                {numberField('actual_weight', 'Actual Weight (MT)', {
+                    step: '0.001',
+                    required: true,
+                    source: 'actual_weight',
+                })}
+                {numberField('charged_weight', 'Charged Weight (MT)', {
+                    step: '0.001',
+                    required: true,
+                    source: 'charged_weight',
+                })}
+                {numberField('goods_value', 'Goods Value', {
+                    step: '0.01',
+                    source: 'other',
+                })}
+                <div className="space-y-1">
+                    <Label
+                        htmlFor={`${idPrefix}_rate_type`}
+                        className="text-xs"
+                        required
+                    >
+                        Rate Type
+                    </Label>
+                    <select
+                        id={`${idPrefix}_rate_type`}
+                        required
+                        className="flex h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm"
+                        value={row.freight_rate_type}
+                        onChange={(event) =>
+                            onField(
+                                { freight_rate_type: event.target.value },
+                                'other',
+                            )
+                        }
+                    >
+                        {FREIGHT_RATE_TYPE_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
+                        {FREIGHT_RATE_TYPE_OPTIONS.some(
+                            (option) => option.value === row.freight_rate_type,
+                        ) ? null : (
+                            <option value={row.freight_rate_type}>
+                                {freightRateTypeLabel(row.freight_rate_type)}
+                            </option>
+                        )}
+                    </select>
+                </div>
+                {numberField('freight_rate', 'Rate', {
+                    step: '0.01',
+                    min: '0.01',
+                    required: true,
+                    source: 'other',
+                })}
+                <div className="space-y-1">
+                    <span className="text-xs font-medium">Freight</span>
+                    <div className="flex h-9 items-center justify-between gap-2 rounded-md border border-input bg-muted/20 px-3 text-sm font-semibold tabular-nums">
+                        <span>
+                            {mayViewFreight && freight !== null
+                                ? formatInr(freight)
+                                : '—'}
+                        </span>
+                        {canRemove ? (
+                            <button
+                                type="button"
+                                className="text-destructive"
+                                aria-label="Remove goods row"
+                                onClick={onRemove}
+                            >
+                                <Trash2 className="size-4" aria-hidden />
+                            </button>
+                        ) : null}
+                    </div>
+                </div>
+            </div>
+            {row.charged_weight !== row.actual_weight &&
+            row.actual_weight !== '' ? (
+                <button
+                    type="button"
+                    className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                    onClick={() => onField({}, 'match_actual')}
+                >
+                    Use Actual Weight as Charged Weight
+                </button>
+            ) : null}
+        </div>
+    );
+}

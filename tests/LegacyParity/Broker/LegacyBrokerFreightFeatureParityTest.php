@@ -18,6 +18,7 @@ use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Invoice\BrokerInvoiceService;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyCombinedPaymentService;
 use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
 use App\Domains\Broker\LorryHire\LorryHireCancellationService;
@@ -1073,11 +1074,12 @@ test('LEG-BRO-00154 LEG-BRO-00155 LEG-BRO-00156 LEG-BRO-00157 show page displays
             ->where('group.shortage_amount', '100.00')
             ->where('group.damage_amount', '50.00'));
 
-    $groupService->payGroup($group->fresh(), $ctx['member'], [
+    app(LinkedBiltyCombinedPaymentService::class)->pay($group->fresh(), $ctx['member'], [
         'amount' => '1500.00',
         'payment_type' => VoucherPaymentType::Partial->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
         'voucher_date' => now()->toDateString(),
+        'idempotency_key' => 'parity-combined-1500',
     ]);
 
     freightParityActAs($ctx, 'member');

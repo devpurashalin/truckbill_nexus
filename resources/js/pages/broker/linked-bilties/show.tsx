@@ -1,7 +1,11 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
-import { useCallback, useRef, useState } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, IndianRupee, Pencil } from 'lucide-react';
+import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
+import {
+    CombinedPaymentDialog,
+    type CombinedPaymentHistoryRow,
+} from '@/components/broker/combined-payment-dialog';
 import {
     FbCompactTable,
     FbDetailCard,
@@ -11,35 +15,44 @@ import {
     FbInfoItem,
 } from '@/components/fb-detail';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
-import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatKgAsMt2 } from '@/lib/decimal-format';
+import { formatInr } from '@/lib/money';
+import { cn } from '@/lib/utils';
 
 type MemberRow = {
     member_id: string;
-    lorry_receipt_id: string;
-    lorry_hire_id: string | null;
-    lr_number: string | null;
-    hire_number: string | null;
-    has_hire: boolean;
-    allocatable_amount: string | null;
-};
-
-type PreviewLine = {
-    lorry_hire_id: string;
-    member_id: string;
-    lr_number: string | null;
-    hire_number: string | null;
-    eligible_outstanding: string | null;
-    allocated_amount: string | null;
-};
-
-type Preview = {
-    payment_amount: string | null;
-    total_eligible: string | null;
-    lines: PreviewLine[];
+    lorry_receipt: {
+        id: string;
+        lr_number: string | null;
+        lr_date: string | null;
+        status: string;
+        status_label: string;
+        billing_customer_name: string | null;
+        consignor_name: string | null;
+        consignee_name: string | null;
+        from_text: string | null;
+        to_text: string | null;
+        external_gr_number: string | null;
+        client_invoice_number: string | null;
+        actual_weight_kg: string;
+        charged_weight_kg: string;
+        units: number;
+        freight_total: string | null;
+        show_url: string;
+    };
+    lorry_hire: {
+        id: string;
+        hire_number: string;
+        status: string;
+        net_payable: string | null;
+        paid: string | null;
+        reserved: string | null;
+        balance: string | null;
+        show_url: string;
+    } | null;
+    create_hire_url: string | null;
 };
 
 type Props = {
@@ -48,653 +61,548 @@ type Props = {
         group_number: string;
         group_date: string | null;
         status: string;
+        vehicle_registration: string | null;
+        vehicle_owner_name: string | null;
         driver_name: string | null;
         reference: string | null;
         remarks: string | null;
-        vehicle_registration: string | null;
-        payee_name: string | null;
-        combined_amount?: string | null;
-        shortage_amount?: string | null;
-        damage_amount?: string | null;
+        payee: {
+            name: string | null;
+            mobile: string | null;
+            bank_name: string | null;
+            bank_account_masked: string | null;
+            bank_ifsc: string | null;
+        };
+        edit_block_reason: string | null;
+        payment_block_reason: string | null;
+        combined_amount: string | null;
+        shortage_amount: string | null;
+        damage_amount: string | null;
         members: MemberRow[];
+        totals: {
+            count: number;
+            actual_weight_kg: string;
+            charged_weight_kg: string;
+            units: number;
+            freight: string | null;
+            net_payable: string | null;
+            paid: string | null;
+            reserved: string | null;
+            balance: string | null;
+        };
     };
-    paymentTypeOptions: Array<{ value: string; label: string }>;
-    paymentModeOptions: Array<{ value: string; label: string }>;
-    bankCashAccounts: Array<{
-        id: string;
-        name: string;
-        account_kind: string;
-    }>;
-    permissions: { can_pay: boolean };
-    urls: { index: string; pay_preview: string; pay: string };
+    payments: CombinedPaymentHistoryRow[];
+    permissions: {
+        can_edit: boolean;
+        can_pay: boolean;
+        can_change_status: boolean;
+        can_view_freight: boolean;
+    };
+    urls: {
+        index: string;
+        lorry_receipts: string;
+        lorry_hires: string;
+        edit: string | null;
+        pay_context: string;
+        pay_preview: string;
+        pay: string;
+    };
 };
 
-function getCsrfToken(): string {
-    const token = document
-        .querySelector('meta[name="csrf-token"]')
-        ?.getAttribute('content');
-    return token ?? '';
+type PendingTransition = {
+    payment: CombinedPaymentHistoryRow;
+    url: string;
+    status: string;
+    label: string;
+};
+
+function money(value: string | null | undefined): string {
+    return value === null || value === undefined ? '—' : formatInr(value);
+}
+
+function isNegative(value: string | null | undefined): boolean {
+    return value !== null && value !== undefined && Number(value) < 0;
+}
+
+function shouldOpenPayment(): boolean {
+    return (
+        typeof window !== 'undefined' &&
+        new URLSearchParams(window.location.search).get('pay') === '1'
+    );
 }
 
 export default function LinkedBiltyShow({
     group,
-    paymentTypeOptions,
-    paymentModeOptions,
-    bankCashAccounts,
+    payments,
     permissions,
     urls,
 }: Props) {
-    const flash = (usePage().props.flash as { success?: string }) ?? {};
-    const [preview, setPreview] = useState<Preview | null>(null);
-    const [previewError, setPreviewError] = useState<string | null>(null);
-    const [previewing, setPreviewing] = useState(false);
-    const [paymentMode, setPaymentMode] = useState(
-        paymentModeOptions[0]?.value ?? 'bank',
-    );
-    const paySubmitAllowed = useRef(false);
-    const [payConfirmOpen, setPayConfirmOpen] = useState(false);
-    const [payReviewFields, setPayReviewFields] = useState<FieldReview[]>([]);
-    const [amountClientError, setAmountClientError] = useState<string | null>(
+    const canPay =
+        permissions.can_pay &&
+        group.status === 'open' &&
+        group.payment_block_reason === null &&
+        (group.combined_amount === null || Number(group.combined_amount) > 0);
+    const [payOpen, setPayOpen] = useState(() => canPay && shouldOpenPayment());
+    const [transition, setTransition] = useState<PendingTransition | null>(
         null,
     );
+    const [transitionProcessing, setTransitionProcessing] = useState(false);
 
-    const validateClientAmount = (
-        rawValue: FormDataEntryValue | null,
-    ): boolean => {
-        const str = typeof rawValue === 'string' ? rawValue.trim() : '';
-        const parsed = Number(str);
-        if (str === '' || !Number.isFinite(parsed) || parsed <= 0) {
-            setAmountClientError('Enter a positive payment amount.');
-            return false;
+    const confirmTransition = () => {
+        if (!transition) {
+            return;
         }
-        setAmountClientError(null);
-        return true;
+        router.post(
+            transition.url,
+            { status: transition.status },
+            {
+                preserveScroll: true,
+                onStart: () => setTransitionProcessing(true),
+                onFinish: () => {
+                    setTransitionProcessing(false);
+                    setTransition(null);
+                },
+            },
+        );
     };
-
-    const runPreview = useCallback(
-        async (form: HTMLFormElement) => {
-            const data = new FormData(form);
-            if (!validateClientAmount(data.get('amount'))) {
-                setPreview(null);
-                setPreviewError('Enter a positive payment amount.');
-                return;
-            }
-            setPreviewing(true);
-            setPreviewError(null);
-            try {
-                const response = await fetch(urls.pay_preview, {
-                    method: 'POST',
-                    headers: {
-                        Accept: 'application/json',
-                        'X-CSRF-TOKEN': getCsrfToken(),
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    body: data,
-                });
-                if (!response.ok) {
-                    const payload = (await response.json()) as {
-                        message?: string;
-                        errors?: Record<string, string[]>;
-                    };
-                    const firstError = payload.errors
-                        ? Object.values(payload.errors)[0]?.[0]
-                        : payload.message;
-                    setPreview(null);
-                    setPreviewError(
-                        firstError ?? 'Could not preview group payment.',
-                    );
-                    return;
-                }
-                const payload = (await response.json()) as Preview;
-                setPreview(payload);
-            } catch {
-                setPreviewError('Could not preview group payment.');
-                setPreview(null);
-            } finally {
-                setPreviewing(false);
-            }
-        },
-        [urls.pay_preview],
-    );
-
-    const allMembersHaveHire = group.members.every((row) => row.has_hire);
 
     return (
         <>
             <Head title={`Linked Bilty ${group.group_number}`} />
             <FbDetailPage>
-                {flash.success ? (
-                    <p
-                        role="status"
-                        className="mb-3 rounded-md border border-[#2FB36F]/30 bg-[#2FB36F]/10 px-3 py-2 text-sm text-[#1f7a4d]"
-                    >
-                        {flash.success}
-                    </p>
-                ) : null}
-
                 <FbDetailLayout
                     main={
                         <>
                             <FbDetailCard
-                                title={`Linked Bilty Group (${group.group_number})`}
+                                title={`Linked Bilty (${group.group_number})`}
                                 badges={
                                     <WorkspaceStatusBadge
                                         status={group.status}
                                     />
                                 }
                                 actions={
-                                    <AppIconAction
-                                        icon={ArrowLeft}
-                                        label="All groups"
-                                        href={urls.index}
-                                        variant="outline"
-                                        size="sm"
-                                    />
+                                    <div className="flex flex-wrap gap-2">
+                                        <AppIconAction
+                                            icon={ArrowLeft}
+                                            label="Linked Bilties"
+                                            href={urls.index}
+                                            variant="outline"
+                                            size="sm"
+                                        />
+                                        {urls.edit ? (
+                                            <AppIconAction
+                                                icon={Pencil}
+                                                label="Edit Linked Bilty"
+                                                href={urls.edit}
+                                                variant="outline"
+                                                size="sm"
+                                            />
+                                        ) : null}
+                                        {canPay ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
+                                                onClick={() => setPayOpen(true)}
+                                                data-testid="linked-bilty-combined-pay"
+                                            >
+                                                <IndianRupee className="size-4" />
+                                                Combined Payment
+                                            </Button>
+                                        ) : null}
+                                    </div>
                                 }
                             >
                                 <FbInfoGrid>
                                     <FbInfoItem
-                                        label="Date"
-                                        value={group.group_date}
+                                        label="Bilty Date"
+                                        value={group.group_date ?? '—'}
                                     />
                                     <FbInfoItem
-                                        label="Vehicle"
-                                        value={group.vehicle_registration}
+                                        label="Truck Number"
+                                        value={
+                                            group.vehicle_registration ?? '—'
+                                        }
                                         accent
                                     />
                                     <FbInfoItem
-                                        label="Payee"
-                                        value={group.payee_name}
+                                        label="Vehicle Owner"
+                                        value={group.vehicle_owner_name ?? '—'}
                                     />
                                     <FbInfoItem
                                         label="Driver"
-                                        value={group.driver_name}
+                                        value={group.driver_name ?? '—'}
                                     />
                                     <FbInfoItem
-                                        label="Reference"
-                                        value={group.reference}
+                                        label="Pay To"
+                                        value={group.payee.name ?? '—'}
+                                        sub={group.payee.mobile ?? undefined}
                                     />
                                     <FbInfoItem
-                                        label="Combined Amount"
-                                        value={group.combined_amount ?? '—'}
+                                        label="Reference By"
+                                        value={group.reference ?? '—'}
                                     />
-                                    <FbInfoItem
-                                        label="Shortage Amount"
-                                        value={group.shortage_amount ?? '—'}
-                                    />
-                                    <FbInfoItem
-                                        label="Damage Amount"
-                                        value={group.damage_amount ?? '—'}
-                                    />
+                                    {permissions.can_view_freight ? (
+                                        <>
+                                            <FbInfoItem
+                                                label="Combined Payable"
+                                                value={money(
+                                                    group.combined_amount,
+                                                )}
+                                                accent
+                                            />
+                                            <FbInfoItem
+                                                label="Shortage Amount"
+                                                value={money(
+                                                    group.shortage_amount,
+                                                )}
+                                            />
+                                            <FbInfoItem
+                                                label="Damage Amount"
+                                                value={money(
+                                                    group.damage_amount,
+                                                )}
+                                            />
+                                        </>
+                                    ) : null}
                                 </FbInfoGrid>
-                            </FbDetailCard>
-
-                            <FbCompactTable
-                                title="Group members"
-                                count={group.members.length}
-                                headers={[
-                                    'LR No',
-                                    'Hire No',
-                                    'Hire ready',
-                                    'Allocatable',
-                                ]}
-                                empty="No members in this group."
-                            >
-                                {group.members.map((member) => (
-                                    <tr key={member.member_id}>
-                                        <td className="px-3 py-2">
-                                            {member.lr_number ?? '—'}
-                                        </td>
-                                        <td className="px-3 py-2">
-                                            {member.hire_number ?? '—'}
-                                        </td>
-                                        <td className="px-3 py-2">
-                                            {member.has_hire ? 'Yes' : 'No'}
-                                        </td>
-                                        <td className="px-3 py-2">
-                                            {member.allocatable_amount ?? '—'}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </FbCompactTable>
-
-                            {permissions.can_pay && allMembersHaveHire ? (
-                                <FbDetailCard title="Group payment">
-                                    <div className="space-y-4 px-4 py-3">
-                                        <Form
-                                            action={urls.pay}
-                                            method="post"
-                                            id="linked-bilty-pay-form"
-                                            noValidate
-                                            className="grid gap-4 md:grid-cols-2"
-                                            onBefore={() => {
-                                                if (!paySubmitAllowed.current) {
-                                                    const data = new FormData(
-                                                        document.getElementById(
-                                                            'linked-bilty-pay-form',
-                                                        ) as HTMLFormElement,
-                                                    );
-                                                    const amountValue =
-                                                        data.get('amount');
-                                                    if (
-                                                        !validateClientAmount(
-                                                            amountValue,
-                                                        )
-                                                    ) {
-                                                        return false;
-                                                    }
-                                                    const amount =
-                                                        typeof amountValue ===
-                                                        'string'
-                                                            ? amountValue
-                                                            : '—';
-                                                    const accountId = data.get(
-                                                        'bank_cash_account_id',
-                                                    );
-                                                    const accountLabel =
-                                                        typeof accountId ===
-                                                            'string' &&
-                                                        accountId !== ''
-                                                            ? (bankCashAccounts.find(
-                                                                  (account) =>
-                                                                      account.id ===
-                                                                      accountId,
-                                                              )?.name ??
-                                                              accountId)
-                                                            : '—';
-                                                    const paymentTypeValue =
-                                                        data.get(
-                                                            'payment_type',
-                                                        );
-                                                    const paymentTypeLabel =
-                                                        typeof paymentTypeValue ===
-                                                        'string'
-                                                            ? (paymentTypeOptions.find(
-                                                                  (option) =>
-                                                                      option.value ===
-                                                                      paymentTypeValue,
-                                                              )?.label ??
-                                                              paymentTypeValue)
-                                                            : '—';
-                                                    const fields: FieldReview[] =
-                                                        [
-                                                            {
-                                                                label: 'Group',
-                                                                value: group.group_number,
-                                                            },
-                                                            {
-                                                                label: 'Payee',
-                                                                value:
-                                                                    group.payee_name ??
-                                                                    '—',
-                                                            },
-                                                            {
-                                                                label: 'Payment amount',
-                                                                value: amount,
-                                                            },
-                                                            {
-                                                                label: 'Payment type',
-                                                                value: paymentTypeLabel,
-                                                            },
-                                                            {
-                                                                label: 'Payment mode',
-                                                                value:
-                                                                    paymentModeOptions.find(
-                                                                        (
-                                                                            option,
-                                                                        ) =>
-                                                                            option.value ===
-                                                                            paymentMode,
-                                                                    )?.label ??
-                                                                    paymentMode,
-                                                            },
-                                                            {
-                                                                label: 'Receiving / paying account',
-                                                                value:
-                                                                    paymentMode ===
-                                                                    'bank'
-                                                                        ? accountLabel
-                                                                        : 'Cash',
-                                                            },
-                                                            {
-                                                                label: 'Total eligible',
-                                                                value:
-                                                                    preview?.total_eligible ??
-                                                                    'Preview first',
-                                                            },
-                                                        ];
-                                                    if (
-                                                        preview &&
-                                                        preview.lines.length > 0
-                                                    ) {
-                                                        for (const line of preview.lines) {
-                                                            const lr =
-                                                                line.lr_number ??
-                                                                line.hire_number ??
-                                                                line.member_id;
-                                                            fields.push({
-                                                                label: `Allocation · ${lr}`,
-                                                                value: `Eligible ${line.eligible_outstanding ?? '—'} → Allocated ${line.allocated_amount ?? '—'}`,
-                                                            });
-                                                        }
-                                                    } else {
-                                                        fields.push({
-                                                            label: 'Allocations',
-                                                            value: 'Not previewed — run Preview allocation first',
-                                                        });
-                                                    }
-                                                    setPayReviewFields(fields);
-                                                    setPayConfirmOpen(true);
-                                                    return false;
-                                                }
-                                                paySubmitAllowed.current = false;
-                                                return true;
-                                            }}
-                                        >
-                                            {({ processing, errors }) => (
-                                                <>
-                                                    <div className="space-y-1">
-                                                        <Label
-                                                            htmlFor="amount"
-                                                            required
-                                                        >
-                                                            Payment amount
-                                                        </Label>
-                                                        <Input
-                                                            id="amount"
-                                                            name="amount"
-                                                            type="number"
-                                                            min="0.01"
-                                                            step="0.01"
-                                                            required
-                                                            onChange={() =>
-                                                                setAmountClientError(
-                                                                    null,
-                                                                )
-                                                            }
-                                                        />
-                                                        {amountClientError ||
-                                                        errors.amount ? (
-                                                            <p
-                                                                role="alert"
-                                                                className="text-xs text-destructive"
-                                                            >
-                                                                {amountClientError ??
-                                                                    errors.amount}
-                                                            </p>
-                                                        ) : null}
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="voucher_date">
-                                                            Voucher date
-                                                        </Label>
-                                                        <Input
-                                                            id="voucher_date"
-                                                            name="voucher_date"
-                                                            type="date"
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="payment_type">
-                                                            Payment type
-                                                        </Label>
-                                                        <select
-                                                            id="payment_type"
-                                                            name="payment_type"
-                                                            required
-                                                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                        >
-                                                            {paymentTypeOptions.map(
-                                                                (option) => (
-                                                                    <option
-                                                                        key={
-                                                                            option.value
-                                                                        }
-                                                                        value={
-                                                                            option.value
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            option.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="payment_mode">
-                                                            Payment mode
-                                                        </Label>
-                                                        <select
-                                                            id="payment_mode"
-                                                            name="payment_mode"
-                                                            required
-                                                            value={paymentMode}
-                                                            onChange={(event) =>
-                                                                setPaymentMode(
-                                                                    event.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                        >
-                                                            {paymentModeOptions.map(
-                                                                (option) => (
-                                                                    <option
-                                                                        key={
-                                                                            option.value
-                                                                        }
-                                                                        value={
-                                                                            option.value
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            option.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                    </div>
-                                                    {paymentMode === 'bank' ? (
-                                                        <div className="space-y-1 md:col-span-2">
-                                                            <Label htmlFor="bank_cash_account_id">
-                                                                Bank/Cash
-                                                                account
-                                                            </Label>
-                                                            <select
-                                                                id="bank_cash_account_id"
-                                                                name="bank_cash_account_id"
-                                                                required
-                                                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                            >
-                                                                <option value="">
-                                                                    Select
-                                                                    account…
-                                                                </option>
-                                                                {bankCashAccounts.map(
-                                                                    (
-                                                                        account,
-                                                                    ) => (
-                                                                        <option
-                                                                            key={
-                                                                                account.id
-                                                                            }
-                                                                            value={
-                                                                                account.id
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                account.name
-                                                                            }
-                                                                        </option>
-                                                                    ),
-                                                                )}
-                                                            </select>
-                                                        </div>
-                                                    ) : null}
-                                                    <div className="space-y-1 md:col-span-2">
-                                                        <Label htmlFor="remark">
-                                                            Remark
-                                                        </Label>
-                                                        <Input
-                                                            id="remark"
-                                                            name="remark"
-                                                        />
-                                                    </div>
-                                                    <input
-                                                        type="hidden"
-                                                        name="idempotency_key"
-                                                        value={group.id}
-                                                    />
-                                                    <div className="flex flex-wrap gap-2 md:col-span-2">
-                                                        <Button
-                                                            type="button"
-                                                            variant="outline"
-                                                            disabled={
-                                                                previewing
-                                                            }
-                                                            onClick={() => {
-                                                                const form =
-                                                                    document.getElementById(
-                                                                        'linked-bilty-pay-form',
-                                                                    ) as HTMLFormElement | null;
-                                                                if (form) {
-                                                                    void runPreview(
-                                                                        form,
-                                                                    );
-                                                                }
-                                                            }}
-                                                        >
-                                                            {previewing
-                                                                ? 'Previewing…'
-                                                                : 'Preview allocation'}
-                                                        </Button>
-                                                        <Button
-                                                            type="submit"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                            className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                                                        >
-                                                            Record group payment
-                                                        </Button>
-                                                    </div>
-                                                </>
-                                            )}
-                                        </Form>
-                                        {previewError ? (
-                                            <p className="text-sm text-destructive">
-                                                {previewError}
+                                {group.edit_block_reason ||
+                                group.payment_block_reason ? (
+                                    <div className="space-y-1 border-t border-[#e2e8f0] px-4 py-2 text-xs text-slate-600">
+                                        {group.edit_block_reason ? (
+                                            <p>
+                                                Edit unavailable:{' '}
+                                                {group.edit_block_reason}
                                             </p>
                                         ) : null}
-                                        {preview ? (
-                                            <div className="overflow-x-auto rounded-md border border-border/80">
-                                                <table className="w-full min-w-[640px] text-sm">
-                                                    <thead className="border-b text-left text-muted-foreground">
-                                                        <tr>
-                                                            <th className="px-3 py-2">
-                                                                LR
-                                                            </th>
-                                                            <th className="px-3 py-2">
-                                                                Hire
-                                                            </th>
-                                                            <th className="px-3 py-2">
-                                                                Eligible
-                                                            </th>
-                                                            <th className="px-3 py-2">
-                                                                Allocated
-                                                            </th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
-                                                        {preview.lines.map(
-                                                            (line) => (
-                                                                <tr
-                                                                    key={
-                                                                        line.member_id
-                                                                    }
-                                                                    className="border-b border-border/50"
-                                                                >
-                                                                    <td className="px-3 py-2">
-                                                                        {line.lr_number ??
-                                                                            '—'}
-                                                                    </td>
-                                                                    <td className="px-3 py-2">
-                                                                        {line.hire_number ??
-                                                                            '—'}
-                                                                    </td>
-                                                                    <td className="px-3 py-2">
-                                                                        {line.eligible_outstanding ??
-                                                                            '—'}
-                                                                    </td>
-                                                                    <td className="px-3 py-2 font-medium text-[#2FB36F]">
-                                                                        {line.allocated_amount ??
-                                                                            '—'}
-                                                                    </td>
-                                                                </tr>
-                                                            ),
-                                                        )}
-                                                    </tbody>
-                                                    <tfoot>
-                                                        <tr>
-                                                            <td
-                                                                colSpan={3}
-                                                                className="px-3 py-2 text-right text-muted-foreground"
-                                                            >
-                                                                Payment total
-                                                            </td>
-                                                            <td className="px-3 py-2 font-semibold">
-                                                                {preview.payment_amount ??
-                                                                    '—'}
-                                                            </td>
-                                                        </tr>
-                                                    </tfoot>
-                                                </table>
-                                            </div>
+                                        {group.payment_block_reason ? (
+                                            <p>{group.payment_block_reason}</p>
                                         ) : null}
                                     </div>
-                                </FbDetailCard>
-                            ) : (
-                                <p className="text-sm text-muted-foreground">
-                                    Each member must have a Lorry Hire before
-                                    group payment.
-                                </p>
-                            )}
+                                ) : null}
+                            </FbDetailCard>
                         </>
                     }
                     side={
-                        group.remarks ? (
-                            <FbDetailCard title="Remarks">
-                                <p className="px-4 py-3 text-sm text-slate-700">
-                                    {group.remarks}
-                                </p>
+                        <>
+                            <FbDetailCard title="Payee Bank Details">
+                                <FbInfoGrid>
+                                    <FbInfoItem
+                                        label="Payee"
+                                        value={group.payee.name ?? '—'}
+                                        full
+                                    />
+                                    <FbInfoItem
+                                        label="Bank"
+                                        value={group.payee.bank_name ?? '—'}
+                                    />
+                                    <FbInfoItem
+                                        label="Account"
+                                        value={
+                                            group.payee.bank_account_masked ??
+                                            '—'
+                                        }
+                                    />
+                                    <FbInfoItem
+                                        label="IFSC"
+                                        value={group.payee.bank_ifsc ?? '—'}
+                                    />
+                                </FbInfoGrid>
                             </FbDetailCard>
-                        ) : (
-                            <div />
-                        )
+                            <FbDetailCard title="Weights">
+                                <FbInfoGrid>
+                                    <FbInfoItem
+                                        label="Units"
+                                        value={String(group.totals.units)}
+                                    />
+                                    <FbInfoItem
+                                        label="Actual (MT)"
+                                        value={formatKgAsMt2(
+                                            group.totals.actual_weight_kg,
+                                        )}
+                                    />
+                                    <FbInfoItem
+                                        label="Charged (MT)"
+                                        value={formatKgAsMt2(
+                                            group.totals.charged_weight_kg,
+                                        )}
+                                    />
+                                </FbInfoGrid>
+                            </FbDetailCard>
+                            {group.remarks ? (
+                                <FbDetailCard title="Remarks">
+                                    <p className="px-4 py-3 text-sm text-slate-700">
+                                        {group.remarks}
+                                    </p>
+                                </FbDetailCard>
+                            ) : null}
+                            <FbDetailCard title="Registers">
+                                <div className="flex flex-col gap-1 px-4 py-3 text-sm">
+                                    <Link
+                                        href={urls.lorry_receipts}
+                                        className="text-[#2563eb] hover:underline"
+                                    >
+                                        Bilty Register
+                                    </Link>
+                                    <Link
+                                        href={urls.lorry_hires}
+                                        className="text-[#2563eb] hover:underline"
+                                    >
+                                        Good Hires Register
+                                    </Link>
+                                </div>
+                            </FbDetailCard>
+                        </>
                     }
                 />
+                <div className="mt-3 space-y-3">
+                    <FbCompactTable
+                        title="Linked Bilties"
+                        count={group.members.length}
+                        headers={[
+                            'Bilty No',
+                            'Customer',
+                            'Consignor → Consignee',
+                            'Route',
+                            'Charged (MT)',
+                            'Freight',
+                            'Lorry Hire',
+                            'Net Payable',
+                            'Paid',
+                            'Balance',
+                        ]}
+                        empty="No Bilties in this Linked Bilty."
+                    >
+                        {group.members.map((member) => (
+                            <tr
+                                key={member.member_id}
+                                data-testid="linked-bilty-member-row"
+                            >
+                                <td className="px-3 py-2">
+                                    <Link
+                                        href={member.lorry_receipt.show_url}
+                                        className="font-semibold text-[#2563eb] hover:underline"
+                                    >
+                                        {member.lorry_receipt.lr_number ?? '—'}
+                                    </Link>
+                                    <div className="text-[11px] text-slate-500">
+                                        {member.lorry_receipt.status_label}
+                                    </div>
+                                </td>
+                                <td className="px-3 py-2">
+                                    {member.lorry_receipt
+                                        .billing_customer_name ?? '—'}
+                                </td>
+                                <td className="px-3 py-2">
+                                    {member.lorry_receipt.consignor_name ?? '—'}{' '}
+                                    →{' '}
+                                    {member.lorry_receipt.consignee_name ?? '—'}
+                                </td>
+                                <td className="px-3 py-2">
+                                    {member.lorry_receipt.from_text ?? '—'} →{' '}
+                                    {member.lorry_receipt.to_text ?? '—'}
+                                </td>
+                                <td className="px-3 py-2 text-end tabular-nums">
+                                    {formatKgAsMt2(
+                                        member.lorry_receipt.charged_weight_kg,
+                                    )}
+                                </td>
+                                <td className="px-3 py-2 text-end tabular-nums">
+                                    {money(member.lorry_receipt.freight_total)}
+                                </td>
+                                <td className="px-3 py-2">
+                                    {member.lorry_hire ? (
+                                        <Link
+                                            href={member.lorry_hire.show_url}
+                                            className="font-semibold text-[#2563eb] hover:underline"
+                                        >
+                                            {member.lorry_hire.hire_number}
+                                        </Link>
+                                    ) : member.create_hire_url ? (
+                                        <Link
+                                            href={member.create_hire_url}
+                                            className="text-xs font-semibold text-[#2FB36F] hover:underline"
+                                        >
+                                            Create Lorry Hire
+                                        </Link>
+                                    ) : (
+                                        '—'
+                                    )}
+                                </td>
+                                <td className="px-3 py-2 text-end tabular-nums">
+                                    {money(member.lorry_hire?.net_payable)}
+                                </td>
+                                <td className="px-3 py-2 text-end tabular-nums">
+                                    {money(member.lorry_hire?.paid)}
+                                </td>
+                                <td
+                                    className={cn(
+                                        'px-3 py-2 text-end font-semibold tabular-nums',
+                                        isNegative(
+                                            member.lorry_hire?.balance,
+                                        ) && 'text-destructive',
+                                    )}
+                                >
+                                    {money(member.lorry_hire?.balance)}
+                                </td>
+                            </tr>
+                        ))}
+                        <tr className="border-t-2 border-slate-200 bg-slate-50 font-semibold">
+                            <td className="px-3 py-2" colSpan={4}>
+                                Total ({group.totals.count} Bilties)
+                            </td>
+                            <td className="px-3 py-2 text-end tabular-nums">
+                                {formatKgAsMt2(group.totals.charged_weight_kg)}
+                            </td>
+                            <td className="px-3 py-2 text-end tabular-nums">
+                                {money(group.totals.freight)}
+                            </td>
+                            <td className="px-3 py-2" />
+                            <td className="px-3 py-2 text-end tabular-nums">
+                                {money(group.totals.net_payable)}
+                            </td>
+                            <td className="px-3 py-2 text-end tabular-nums">
+                                {money(group.totals.paid)}
+                            </td>
+                            <td
+                                className={cn(
+                                    'px-3 py-2 text-end tabular-nums',
+                                    isNegative(group.totals.balance) &&
+                                        'text-destructive',
+                                )}
+                            >
+                                {money(group.totals.balance)}
+                            </td>
+                        </tr>
+                    </FbCompactTable>
+
+                    <FbCompactTable
+                        title="Combined Payment History"
+                        count={payments.length}
+                        headers={[
+                            'Date',
+                            'Type / Mode',
+                            'Account',
+                            'Vouchers',
+                            'Amount',
+                            'Negative Adjusted',
+                            'Status',
+                            '',
+                        ]}
+                        empty="No Combined Payments recorded yet."
+                    >
+                        {payments.map((payment) => (
+                            <tr
+                                key={payment.id}
+                                data-testid="linked-bilty-payment-row"
+                            >
+                                <td className="px-3 py-2 text-nowrap">
+                                    {payment.payment_date ?? '—'}
+                                </td>
+                                <td className="px-3 py-2">
+                                    {payment.payment_type}
+                                    {payment.payment_mode
+                                        ? ` / ${payment.payment_mode}`
+                                        : ''}
+                                </td>
+                                <td className="px-3 py-2">
+                                    {payment.account ?? '—'}
+                                </td>
+                                <td className="px-3 py-2">
+                                    <div className="flex flex-wrap gap-x-2">
+                                        {payment.vouchers.map((voucher) => (
+                                            <Link
+                                                key={voucher.id}
+                                                href={voucher.show_url}
+                                                className="text-[#2563eb] hover:underline"
+                                                title={`${voucher.hire_number ?? ''} · ${money(voucher.amount)}`}
+                                            >
+                                                {voucher.voucher_number}
+                                            </Link>
+                                        ))}
+                                    </div>
+                                </td>
+                                <td className="px-3 py-2 text-end tabular-nums">
+                                    {money(payment.amount)}
+                                </td>
+                                <td className="px-3 py-2 text-end tabular-nums">
+                                    {money(payment.offset_amount)}
+                                </td>
+                                <td className="px-3 py-2">
+                                    {payment.status_label ?? '—'}
+                                </td>
+                                <td className="px-3 py-2 text-end">
+                                    {payment.status_url &&
+                                    payment.next_status &&
+                                    payment.next_status_label ? (
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            onClick={() =>
+                                                setTransition({
+                                                    payment,
+                                                    url: payment.status_url!,
+                                                    status: payment.next_status!,
+                                                    label: payment.next_status_label!,
+                                                })
+                                            }
+                                        >
+                                            Mark {payment.next_status_label}
+                                        </Button>
+                                    ) : null}
+                                </td>
+                            </tr>
+                        ))}
+                    </FbCompactTable>
+                </div>
             </FbDetailPage>
 
+            {canPay ? (
+                <CombinedPaymentDialog
+                    open={payOpen}
+                    onOpenChange={setPayOpen}
+                    urls={{
+                        pay_context: urls.pay_context,
+                        pay_preview: urls.pay_preview,
+                        pay: urls.pay,
+                    }}
+                />
+            ) : null}
+
             <FormConfirmationDialog
-                open={payConfirmOpen}
-                onOpenChange={setPayConfirmOpen}
-                mode="create"
-                title="Record this Linked Bilty group payment?"
-                description="Review amount, mode, and allocation preview before submitting."
-                fields={payReviewFields}
-                onConfirm={() => {
-                    paySubmitAllowed.current = true;
-                    setPayConfirmOpen(false);
-                    window.setTimeout(() => {
-                        const formElement = document.getElementById(
-                            'linked-bilty-pay-form',
-                        ) as HTMLFormElement | null;
-                        formElement?.requestSubmit();
-                    }, 0);
+                open={transition !== null}
+                onOpenChange={(open) => {
+                    if (!open && !transitionProcessing) {
+                        setTransition(null);
+                    }
                 }}
+                mode="edit"
+                title={`Mark Combined Payment ${transition?.label ?? ''}?`}
+                description="Every voucher of this Combined Payment moves together. Paid vouchers post to accounting and cannot be reverted here."
+                processing={transitionProcessing}
+                confirmLabel={`Mark ${transition?.label ?? ''}`}
+                onConfirm={confirmTransition}
+                fields={
+                    transition
+                        ? [
+                              {
+                                  label: 'Payment Date',
+                                  value: transition.payment.payment_date ?? '—',
+                              },
+                              {
+                                  label: 'Amount',
+                                  value: money(transition.payment.amount),
+                              },
+                              {
+                                  label: 'Vouchers',
+                                  value: transition.payment.vouchers
+                                      .map((voucher) => voucher.voucher_number)
+                                      .join(', '),
+                              },
+                          ]
+                        : []
+                }
             />
         </>
     );

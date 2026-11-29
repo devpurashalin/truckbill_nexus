@@ -2,14 +2,16 @@
 
 namespace App\Domains\Broker\LinkedBilty;
 
-use App\Domains\Broker\Enums\VoucherPaymentMode;
-use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\LorryHire\LorryHireService;
-use App\Domains\Broker\Voucher\TransporterVoucherService;
+use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\Consignment\Exceptions\LorryReceiptConflictException;
+use App\Domains\Consignment\LorryReceiptService;
+use App\Domains\Consignment\LrVehicleClassificationService;
+use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\Numbering\DocumentNumberAllocator;
 use App\Domains\Numbering\Enums\DocumentNumberScopeType;
 use App\Domains\Numbering\Enums\DocumentNumberType;
@@ -22,11 +24,12 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LinkedBiltyGroup;
 use App\Models\LinkedBiltyGroupMember;
-use App\Models\LinkedBiltyGroupPaymentIdempotency;
-use App\Models\LorryHire;
 use App\Models\LorryReceipt;
-use App\Models\TransporterVoucher;
+use App\Models\LrAdditionalCharge;
+use App\Models\LrEwayBill;
+use App\Models\LrGoodsRow;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
@@ -36,15 +39,25 @@ use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Linked Bilty groups — minimum two Broker LRs per group; proportional group payment (Rules §11).
+ * Linked Bilty groups — one Market vehicle trip carrying two or more independent Broker Bilties that share
+ * date, vehicle, payee and reference (legacy create-linked / edit-linked; Rules §11).
  */
 final class LinkedBiltyGroupService
 {
+    public const MIN_MEMBERS = 2;
+
+    public const MAX_MEMBERS = 20;
+
+    /** Bilty fields owned by the group header; errors on them belong to the shared section, not a member card. */
+    private const SHARED_FIELDS = [
+        'lr_date', 'vehicle_id', 'intended_payee_type', 'intended_payee_party_id',
+        'reference_by', 'reference_by_party_id', 'workflow_context',
+    ];
+
     public function __construct(
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
@@ -52,9 +65,9 @@ final class LinkedBiltyGroupService
         private readonly CoreModuleEntitlementResolver $entitlements = new CoreModuleEntitlementResolver,
         private readonly SubscriptionEntitlementGate $entitlementGate = new SubscriptionEntitlementGate,
         private readonly DocumentNumberAllocator $numbers = new DocumentNumberAllocator,
-        private readonly LinkedGroupPaymentAllocator $allocator = new LinkedGroupPaymentAllocator,
-        private readonly TransporterVoucherService $vouchers = new TransporterVoucherService,
         private readonly LorryHireService $lorryHires = new LorryHireService,
+        private readonly LorryReceiptService $lorryReceipts = new LorryReceiptService,
+        private readonly LrVehicleClassificationService $vehicleClassification = new LrVehicleClassificationService,
     ) {}
 
     /**
@@ -72,7 +85,7 @@ final class LinkedBiltyGroupService
             ->where('company_id', $company->id)
             ->where('branch_id', $branch->id)
             ->whereNull('deleted_at')
-            ->with(['vehicle', 'members.lorryReceipt'])
+            ->with(['vehicle', 'payee', 'members.lorryReceipt'])
             ->withCount('members')
             ->orderByDesc('created_at');
 
@@ -93,13 +106,13 @@ final class LinkedBiltyGroupService
             ->whereKey($groupId)
             ->whereNull('deleted_at')
             ->with([
-                'vehicle',
+                'vehicle.ownerParty',
                 'payee',
-                'members' => fn ($query) => $query->whereNull('deleted_at'),
-                'members.lorryReceipt',
-                'members.lorryHire.lorryReceipt',
-                'members.lorryHire.vehicle',
-                'members.lorryHire.transporter',
+                'members' => fn ($query) => $query->whereNull('deleted_at')->orderBy('created_at')->orderBy('id'),
+                'members.lorryReceipt.goodsRows.goodsType',
+                'members.lorryReceipt.billingCustomer',
+                'members.lorryReceipt.consignor',
+                'members.lorryReceipt.consignee',
             ])
             ->first();
 
@@ -111,39 +124,97 @@ final class LinkedBiltyGroupService
     }
 
     /**
-     * Broker LRs eligible for a new group (same vehicle, not in an open group).
+     * Operator Linked Bilty create: shared transport details plus two or more independent Bilties,
+     * created atomically through the unified Bilty service (manual or automatic numbering per Bilty).
      *
-     * @return Collection<int, LorryReceipt>
+     * @param  array{
+     *     lr_date?: string|null,
+     *     vehicle_id?: string|null,
+     *     intended_payee_type?: string|null,
+     *     intended_payee_party_id?: string|null,
+     *     reference_by_party_id?: string|null,
+     *     reference_by?: string|null,
+     *     driver_name?: string|null,
+     *     remarks?: string|null,
+     *     creation_idempotency_key?: string|null,
+     *     lrs?: list<array<string, mixed>>,
+     * }  $payload
      */
-    public function listEligibleLorryReceipts(Company $company, Branch $branch, ?string $vehicleId = null): Collection
+    public function createWithBilties(User $actor, Company $company, Branch $branch, array $payload): LinkedBiltyGroup
     {
         $this->ensureTenantMatches($company, $branch);
+        $this->assertCanCreate($actor, $company, $branch);
+        $this->assertAllows($actor, $company, $branch, PermissionCodes::LR_CREATE, 'Not authorized to create Bilties.');
+        $this->assertBrokerEntitled($company);
 
-        $openMemberReceiptIds = LinkedBiltyGroupMember::query()
-            ->where('company_id', $company->id)
-            ->whereNull('deleted_at')
-            ->whereHas('group', function (Builder $query): void {
-                $query->where('status', 'open')->whereNull('deleted_at');
-            })
-            ->pluck('lorry_receipt_id');
+        $members = $payload['lrs'] ?? [];
+        $this->assertMemberCount(count($members));
+        $this->assertDistinctManualNumbers($members);
+        $vehicle = $this->marketVehicle($company, $branch, (string) ($payload['vehicle_id'] ?? ''));
 
-        $builder = LorryReceipt::query()
-            ->where('company_id', $company->id)
-            ->where('branch_id', $branch->id)
-            ->where('workflow_context', LrWorkflowContext::Broker->value)
-            ->whereNull('deleted_at')
-            ->whereNotIn('id', $openMemberReceiptIds)
-            ->with(['vehicle', 'billingCustomer'])
-            ->orderByDesc('created_at');
-
-        if (filled($vehicleId)) {
-            $builder->where('vehicle_id', $vehicleId);
+        $creationKey = $this->creationKey($payload);
+        $existing = $this->findByCreationKey($company, $branch, $creationKey);
+        if ($existing !== null) {
+            return $existing;
         }
 
-        return $builder->limit(100)->get();
+        $shared = $this->sharedBiltyFields($payload, $vehicle);
+
+        try {
+            return $this->auditedTransaction->run(function () use (
+                $actor,
+                $company,
+                $branch,
+                $payload,
+                $members,
+                $shared,
+                $vehicle,
+                $creationKey,
+            ): LinkedBiltyGroup {
+                return $this->withTenant($company, $branch, function () use (
+                    $actor,
+                    $company,
+                    $branch,
+                    $payload,
+                    $members,
+                    $shared,
+                    $vehicle,
+                    $creationKey,
+                ): LinkedBiltyGroup {
+                    $receipts = [];
+                    foreach ($members as $index => $member) {
+                        $receipts[] = $this->createMemberBilty($company, $branch, $actor, $index, array_merge(
+                            $this->memberBiltyFields($member),
+                            $shared,
+                        ));
+                    }
+
+                    $group = $this->persistGroup($actor, $company, $branch, [
+                        'group_date' => $receipts[0]->lr_date?->toDateString(),
+                        'vehicle_id' => $vehicle->id,
+                        'payee_party_id' => $shared['intended_payee_party_id'],
+                        'driver_name' => $payload['driver_name'] ?? null,
+                        'reference' => $receipts[0]->reference_by,
+                        'remarks' => $payload['remarks'] ?? null,
+                    ], $receipts, $creationKey);
+
+                    return $this->findForBranch($company, $branch, $group->id);
+                });
+            });
+        } catch (UniqueConstraintViolationException $e) {
+            $raced = $this->findByCreationKey($company, $branch, $creationKey);
+            if ($raced !== null) {
+                return $raced;
+            }
+
+            throw new BrokerConflictException('Linked Bilty group number conflict. Submit again.', previous: $e);
+        }
     }
 
     /**
+     * Groups existing Pending Broker Bilties of one vehicle (fixtures and data import; the operator workflow is
+     * {@see createWithBilties()}).
+     *
      * @param  array{
      *     group_date?: string|null,
      *     vehicle_id: string,
@@ -160,7 +231,7 @@ final class LinkedBiltyGroupService
         $this->assertBrokerEntitled($company);
 
         $receiptIds = array_values(array_unique(array_map('strval', $payload['lorry_receipt_ids'])));
-        if (count($receiptIds) < 2) {
+        if (count($receiptIds) < self::MIN_MEMBERS) {
             throw ValidationException::withMessages([
                 'lorry_receipt_ids' => 'At least two Broker Lorry Receipts are required.',
             ]);
@@ -196,80 +267,20 @@ final class LinkedBiltyGroupService
         $this->assertReceiptsNotInOpenGroup($company->id, $receiptIds);
 
         $groupDate = filled($payload['group_date'] ?? null)
-            ? CarbonImmutable::parse((string) $payload['group_date'])->startOfDay()
-            : CarbonImmutable::now($this->companyTimezone($company))->startOfDay();
+            ? CarbonImmutable::parse((string) $payload['group_date'])->toDateString()
+            : CarbonImmutable::now($this->companyTimezone($company))->toDateString();
 
         try {
-            return $this->auditedTransaction->run(function () use (
-                $actor,
-                $company,
-                $branch,
-                $payload,
-                $receipts,
-                $vehicleId,
-                $groupDate,
-            ): LinkedBiltyGroup {
-                return $this->withTenant($company, $branch, function () use (
-                    $actor,
-                    $company,
-                    $branch,
-                    $payload,
-                    $receipts,
-                    $vehicleId,
-                    $groupDate,
-                ): LinkedBiltyGroup {
-                    $allocation = $this->numbers->allocateNext(
-                        companyId: $company->id,
-                        documentType: DocumentNumberType::LinkedBiltyGroup,
-                        scopeType: DocumentNumberScopeType::Company,
-                        branchId: null,
-                    );
-
-                    $group = LinkedBiltyGroup::query()->create([
-                        'id' => (string) Str::uuid(),
-                        'company_id' => $company->id,
-                        'branch_id' => $branch->id,
-                        'group_number' => $allocation['number'],
+            return $this->auditedTransaction->run(function () use ($actor, $company, $branch, $payload, $receipts, $vehicleId, $groupDate): LinkedBiltyGroup {
+                return $this->withTenant($company, $branch, function () use ($actor, $company, $branch, $payload, $receipts, $vehicleId, $groupDate): LinkedBiltyGroup {
+                    $group = $this->persistGroup($actor, $company, $branch, [
                         'group_date' => $groupDate,
                         'vehicle_id' => $vehicleId,
-                        'payee_party_id' => filled($payload['payee_party_id'] ?? null)
-                            ? (string) $payload['payee_party_id']
-                            : null,
-                        'driver_name' => filled($payload['driver_name'] ?? null)
-                            ? trim((string) $payload['driver_name'])
-                            : null,
-                        'reference' => filled($payload['reference'] ?? null)
-                            ? trim((string) $payload['reference'])
-                            : null,
-                        'status' => 'open',
-                        'total_amount' => '0.00',
-                        'remarks' => filled($payload['remarks'] ?? null)
-                            ? trim((string) $payload['remarks'])
-                            : null,
-                        'created_by_user_id' => $actor->id,
-                    ]);
-
-                    foreach ($receipts as $receipt) {
-                        $hire = $this->lorryHires->hireForLorryReceipt($receipt);
-
-                        LinkedBiltyGroupMember::query()->create([
-                            'id' => (string) Str::uuid(),
-                            'company_id' => $company->id,
-                            'linked_bilty_group_id' => $group->id,
-                            'lorry_receipt_id' => $receipt->id,
-                            'lorry_hire_id' => $hire?->id,
-                            'share_amount' => '0.00',
-                        ]);
-                    }
-
-                    $this->audit->write(
-                        AuditAction::Created,
-                        LinkedBiltyGroup::class,
-                        $group->id,
-                        remark: 'Create Linked Bilty group '.$group->group_number,
-                        before: null,
-                        after: ['member_count' => $receipts->count()],
-                    );
+                        'payee_party_id' => $payload['payee_party_id'] ?? null,
+                        'driver_name' => $payload['driver_name'] ?? null,
+                        'reference' => $payload['reference'] ?? null,
+                        'remarks' => $payload['remarks'] ?? null,
+                    ], array_values($receipts->all()), null);
 
                     return $this->findForBranch($company, $branch, $group->id);
                 });
@@ -280,302 +291,455 @@ final class LinkedBiltyGroupService
     }
 
     /**
-     * @return list<array{
-     *     member_id: string,
-     *     lorry_receipt_id: string,
-     *     lorry_hire_id: string|null,
-     *     hire_number: string|null,
-     *     lr_number: string|null,
-     *     allocatable_amount: string,
-     *     has_hire: bool
-     * }>
+     * Why the group cannot be edited, or null when every member is still an editable Pending Bilty
+     * (legacy: delivered, invoiced or cancelled members block Linked edit).
      */
-    public function ensureLorryHires(LinkedBiltyGroup $group): array
+    public function editBlockReason(LinkedBiltyGroup $group): ?string
     {
-        $group->loadMissing(['members.lorryReceipt', 'members.lorryHire']);
+        if ($group->status !== 'open') {
+            return 'This Linked Bilty group is closed.';
+        }
 
-        $rows = [];
+        $group->loadMissing(['members' => fn ($query) => $query->whereNull('deleted_at'), 'members.lorryReceipt']);
+
         foreach ($group->members as $member) {
-            $hire = $member->lorryHire;
-            if ($hire === null) {
-                $hire = $this->lorryHires->hireForLorryReceipt($member->lorryReceipt);
-                if ($hire !== null) {
-                    $member->forceFill(['lorry_hire_id' => $hire->id])->save();
-                }
+            $receipt = $member->lorryReceipt;
+            if ($receipt === null || $receipt->trashed()) {
+                return 'A Linked Bilty member was deleted.';
             }
-
-            $rows[] = [
-                'member_id' => $member->id,
-                'lorry_receipt_id' => $member->lorry_receipt_id,
-                'lorry_hire_id' => $hire?->id,
-                'hire_number' => $hire?->hire_number,
-                'lr_number' => $member->lorryReceipt?->lr_number,
-                'allocatable_amount' => $hire !== null ? $this->vouchers->allocatableAmount($hire) : '0.00',
-                'has_hire' => $hire !== null,
-            ];
+            if ($receipt->status !== LrStatus::Pending) {
+                return 'Bilty '.$receipt->lr_number.' is '.strtolower($receipt->status->label())
+                    .'; Linked Bilties can be edited only while every Bilty is Pending.';
+            }
         }
 
-        return $rows;
+        return null;
     }
 
     /**
-     * @return array{
-     *     group_id: string,
-     *     payment_amount: string,
-     *     total_eligible: string,
-     *     lines: list<array{
-     *         lorry_hire_id: string,
-     *         member_id: string,
-     *         lr_number: string|null,
-     *         hire_number: string|null,
-     *         eligible_outstanding: string,
-     *         allocated_amount: string
-     *     }>
-     * }
-     */
-    public function previewGroupPayment(
-        LinkedBiltyGroup $group,
-        string|float|int $amount,
-        VoucherPaymentType|string $paymentType,
-        VoucherPaymentMode|string $paymentMode,
-    ): array {
-        unset($paymentType, $paymentMode);
-
-        $eligible = $this->resolveEligibleHires($group);
-        $payment = $this->positiveMoney($amount, 'amount');
-
-        $byHireId = [];
-        foreach ($eligible['lines'] as $line) {
-            /** @var numeric-string $eligibleOutstanding */
-            $eligibleOutstanding = $this->money($line['eligible_outstanding']);
-            $byHireId[$line['lorry_hire_id']] = $eligibleOutstanding;
-        }
-
-        $allocated = $this->allocator->allocate($byHireId, $payment);
-
-        $previewLines = [];
-        foreach ($eligible['lines'] as $line) {
-            $hireId = $line['lorry_hire_id'];
-            $previewLines[] = [
-                'lorry_hire_id' => $hireId,
-                'member_id' => $line['member_id'],
-                'lr_number' => $line['lr_number'],
-                'hire_number' => $line['hire_number'],
-                'eligible_outstanding' => $line['eligible_outstanding'],
-                'allocated_amount' => $allocated[$hireId] ?? '0.00',
-            ];
-        }
-
-        return [
-            'group_id' => $group->id,
-            'payment_amount' => $payment,
-            'total_eligible' => $eligible['total_eligible'],
-            'lines' => $previewLines,
-        ];
-    }
-
-    /**
+     * Linked edit: shared transport details apply to every member; consignment details stay per Bilty.
+     * Members are never added or removed; Bilty number and vehicle stay immutable.
+     *
      * @param  array{
-     *     amount: string|float|int,
-     *     payment_type: string,
-     *     payment_mode: string,
-     *     voucher_date?: string|null,
-     *     bank_cash_account_id?: string|null,
-     *     cash_reference?: string|null,
-     *     pump_reference?: string|null,
-     *     remark?: string|null,
-     *     idempotency_key?: string|null,
+     *     lr_date?: string|null,
+     *     intended_payee_type?: string|null,
+     *     intended_payee_party_id?: string|null,
+     *     reference_by_party_id?: string|null,
+     *     reference_by?: string|null,
+     *     driver_name?: string|null,
+     *     remarks?: string|null,
+     *     edit_remark?: string|null,
+     *     lrs?: list<array<string, mixed>>,
      * }  $payload
-     * @return list<TransporterVoucher>
      */
-    public function payGroup(LinkedBiltyGroup $group, User $actor, array $payload): array
+    public function updateWithBilties(LinkedBiltyGroup $group, User $actor, array $payload): LinkedBiltyGroup
     {
         $company = Company::query()->findOrFail($group->company_id);
         $branch = Branch::query()->findOrFail($group->branch_id);
 
-        $this->assertCanPay($actor, $company, $branch);
+        $this->assertCanCreate($actor, $company, $branch);
+        $this->assertAllows($actor, $company, $branch, PermissionCodes::LR_EDIT, 'Not authorized to edit Bilties.');
         $this->assertBrokerEntitled($company);
 
-        $idempotencyKey = filled($payload['idempotency_key'] ?? null)
-            ? trim((string) $payload['idempotency_key'])
-            : null;
-
-        if ($idempotencyKey !== null && $idempotencyKey !== '') {
-            $cached = LinkedBiltyGroupPaymentIdempotency::query()
-                ->where('company_id', $company->id)
-                ->where('idempotency_key', $idempotencyKey)
-                ->first();
-
-            if ($cached !== null) {
-                $cachedVouchers = TransporterVoucher::query()
-                    ->where('company_id', $company->id)
-                    ->whereIn('id', $cached->transporter_voucher_ids ?? [])
-                    ->get()
-                    ->all();
-
-                return array_values($cachedVouchers);
-            }
+        $editRemark = trim((string) ($payload['edit_remark'] ?? ''));
+        if ($editRemark === '') {
+            throw ValidationException::withMessages(['edit_remark' => 'Enter the reason for editing these Linked Bilties.']);
         }
 
-        $payment = $this->positiveMoney($payload['amount'], 'amount');
-        $preview = $this->previewGroupPayment(
-            $group,
-            $payment,
-            (string) $payload['payment_type'],
-            (string) $payload['payment_mode'],
-        );
+        $group = $this->findForBranch($company, $branch, $group->id);
+        $blockReason = $this->editBlockReason($group);
+        if ($blockReason !== null) {
+            throw new BrokerConflictException($blockReason);
+        }
 
-        $voucherPayloadBase = [
-            'payment_type' => (string) $payload['payment_type'],
-            'payment_mode' => (string) $payload['payment_mode'],
-            'voucher_date' => $payload['voucher_date'] ?? null,
-            'bank_cash_account_id' => $payload['bank_cash_account_id'] ?? null,
-            'cash_reference' => $payload['cash_reference'] ?? null,
-            'pump_reference' => $payload['pump_reference'] ?? null,
-            'remark' => filled($payload['remark'] ?? null) ? trim((string) $payload['remark']) : null,
-            'linked_bilty_group_id' => $group->id,
-        ];
+        $receiptsById = $group->members->mapWithKeys(fn (LinkedBiltyGroupMember $member): array => [
+            (string) $member->lorry_receipt_id => $member->lorryReceipt,
+        ]);
+        $submitted = $payload['lrs'] ?? [];
+        $submittedIds = array_map(fn (array $row): string => (string) ($row['lorry_receipt_id'] ?? ''), $submitted);
+        $expectedIds = $receiptsById->keys()->all();
+        sort($expectedIds);
+        $sortedSubmitted = $submittedIds;
+        sort($sortedSubmitted);
+        if ($sortedSubmitted !== $expectedIds) {
+            throw ValidationException::withMessages(['lrs' => 'Linked Bilty members cannot be added or removed during edit.']);
+        }
 
-        return $this->auditedTransaction->run(function () use (
-            $group,
-            $actor,
-            $company,
-            $branch,
-            $preview,
-            $voucherPayloadBase,
-            $idempotencyKey,
-        ): array {
-            return $this->withTenant($company, $branch, function () use (
-                $group,
-                $actor,
-                $company,
-                $preview,
-                $voucherPayloadBase,
-                $idempotencyKey,
-            ): array {
-                /** @var LinkedBiltyGroup|null $locked */
-                $locked = LinkedBiltyGroup::query()
-                    ->whereKey($group->id)
-                    ->whereNull('deleted_at')
-                    ->lockForUpdate()
-                    ->first();
+        $vehicle = Vehicle::query()->where('company_id', $company->id)->findOrFail($group->vehicle_id);
+        $shared = $this->sharedBiltyFields($payload, $vehicle);
+        if (! filled($shared['lr_date'])) {
+            $shared['lr_date'] = $group->group_date?->toDateString();
+        }
 
-                if ($locked === null) {
-                    throw new BrokerDomainException('Linked Bilty group not found.');
-                }
+        return $this->auditedTransaction->run(function () use ($actor, $company, $branch, $group, $payload, $submitted, $receiptsById, $shared, $editRemark): LinkedBiltyGroup {
+            return $this->withTenant($company, $branch, function () use ($actor, $company, $branch, $group, $payload, $submitted, $receiptsById, $shared, $editRemark): LinkedBiltyGroup {
+                $locked = LinkedBiltyGroup::query()->whereKey($group->id)->lockForUpdate()->firstOrFail();
+                $before = $this->groupSnapshot($locked, $receiptsById->all());
 
-                if ($locked->status !== 'open') {
-                    throw new BrokerConflictException('Linked Bilty group is not open for payment.');
-                }
-
-                $created = [];
-                foreach ($preview['lines'] as $line) {
-                    $allocated = $this->money($line['allocated_amount']);
-                    if (bccomp($allocated, '0', 2) !== 1) {
-                        continue;
-                    }
-
-                    $hire = LorryHire::query()
-                        ->whereKey($line['lorry_hire_id'])
-                        ->whereNull('deleted_at')
-                        ->firstOrFail();
-
-                    $voucher = $this->vouchers->createForLorryHire($hire, $actor, array_merge(
-                        $voucherPayloadBase,
-                        ['amount' => $allocated],
+                $updated = [];
+                foreach ($submitted as $index => $row) {
+                    /** @var LorryReceipt $receipt */
+                    $receipt = $receiptsById[(string) $row['lorry_receipt_id']];
+                    $updated[$receipt->id] = $this->updateMemberBilty($receipt, $actor, $index, array_merge(
+                        $this->existingBiltyPayload($receipt),
+                        $this->memberBiltyFields($row),
+                        $shared,
                     ));
-                    $created[] = $voucher;
-
-                    LinkedBiltyGroupMember::query()
-                        ->whereKey($line['member_id'])
-                        ->update(['share_amount' => $allocated]);
                 }
 
-                if ($created === []) {
-                    throw new BrokerDomainException('Group payment produced no voucher lines.');
-                }
+                $first = reset($updated);
+                $locked->forceFill([
+                    'group_date' => $first instanceof LorryReceipt ? $first->lr_date?->toDateString() : $locked->group_date,
+                    'payee_party_id' => $shared['intended_payee_party_id'],
+                    'driver_name' => $this->optionalText($payload['driver_name'] ?? null),
+                    'reference' => $first instanceof LorryReceipt ? $first->reference_by : $locked->reference,
+                    'remarks' => $this->optionalText($payload['remarks'] ?? null),
+                    'total_amount' => $this->freightTotal($updated),
+                ])->save();
 
                 $this->audit->write(
                     AuditAction::Updated,
                     LinkedBiltyGroup::class,
                     $locked->id,
-                    remark: 'Linked Bilty proportional group payment',
-                    before: null,
-                    after: [
-                        'payment_amount' => $preview['payment_amount'],
-                        'voucher_count' => count($created),
-                    ],
+                    remark: 'Edit Linked Bilty group '.$locked->group_number.': '.$editRemark,
+                    before: $before,
+                    after: $this->groupSnapshot($locked, $updated),
                 );
 
-                if (filled($idempotencyKey)) {
-                    try {
-                        LinkedBiltyGroupPaymentIdempotency::query()->create([
-                            'id' => (string) Str::uuid(),
-                            'company_id' => $company->id,
-                            'linked_bilty_group_id' => $locked->id,
-                            'idempotency_key' => $idempotencyKey,
-                            'transporter_voucher_ids' => collect($created)->pluck('id')->values()->all(),
-                        ]);
-                    } catch (UniqueConstraintViolationException) {
-                        throw new BrokerConflictException('Duplicate group payment idempotency key.');
-                    }
-                }
-
-                return $created;
+                return $this->findForBranch($company, $branch, $locked->id);
             });
         });
     }
 
     /**
-     * @return array{
-     *     lines: list<array{
-     *         member_id: string,
-     *         lorry_hire_id: string,
-     *         lr_number: string|null,
-     *         hire_number: string|null,
-     *         eligible_outstanding: string
-     *     }>,
-     *     total_eligible: string
-     * }
+     * Shared transport details of an open-group member change only through Linked edit.
+     *
+     * @param  array<string, mixed>  $payload
      */
-    private function resolveEligibleHires(LinkedBiltyGroup $group): array
+    public function assertMemberSharedFieldsUnchanged(LorryReceipt $receipt, array $payload): void
     {
-        $group->loadMissing(['members.lorryReceipt', 'members.lorryHire']);
+        $inOpenGroup = LinkedBiltyGroupMember::query()
+            ->where('company_id', $receipt->company_id)
+            ->where('lorry_receipt_id', $receipt->id)
+            ->whereNull('deleted_at')
+            ->whereHas('group', fn (Builder $query) => $query->where('status', 'open')->whereNull('deleted_at'))
+            ->exists();
 
-        $lines = [];
-        $totalEligible = '0.00';
-
-        foreach ($group->members as $member) {
-            $hire = $member->lorryHire ?? $this->lorryHires->hireForLorryReceipt($member->lorryReceipt);
-            if ($hire === null) {
-                throw new BrokerConflictException(
-                    'Each Linked Bilty member requires a Lorry Hire before group payment.',
-                );
-            }
-
-            $eligible = $this->vouchers->allocatableAmount($hire);
-            if (bccomp($eligible, '0', 2) !== 1) {
-                continue;
-            }
-
-            $lines[] = [
-                'member_id' => $member->id,
-                'lorry_hire_id' => $hire->id,
-                'lr_number' => $member->lorryReceipt?->lr_number,
-                'hire_number' => $hire->hire_number,
-                'eligible_outstanding' => $eligible,
-            ];
-            $totalEligible = bcadd($totalEligible, $eligible, 2);
+        if (! $inOpenGroup) {
+            return;
         }
 
-        if ($lines === []) {
-            throw new BrokerDomainException('No eligible outstanding balance for group payment.');
+        $changed = (string) ($payload['lr_date'] ?? '') !== (string) $receipt->lr_date?->toDateString()
+            || (string) ($payload['intended_payee_type'] ?? '') !== (string) ($receipt->intended_payee_type ?? '')
+            || (string) ($payload['intended_payee_party_id'] ?? '') !== (string) ($receipt->intended_payee_party_id ?? '')
+            || (string) ($payload['reference_by_party_id'] ?? '') !== (string) ($receipt->reference_by_party_id ?? '');
+
+        if ($changed) {
+            throw ValidationException::withMessages([
+                'lr_date' => 'This Bilty is linked. Change Bilty Date, Pay To, Payee or Reference By through Linked Bilty Edit.',
+            ]);
         }
+    }
+
+    /**
+     * @param  array{group_date: string|null, vehicle_id: string, payee_party_id: mixed, driver_name: mixed, reference: mixed, remarks: mixed}  $header
+     * @param  list<LorryReceipt>  $receipts
+     */
+    private function persistGroup(
+        User $actor,
+        Company $company,
+        Branch $branch,
+        array $header,
+        array $receipts,
+        ?string $creationKey,
+    ): LinkedBiltyGroup {
+        $allocation = $this->numbers->allocateNext(
+            companyId: $company->id,
+            documentType: DocumentNumberType::LinkedBiltyGroup,
+            scopeType: DocumentNumberScopeType::Company,
+            branchId: null,
+        );
+
+        $group = LinkedBiltyGroup::query()->create([
+            'id' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'branch_id' => $branch->id,
+            'group_number' => $allocation['number'],
+            'group_date' => $header['group_date'],
+            'vehicle_id' => $header['vehicle_id'],
+            'payee_party_id' => $this->optionalText($header['payee_party_id']),
+            'driver_name' => $this->optionalText($header['driver_name']),
+            'reference' => $this->optionalText($header['reference']),
+            'status' => 'open',
+            'total_amount' => $this->freightTotal($receipts),
+            'remarks' => $this->optionalText($header['remarks']),
+            'creation_idempotency_key' => $creationKey,
+            'created_by_user_id' => $actor->id,
+        ]);
+
+        foreach ($receipts as $receipt) {
+            LinkedBiltyGroupMember::query()->create([
+                'id' => (string) Str::uuid(),
+                'company_id' => $company->id,
+                'linked_bilty_group_id' => $group->id,
+                'lorry_receipt_id' => $receipt->id,
+                'lorry_hire_id' => $this->lorryHires->hireForLorryReceipt($receipt)?->id,
+                'share_amount' => '0.00',
+            ]);
+        }
+
+        $this->audit->write(
+            AuditAction::Created,
+            LinkedBiltyGroup::class,
+            $group->id,
+            remark: 'Create Linked Bilty group '.$group->group_number,
+            before: null,
+            after: [
+                'member_count' => count($receipts),
+                'lr_numbers' => array_map(fn (LorryReceipt $receipt): string => $receipt->lr_number, $receipts),
+            ],
+        );
+
+        return $group;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function createMemberBilty(Company $company, Branch $branch, User $actor, int $index, array $payload): LorryReceipt
+    {
+        try {
+            return $this->lorryReceipts->create($company, $branch, $actor, $payload);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages($this->memberErrors($e->errors(), $index));
+        } catch (LorryReceiptConflictException $e) {
+            throw ValidationException::withMessages(["lrs.{$index}.lr_number" => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function updateMemberBilty(LorryReceipt $receipt, User $actor, int $index, array $payload): LorryReceipt
+    {
+        try {
+            return $this->lorryReceipts->update($receipt, $actor, $payload);
+        } catch (ValidationException $e) {
+            throw ValidationException::withMessages($this->memberErrors($e->errors(), $index));
+        }
+    }
+
+    /**
+     * @param  array<string, list<string>>  $errors
+     * @return array<string, list<string>>
+     */
+    private function memberErrors(array $errors, int $index): array
+    {
+        $mapped = [];
+        foreach ($errors as $key => $messages) {
+            $root = explode('.', $key)[0];
+            $mapped[in_array($root, self::SHARED_FIELDS, true) ? $key : "lrs.{$index}.{$key}"] = $messages;
+        }
+
+        return $mapped;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function sharedBiltyFields(array $payload, Vehicle $vehicle): array
+    {
+        return [
+            'workflow_context' => LrWorkflowContext::Broker->value,
+            'vehicle_id' => $vehicle->id,
+            'lr_date' => $payload['lr_date'] ?? null,
+            'intended_payee_type' => $payload['intended_payee_type'] ?? null,
+            'intended_payee_party_id' => $payload['intended_payee_party_id'] ?? null,
+            'reference_by_party_id' => $payload['reference_by_party_id'] ?? null,
+            'reference_by' => $payload['reference_by'] ?? null,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $member
+     * @return array<string, mixed>
+     */
+    private function memberBiltyFields(array $member): array
+    {
+        $fields = [];
+        foreach ([
+            'lr_number', 'billing_customer_party_id', 'consignor_party_id', 'consignee_party_id',
+            'from_station_id', 'to_station_id', 'from_text', 'to_text',
+            'external_gr_number', 'client_invoice_number', 'goods',
+        ] as $key) {
+            if (array_key_exists($key, $member)) {
+                $fields[$key] = $member[$key];
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
+     * Full update payload rebuilt from the persisted Bilty, so Linked edit never drops e-way bills,
+     * additional charges or payment terms that the Linked form does not show.
+     *
+     * @return array<string, mixed>
+     */
+    private function existingBiltyPayload(LorryReceipt $receipt): array
+    {
+        $receipt->loadMissing(['goodsRows', 'ewayBills', 'additionalCharges']);
 
         return [
-            'lines' => $lines,
-            'total_eligible' => $totalEligible,
+            'from_station_id' => $receipt->from_station_id,
+            'to_station_id' => $receipt->to_station_id,
+            'from_text' => $receipt->from_text,
+            'to_text' => $receipt->to_text,
+            'billing_customer_party_id' => $receipt->billing_customer_party_id,
+            'consignor_party_id' => $receipt->consignor_party_id,
+            'consignee_party_id' => $receipt->consignee_party_id,
+            'external_gr_number' => $receipt->external_gr_number,
+            'client_invoice_number' => $receipt->client_invoice_number,
+            'freight_payment_term' => $receipt->freight_payment_term?->value,
+            'gst_liability_by' => $receipt->gst_liability_by,
+            'less_advance_received' => $receipt->less_advance_received,
+            'advance_payment_mode' => $receipt->advance_payment_mode,
+            'goods' => $receipt->goodsRows->map(fn (LrGoodsRow $row): array => [
+                'id' => $row->id,
+                'goods_type_id' => $row->goods_type_id,
+                'package_type_id' => $row->package_type_id,
+                'goods_description' => $row->goods_description,
+                'package_count' => $row->package_count,
+                'actual_weight' => $row->actual_weight,
+                'charged_weight' => $row->charged_weight,
+                'freight_rate_type' => $row->freight_rate_type->value,
+                'rate_semantics' => $row->rate_semantics->value,
+                'freight_rate' => $row->freight_rate,
+                'goods_value' => $row->goods_value,
+            ])->values()->all(),
+            'eway_bills' => $receipt->ewayBills->map(fn (LrEwayBill $bill): array => [
+                'ewb_number' => $bill->ewb_number,
+                'ewb_date' => $bill->ewb_date?->toDateString(),
+                'valid_until' => $bill->valid_until?->toDateString(),
+            ])->values()->all(),
+            'additional_charges' => $receipt->additionalCharges->map(fn (LrAdditionalCharge $charge): array => [
+                'description' => $charge->description,
+                'amount' => $charge->amount,
+            ])->values()->all(),
         ];
+    }
+
+    /**
+     * @param  array<array-key, LorryReceipt|null>  $receipts
+     * @return array<string, mixed>
+     */
+    private function groupSnapshot(LinkedBiltyGroup $group, array $receipts): array
+    {
+        return [
+            'group_date' => $group->group_date?->toDateString(),
+            'payee_party_id' => $group->payee_party_id,
+            'driver_name' => $group->driver_name,
+            'reference' => $group->reference,
+            'remarks' => $group->remarks,
+            'members' => array_values(array_map(fn (?LorryReceipt $receipt): array => [
+                'lr_number' => $receipt?->lr_number,
+                'billing_customer_party_id' => $receipt?->billing_customer_party_id,
+                'consignor_party_id' => $receipt?->consignor_party_id,
+                'consignee_party_id' => $receipt?->consignee_party_id,
+                'freight_total' => $receipt === null ? null : (string) $receipt->freight_total,
+            ], $receipts)),
+        ];
+    }
+
+    /**
+     * @param  array<array-key, LorryReceipt|null>  $receipts
+     * @return numeric-string
+     */
+    private function freightTotal(array $receipts): string
+    {
+        $total = '0.00';
+        foreach ($receipts as $receipt) {
+            if ($receipt !== null) {
+                $total = bcadd($total, number_format((float) $receipt->freight_total, 2, '.', ''), 2);
+            }
+        }
+
+        return $total;
+    }
+
+    private function marketVehicle(Company $company, Branch $branch, string $vehicleId): Vehicle
+    {
+        if ($vehicleId === '') {
+            throw ValidationException::withMessages(['vehicle_id' => 'Select the Market Vehicle.']);
+        }
+
+        $classified = $this->vehicleClassification->resolveFromVehicleId($company, $branch, $vehicleId);
+        if ($classified['context'] !== LrWorkflowContext::Broker || $classified['vehicle']->ownership !== VehicleOwnership::Market) {
+            throw ValidationException::withMessages([
+                'vehicle_id' => 'Linked Bilties need a Market Vehicle (Broker workflow).',
+            ]);
+        }
+
+        return $classified['vehicle'];
+    }
+
+    private function assertMemberCount(int $count): void
+    {
+        if ($count < self::MIN_MEMBERS) {
+            throw ValidationException::withMessages(['lrs' => 'Add at least two Linked Bilties.']);
+        }
+
+        if ($count > self::MAX_MEMBERS) {
+            throw ValidationException::withMessages(['lrs' => 'A Linked Bilty group can hold at most '.self::MAX_MEMBERS.' Bilties.']);
+        }
+    }
+
+    /**
+     * @param  list<mixed>  $members
+     */
+    private function assertDistinctManualNumbers(array $members): void
+    {
+        $seen = [];
+        $errors = [];
+        foreach ($members as $index => $member) {
+            $number = is_array($member) ? strtoupper(trim((string) ($member['lr_number'] ?? ''))) : '';
+            if ($number === '') {
+                continue;
+            }
+            if (isset($seen[$number])) {
+                $errors["lrs.{$index}.lr_number"] = 'Bilty No is repeated in this Linked Bilty.';
+            }
+            $seen[$number] = true;
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function creationKey(array $payload): ?string
+    {
+        $key = trim((string) ($payload['creation_idempotency_key'] ?? ''));
+
+        return $key === '' ? null : Str::limit($key, 128, '');
+    }
+
+    private function findByCreationKey(Company $company, Branch $branch, ?string $creationKey): ?LinkedBiltyGroup
+    {
+        if ($creationKey === null) {
+            return null;
+        }
+
+        $groupId = LinkedBiltyGroup::query()
+            ->where('company_id', $company->id)
+            ->where('creation_idempotency_key', $creationKey)
+            ->value('id');
+
+        return $groupId === null ? null : $this->findForBranch($company, $branch, (string) $groupId);
     }
 
     /**
@@ -599,19 +763,13 @@ final class LinkedBiltyGroupService
 
     private function assertCanCreate(User $actor, Company $company, Branch $branch): void
     {
-        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LINKED_BILTY_CREATE, $company, $branch)) {
-            throw new BrokerAuthorizationException('Not authorized to create Linked Bilty groups.');
-        }
+        $this->assertAllows($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_CREATE, 'Not authorized to create Linked Bilty groups.');
     }
 
-    private function assertCanPay(User $actor, Company $company, Branch $branch): void
+    private function assertAllows(User $actor, Company $company, Branch $branch, string $permission, string $message): void
     {
-        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LINKED_BILTY_PAY, $company, $branch)) {
-            throw new BrokerAuthorizationException('Not authorized to pay Linked Bilty groups.');
-        }
-
-        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_VOUCHER_CREATE, $company, $branch)) {
-            throw new BrokerAuthorizationException('Not authorized to create transporter vouchers.');
+        if (! $this->authorizer->allowsCustomer($actor, $permission, $company, $branch)) {
+            throw new BrokerAuthorizationException($message);
         }
     }
 
@@ -638,31 +796,11 @@ final class LinkedBiltyGroupService
         return is_string($timezone) && $timezone !== '' ? $timezone : 'Asia/Kolkata';
     }
 
-    /**
-     * @return numeric-string
-     */
-    private function positiveMoney(mixed $value, string $field): string
+    private function optionalText(mixed $value): ?string
     {
-        $money = $this->money($value);
-        if (bccomp($money, '0', 2) <= 0) {
-            throw ValidationException::withMessages([
-                $field => 'Amount must be greater than zero.',
-            ]);
-        }
+        $text = trim((string) $value);
 
-        return $money;
-    }
-
-    /**
-     * @return numeric-string
-     */
-    private function money(mixed $value): string
-    {
-        if ($value === null || $value === '' || ! is_numeric($value)) {
-            return '0.00';
-        }
-
-        return number_format((float) $value, 2, '.', '');
+        return $text === '' ? null : $text;
     }
 
     /**

@@ -31,7 +31,8 @@ class TransporterVoucher extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
-        'id', 'company_id', 'branch_id', 'lorry_hire_id', 'linked_bilty_group_id', 'voucher_number',
+        'id', 'company_id', 'branch_id', 'lorry_hire_id', 'linked_bilty_group_id', 'linked_bilty_group_payment_id',
+        'voucher_number',
         'voucher_date', 'transporter_party_id', 'vehicle_id', 'amount', 'payment_type', 'payment_mode',
         'status', 'bank_cash_account_id', 'cash_reference', 'pump_reference', 'pump_vendor_party_id',
         'remark', 'created_by_user_id',
@@ -79,6 +80,12 @@ class TransporterVoucher extends Model
     public function linkedBiltyGroup(): BelongsTo
     {
         return $this->belongsTo(LinkedBiltyGroup::class, 'linked_bilty_group_id');
+    }
+
+    /** @return BelongsTo<LinkedBiltyGroupPayment, $this> */
+    public function linkedBiltyGroupPayment(): BelongsTo
+    {
+        return $this->belongsTo(LinkedBiltyGroupPayment::class, 'linked_bilty_group_payment_id');
     }
 
     /** @return BelongsTo<BankCashAccount, $this> */

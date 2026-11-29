@@ -159,6 +159,9 @@ class LorryHireController extends Controller
             $branch,
         );
 
+        $canPayCombined = $canCreateVoucher
+            && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LINKED_BILTY_PAY, $company, $branch);
+
         return Inertia::render('broker/lorry-hires/index', [
             'filters' => [
                 'search' => $request->string('search')->toString(),
@@ -206,6 +209,7 @@ class LorryHireController extends Controller
                         $canCreateVoucher,
                         $canAssignMemo,
                         $canEditHires,
+                        $canPayCombined,
                     ),
                 )->values()->all(),
                 'meta' => [

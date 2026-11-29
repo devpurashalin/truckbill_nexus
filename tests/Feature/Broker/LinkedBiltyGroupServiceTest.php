@@ -3,7 +3,7 @@
 use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
-use App\Domains\Broker\Exceptions\BrokerDomainException;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyCombinedPaymentService;
 use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Consignment\Enums\FreightRateType;
@@ -141,23 +141,20 @@ test('proportional group payment creates separate vouchers with rounding', funct
         ->where('lorry_receipt_id', $lrTwo->id)
         ->update(['lorry_hire_id' => $hireTwo->id]);
 
-    $preview = app(LinkedBiltyGroupService::class)->previewGroupPayment(
-        $group->fresh('members'),
-        '2500.00',
-        VoucherPaymentType::Advance,
-        VoucherPaymentMode::Cash,
-    );
+    $payments = app(LinkedBiltyCombinedPaymentService::class);
+    $preview = $payments->preview($group->fresh('members'), '2500.00');
 
-    $allocated = collect($preview['lines'])->pluck('allocated_amount')->map(fn (string $amount): float => (float) $amount)->sort()->values()->all();
+    $allocated = collect($preview['lines'])->pluck('allocation')->map(fn (string $amount): float => (float) $amount)->sort()->values()->all();
     expect($allocated)->toEqual([1000.0, 1500.0]);
 
-    $vouchers = app(LinkedBiltyGroupService::class)->payGroup($group->fresh('members'), $ctx['member'], [
+    $payment = $payments->pay($group->fresh('members'), $ctx['member'], [
         'amount' => '2500.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
         'remark' => 'Linked group pay',
         'idempotency_key' => 'linked-pay-'.Str::uuid(),
     ]);
+    $vouchers = $payment->vouchers;
 
     expect($vouchers)->toHaveCount(2);
 
@@ -208,11 +205,12 @@ test('group payment rejects over-allocation', function () {
     LinkedBiltyGroupMember::query()->where('lorry_receipt_id', $lr->id)->update(['lorry_hire_id' => $hire->id]);
     LinkedBiltyGroupMember::query()->where('lorry_receipt_id', $lrTwo->id)->update(['lorry_hire_id' => $hireTwo->id]);
 
-    expect(fn () => app(LinkedBiltyGroupService::class)->payGroup($group->fresh('members'), $ctx['member'], [
+    expect(fn () => app(LinkedBiltyCombinedPaymentService::class)->pay($group->fresh('members'), $ctx['member'], [
         'amount' => '999999.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
-    ]))->toThrow(BrokerDomainException::class);
+        'idempotency_key' => 'linked-over-'.Str::uuid(),
+    ]))->toThrow(ValidationException::class, 'cannot exceed the group payable balance');
 });
 
 test('unauthorized linked bilty create is denied', function () {
@@ -228,7 +226,7 @@ test('unauthorized linked bilty create is denied', function () {
     ]))->toThrow(BrokerAuthorizationException::class);
 });
 
-test('idempotent group payment returns cached vouchers', function () {
+test('idempotent group payment replays the same combined payment', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $market = brokerCreateTransporterAndMarketVehicle($ctx);
@@ -252,7 +250,7 @@ test('idempotent group payment returns cached vouchers', function () {
     LinkedBiltyGroupMember::query()->where('lorry_receipt_id', $lrOne->id)->update(['lorry_hire_id' => $hireOne->id]);
     LinkedBiltyGroupMember::query()->where('lorry_receipt_id', $lrTwo->id)->update(['lorry_hire_id' => $hireTwo->id]);
 
-    $service = app(LinkedBiltyGroupService::class);
+    $service = app(LinkedBiltyCombinedPaymentService::class);
     $payload = [
         'amount' => '100.00',
         'payment_type' => VoucherPaymentType::Advance->value,
@@ -260,14 +258,12 @@ test('idempotent group payment returns cached vouchers', function () {
         'idempotency_key' => 'idem-linked-bilty-001',
     ];
 
-    $first = $service->payGroup($group->fresh('members'), $ctx['member'], $payload);
-    $second = $service->payGroup($group->fresh('members'), $ctx['member'], $payload);
+    $first = $service->pay($group->fresh('members'), $ctx['member'], $payload);
+    $second = $service->pay($group->fresh('members'), $ctx['member'], $payload);
 
-    expect(collect($second)->pluck('id')->sort()->values()->all())
-        ->toEqual(collect($first)->pluck('id')->sort()->values()->all());
-
-    expect(TransporterVoucher::query()->where('linked_bilty_group_id', $group->id)->count())
-        ->toBe(count($first));
+    expect($second->id)->toBe($first->id)
+        ->and(TransporterVoucher::query()->where('linked_bilty_group_id', $group->id)->count())
+        ->toBe($first->vouchers->count());
 });
 
 test('linked bilty group create is audited', function () {

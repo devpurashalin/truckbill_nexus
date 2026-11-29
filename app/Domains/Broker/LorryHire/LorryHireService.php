@@ -206,6 +206,7 @@ final class LorryHireService
                 'lorryReceipt.fromStation',
                 'lorryReceipt.toStation',
                 'lorryReceipt.delivery',
+                'lorryReceipt.linkedBiltyMembership.group',
                 'vehicle',
                 'transporter',
                 'goodsLines',

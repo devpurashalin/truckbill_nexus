@@ -1,5 +1,5 @@
-import { Head, router } from '@inertiajs/react';
-import { Ban, Eye, Pencil } from 'lucide-react';
+import { Head, Link, router } from '@inertiajs/react';
+import { Ban, Eye, IndianRupee, Link2, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
@@ -48,6 +48,12 @@ type HireRow = {
     memo_number: string | null;
     memo_pending: boolean;
     row_tone?: string;
+    linked_group?: {
+        id: string;
+        group_number: string;
+        show_url: string;
+        combined_payment_url: string | null;
+    } | null;
     urls: { show: string; edit?: string | null };
 };
 
@@ -613,6 +619,27 @@ export default function LorryHiresIndex({
                                             </td>
                                             <td className="font-medium">
                                                 {row.lr_number ?? '—'}
+                                                {row.linked_group ? (
+                                                    <Link
+                                                        href={
+                                                            row.linked_group
+                                                                .show_url
+                                                        }
+                                                        data-testid="hire-linked-badge"
+                                                        className="mt-0.5 flex w-fit items-center gap-0.5 rounded border border-[#bae6fd] bg-[#f0f9ff] px-1.5 text-[11px] font-semibold text-[#0369a1] hover:underline"
+                                                        title={`Linked Bilty ${row.linked_group.group_number}`}
+                                                    >
+                                                        <Link2
+                                                            className="size-3"
+                                                            aria-hidden
+                                                        />
+                                                        Linked{' '}
+                                                        {
+                                                            row.linked_group
+                                                                .group_number
+                                                        }
+                                                    </Link>
+                                                ) : null}
                                             </td>
                                             <td>
                                                 {row.billing_customer_name ??
@@ -672,6 +699,18 @@ export default function LorryHiresIndex({
                                                             label={`Edit lorry hire ${row.hire_number}`}
                                                             href={row.urls.edit}
                                                             variant="outline"
+                                                        />
+                                                    ) : null}
+                                                    {row.linked_group
+                                                        ?.combined_payment_url ? (
+                                                        <AppIconAction
+                                                            icon={IndianRupee}
+                                                            label={`Combined Payment for Linked Bilty ${row.linked_group.group_number}`}
+                                                            href={
+                                                                row.linked_group
+                                                                    .combined_payment_url
+                                                            }
+                                                            variant="primary"
                                                         />
                                                     ) : null}
                                                     {row.status ===

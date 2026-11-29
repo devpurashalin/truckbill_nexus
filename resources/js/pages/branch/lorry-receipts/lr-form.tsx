@@ -11,10 +11,18 @@ import type {
 } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
 import {
-    DEFAULT_FREIGHT_RATE_TYPE,
     FREIGHT_RATE_TYPE_OPTIONS,
     freightRateTypeLabel,
 } from '@/lib/freight-rate-type-options';
+import {
+    computeFreightPreview,
+    emptyBiltyGoods,
+    mapGoodsFromReceipt,
+    partyLocationText,
+    syncGoodsRow,
+    type BiltyGoodsFieldSource,
+    type BiltyGoodsRow,
+} from '@/lib/bilty-goods';
 import {
     QuickCreateCatalogueSheet,
     type QuickCreatedCatalogueItem,
@@ -40,14 +48,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    actualMtFromUnitsAndWpuMt,
     formatFixed,
     formatPackageCount,
-    kgToMt,
     mtToKg,
-    normalizeWpuMtFromFormState,
     parseNumeric,
-    wpuMtFromActualMt,
 } from '@/lib/operational-weight';
 import {
     LrfActions,
@@ -72,20 +76,7 @@ type NamedOption = {
 };
 type VehicleOption = VehicleSelectOption;
 
-type GoodsRow = {
-    id?: string;
-    goods_type_id: string;
-    package_type_id: string;
-    goods_description: string;
-    package_count: string;
-    weight_per_unit: string;
-    actual_weight: string;
-    charged_weight: string;
-    freight_rate_type: string;
-    rate_semantics: string;
-    freight_rate: string;
-    goods_value: string;
-};
+type GoodsRow = BiltyGoodsRow;
 
 type EwbRow = {
     ewb_number: string;
@@ -191,13 +182,7 @@ type Props = {
     };
 };
 
-type GoodsFieldSource =
-    | 'weight_per_unit'
-    | 'actual_weight'
-    | 'package_count'
-    | 'charged_weight'
-    | 'match_actual'
-    | 'other';
+type GoodsFieldSource = BiltyGoodsFieldSource;
 
 const NEW_ROW_RATE_TYPE_VALUES = new Set<string>(
     FREIGHT_RATE_TYPE_OPTIONS.map((option) => option.value),
@@ -217,51 +202,6 @@ function todayIsoLocal(): string {
     return `${y}-${m}-${day}`;
 }
 
-function computeFreightPreview(row: GoodsRow): number | null {
-    const rate = parseNumeric(row.freight_rate);
-    if (rate === null) {
-        return null;
-    }
-
-    const units = parseNumeric(row.package_count);
-    // UI stores actual/charged weight in MT; freight math uses KG for per-kg types.
-    const actualMt = parseNumeric(row.actual_weight);
-    const chargedMt = parseNumeric(row.charged_weight);
-    const actualKg = actualMt === null ? null : actualMt * 1000;
-
-    switch (row.freight_rate_type) {
-        case 'fixed_amount':
-            return rate;
-        case 'per_package_unit':
-            if (units === null) {
-                return null;
-            }
-            return rate * units;
-        case 'per_kg':
-            if (actualKg === null) {
-                return null;
-            }
-            return rate * actualKg;
-        case 'per_actual_weight':
-            if (actualMt === null) {
-                return null;
-            }
-            return rate * actualMt;
-        case 'per_mt':
-            if (actualMt === null) {
-                return null;
-            }
-            return rate * actualMt;
-        case 'per_charged_weight':
-            if (chargedMt === null) {
-                return null;
-            }
-            return rate * chargedMt;
-        default:
-            return null;
-    }
-}
-
 function formatPreviewAmount(value: number | null): string {
     if (value === null) {
         return '—';
@@ -276,19 +216,7 @@ function sumNumericStrings(values: string[]): number {
     }, 0);
 }
 
-const emptyGoods = (): GoodsRow => ({
-    goods_type_id: '',
-    package_type_id: '',
-    goods_description: '',
-    package_count: '1',
-    weight_per_unit: '',
-    actual_weight: '',
-    charged_weight: '',
-    freight_rate_type: DEFAULT_FREIGHT_RATE_TYPE,
-    rate_semantics: 'weight_mt',
-    freight_rate: '0',
-    goods_value: '',
-});
+const emptyGoods = emptyBiltyGoods;
 
 function computeLrSummary(goodsRows: GoodsRow[], chargeRows: ChargeRow[]) {
     const totalActual = sumNumericStrings(
@@ -407,18 +335,6 @@ function pushScalarChange(
     });
 }
 
-function partyLocationText(party: PartyOption | null | undefined): string {
-    if (!party?.city) {
-        return '';
-    }
-    const city = party.city.trim();
-    if (city === '') {
-        return '';
-    }
-    const state = party.state?.trim();
-    return state ? `${city}, ${state}` : city;
-}
-
 function rateTypeOptionsForRow(
     row: GoodsRow,
     allOptions: Option[],
@@ -462,35 +378,6 @@ function resolveLocationDisplay(
         (station) => station.id === stationId,
     )?.name;
     return stationName ?? '—';
-}
-
-function mapGoodsFromReceipt(goods: LorryReceiptDetail['goods']): GoodsRow[] {
-    if (goods.length === 0) {
-        return [emptyGoods()];
-    }
-    return goods.map((row) => {
-        const packageCount = row.package_count ?? '';
-        const actualMt = kgToMt(row.actual_weight);
-        const chargedMt = kgToMt(row.charged_weight);
-        return {
-            id: row.id ?? undefined,
-            goods_type_id: row.goods_type_id ?? '',
-            package_type_id: row.package_type_id ?? '',
-            goods_description: row.goods_description ?? '',
-            package_count: formatPackageCount(packageCount),
-            weight_per_unit: normalizeWpuMtFromFormState(
-                wpuMtFromActualMt(actualMt, packageCount),
-                actualMt,
-                packageCount,
-            ),
-            actual_weight: actualMt,
-            charged_weight: chargedMt,
-            freight_rate_type: row.freight_rate_type,
-            rate_semantics: row.rate_semantics ?? 'weight_kg',
-            freight_rate: row.freight_rate ?? '0',
-            goods_value: row.goods_value ?? '',
-        };
-    });
 }
 
 function findPartyOption(
@@ -998,66 +885,22 @@ export default function LrForm({
     const applyGoodsField = useCallback(
         (index: number, patch: Partial<GoodsRow>, source: GoodsFieldSource) => {
             goodsSyncGuard.current[index] = source;
+            if (source === 'charged_weight') {
+                chargedWeightTouched.current[index] = true;
+            } else if (source === 'match_actual') {
+                chargedWeightTouched.current[index] = false;
+            }
             setGoods((current) =>
-                current.map((row, rowIndex) => {
-                    if (rowIndex !== index) {
-                        return row;
-                    }
-
-                    const next: GoodsRow = { ...row, ...patch };
-
-                    if (source === 'package_count') {
-                        next.package_count = formatPackageCount(
-                            next.package_count,
-                        );
-                    }
-
-                    if (source === 'weight_per_unit') {
-                        next.actual_weight = actualMtFromUnitsAndWpuMt(
-                            next.package_count,
-                            next.weight_per_unit,
-                        );
-                    } else if (source === 'package_count') {
-                        if (next.weight_per_unit !== '') {
-                            next.actual_weight = actualMtFromUnitsAndWpuMt(
-                                next.package_count,
-                                next.weight_per_unit,
-                            );
-                        } else {
-                            next.weight_per_unit = wpuMtFromActualMt(
-                                next.actual_weight,
-                                next.package_count,
-                            );
-                        }
-                    } else if (source === 'actual_weight') {
-                        next.weight_per_unit = wpuMtFromActualMt(
-                            next.actual_weight,
-                            next.package_count,
-                        );
-                    } else if (source === 'charged_weight') {
-                        chargedWeightTouched.current[index] = true;
-                    } else if (source === 'match_actual') {
-                        chargedWeightTouched.current[index] = false;
-                        next.charged_weight = next.actual_weight;
-                    }
-
-                    if (
-                        source !== 'charged_weight' &&
-                        source !== 'match_actual' &&
-                        !chargedWeightTouched.current[index] &&
-                        next.actual_weight !== ''
-                    ) {
-                        if (
-                            source === 'actual_weight' ||
-                            source === 'weight_per_unit' ||
-                            source === 'package_count'
-                        ) {
-                            next.charged_weight = next.actual_weight;
-                        }
-                    }
-
-                    return next;
-                }),
+                current.map((row, rowIndex) =>
+                    rowIndex === index
+                        ? syncGoodsRow(
+                              row,
+                              patch,
+                              source,
+                              chargedWeightTouched.current[index] === true,
+                          )
+                        : row,
+                ),
             );
             goodsSyncGuard.current[index] = null;
         },

@@ -607,82 +607,189 @@ export async function recordBrokerInvoicePayments(
     }
 }
 
-export async function createLinkedBiltyGroup(
+export type LinkedBiltyContext = {
+    groupNumber: string;
+    groupPath: string;
+};
+
+const LINKED_SCREENSHOTS = 'storage/visual-certification/linked-bilty';
+
+export async function linkedBiltyScreenshot(
     page: Page,
-    vehicleId: string,
-    lrNumbers: [string, string],
-): Promise<string> {
-    await page.goto('/broker/linked-bilties/create');
-    await expect(
-        page.getByRole('heading', { name: 'Create Linked Bilty Group' }),
-    ).toBeVisible({ timeout: 15_000 });
-
-    await page.locator('#vehicle_id').selectOption(vehicleId);
-    await expect(page).toHaveURL(new RegExp(`vehicle_id=${vehicleId}`), {
-        timeout: 20_000,
+    name: string,
+): Promise<void> {
+    await page.screenshot({
+        path: `${LINKED_SCREENSHOTS}/${name}.png`,
+        fullPage: true,
     });
-    await page.locator('#group_date').fill(todayIsoDate());
-    await page.locator('#group_date').dispatchEvent('input');
-    await page.locator('#group_date').dispatchEvent('change');
+}
 
-    for (const lrNumber of lrNumbers) {
-        const row = page.locator('tbody tr').filter({
-            has: page.locator('td:nth-child(2)').getByText(lrNumber, {
-                exact: true,
-            }),
-        });
-        await expect(row.first()).toBeVisible({ timeout: 20_000 });
-        await row.first().locator('input[type="checkbox"]').check();
-    }
-
-    await expect(
-        page.getByRole('button', { name: 'Create linked bilty group' }),
-    ).toBeEnabled({ timeout: 10_000 });
+async function fillLinkedBiltyCard(
+    page: Page,
+    index: number,
+    freight: string,
+): Promise<void> {
+    const prefix = `#lrs_${index}`;
+    await selectOptionAt(page, `${prefix}_customer`, 0);
+    await selectOptionAt(page, `${prefix}_consignor`, 0);
+    await selectOptionAt(page, `${prefix}_consignee`, 0);
+    await page.locator(`${prefix}_from`).fill(`E2E origin ${index + 1}`);
+    await page.locator(`${prefix}_to`).fill(`E2E destination ${index + 1}`);
+    await selectOptionAt(page, `${prefix}_goods_0_goods_type_id`, 0);
     await page
-        .getByRole('button', { name: 'Create linked bilty group' })
+        .locator(`${prefix}_goods_0_description`)
+        .fill(`E2E linked goods ${index + 1}`);
+    await page.locator(`${prefix}_goods_0_package_count`).fill('10');
+    await page.locator(`${prefix}_goods_0_actual_weight`).fill('8');
+    await page.locator(`${prefix}_goods_0_charged_weight`).fill('8');
+    await page
+        .locator(`${prefix}_goods_0_rate_type`)
+        .selectOption('fixed_amount');
+    await page.locator(`${prefix}_goods_0_freight_rate`).fill(freight);
+}
+
+/**
+ * Legacy Linked Bilty create: shared transport details once, one card per Bilty, saved together.
+ */
+export async function createLinkedBiltyViaUi(
+    page: Page,
+    freights: string[],
+): Promise<LinkedBiltyContext> {
+    await page.goto('/lorry-receipts');
+    await expect(
+        page.getByRole('heading', { name: 'Bilty Register' }),
+    ).toBeVisible();
+    await page.getByTestId('create-linked-bilty').click();
+    await expect(page).toHaveURL(/\/broker\/linked-bilties\/create/);
+    await expect(page.getByTestId('linked-bilty-form')).toBeVisible();
+
+    await page.locator('#lr_date').fill(todayIsoDate());
+    await selectMarketVehicle(page);
+    const ownerPill = page.getByRole('button', { name: 'Truck Owner' });
+    await expect(ownerPill).toBeVisible();
+    if (await ownerPill.isDisabled()) {
+        await page.getByRole('button', { name: 'Agency' }).click();
+        await selectOptionAt(page, '#intended_payee_party_id', 0);
+    } else {
+        await ownerPill.click();
+    }
+    await confirmPayeeIfPrompted(page);
+
+    for (let index = 2; index < freights.length; index++) {
+        await page.getByTestId('linked-bilty-add-card').click();
+    }
+    for (const [index, freight] of freights.entries()) {
+        await fillLinkedBiltyCard(page, index, freight);
+    }
+    await linkedBiltyScreenshot(page, '01-linked-bilty-create');
+
+    await page
+        .getByRole('button', { name: 'Save Linked Bilty', exact: true })
         .click();
-    await confirmFormDialog(page);
+    const confirm = page.getByRole('button', {
+        name: 'Save Linked Bilties',
+        exact: true,
+    });
+    await expect(confirm).toBeVisible({ timeout: 10_000 });
+    await linkedBiltyScreenshot(page, '02-linked-bilty-create-confirmation');
+    await confirm.click();
+
     await expect(page).toHaveURL(/\/broker\/linked-bilties\/[0-9a-f-]+$/, {
         timeout: 30_000,
     });
     const title = await page
-        .getByText(/Linked Bilty Group/i)
+        .getByText(/^Linked Bilty \(/)
         .first()
         .innerText();
-    return title.trim();
+
+    return {
+        groupNumber: title.match(/\(([^)]+)\)/)?.[1]?.trim() ?? title.trim(),
+        groupPath: new URL(page.url()).pathname,
+    };
 }
 
-export async function recordLinkedBiltyGroupPayment(
+export async function editLinkedBiltyViaUi(
     page: Page,
+    linked: LinkedBiltyContext,
+): Promise<void> {
+    await page.goto(linked.groupPath);
+    await page.getByRole('link', { name: 'Edit Linked Bilty' }).click();
+    await expect(page).toHaveURL(/\/broker\/linked-bilties\/[0-9a-f-]+\/edit/);
+    await expect(page.getByTestId('linked-bilty-card-1')).toBeVisible();
+
+    await page.locator('#lrs_1_invoice').fill('E2E-INV-EDIT');
+    await page.locator('#linked_remarks').fill('E2E linked edit');
+    await page.locator('#edit_remark').fill('E2E invoice correction');
+    await linkedBiltyScreenshot(page, '03-linked-bilty-edit');
+
+    await page
+        .getByRole('button', { name: 'Save Linked Bilties', exact: true })
+        .click();
+    const confirm = page.getByRole('button', { name: 'Confirm save' });
+    await expect(confirm).toBeVisible({ timeout: 10_000 });
+    await linkedBiltyScreenshot(page, '04-linked-bilty-edit-confirmation');
+    await confirm.click();
+    await expect(page).toHaveURL(new RegExp(`${linked.groupPath}$`), {
+        timeout: 30_000,
+    });
+}
+
+/** Creates the Lorry Hire of every Linked Bilty from the group view. */
+export async function createLinkedBiltyHires(
+    page: Page,
+    linked: LinkedBiltyContext,
+    count: number,
+): Promise<void> {
+    for (let created = 0; created < count; created++) {
+        await page.goto(linked.groupPath);
+        await createLorryHireFromLr(page);
+    }
+    await page.goto(linked.groupPath);
+    await expect(
+        page.getByRole('link', { name: 'Create Lorry Hire' }),
+    ).toHaveCount(0);
+}
+
+/** Opens Combined Payment from the Good Hires Register and records it through the dialog. */
+export async function recordCombinedPaymentFromGoodHires(
+    page: Page,
+    linked: LinkedBiltyContext,
     amount: string,
 ): Promise<void> {
-    await expect(
-        page.getByText('Group payment', { exact: true }).first(),
-    ).toBeVisible({ timeout: 15_000 });
+    await openGoodHiresRegister(page);
+    await expect(page.getByTestId('hire-linked-badge').first()).toBeVisible();
+    await linkedBiltyScreenshot(page, '06-good-hires-register');
+    await page
+        .getByRole('link', {
+            name: `Combined Payment for Linked Bilty ${linked.groupNumber}`,
+        })
+        .first()
+        .click();
 
-    await expect(page.locator('#amount')).toHaveValue('');
-    await page.getByRole('button', { name: 'Preview allocation' }).click();
-    await expect(
-        page.getByText('Enter a positive payment amount.').first(),
-    ).toBeVisible();
-
-    await page.locator('#amount').fill(amount);
-    await page.locator('#voucher_date').fill(todayIsoDate());
-    await page.locator('#payment_mode').selectOption('cash');
-    await page.locator('#remark').fill('E2E linked group payment');
-
-    await page.getByRole('button', { name: 'Preview allocation' }).click();
-    await expect(page.getByText('Payment total', { exact: true })).toBeVisible({
-        timeout: 20_000,
+    const dialog = page.getByTestId('combined-payment-modal');
+    await expect(dialog).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('#combined_amount')).toHaveValue('');
+    await page.locator('#combined_amount').fill(amount);
+    await page.locator('#combined_payment_mode').selectOption('cash');
+    await expect(dialog.getByText('Calculating…')).toHaveCount(0, {
+        timeout: 15_000,
     });
-
-    await page.getByRole('button', { name: 'Record group payment' }).click();
-    await confirmFormDialog(page);
     await expect(
-        page
-            .getByText(/transporter vouchers created for group payment/i)
-            .first(),
-    ).toBeVisible({
-        timeout: 20_000,
+        dialog.locator('.fb-pay-table tbody tr').first().locator('td').last(),
+    ).not.toHaveText('—', { timeout: 15_000 });
+    await linkedBiltyScreenshot(page, '07-combined-payment-dialog');
+
+    await page.getByRole('button', { name: 'Submit Combined Payment' }).click();
+    const confirm = page.getByRole('button', {
+        name: 'Record Combined Payment',
     });
+    await expect(confirm).toBeVisible({ timeout: 10_000 });
+    await linkedBiltyScreenshot(page, '08-combined-payment-confirmation');
+    await confirm.click();
+
+    await expect(dialog).toBeHidden({ timeout: 30_000 });
+    await expect(
+        page.getByTestId('linked-bilty-payment-row').first(),
+    ).toBeVisible({ timeout: 20_000 });
+    await linkedBiltyScreenshot(page, '09-linked-bilty-group-view-paid');
 }

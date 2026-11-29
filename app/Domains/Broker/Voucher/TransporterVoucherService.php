@@ -228,6 +228,7 @@ final class TransporterVoucherService
      *     pump_reference?: string|null,
      *     remark?: string|null,
      *     linked_bilty_group_id?: string|null,
+     *     linked_bilty_group_payment_id?: string|null,
      *     confirm_duplicate?: bool,
      * }  $payload
      */
@@ -327,6 +328,9 @@ final class TransporterVoucherService
                         'lorry_hire_id' => $lockedHire->id,
                         'linked_bilty_group_id' => filled($payload['linked_bilty_group_id'] ?? null)
                             ? (string) $payload['linked_bilty_group_id']
+                            : null,
+                        'linked_bilty_group_payment_id' => filled($payload['linked_bilty_group_payment_id'] ?? null)
+                            ? (string) $payload['linked_bilty_group_payment_id']
                             : null,
                         'voucher_number' => $allocation['number'],
                         'voucher_date' => $voucherDate,

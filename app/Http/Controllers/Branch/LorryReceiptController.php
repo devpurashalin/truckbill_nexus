@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Branch;
 
+use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Consignment\BiltyPrintConfig;
@@ -15,13 +16,10 @@ use App\Domains\Consignment\LorryReceiptOperationalStatusService;
 use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\Consignment\LrVehicleClassificationService;
 use App\Domains\Consignment\LrWorkflowContextResolver;
-use App\Domains\Consignment\Support\FreightRateTypeCatalog;
 use App\Domains\Document\DocumentAttachmentService;
-use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
-use App\Domains\Master\Vehicle\VehicleOptionQuery;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
 use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
@@ -32,6 +30,7 @@ use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\PresentsBiltyForm;
 use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -40,9 +39,6 @@ use App\Models\LorryReceipt;
 use App\Models\LrAdditionalCharge;
 use App\Models\LrEwayBill;
 use App\Models\LrGoodsRow;
-use App\Models\OwnerCatalogueItem;
-use App\Models\OwnerTyreLayout;
-use App\Models\Station;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\RedirectResponse;
@@ -58,6 +54,7 @@ use Inertia\Response;
 class LorryReceiptController extends Controller
 {
     use AuthorizesBranchPanel;
+    use PresentsBiltyForm;
     use PresentsDocumentDrawer;
 
     public function __construct(
@@ -73,6 +70,7 @@ class LorryReceiptController extends Controller
         private readonly FreightAmountPresentation $freightPresentation,
         private readonly DocumentAttachmentService $documents,
         private readonly CoreModuleEntitlementResolver $moduleEntitlements = new CoreModuleEntitlementResolver,
+        private readonly LinkedBiltyGroupService $linkedBilties = new LinkedBiltyGroupService,
     ) {}
 
     public function index(Request $request, Company $company, Branch $branch): Response
@@ -150,6 +148,9 @@ class LorryReceiptController extends Controller
             'partloadCreateUrl' => $permissions['can_create'] && $this->contextResolver->hasPartloadWorkflow($company)
                 ? route('branch.lorry-receipts.create', ['context' => 'partload'], absolute: false)
                 : null,
+            'linkedCreateUrl' => $permissions['can_create'] && $this->canCreateLinkedBilty($actor, $company, $branch)
+                ? route('branch.broker.linked-bilties.create', absolute: false)
+                : null,
             'lorryReceipts' => [
                 'data' => collect($page->items())->map(
                     fn (LorryReceipt $lr): array => $this->listPayload($lr, $maySeeFreight, $actor, $company, $branch),
@@ -188,11 +189,6 @@ class LorryReceiptController extends Controller
         $formMode = $resolution['form_mode'];
         $context = $resolution['context'];
 
-        $masterPermissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
-        $canCreateMaster = $masterPermissions['can_create'];
-        $canCreateParty = $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_PARTIES);
-        $canCreateVehicle = $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_VEHICLES);
-
         return Inertia::render('branch/lorry-receipts/create', [
             'mode' => 'create',
             'formMode' => $formMode,
@@ -211,22 +207,7 @@ class LorryReceiptController extends Controller
             'urls' => [
                 'index' => route('branch.lorry-receipts.index', absolute: false),
                 'store' => route('branch.lorry-receipts.store', absolute: false),
-                'parties_options' => route('branch.parties.options', absolute: false),
-                'parties_tds_for_payee' => route('branch.parties.tds-for-payee', absolute: false),
-                'parties_create' => $canCreateParty ? route('branch.parties.create', absolute: false) : null,
-                'parties_store' => $canCreateParty ? route('branch.parties.store', absolute: false) : null,
-                'vehicles_options' => route('branch.vehicles.options', absolute: false),
-                'vehicles_create' => $canCreateVehicle ? route('branch.vehicles.create', absolute: false) : null,
-                'vehicles_store' => $canCreateVehicle ? route('branch.vehicles.store', absolute: false) : null,
-                'goods_types_store' => $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_GOODS_TYPES)
-                    ? route('branch.goods-types.store', absolute: false)
-                    : null,
-                'package_types_store' => $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_PACKAGE_TYPES)
-                    ? route('branch.package-types.store', absolute: false)
-                    : null,
-                'stations_store' => $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_STATIONS)
-                    ? route('branch.stations.store', absolute: false)
-                    : null,
+                ...$this->biltyMasterUrls($actor, $company, $branch, $this->access, $this->authorizer),
             ],
         ]);
     }
@@ -477,7 +458,7 @@ class LorryReceiptController extends Controller
         ]);
     }
 
-    public function edit(Request $request, LorryReceipt $lorryReceipt, Company $company, Branch $branch): Response
+    public function edit(Request $request, LorryReceipt $lorryReceipt, Company $company, Branch $branch): Response|RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_EDIT);
@@ -488,6 +469,11 @@ class LorryReceiptController extends Controller
             abort(422, 'Only pending Lorry Receipts can be edited.');
         }
 
+        $linkedGroup = $lorryReceipt->linkedBiltyMembership?->group;
+        if ($linkedGroup !== null && $this->linkedBilties->editBlockReason($linkedGroup) === null) {
+            return redirect()->route('branch.broker.linked-bilties.edit', [$linkedGroup]);
+        }
+
         $lorryReceipt->load(['goodsRows.goodsType', 'ewayBills', 'additionalCharges']);
         $context = $lorryReceipt->workflow_context;
 
@@ -496,10 +482,6 @@ class LorryReceiptController extends Controller
             : LrWorkflowContextResolver::FORM_TRUCK;
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
-        $masterPermissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
-        $canCreateMaster = $masterPermissions['can_create'];
-        $canCreateParty = $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_PARTIES);
-        $canCreateVehicle = $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_VEHICLES);
 
         return Inertia::render('branch/lorry-receipts/edit', [
             'mode' => 'edit',
@@ -513,22 +495,7 @@ class LorryReceiptController extends Controller
                 'index' => route('branch.lorry-receipts.index', absolute: false),
                 'show' => route('branch.lorry-receipts.show', [$lorryReceipt], absolute: false),
                 'update' => route('branch.lorry-receipts.update', [$lorryReceipt], absolute: false),
-                'parties_options' => route('branch.parties.options', absolute: false),
-                'parties_tds_for_payee' => route('branch.parties.tds-for-payee', absolute: false),
-                'parties_create' => $canCreateParty ? route('branch.parties.create', absolute: false) : null,
-                'parties_store' => $canCreateParty ? route('branch.parties.store', absolute: false) : null,
-                'vehicles_options' => route('branch.vehicles.options', absolute: false),
-                'vehicles_create' => $canCreateVehicle ? route('branch.vehicles.create', absolute: false) : null,
-                'vehicles_store' => $canCreateVehicle ? route('branch.vehicles.store', absolute: false) : null,
-                'goods_types_store' => $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_GOODS_TYPES)
-                    ? route('branch.goods-types.store', absolute: false)
-                    : null,
-                'package_types_store' => $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_PACKAGE_TYPES)
-                    ? route('branch.package-types.store', absolute: false)
-                    : null,
-                'stations_store' => $canCreateMaster && $this->capabilities()->allowsMutate($company, CompanyCapabilities::MASTERS_STATIONS)
-                    ? route('branch.stations.store', absolute: false)
-                    : null,
+                ...$this->biltyMasterUrls($actor, $company, $branch, $this->access, $this->authorizer),
             ],
         ]);
     }
@@ -542,6 +509,7 @@ class LorryReceiptController extends Controller
 
         $payload = $this->validatedPayload($request, forUpdate: true);
         $payload['workflow_context'] = $lorryReceipt->workflow_context->value;
+        $this->linkedBilties->assertMemberSharedFieldsUnchanged($lorryReceipt, $payload);
 
         try {
             $updated = $this->lorryReceipts->update($lorryReceipt, $actor, $payload);
@@ -791,83 +759,21 @@ class LorryReceiptController extends Controller
      */
     private function formOptions(Company $company, Branch $branch, User $actor, string $formMode): array
     {
-        $partyOptions = app(PartyOptionQuery::class);
-        $consignors = $partyOptions->forRoles($company, $branch, PartyRoleType::Consignor, 300);
-        $consignees = $partyOptions->forRoles($company, $branch, PartyRoleType::Consignee, 300);
-        $billingCustomers = $partyOptions->forRoles($company, $branch, PartyRoleType::Customer, 300);
-
-        $stations = Station::query()
-            ->where('owner_user_id', $company->owner_user_id)
-            ->where('is_active', true)
-            ->whereNull('deleted_at')
-            ->orderBy('name')
-            ->limit(300)
-            ->get(['id', 'name', 'city', 'state']);
-
-        $goodsTypes = OwnerCatalogueItem::query()
-            ->where('owner_user_id', $company->owner_user_id)
-            ->where('catalogue_type', OwnerCatalogueType::GoodsType->value)
-            ->where('is_active', true)
-            ->whereNull('deleted_at')
-            ->orderBy('name')
-            ->limit(200)
-            ->get(['id', 'name']);
-
-        $packageTypes = OwnerCatalogueItem::query()
-            ->where('owner_user_id', $company->owner_user_id)
-            ->where('catalogue_type', OwnerCatalogueType::PackageType->value)
-            ->where('is_active', true)
-            ->whereNull('deleted_at')
-            ->orderBy('name')
-            ->limit(200)
-            ->get(['id', 'name']);
-
-        $vehicles = [];
-        if ($formMode === LrWorkflowContextResolver::FORM_TRUCK) {
-            $ownershipFilter = [];
-            foreach ($this->contextResolver->availableContexts($company, $actor, $branch) as $context) {
-                if ($context === LrWorkflowContext::OwnFleet) {
-                    $ownershipFilter[] = VehicleOwnership::Own;
-                }
-                if ($context === LrWorkflowContext::Broker) {
-                    $ownershipFilter[] = VehicleOwnership::Market;
-                }
-            }
-
-            $vehicles = app(VehicleOptionQuery::class)->forBranch(
-                company: $company,
-                branch: $branch,
-                limit: 200,
-                ownerships: $ownershipFilter !== [] ? $ownershipFilter : null,
-                withTripEligibility: in_array(VehicleOwnership::Own, $ownershipFilter, true),
-            );
+        if ($formMode !== LrWorkflowContextResolver::FORM_TRUCK) {
+            return $this->biltyFormOptions($company, $branch, null);
         }
 
-        return [
-            'rateTypeOptions' => FreightRateTypeCatalog::inertiaOptions(),
-            'consignors' => $consignors,
-            'consignees' => $consignees,
-            'billingCustomers' => $billingCustomers,
-            'stations' => $stations->map(fn (Station $station): array => [
-                'id' => $station->id,
-                'name' => $station->name,
-                'city' => $station->city,
-                'state' => $station->state,
-            ])->values()->all(),
-            'goodsTypes' => $goodsTypes->map(fn (OwnerCatalogueItem $item): array => [
-                'id' => $item->id,
-                'name' => $item->name,
-            ])->values()->all(),
-            'packageTypes' => $packageTypes->map(fn (OwnerCatalogueItem $item): array => [
-                'id' => $item->id,
-                'name' => $item->name,
-            ])->values()->all(),
-            'vehicles' => $vehicles,
-            'drivers' => $this->capabilities()->allowsRead($company, CompanyCapabilities::MASTERS_PARTIES_DRIVER_ROLE)
-                ? $partyOptions->forRoles($company, $branch, PartyRoleType::Driver, 300)
-                : [],
-            'vehicleQuickCreate' => $this->vehicleQuickCreateOptions($company, $branch),
-        ];
+        $ownershipFilter = [];
+        foreach ($this->contextResolver->availableContexts($company, $actor, $branch) as $context) {
+            if ($context === LrWorkflowContext::OwnFleet) {
+                $ownershipFilter[] = VehicleOwnership::Own;
+            }
+            if ($context === LrWorkflowContext::Broker) {
+                $ownershipFilter[] = VehicleOwnership::Market;
+            }
+        }
+
+        return $this->biltyFormOptions($company, $branch, $ownershipFilter);
     }
 
     private function capabilities(): CompanyCapabilityResolver
@@ -888,79 +794,11 @@ class LorryReceiptController extends Controller
         }
     }
 
-    /**
-     * Catalogue / driver / ownership options for inline Vehicle quick create on Bilty.
-     *
-     * @return array{
-     *     ownershipOptions: list<array{value: string, label: string}>,
-     *     truckTypesAvailable: bool,
-     *     truckTypes: list<array{id: string, name: string}>,
-     *     tyreLayouts: list<array{id: string, name: string}>,
-     *     drivers: list<array{id: string, name: string}>,
-     *     truckTypesStoreUrl: ?string,
-     *     tyreLayoutsStoreUrl: ?string
-     * }
-     */
-    private function vehicleQuickCreateOptions(Company $company, Branch $branch): array
+    private function canCreateLinkedBilty(User $actor, Company $company, Branch $branch): bool
     {
-        $capabilities = $this->capabilities();
-        $allowedOwnerships = $capabilities->allowedVehicleOwnerships($company);
-        $allowsOwn = in_array(VehicleOwnership::Own, $allowedOwnerships, true);
-
-        $truckTypesAvailable = $capabilities->allowsRead($company, CompanyCapabilities::OWNFLEET_TRUCK_TYPES);
-        $truckTypes = $truckTypesAvailable
-            ? OwnerCatalogueItem::query()
-                ->where('owner_user_id', $company->owner_user_id)
-                ->where('catalogue_type', OwnerCatalogueType::TruckType->value)
-                ->where('is_active', true)
-                ->whereNull('deleted_at')
-                ->orderBy('name')
-                ->limit(200)
-                ->get(['id', 'name'])
-            : collect();
-
-        $tyreLayouts = $allowsOwn
-            ? OwnerTyreLayout::query()
-                ->where('owner_user_id', $company->owner_user_id)
-                ->where('is_active', true)
-                ->whereNull('deleted_at')
-                ->orderBy('name')
-                ->limit(200)
-                ->get(['id', 'name'])
-            : collect();
-
-        $drivers = $capabilities->allowsRead($company, CompanyCapabilities::MASTERS_PARTIES_DRIVER_ROLE)
-            ? app(PartyOptionQuery::class)->forRoles(
-                $company,
-                $branch,
-                PartyRoleType::Driver,
-                100,
-            )
-            : [];
-
-        return [
-            'ownershipOptions' => array_values(collect($allowedOwnerships)->map(fn (VehicleOwnership $ownership): array => [
-                'value' => $ownership->value,
-                'label' => $ownership->label(),
-            ])->all()),
-            'truckTypesAvailable' => $truckTypesAvailable,
-            'truckTypes' => array_values($truckTypes->map(fn (OwnerCatalogueItem $item): array => [
-                'id' => $item->id,
-                'name' => $item->name,
-            ])->all()),
-            'tyreLayouts' => array_values($tyreLayouts->map(fn (OwnerTyreLayout $item): array => [
-                'id' => $item->id,
-                'name' => $item->name,
-            ])->all()),
-            'drivers' => array_values(collect($drivers)->map(fn (array $driver): array => [
-                'id' => (string) $driver['id'],
-                'name' => (string) $driver['name'],
-            ])->all()),
-            'truckTypesStoreUrl' => $capabilities->allowsMutate($company, CompanyCapabilities::OWNFLEET_TRUCK_TYPES)
-                ? route('branch.truck-types.store', absolute: false)
-                : null,
-            'tyreLayoutsStoreUrl' => $allowsOwn ? route('branch.tyre-layouts.store', absolute: false) : null,
-        ];
+        return $this->customerAllows($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_CREATE)
+            && $this->capabilities()->allowsMutate($company, CompanyCapabilities::BROKER_LINKED_BILTIES)
+            && in_array(LrWorkflowContext::Broker, $this->contextResolver->availableContexts($company, $actor, $branch), true);
     }
 
     /**
@@ -1024,6 +862,7 @@ class LorryReceiptController extends Controller
     private function listPayload(LorryReceipt $lr, bool $maySeeFreight, User $actor, Company $company, Branch $branch): array
     {
         $ownership = $lr->vehicle?->ownership;
+        $linkedGroup = $lr->linkedBiltyMembership?->group;
         $loadingStation = $lr->fromStation !== null ? $lr->fromStation->name : $lr->from_text;
         $unloadingStation = $lr->toStation !== null ? $lr->toStation->name : $lr->to_text;
         $chargedWeight = '0.000';
@@ -1057,6 +896,11 @@ class LorryReceiptController extends Controller
             'additional_charges_total' => $this->freightPresentation->presentAmount($lr->additional_charges_total, $maySeeFreight),
             'consignor_name' => $lr->consignor?->name,
             'consignee_name' => $lr->consignee?->name,
+            'linked_group' => $linkedGroup === null ? null : [
+                'id' => $linkedGroup->id,
+                'group_number' => $linkedGroup->group_number,
+                'show_url' => route('branch.broker.linked-bilties.show', [$linkedGroup], absolute: false),
+            ],
             'primary_operation' => $this->primaryOperationAction($lr, $actor, $company, $branch),
             'show_url' => route('branch.lorry-receipts.show', [$lr], absolute: false),
             'edit_url' => $lr->status === LrStatus::Pending

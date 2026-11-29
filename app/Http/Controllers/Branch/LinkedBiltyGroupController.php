@@ -4,29 +4,32 @@ namespace App\Http\Controllers\Branch;
 
 use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
+use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
-use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyCombinedPaymentService;
 use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
+use App\Domains\Broker\Voucher\TransporterBookBalanceService;
+use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Company\CompanyAccessService;
-use App\Domains\Master\Party\Enums\PartyRoleType;
-use App\Domains\Master\Party\PartyOptionQuery;
+use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Consignment\Exceptions\LorryReceiptAuthorizationException;
+use App\Domains\Consignment\Exceptions\LorryReceiptDomainException;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
-use App\Domains\Master\Vehicle\VehicleOptionQuery;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
-use App\Domains\Subscription\Entitlement\CompanyCapabilities;
-use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\PresentsBiltyForm;
+use App\Http\Controllers\Branch\Concerns\PresentsLinkedBiltyGroup;
 use App\Http\Controllers\Controller;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LinkedBiltyGroup;
-use App\Models\LorryReceipt;
-use App\Models\TransporterVoucher;
+use App\Models\LinkedBiltyGroupPayment;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
+use App\Support\Presentation\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -38,11 +41,16 @@ use Inertia\Response;
 class LinkedBiltyGroupController extends Controller
 {
     use AuthorizesBranchPanel;
+    use PresentsBiltyForm;
+    use PresentsLinkedBiltyGroup;
 
     public function __construct(
         private readonly CompanyAccessService $access,
         private readonly PermissionAuthorizer $authorizer,
         private readonly LinkedBiltyGroupService $groups,
+        private readonly LinkedBiltyCombinedPaymentService $combinedPayments,
+        private readonly TransporterBookBalanceService $bookBalances,
+        private readonly TransporterVoucherService $vouchers,
         private readonly FreightAmountPresentation $freightPresentation,
     ) {}
 
@@ -52,6 +60,7 @@ class LinkedBiltyGroupController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_VIEW);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $permissions = $this->groupPermissions($actor, $company, $branch, $maySeeFreight);
 
         $page = $this->groups->search(
             company: $company,
@@ -61,9 +70,9 @@ class LinkedBiltyGroupController extends Controller
 
         return Inertia::render('broker/linked-bilties/index', [
             'filters' => ['status' => $request->string('status')->toString()],
-            'permissions' => $this->groupPermissions($actor, $company, $branch, $maySeeFreight),
+            'permissions' => $permissions,
             'groups' => [
-                'data' => collect($page->items())->map(fn (LinkedBiltyGroup $row): array => $this->listPayload($row))->values()->all(),
+                'data' => collect($page->items())->map(fn (LinkedBiltyGroup $row): array => $this->listPayload($row, $maySeeFreight))->values()->all(),
                 'meta' => [
                     'current_page' => $page->currentPage(),
                     'last_page' => $page->lastPage(),
@@ -73,7 +82,7 @@ class LinkedBiltyGroupController extends Controller
             ],
             'urls' => [
                 'index' => route('branch.broker.linked-bilties.index', absolute: false),
-                'create' => route('branch.broker.linked-bilties.create', absolute: false),
+                'create' => $permissions['can_create'] ? route('branch.broker.linked-bilties.create', absolute: false) : null,
             ],
         ]);
     }
@@ -81,48 +90,19 @@ class LinkedBiltyGroupController extends Controller
     public function create(Request $request, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_CREATE);
-
-        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
-        $vehicleId = $request->string('vehicle_id')->toString() ?: null;
-
-        $eligible = $this->groups->listEligibleLorryReceipts($company, $branch, $vehicleId);
-
-        $vehicles = app(VehicleOptionQuery::class)->forBranch(
-            company: $company,
-            branch: $branch,
-            limit: 200,
-            selectedId: $vehicleId,
-            ownerships: [VehicleOwnership::Market],
-        );
-
-        $payees = app(PartyOptionQuery::class)->forRoles(
-            $company,
-            $branch,
-            [PartyRoleType::Transporter, PartyRoleType::Driver],
-            100,
-        );
-
-        $masterPermissions = $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer);
-        $capabilities = app(CompanyCapabilityResolver::class);
-        $canCreateParty = $masterPermissions['can_create'] && $capabilities->allowsMutate($company, CompanyCapabilities::MASTERS_PARTIES);
-        $canCreateVehicle = $masterPermissions['can_create'] && $capabilities->allowsMutate($company, CompanyCapabilities::MASTERS_VEHICLES);
+        $this->assertCreatePermission($actor, $company, $branch);
 
         return Inertia::render('broker/linked-bilties/create', [
-            'filters' => ['vehicle_id' => $vehicleId],
-            'vehicles' => $vehicles,
-            'payees' => $payees,
-            'eligibleReceipts' => $eligible->map(fn (LorryReceipt $lr): array => $this->eligibleReceiptPayload($lr, $maySeeFreight))->values()->all(),
-            'permissions' => $this->groupPermissions($actor, $company, $branch, $maySeeFreight),
+            ...$this->formPageProps($actor, $company, $branch),
+            'mode' => 'create',
+            'group' => null,
+            'values' => null,
+            'editBlockReason' => null,
             'urls' => [
-                'index' => route('branch.broker.linked-bilties.index', absolute: false),
-                'store' => route('branch.broker.linked-bilties.store', absolute: false),
-                'filter' => route('branch.broker.linked-bilties.create', absolute: false),
-                'parties_options' => route('branch.parties.options', absolute: false),
-                'parties_store' => $canCreateParty ? route('branch.parties.store', absolute: false) : null,
-                'vehicles_options' => route('branch.vehicles.options', absolute: false),
-                'vehicles_create' => $canCreateVehicle ? route('branch.vehicles.create', absolute: false) : null,
-                'vehicles_store' => $canCreateVehicle ? route('branch.vehicles.store', absolute: false) : null,
+                'index' => route('branch.lorry-receipts.index', absolute: false),
+                'submit' => route('branch.broker.linked-bilties.store', absolute: false),
+                'cancel' => route('branch.lorry-receipts.index', absolute: false),
+                ...$this->biltyMasterUrls($actor, $company, $branch, $this->access, $this->authorizer),
             ],
         ]);
     }
@@ -130,27 +110,76 @@ class LinkedBiltyGroupController extends Controller
     public function store(Request $request, Company $company, Branch $branch): RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertCreatePermission($actor, $company, $branch);
 
         $validated = $request->validate([
-            'group_date' => ['nullable', 'date'],
+            ...$this->sharedRules(),
             'vehicle_id' => ['required', 'uuid'],
-            'payee_party_id' => ['nullable', 'uuid'],
-            'driver_name' => ['nullable', 'string', 'max:191'],
-            'reference' => ['nullable', 'string', 'max:128'],
-            'remarks' => ['nullable', 'string', 'max:2000'],
-            'lorry_receipt_ids' => ['required', 'array', 'min:2'],
-            'lorry_receipt_ids.*' => ['required', 'uuid'],
-        ]);
+            'creation_idempotency_key' => ['nullable', 'string', 'max:128'],
+            'lrs.*.lr_number' => ['nullable', 'string', 'max:64'],
+            ...$this->memberRules(),
+        ], $this->validationMessages());
 
-        try {
-            $group = $this->groups->createGroup($actor, $company, $branch, $validated);
-        } catch (BrokerAuthorizationException|BrokerConflictException|BrokerDomainException|ValidationException $e) {
-            throw $e;
-        }
+        $group = $this->runGroupMutation(fn (): LinkedBiltyGroup => $this->groups->createWithBilties($actor, $company, $branch, $validated));
 
         return redirect()
             ->route('branch.broker.linked-bilties.show', [$group])
-            ->with('success', 'Linked Bilty group '.$group->group_number.' created.');
+            ->with('success', 'Linked Bilty '.$group->group_number.' created with '.$group->members->count().' Bilties.');
+    }
+
+    public function edit(Request $request, LinkedBiltyGroup $linkedBiltyGroup, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertGroupTenant($linkedBiltyGroup, $company, $branch);
+        $this->assertEditPermission($actor, $company, $branch);
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $group = $this->groups->findForBranch($company, $branch, $linkedBiltyGroup->id);
+        $rows = $this->linkedMemberRows($group);
+
+        return Inertia::render('broker/linked-bilties/edit', [
+            ...$this->formPageProps($actor, $company, $branch),
+            'mode' => 'edit',
+            'group' => [
+                'id' => $group->id,
+                'group_number' => $group->group_number,
+                'vehicle_registration' => $group->vehicle?->registration_number,
+                'payee_locked_reason' => collect($rows)->contains(fn (array $row): bool => $row['hire'] !== null)
+                    ? 'Pay To and Payee are locked because Lorry Hires exist for these Bilties.'
+                    : null,
+            ],
+            'values' => $this->linkedFormValues($group, $maySeeFreight, $this->freightPresentation),
+            'editBlockReason' => $this->groups->editBlockReason($group),
+            'urls' => [
+                'index' => route('branch.lorry-receipts.index', absolute: false),
+                'submit' => route('branch.broker.linked-bilties.update', [$group], absolute: false),
+                'cancel' => route('branch.broker.linked-bilties.show', [$group], absolute: false),
+                ...$this->biltyMasterUrls($actor, $company, $branch, $this->access, $this->authorizer),
+            ],
+        ]);
+    }
+
+    public function update(Request $request, LinkedBiltyGroup $linkedBiltyGroup, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertGroupTenant($linkedBiltyGroup, $company, $branch);
+        $this->assertEditPermission($actor, $company, $branch);
+
+        $validated = $request->validate([
+            ...$this->sharedRules(),
+            'edit_remark' => ['required', 'string', 'min:3', 'max:500'],
+            'lrs.*.lorry_receipt_id' => ['required', 'uuid', 'distinct'],
+            ...$this->memberRules(),
+        ], [
+            ...$this->validationMessages(),
+            'edit_remark.required' => 'Enter the reason for editing these Linked Bilties.',
+        ]);
+
+        $group = $this->runGroupMutation(fn (): LinkedBiltyGroup => $this->groups->updateWithBilties($linkedBiltyGroup, $actor, $validated));
+
+        return redirect()
+            ->route('branch.broker.linked-bilties.show', [$group])
+            ->with('success', 'Linked Bilty '.$group->group_number.' updated.');
     }
 
     public function show(Request $request, LinkedBiltyGroup $linkedBiltyGroup, Company $company, Branch $branch): Response
@@ -160,29 +189,101 @@ class LinkedBiltyGroupController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_VIEW);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $permissions = $this->groupPermissions($actor, $company, $branch, $maySeeFreight);
         $group = $this->groups->findForBranch($company, $branch, $linkedBiltyGroup->id);
-        $members = $this->groups->ensureLorryHires($group);
+        $rows = $this->linkedMemberRows($group);
+        $editBlockReason = $this->groups->editBlockReason($group);
+        $missingHire = collect($rows)->contains(fn (array $row): bool => $row['hire'] === null && $row['receipt']->status->value !== 'cancelled');
 
         return Inertia::render('broker/linked-bilties/show', [
-            'group' => $this->detailPayload($group, $members, $maySeeFreight),
-            'paymentTypeOptions' => $this->paymentTypeOptions(),
-            'paymentModeOptions' => $this->paymentModeOptions(),
-            'bankCashAccounts' => BankCashAccount::query()
-                ->where('company_id', $company->id)
-                ->whereNull('deleted_at')
-                ->where('is_active', true)
-                ->orderBy('name')
-                ->get(['id', 'name', 'account_kind'])
-                ->map(fn (BankCashAccount $row): array => [
-                    'id' => $row->id,
-                    'name' => $row->name,
-                    'account_kind' => $row->account_kind,
-                ])->values()->all(),
-            'permissions' => $this->groupPermissions($actor, $company, $branch, $maySeeFreight),
+            'group' => [
+                'id' => $group->id,
+                'group_number' => $group->group_number,
+                'group_date' => $group->group_date?->format('d-m-Y'),
+                'status' => $group->status,
+                'vehicle_registration' => $group->vehicle?->registration_number,
+                'vehicle_owner_name' => $group->vehicle?->ownerParty?->name,
+                'driver_name' => $group->driver_name,
+                'reference' => $group->reference,
+                'remarks' => $group->remarks,
+                'payee' => $this->payeePayload($group->payee),
+                'edit_block_reason' => $editBlockReason,
+                'payment_block_reason' => $missingHire
+                    ? 'Create the Lorry Hire for every Linked Bilty before Combined Payment.'
+                    : null,
+                ...$this->linkedMemberPayloads($rows, $maySeeFreight, $this->freightPresentation),
+            ],
+            'payments' => $this->combinedPaymentPayloads($group, $maySeeFreight, $this->freightPresentation, $permissions['can_change_status']),
+            'permissions' => $permissions,
             'urls' => [
                 'index' => route('branch.broker.linked-bilties.index', absolute: false),
+                'lorry_receipts' => route('branch.lorry-receipts.index', absolute: false),
+                'lorry_hires' => route('branch.broker.lorry-hires.index', absolute: false),
+                'edit' => $permissions['can_edit'] && $editBlockReason === null
+                    ? route('branch.broker.linked-bilties.edit', [$group], absolute: false)
+                    : null,
+                'pay_context' => route('branch.broker.linked-bilties.pay.context', [$group], absolute: false),
                 'pay_preview' => route('branch.broker.linked-bilties.pay.preview', [$group], absolute: false),
                 'pay' => route('branch.broker.linked-bilties.pay.store', [$group], absolute: false),
+            ],
+        ]);
+    }
+
+    public function payContext(Request $request, LinkedBiltyGroup $linkedBiltyGroup, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertGroupTenant($linkedBiltyGroup, $company, $branch);
+        $this->assertPayPermission($actor, $company, $branch);
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $amount = fn (mixed $value): ?string => $this->freightPresentation->presentAmount($value, $maySeeFreight);
+        $group = $this->groups->findForBranch($company, $branch, $linkedBiltyGroup->id);
+
+        try {
+            $members = $this->combinedPayments->payableMembers($group);
+        } catch (BrokerDomainException $e) {
+            throw ValidationException::withMessages(['amount' => $e->getMessage()]);
+        }
+
+        $firstHire = $members[0]['hire'];
+        $firstHire->loadMissing(['transporter', 'vehicle']);
+        $groupPayable = array_reduce($members, fn (string $carry, array $row): string => bcadd($carry, $row['balance'], 2), '0.00');
+
+        return response()->json([
+            'group' => [
+                'id' => $group->id,
+                'group_number' => $group->group_number,
+                'vehicle_registration' => $group->vehicle?->registration_number,
+            ],
+            'payee' => [
+                ...$this->payeePayload($firstHire->transporter),
+                'tds_percent' => $firstHire->tds_percent,
+            ],
+            'book_balance' => $amount($this->bookBalances->availableBalance($company, $branch, (string) $firstHire->transporter_party_id)),
+            'group_payable' => $amount($groupPayable),
+            'members' => array_map(fn (array $row): array => [
+                'lorry_hire_id' => $row['hire']->id,
+                'hire_number' => $row['hire']->hire_number,
+                'lr_number' => $row['receipt']->lr_number,
+                'balance' => $amount($row['balance']),
+            ], $members),
+            'previous_payments' => $this->combinedPaymentPayloads($group, $maySeeFreight, $this->freightPresentation, false),
+            'payment_type_options' => $this->enumOptions(VoucherPaymentType::cases()),
+            'payment_mode_options' => $this->enumOptions(VoucherPaymentMode::cases()),
+            'bank_cash_accounts' => BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))
+                ->whereNull('deleted_at')
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (BankCashAccount $account): array => ['id' => $account->id, 'name' => $account->name])
+                ->values()
+                ->all(),
+            'today' => $this->vouchers->defaultVoucherDate($company),
+            'bank_cash_store_url' => route('branch.bank-cash.store', absolute: false),
+            'permissions' => [
+                'can_view_freight' => $maySeeFreight,
+                'can_create_bank_cash' => $this->masterPermissions($actor, $company, $branch, $this->access, $this->authorizer)['can_create'],
             ],
         ]);
     }
@@ -194,68 +295,222 @@ class LinkedBiltyGroupController extends Controller
         $this->assertPayPermission($actor, $company, $branch);
 
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01'],
-            'payment_type' => ['required', Rule::enum(VoucherPaymentType::class)],
-            'payment_mode' => ['required', Rule::enum(VoucherPaymentMode::class)],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999.99'],
         ]);
 
-        $group = $this->groups->findForBranch($company, $branch, $linkedBiltyGroup->id);
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $amount = fn (mixed $value): ?string => $this->freightPresentation->presentAmount($value, $maySeeFreight);
+        $group = $this->groups->findForBranch($company, $branch, $linkedBiltyGroup->id);
 
         try {
-            $preview = $this->groups->previewGroupPayment(
-                $group,
-                $validated['amount'],
-                $validated['payment_type'],
-                $validated['payment_mode'],
-            );
-        } catch (BrokerAuthorizationException|BrokerConflictException|BrokerDomainException $e) {
+            $preview = $this->combinedPayments->preview($group, $validated['amount']);
+        } catch (BrokerDomainException $e) {
             throw ValidationException::withMessages(['amount' => $e->getMessage()]);
         }
 
-        $preview['lines'] = collect($preview['lines'])->map(function (array $line) use ($maySeeFreight): array {
-            $line['eligible_outstanding'] = $this->freightPresentation->presentAmount($line['eligible_outstanding'], $maySeeFreight);
-            $line['allocated_amount'] = $this->freightPresentation->presentAmount($line['allocated_amount'], $maySeeFreight);
-
-            return $line;
-        })->values()->all();
-        $preview['payment_amount'] = $this->freightPresentation->presentAmount($preview['payment_amount'], $maySeeFreight);
-        $preview['total_eligible'] = $this->freightPresentation->presentAmount($preview['total_eligible'], $maySeeFreight);
-
-        return response()->json($preview);
+        return response()->json([
+            'payment_amount' => $amount($preview['payment_amount']),
+            'offset_amount' => $amount($preview['offset_amount']),
+            'group_payable' => $amount($preview['group_payable']),
+            'lines' => array_map(fn (array $line): array => [
+                'lorry_hire_id' => $line['lorry_hire_id'],
+                'lr_number' => $line['lr_number'],
+                'hire_number' => $line['hire_number'],
+                'balance' => $amount($line['balance']),
+                'allocation' => $amount($line['allocation']),
+                'cash' => $amount($line['cash']),
+                'offset' => $amount($line['offset']),
+            ], $preview['lines']),
+        ]);
     }
 
     public function payStore(Request $request, LinkedBiltyGroup $linkedBiltyGroup, Company $company, Branch $branch): RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertGroupTenant($linkedBiltyGroup, $company, $branch);
+        $this->assertPayPermission($actor, $company, $branch);
 
         $validated = $request->validate([
-            'amount' => ['required', 'numeric', 'min:0.01'],
+            'amount' => ['required', 'numeric', 'min:0.01', 'max:999999999.99'],
             'payment_type' => ['required', Rule::enum(VoucherPaymentType::class)],
             'payment_mode' => ['required', Rule::enum(VoucherPaymentMode::class)],
-            'voucher_date' => ['nullable', 'date'],
-            'bank_cash_account_id' => ['nullable', 'uuid'],
-            'cash_reference' => ['nullable', 'string', 'max:128'],
-            'pump_reference' => ['nullable', 'string', 'max:128'],
+            'voucher_date' => ['required', 'date'],
+            'bank_cash_account_id' => ['nullable', 'uuid', Rule::requiredIf(fn (): bool => $request->input('payment_mode') === VoucherPaymentMode::Bank->value)],
+            'pump_reference' => ['nullable', 'string', 'max:128', Rule::requiredIf(fn (): bool => $request->input('payment_mode') === VoucherPaymentMode::PaidToPump->value)],
             'remark' => ['nullable', 'string', 'max:2000'],
-            'idempotency_key' => ['nullable', 'string', 'max:128'],
+            'idempotency_key' => ['required', 'string', 'max:128'],
+            'confirm_duplicate' => ['sometimes', 'boolean'],
+        ], [
+            'amount.required' => 'Enter the Combined Payment amount.',
+            'bank_cash_account_id.required' => 'Select the bank account.',
+            'pump_reference.required' => 'Enter the Pump Name for Paid to Pump.',
         ]);
 
         $group = $this->groups->findForBranch($company, $branch, $linkedBiltyGroup->id);
 
         try {
-            $vouchers = $this->groups->payGroup($group, $actor, $validated);
-        } catch (BrokerAuthorizationException|BrokerConflictException|BrokerDomainException|ValidationException $e) {
-            throw $e;
+            $payment = $this->combinedPayments->pay($group, $actor, [
+                'amount' => $validated['amount'],
+                'payment_type' => (string) $validated['payment_type'],
+                'payment_mode' => (string) $validated['payment_mode'],
+                'voucher_date' => $validated['voucher_date'] ?? null,
+                'bank_cash_account_id' => $validated['bank_cash_account_id'] ?? null,
+                'pump_reference' => $validated['pump_reference'] ?? null,
+                'remark' => $validated['remark'] ?? null,
+                'idempotency_key' => (string) $validated['idempotency_key'],
+                'confirm_duplicate' => $request->boolean('confirm_duplicate'),
+            ]);
+        } catch (BrokerAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (BrokerDomainException $e) {
+            throw ValidationException::withMessages(['amount' => $e->getMessage()]);
         }
 
-        /** @var TransporterVoucher|null $first */
-        $first = $vouchers[0] ?? null;
+        $voucherCount = $payment->vouchers->count();
 
         return redirect()
             ->route('branch.broker.linked-bilties.show', [$group])
-            ->with('success', count($vouchers).' transporter vouchers created for group payment.');
+            ->with('success', 'Combined Payment of '.Money::inr(number_format((float) $payment->amount, 2, '.', '')).' recorded across '
+                .$voucherCount.' Lorry Hire '.($voucherCount === 1 ? 'voucher.' : 'vouchers.'));
+    }
+
+    public function paymentStatus(
+        Request $request,
+        LinkedBiltyGroup $linkedBiltyGroup,
+        LinkedBiltyGroupPayment $linkedBiltyGroupPayment,
+        Company $company,
+        Branch $branch,
+    ): RedirectResponse {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertGroupTenant($linkedBiltyGroup, $company, $branch);
+        if ($linkedBiltyGroupPayment->linked_bilty_group_id !== $linkedBiltyGroup->id) {
+            abort(404);
+        }
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_VOUCHER_STATUS);
+
+        $validated = $request->validate([
+            'status' => ['required', Rule::in([VoucherStatus::InProgress->value, VoucherStatus::Paid->value])],
+        ]);
+        $target = VoucherStatus::from($validated['status']);
+
+        try {
+            $this->combinedPayments->transitionStatus($linkedBiltyGroupPayment, $actor, $target);
+        } catch (BrokerAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (BrokerDomainException $e) {
+            throw ValidationException::withMessages(['status' => $e->getMessage()]);
+        }
+
+        return back()->with('success', 'Combined Payment marked '.$target->label().'.');
+    }
+
+    /**
+     * @template TGroup
+     *
+     * @param  callable(): TGroup  $mutation
+     * @return TGroup
+     */
+    private function runGroupMutation(callable $mutation): mixed
+    {
+        try {
+            return $mutation();
+        } catch (BrokerAuthorizationException|LorryReceiptAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (BrokerDomainException|LorryReceiptDomainException $e) {
+            throw ValidationException::withMessages(['lrs' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formPageProps(User $actor, Company $company, Branch $branch): array
+    {
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+
+        return [
+            'formOptions' => $this->biltyFormOptions($company, $branch, [VehicleOwnership::Market]),
+            'permissions' => [
+                ...$this->groupPermissions($actor, $company, $branch, $maySeeFreight),
+                'can_quick_create_catalogues' => (int) $actor->id === (int) $company->owner_user_id,
+            ],
+            'limits' => [
+                'min_members' => LinkedBiltyGroupService::MIN_MEMBERS,
+                'max_members' => LinkedBiltyGroupService::MAX_MEMBERS,
+            ],
+            'today' => $this->vouchers->defaultVoucherDate($company),
+        ];
+    }
+
+    /**
+     * @return array<string, list<mixed>>
+     */
+    private function sharedRules(): array
+    {
+        return [
+            'lr_date' => ['required', 'date'],
+            'intended_payee_type' => ['nullable', Rule::in(['owner', 'agency'])],
+            'intended_payee_party_id' => ['nullable', 'uuid'],
+            'reference_by_party_id' => ['nullable', 'uuid'],
+            'reference_by' => ['nullable', 'string', 'max:255'],
+            'driver_name' => ['nullable', 'string', 'max:191'],
+            'remarks' => ['nullable', 'string', 'max:2000'],
+            'lrs' => ['required', 'array', 'min:'.LinkedBiltyGroupService::MIN_MEMBERS, 'max:'.LinkedBiltyGroupService::MAX_MEMBERS],
+        ];
+    }
+
+    /**
+     * Same goods-row rules as the single Bilty form.
+     *
+     * @return array<string, list<mixed>>
+     */
+    private function memberRules(): array
+    {
+        return [
+            'lrs.*.billing_customer_party_id' => ['required', 'uuid'],
+            'lrs.*.consignor_party_id' => ['required', 'uuid'],
+            'lrs.*.consignee_party_id' => ['required', 'uuid'],
+            'lrs.*.from_station_id' => ['nullable', 'uuid'],
+            'lrs.*.to_station_id' => ['nullable', 'uuid'],
+            'lrs.*.from_text' => ['nullable', 'string', 'max:255'],
+            'lrs.*.to_text' => ['nullable', 'string', 'max:255'],
+            'lrs.*.external_gr_number' => ['nullable', 'string', 'max:100'],
+            'lrs.*.client_invoice_number' => ['nullable', 'string', 'max:100'],
+            'lrs.*.goods' => ['required', 'array', 'min:1'],
+            'lrs.*.goods.*.id' => ['nullable', 'uuid'],
+            'lrs.*.goods.*.goods_type_id' => ['nullable', 'uuid'],
+            'lrs.*.goods.*.package_type_id' => ['nullable', 'uuid'],
+            'lrs.*.goods.*.goods_description' => ['nullable', 'string', 'max:255'],
+            'lrs.*.goods.*.package_count' => ['required', 'integer', 'min:1'],
+            'lrs.*.goods.*.actual_weight' => ['required', 'numeric', 'gt:0'],
+            'lrs.*.goods.*.charged_weight' => ['required', 'numeric', 'gt:0'],
+            'lrs.*.goods.*.freight_rate_type' => ['required', Rule::enum(FreightRateType::class)],
+            'lrs.*.goods.*.rate_semantics' => ['nullable', 'string', Rule::in(['weight_kg', 'weight_mt'])],
+            'lrs.*.goods.*.freight_rate' => ['required', 'numeric', 'gt:0'],
+            'lrs.*.goods.*.goods_value' => ['nullable', 'numeric', 'min:0'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function validationMessages(): array
+    {
+        return [
+            'lr_date.required' => 'Select the Bilty Date.',
+            'vehicle_id.required' => 'Select the Market Vehicle.',
+            'lrs.min' => 'Add at least two Linked Bilties.',
+            'lrs.*.billing_customer_party_id.required' => 'Select the Customer.',
+            'lrs.*.consignor_party_id.required' => 'Select the Consignor.',
+            'lrs.*.consignee_party_id.required' => 'Select the Consignee.',
+            'lrs.*.goods.required' => 'Add at least one goods row.',
+            'lrs.*.goods.*.package_count.required' => 'Enter the Units.',
+            'lrs.*.goods.*.package_count.integer' => 'Units must be a whole number.',
+            'lrs.*.goods.*.actual_weight.required' => 'Enter the Actual Weight.',
+            'lrs.*.goods.*.charged_weight.required' => 'Enter the Charged Weight.',
+            'lrs.*.goods.*.freight_rate.required' => 'Enter the Rate.',
+            'lrs.*.goods.*.freight_rate.gt' => 'Rate must be greater than zero.',
+        ];
     }
 
     private function assertGroupTenant(LinkedBiltyGroup $group, Company $company, Branch $branch): void
@@ -272,6 +527,18 @@ class LinkedBiltyGroupController extends Controller
         }
     }
 
+    private function assertCreatePermission(User $actor, Company $company, Branch $branch): void
+    {
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_CREATE);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_CREATE);
+    }
+
+    private function assertEditPermission(User $actor, Company $company, Branch $branch): void
+    {
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_CREATE);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_EDIT);
+    }
+
     private function assertPayPermission(User $actor, Company $company, Branch $branch): void
     {
         $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_LINKED_BILTY_PAY);
@@ -283,11 +550,14 @@ class LinkedBiltyGroupController extends Controller
      */
     private function groupPermissions(User $actor, Company $company, Branch $branch, bool $maySeeFreight): array
     {
+        $allows = fn (string $code): bool => $this->authorizer->allowsCustomer($actor, $code, $company, $branch);
+
         return [
-            'can_view' => $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LINKED_BILTY_VIEW, $company, $branch),
-            'can_create' => $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LINKED_BILTY_CREATE, $company, $branch),
-            'can_pay' => $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LINKED_BILTY_PAY, $company, $branch)
-                && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_VOUCHER_CREATE, $company, $branch),
+            'can_view' => $allows(PermissionCodes::BROKER_LINKED_BILTY_VIEW),
+            'can_create' => $allows(PermissionCodes::BROKER_LINKED_BILTY_CREATE) && $allows(PermissionCodes::LR_CREATE),
+            'can_edit' => $allows(PermissionCodes::BROKER_LINKED_BILTY_CREATE) && $allows(PermissionCodes::LR_EDIT),
+            'can_pay' => $allows(PermissionCodes::BROKER_LINKED_BILTY_PAY) && $allows(PermissionCodes::BROKER_VOUCHER_CREATE),
+            'can_change_status' => $allows(PermissionCodes::BROKER_VOUCHER_STATUS),
             'can_view_freight' => $maySeeFreight,
         ];
     }
@@ -295,7 +565,7 @@ class LinkedBiltyGroupController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function listPayload(LinkedBiltyGroup $group): array
+    private function listPayload(LinkedBiltyGroup $group, bool $maySeeFreight): array
     {
         return [
             'id' => $group->id,
@@ -303,7 +573,10 @@ class LinkedBiltyGroupController extends Controller
             'group_date' => $group->group_date?->format('d-m-Y'),
             'status' => $group->status,
             'vehicle_registration' => $group->vehicle?->registration_number,
+            'payee_name' => $group->payee?->name,
             'member_count' => $group->members_count ?? $group->members->count(),
+            'lr_numbers' => $group->members->map(fn ($member): ?string => $member->lorryReceipt?->lr_number)->filter()->values()->all(),
+            'total_amount' => $this->freightPresentation->presentAmount($group->total_amount, $maySeeFreight),
             'urls' => [
                 'show' => route('branch.broker.linked-bilties.show', [$group], absolute: false),
             ],
@@ -311,94 +584,14 @@ class LinkedBiltyGroupController extends Controller
     }
 
     /**
-     * @param  list<array<string, mixed>>  $members
-     * @return array<string, mixed>
-     */
-    private function detailPayload(LinkedBiltyGroup $group, array $members, bool $maySeeFreight): array
-    {
-        $combinedAmount = '0.00';
-        $shortageTotal = '0.00';
-        $damageTotal = '0.00';
-
-        $group->loadMissing('members.lorryHire.adjustments');
-        foreach ($members as $row) {
-            $combinedAmount = bcadd($combinedAmount, number_format((float) ($row['allocatable_amount'] ?? 0), 2, '.', ''), 2);
-        }
-        foreach ($group->members as $member) {
-            if ($member->lorryHire === null) {
-                continue;
-            }
-            foreach ($member->lorryHire->adjustments as $adj) {
-                if ($adj->type->value === 'shortage') {
-                    $shortageTotal = bcadd($shortageTotal, number_format((float) $adj->amount, 2, '.', ''), 2);
-                } elseif ($adj->type->value === 'damage') {
-                    $damageTotal = bcadd($damageTotal, number_format((float) $adj->amount, 2, '.', ''), 2);
-                }
-            }
-        }
-
-        return [
-            'id' => $group->id,
-            'group_number' => $group->group_number,
-            'group_date' => $group->group_date?->format('d-m-Y'),
-            'status' => $group->status,
-            'driver_name' => $group->driver_name,
-            'reference' => $group->reference,
-            'remarks' => $group->remarks,
-            'vehicle_registration' => $group->vehicle?->registration_number,
-            'payee_name' => $group->payee?->name,
-            'combined_amount' => $this->freightPresentation->presentAmount($combinedAmount, $maySeeFreight),
-            'shortage_amount' => $this->freightPresentation->presentAmount($shortageTotal, $maySeeFreight),
-            'damage_amount' => $this->freightPresentation->presentAmount($damageTotal, $maySeeFreight),
-            'members' => collect($members)->map(function (array $row) use ($maySeeFreight): array {
-                return [
-                    'member_id' => $row['member_id'],
-                    'lorry_receipt_id' => $row['lorry_receipt_id'],
-                    'lorry_hire_id' => $row['lorry_hire_id'],
-                    'lr_number' => $row['lr_number'],
-                    'hire_number' => $row['hire_number'],
-                    'has_hire' => $row['has_hire'],
-                    'allocatable_amount' => $this->freightPresentation->presentAmount($row['allocatable_amount'], $maySeeFreight),
-                ];
-            })->values()->all(),
-        ];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function eligibleReceiptPayload(LorryReceipt $lr, bool $maySeeFreight): array
-    {
-        return [
-            'id' => $lr->id,
-            'lr_number' => $lr->lr_number,
-            'lr_date' => $lr->lr_date?->format('d-m-Y'),
-            'vehicle_id' => $lr->vehicle_id,
-            'vehicle_registration' => $lr->vehicle?->registration_number,
-            'billing_customer_name' => $lr->billingCustomer?->name,
-            'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
-        ];
-    }
-
-    /**
+     * @param  list<VoucherPaymentMode|VoucherPaymentType>  $cases
      * @return list<array{value: string, label: string}>
      */
-    private function paymentTypeOptions(): array
+    private function enumOptions(array $cases): array
     {
-        return array_values(collect(VoucherPaymentType::cases())->map(fn (VoucherPaymentType $type): array => [
-            'value' => $type->value,
-            'label' => str_replace('_', ' ', ucfirst($type->value)),
-        ])->all());
-    }
-
-    /**
-     * @return list<array{value: string, label: string}>
-     */
-    private function paymentModeOptions(): array
-    {
-        return array_values(collect(VoucherPaymentMode::cases())->map(fn (VoucherPaymentMode $mode): array => [
-            'value' => $mode->value,
-            'label' => str_replace('_', ' ', ucfirst($mode->value)),
-        ])->all());
+        return array_map(fn (VoucherPaymentMode|VoucherPaymentType $case): array => [
+            'value' => $case->value,
+            'label' => $case->label(),
+        ], $cases);
     }
 }

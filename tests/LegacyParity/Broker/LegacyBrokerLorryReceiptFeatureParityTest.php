@@ -36,6 +36,7 @@ use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\TdsReferenceRulesSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -187,6 +188,26 @@ function lrParityPayload(array $ctx, array $actors, array $overrides = []): arra
     ], $overrides);
 }
 
+/**
+ * Linked Bilty create payload: shared transport details plus one consignment card per LR number.
+ *
+ * @param  list<string>  $lrNumbers
+ * @return array<string, mixed>
+ */
+function lrParityLinkedPayload(array $ctx, array $actors, array $lrNumbers): array
+{
+    return [
+        'lr_date' => now()->toDateString(),
+        'vehicle_id' => $actors['vehicle']->id,
+        'intended_payee_type' => 'owner',
+        'intended_payee_party_id' => $actors['transporter']->id,
+        'lrs' => array_map(fn (string $lrNumber): array => Arr::only(lrParityPayload($ctx, $actors, ['lr_number' => $lrNumber]), [
+            'lr_number', 'external_gr_number', 'client_invoice_number', 'from_text', 'to_text',
+            'consignor_party_id', 'consignee_party_id', 'billing_customer_party_id', 'goods',
+        ]), $lrNumbers),
+    ];
+}
+
 test('[LEG-BRO-00266] store creates lorry receipt', function () {
     $ctx = brokerWorkspace();
     $actors = lrParitySeedActors($ctx);
@@ -296,18 +317,13 @@ test('[LEG-BRO-00272] linked bilty store creates group with shared group id acro
     $ctx = brokerWorkspace();
     $actors = lrParitySeedActors($ctx);
     tripActivate($ctx['company'], $ctx['branch']);
-    $service = app(LorryReceiptService::class);
-    $lr1 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LRB001']));
-    $lr2 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LRB002']));
-
     lrParityActAs($ctx, 'member');
+    $this->post(route('branch.broker.linked-bilties.store'), lrParityLinkedPayload($ctx, $actors, ['LRB001', 'LRB002']))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
 
-    $this->post(route('branch.broker.linked-bilties.store'), [
-        'vehicle_id' => $actors['vehicle']->id,
-        'payee_party_id' => $actors['transporter']->id,
-        'group_date' => now()->toDateString(),
-        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
-    ])->assertRedirect();
+    $lr1 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LRB001')->firstOrFail();
+    $lr2 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LRB002')->firstOrFail();
 
     $group = LinkedBiltyGroup::query()->where('company_id', $ctx['company']->id)->firstOrFail();
     expect(LinkedBiltyGroupMember::query()->where('linked_bilty_group_id', $group->id)->pluck('lorry_receipt_id')->all())
@@ -318,38 +334,29 @@ test('[LEG-BRO-00273] linked bilty store rejects fewer than two lrs', function (
     $ctx = brokerWorkspace();
     $actors = lrParitySeedActors($ctx);
     tripActivate($ctx['company'], $ctx['branch']);
-    $lr1 = app(LorryReceiptService::class)->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LRB-SINGLE']));
 
     lrParityActAs($ctx, 'member');
 
     $this->from(route('branch.broker.linked-bilties.create'))
-        ->post(route('branch.broker.linked-bilties.store'), [
-            'vehicle_id' => $actors['vehicle']->id,
-            'payee_party_id' => $actors['transporter']->id,
-            'group_date' => now()->toDateString(),
-            'lorry_receipt_ids' => [$lr1->id],
-        ])
+        ->post(route('branch.broker.linked-bilties.store'), lrParityLinkedPayload($ctx, $actors, ['LRB-SINGLE']))
         ->assertRedirect(route('branch.broker.linked-bilties.create'))
-        ->assertSessionHasErrors('lorry_receipt_ids');
+        ->assertSessionHasErrors('lrs');
 
-    expect(LinkedBiltyGroup::query()->where('company_id', $ctx['company']->id)->count())->toBe(0);
+    expect(LinkedBiltyGroup::query()->where('company_id', $ctx['company']->id)->count())->toBe(0)
+        ->and(LorryReceipt::query()->where('company_id', $ctx['company']->id)->count())->toBe(0);
 });
 
 test('[LEG-BRO-00274] linked bilty show returns grouped member results', function () {
     $ctx = brokerWorkspace();
     $actors = lrParitySeedActors($ctx);
     tripActivate($ctx['company'], $ctx['branch']);
-    $service = app(LorryReceiptService::class);
-    $lr1 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LRX1']));
-    $lr2 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LRX2']));
-
     lrParityActAs($ctx, 'member');
-    $this->post(route('branch.broker.linked-bilties.store'), [
-        'vehicle_id' => $actors['vehicle']->id,
-        'payee_party_id' => $actors['transporter']->id,
-        'group_date' => now()->toDateString(),
-        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
-    ])->assertRedirect();
+    $this->post(route('branch.broker.linked-bilties.store'), lrParityLinkedPayload($ctx, $actors, ['LRX1', 'LRX2']))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $lr1 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LRX1')->firstOrFail();
+    $lr2 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LRX2')->firstOrFail();
 
     $group = LinkedBiltyGroup::query()->where('company_id', $ctx['company']->id)->firstOrFail();
 
@@ -579,17 +586,13 @@ test('[LEG-BRO-00281] linked bilty group show displays members and supports memb
     $ctx = brokerWorkspace();
     $actors = lrParitySeedActors($ctx);
     tripActivate($ctx['company'], $ctx['branch']);
-    $service = app(LorryReceiptService::class);
-    $lr1 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LRB101']));
-    $lr2 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LRB102']));
-
     lrParityActAs($ctx, 'member');
-    $this->post(route('branch.broker.linked-bilties.store'), [
-        'vehicle_id' => $actors['vehicle']->id,
-        'payee_party_id' => $actors['transporter']->id,
-        'group_date' => now()->toDateString(),
-        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
-    ])->assertRedirect();
+    $this->post(route('branch.broker.linked-bilties.store'), lrParityLinkedPayload($ctx, $actors, ['LRB101', 'LRB102']))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $lr1 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LRB101')->firstOrFail();
+    $lr2 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LRB102')->firstOrFail();
 
     $group = LinkedBiltyGroup::query()->where('company_id', $ctx['company']->id)->firstOrFail();
 
@@ -681,17 +684,13 @@ test('[LEG-BRO-00285] deleting one pending linked lorry receipt deletes entire p
     $ctx = brokerWorkspace();
     $actors = lrParitySeedActors($ctx);
     tripActivate($ctx['company'], $ctx['branch']);
-    $service = app(LorryReceiptService::class);
-    $lr1 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LR-LINK-DEL-001']));
-    $lr2 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LR-LINK-DEL-002']));
-
     lrParityActAs($ctx, 'member');
-    $this->post(route('branch.broker.linked-bilties.store'), [
-        'vehicle_id' => $actors['vehicle']->id,
-        'payee_party_id' => $actors['transporter']->id,
-        'group_date' => now()->toDateString(),
-        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
-    ])->assertRedirect();
+    $this->post(route('branch.broker.linked-bilties.store'), lrParityLinkedPayload($ctx, $actors, ['LR-LINK-DEL-001', 'LR-LINK-DEL-002']))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $lr1 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LR-LINK-DEL-001')->firstOrFail();
+    $lr2 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LR-LINK-DEL-002')->firstOrFail();
 
     $group = LinkedBiltyGroup::query()->where('company_id', $ctx['company']->id)->firstOrFail();
 
@@ -708,17 +707,13 @@ test('[LEG-BRO-00286] cannot delete linked group when any member is not pending'
     $ctx = brokerWorkspace();
     $actors = lrParitySeedActors($ctx);
     tripActivate($ctx['company'], $ctx['branch']);
-    $service = app(LorryReceiptService::class);
-    $lr1 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LR-LINK-BLK-001']));
-    $lr2 = $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrParityPayload($ctx, $actors, ['lr_number' => 'LR-LINK-BLK-002']));
-
     lrParityActAs($ctx, 'member');
-    $this->post(route('branch.broker.linked-bilties.store'), [
-        'vehicle_id' => $actors['vehicle']->id,
-        'payee_party_id' => $actors['transporter']->id,
-        'group_date' => now()->toDateString(),
-        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
-    ])->assertRedirect();
+    $this->post(route('branch.broker.linked-bilties.store'), lrParityLinkedPayload($ctx, $actors, ['LR-LINK-BLK-001', 'LR-LINK-BLK-002']))
+        ->assertRedirect()
+        ->assertSessionHasNoErrors();
+
+    $lr1 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LR-LINK-BLK-001')->firstOrFail();
+    $lr2 = LorryReceipt::query()->where('company_id', $ctx['company']->id)->where('lr_number', 'LR-LINK-BLK-002')->firstOrFail();
 
     $lr2->forceFill(['status' => LrStatus::Delivered])->save();
 

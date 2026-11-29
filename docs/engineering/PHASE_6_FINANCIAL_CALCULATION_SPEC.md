@@ -59,9 +59,18 @@ Negative outstanding / advance situations are handled via controlled Book Balanc
 
 Flow: `Pending → In Progress → Paid` (Paid terminal unless authorized reversal procedure exists).
 
-## Group payment (Linked Bilty)
+## Group payment (Linked Bilty Combined Payment)
 
-Proportional to each hire’s eligible outstanding; separate voucher per hire; residual rounding deterministic; no over-allocation.
+Legacy `storeCombinedPayment` parity (`LinkedGroupPaymentAllocator::allocateSigned`, `LinkedBiltyCombinedPaymentService`):
+
+- Member balance = outstanding − reserved (Pending + In Progress vouchers); group payable = Σ balances (may include negative members).
+- Each member is allocated `payment × balance / group payable`; negative members receive `−floor₂(payment × |balance| / group payable)`.
+- Negative allocations are settled internally against the positive members (offsets spread proportionally, largest-remainder rounding). Per member `allocation = cash + offset`; Σ cash = payment; Σ offset = 0; cash is never negative.
+- One voucher per member with positive cash, linked to one `linked_bilty_group_payments` record; offsets are paired `AuthorizedBalanceTransfer` book entries (`source_type = linked_bilty_offset`, deterministic `source_id`) that net to zero for the transporter, so no bank or cash posting is made for them.
+- Payment above the group payable, mixed payees, members without a Lorry Hire, closed groups and replayed idempotency keys are rejected or replayed atomically. Status transitions move every voucher of the payment together; accounting posts on Paid only.
+- Lorry Hire cancellation recovers only eligible paid amounts: offsets received count as settled, offsets given away are excluded.
+
+Example: balances 6,000 and −1,000, payment 2,500 → allocations 3,000 / −500, cash 2,500 / 0, offsets 500 / −500.
 
 ## Evidence
 

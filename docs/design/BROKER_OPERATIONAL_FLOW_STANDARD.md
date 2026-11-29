@@ -119,12 +119,17 @@ Memo / Delivery / POD confirmations are **Aligned** (B2-CF-03); Linked payment c
 
 ## 7. Linked Bilty
 
-| Step           | Legacy                                      | Nexus                                                 |
-| -------------- | ------------------------------------------- | ----------------------------------------------------- |
-| Group creation | `lorry_receipts/create-linked` at LR create | `linked-bilties/create` after hires exist             |
-| Combined pay   | `storeCombinedPayment` on freight bookings  | `linked-bilties/{group}/pay` with bank account wiring |
+| Step             | Legacy                         | Nexus                                                                                               |
+| ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------- |
+| Create           | `lorry_receipts/create-linked` | Bilty Register **Add Linked Bilty** → `linked-bilties/create` (shared details + cards, minimum two) |
+| Edit             | `edit-linked`                  | Bilty edit of a member redirects to `linked-bilties/{group}/edit`; remark + change review           |
+| Lorry Hire       | One hire per Bilty             | Existing hire create per member (group view **Create Lorry Hire**)                                  |
+| Combined payment | `storeCombinedPayment`         | Combined Payment dialog (group view, Good Hires Register action); one voucher per paid member       |
+| Individual pay   | Blocked for linked hires       | Blocked while the group is open; Good Hires selection excludes linked members                       |
 
-**Intentional Difference:** Cardinality and timing — Nexus groups post-hire; do not assume legacy at-create cardinality (**PO-P4-CNV-CARDINALITY** still Pending).
+Create saves every Bilty, the group, numbering and audit in one transaction (idempotent per form open). Edit keeps member identities, applies shared details (date, payee, reference) to every member and is allowed only while every member is Pending. Combined Payment allocation is server-side and signed: a negative member is settled against its siblings through internal book offsets, so no voucher is ever negative and Σ cash = payment.
+
+**PO-P4-CNV-CARDINALITY** (Enquiry conversion cardinality) remains **Pending** and is not affected by Linked Bilty.
 
 ---
 

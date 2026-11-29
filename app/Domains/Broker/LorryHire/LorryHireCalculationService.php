@@ -484,7 +484,14 @@ final class LorryHireCalculationService
             TransporterBookBalanceService::SOURCE_LORRY_HIRE_CANCEL_ADVANCE,
         );
 
-        $eligiblePaid = bcsub(bcsub($paidCashBank, $priorCashRecovery, 2), $priorExcessAdjusted, 2);
+        // Linked offsets received settled this hire like cash; offsets given away already left it.
+        $linkedOffsets = $this->priorBookRecovery(
+            $hire,
+            BookBalanceEntryType::AuthorizedBalanceTransfer,
+            TransporterBookBalanceService::SOURCE_LINKED_OFFSET,
+        );
+
+        $eligiblePaid = bcsub(bcsub(bcsub($paidCashBank, $priorCashRecovery, 2), $priorExcessAdjusted, 2), $linkedOffsets, 2);
         if (bccomp($eligiblePaid, '0', 2) < 0) {
             $eligiblePaid = '0.00';
         }

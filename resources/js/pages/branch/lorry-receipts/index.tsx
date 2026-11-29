@@ -2,6 +2,7 @@ import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowRightLeft,
     Eye,
+    Link2,
     Pencil,
     Plus,
     Printer,
@@ -64,6 +65,11 @@ type LrRow = {
     destroy_url?: string | null;
     consignor_name: string | null;
     consignee_name: string | null;
+    linked_group?: {
+        id: string;
+        group_number: string;
+        show_url: string;
+    } | null;
 };
 
 type Option = { value: string; label: string };
@@ -107,6 +113,7 @@ type Props = {
     contextOptions: Option[];
     createAction: CreateAction | null;
     partloadCreateUrl: string | null;
+    linkedCreateUrl?: string | null;
     lorryReceipts: {
         data: LrRow[];
         meta: {
@@ -168,6 +175,7 @@ export default function LorryReceiptsIndex({
     statusOptions,
     createAction,
     partloadCreateUrl,
+    linkedCreateUrl,
     lorryReceipts,
     urls,
 }: Props) {
@@ -284,6 +292,16 @@ export default function LorryReceiptsIndex({
             ) : null}
             {permissions.can_create && createAction ? (
                 <CreateBiltyAction action={createAction} />
+            ) : null}
+            {permissions.can_create && linkedCreateUrl ? (
+                <Link
+                    href={linkedCreateUrl}
+                    data-testid="create-linked-bilty"
+                    className="app-index-header-btn gap-1.5"
+                >
+                    <Link2 className="size-3.5" aria-hidden />
+                    Add Linked Bilty
+                </Link>
             ) : null}
         </div>
     );
@@ -502,6 +520,29 @@ export default function LorryReceiptsIndex({
                                                                     row.vehicle_ownership_label
                                                                 }
                                                             </span>
+                                                        ) : null}
+                                                        {row.linked_group ? (
+                                                            <Link
+                                                                href={
+                                                                    row
+                                                                        .linked_group
+                                                                        .show_url
+                                                                }
+                                                                data-testid="lr-linked-badge"
+                                                                className="ml-1 inline-flex items-center gap-0.5 rounded border border-[#bae6fd] bg-[#f0f9ff] px-1.5 py-0 text-[11px] font-semibold text-[#0369a1] hover:underline"
+                                                                title={`Linked Bilty ${row.linked_group.group_number}`}
+                                                            >
+                                                                <Link2
+                                                                    className="size-3"
+                                                                    aria-hidden
+                                                                />
+                                                                Linked{' '}
+                                                                {
+                                                                    row
+                                                                        .linked_group
+                                                                        .group_number
+                                                                }
+                                                            </Link>
                                                         ) : null}
                                                     </div>
                                                 </td>

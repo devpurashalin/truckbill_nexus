@@ -392,8 +392,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/broker/linked-bilties/create', [LinkedBiltyGroupController::class, 'create'])->name('branch.broker.linked-bilties.create');
             Route::post('/broker/linked-bilties', [LinkedBiltyGroupController::class, 'store'])->name('branch.broker.linked-bilties.store');
             Route::get('/broker/linked-bilties/{linkedBiltyGroup}', [LinkedBiltyGroupController::class, 'show'])->name('branch.broker.linked-bilties.show');
+            Route::get('/broker/linked-bilties/{linkedBiltyGroup}/edit', [LinkedBiltyGroupController::class, 'edit'])->name('branch.broker.linked-bilties.edit');
+            Route::put('/broker/linked-bilties/{linkedBiltyGroup}', [LinkedBiltyGroupController::class, 'update'])->name('branch.broker.linked-bilties.update');
+            Route::get('/broker/linked-bilties/{linkedBiltyGroup}/pay/context', [LinkedBiltyGroupController::class, 'payContext'])->name('branch.broker.linked-bilties.pay.context');
             Route::post('/broker/linked-bilties/{linkedBiltyGroup}/pay/preview', [LinkedBiltyGroupController::class, 'payPreview'])->name('branch.broker.linked-bilties.pay.preview');
             Route::post('/broker/linked-bilties/{linkedBiltyGroup}/pay', [LinkedBiltyGroupController::class, 'payStore'])->name('branch.broker.linked-bilties.pay.store');
+            Route::post('/broker/linked-bilties/{linkedBiltyGroup}/payments/{linkedBiltyGroupPayment}/status', [LinkedBiltyGroupController::class, 'paymentStatus'])->name('branch.broker.linked-bilties.payments.status');
         });
 
         Route::middleware('company.capability:partload.challans')->group(function () {

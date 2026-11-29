@@ -1085,7 +1085,7 @@ export function VoucherPaymentDialog({
     );
 }
 
-function LegacyPayPanel({
+export function LegacyPayPanel({
     title,
     testId,
     children,
@@ -1117,7 +1117,7 @@ function LegacyPayPanel({
     );
 }
 
-function Fact({
+export function Fact({
     label,
     value,
     accent = false,
@@ -1142,7 +1142,7 @@ function Fact({
     );
 }
 
-function FieldError({ message }: { message?: string }) {
+export function FieldError({ message }: { message?: string }) {
     return message ? (
         <p role="alert" className="text-xs text-destructive">
             {message}

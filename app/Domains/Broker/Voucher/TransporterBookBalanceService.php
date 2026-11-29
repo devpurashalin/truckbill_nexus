@@ -46,6 +46,9 @@ final class TransporterBookBalanceService
 
     public const SOURCE_MANUAL_TRANSACTION = 'manual_book_balance';
 
+    /** Paired internal transfer between Linked Bilty siblings during a Combined Payment; nets to zero per payee. */
+    public const SOURCE_LINKED_OFFSET = 'linked_bilty_offset';
+
     public function __construct(
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,

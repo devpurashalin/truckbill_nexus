@@ -124,3 +124,4 @@ Dated workstream records with verified local commit SHAs. Living product Memory 
 | 2026-11-24 | P5/6 stabilize C | `ed0c6c3` | OwnFleet Trip vehicle locked to LR Own vehicle; create UI read-only. |
 | 2026-11-24 | P5/6 stabilize M | `c3ae9f2` | Unified invoice CaseInsensitiveLike + DB-backed pagination. |
 | 2026-11-24 | P5/6 stabilize D/I/K | `e0ff99a` | LR financial immutability; atomic voucher bulk; Broker invoice SAMPLE print. |
+| 2026-11-29 | Broker Linked Bilty | _(see git log)_ | Legacy Linked Bilty lifecycle: atomic multi-Bilty create/edit with shared transport details, Bilty/Good Hires register indicators, group view, Combined Payment dialog with signed allocation and internal offsets, payment record + status transitions, cancellation offset netting; seeder on new path; Pest (PG + MySQL) and Playwright journey with screenshots. |

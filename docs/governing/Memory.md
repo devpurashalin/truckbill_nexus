@@ -58,7 +58,7 @@ Party roles Customer, Consignor, Consignee, Transporter, Driver, General Vendor,
 
 ## Operations
 
-One OwnFleet LR=one Trip. One vehicle/driver per Trip; substitute trip-only. Market-Hired uses Lorry Hire/vouchers. Partload Paid/To Pay/TBB/FOC. One DR per eligible GR. Shared POD/Memo may attach multiple Bilties. Linked Bilty minimum two.
+One OwnFleet LR=one Trip. One vehicle/driver per Trip; substitute trip-only. Market-Hired uses Lorry Hire/vouchers. Partload Paid/To Pay/TBB/FOC. One DR per eligible GR. Shared POD/Memo may attach multiple Bilties. Linked Bilty minimum two; created/edited together (shared date/vehicle/payee/reference, per-Bilty consignment); Combined Payment uses signed allocation with internal offsets, never negative vouchers.
 
 ## Assets/accounting
 

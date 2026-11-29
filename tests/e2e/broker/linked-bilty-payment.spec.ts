@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
 import {
-    createBrokerLrViaUi,
-    createLinkedBiltyGroup,
-    createLorryHireFromLr,
+    createLinkedBiltyHires,
+    createLinkedBiltyViaUi,
+    editLinkedBiltyViaUi,
+    linkedBiltyScreenshot,
     loginAndEnterBrokerBranch,
-    recordLinkedBiltyGroupPayment,
+    recordCombinedPaymentFromGoodHires,
 } from '../fixtures/broker-workflow';
 
-test.describe('Broker linked bilty payment', () => {
+test.describe('Broker Linked Bilty', () => {
     test.beforeEach(() => {
         test.skip(
             process.env.E2E_REQUIRE_DEMO !== '1',
@@ -15,36 +16,28 @@ test.describe('Broker linked bilty payment', () => {
         );
     });
 
-    test('journey — two LRs → hires → linked group → group payment', async ({
+    test('journey — create Linked Bilty → edit → hires → Combined Payment', async ({
         page,
     }) => {
         test.setTimeout(300_000);
-        const runId = Date.now().toString(36);
+        await page.setViewportSize({ width: 1440, height: 900 });
 
         await loginAndEnterBrokerBranch(page);
 
-        const lrOne = await createBrokerLrViaUi(page, `E2E linked A ${runId}`);
-        const hireOne = await createLorryHireFromLr(page);
-        expect(lrOne.lrNumber).toBeTruthy();
-        expect(hireOne.hireNumber).toBeTruthy();
-
-        const lrTwo = await createBrokerLrViaUi(page, `E2E linked B ${runId}`, {
-            vehicleId: lrOne.vehicleId ?? undefined,
-        });
-        expect(lrTwo.lrNumber).toBeTruthy();
-        expect(lrTwo.vehicleId).toBe(lrOne.vehicleId);
-
-        await page.goto(lrTwo.lrPath);
-        const hireTwo = await createLorryHireFromLr(page);
-        expect(hireTwo.hireNumber).toBeTruthy();
-
-        const groupTitle = await createLinkedBiltyGroup(
-            page,
-            lrOne.vehicleId!,
-            [lrOne.lrNumber!, lrTwo.lrNumber!],
+        const linked = await createLinkedBiltyViaUi(page, ['6000', '4000']);
+        expect(linked.groupNumber.length).toBeGreaterThan(0);
+        await expect(page.getByTestId('linked-bilty-member-row')).toHaveCount(
+            2,
         );
-        expect(groupTitle.length).toBeGreaterThan(0);
 
-        await recordLinkedBiltyGroupPayment(page, '1500');
+        await editLinkedBiltyViaUi(page, linked);
+        await linkedBiltyScreenshot(page, '05-linked-bilty-group-view');
+
+        await page.goto('/lorry-receipts');
+        await expect(page.getByTestId('lr-linked-badge').first()).toBeVisible();
+        await linkedBiltyScreenshot(page, '05b-bilty-register');
+
+        await createLinkedBiltyHires(page, linked, 2);
+        await recordCombinedPaymentFromGoodHires(page, linked, '1500');
     });
 });

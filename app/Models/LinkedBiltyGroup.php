@@ -22,7 +22,8 @@ class LinkedBiltyGroup extends Model
 
     protected $fillable = [
         'id', 'company_id', 'branch_id', 'group_number', 'group_date', 'vehicle_id', 'payee_party_id',
-        'driver_name', 'reference', 'status', 'total_amount', 'remarks', 'created_by_user_id',
+        'driver_name', 'reference', 'status', 'total_amount', 'remarks', 'creation_idempotency_key',
+        'created_by_user_id',
     ];
 
     protected function casts(): array
@@ -46,6 +47,12 @@ class LinkedBiltyGroup extends Model
     public function members(): HasMany
     {
         return $this->hasMany(LinkedBiltyGroupMember::class);
+    }
+
+    /** @return HasMany<LinkedBiltyGroupPayment, $this> */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(LinkedBiltyGroupPayment::class);
     }
 
     /** @return BelongsTo<Vehicle, $this> */

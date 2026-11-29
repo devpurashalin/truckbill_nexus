@@ -8,6 +8,7 @@ use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\Invoice\BrokerInvoiceService;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyCombinedPaymentService;
 use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireRevisionService;
 use App\Domains\Broker\LorryHire\LorryHireService;
@@ -717,6 +718,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 app(BrokerDeliveryService::class),
                 app(BrokerInvoiceService::class),
                 app(LinkedBiltyGroupService::class),
+                app(LinkedBiltyCombinedPaymentService::class),
                 $parties,
                 $company,
                 $head,
@@ -2462,6 +2464,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
         BrokerDeliveryService $deliveries,
         BrokerInvoiceService $invoices,
         LinkedBiltyGroupService $linkedGroups,
+        LinkedBiltyCombinedPaymentService $combinedPayments,
         PartyService $parties,
         Company $company,
         Branch $branch,
@@ -2770,93 +2773,46 @@ class LocalDemoWorkspaceSeeder extends Seeder
             ->first();
 
         if ($linkedGroup === null) {
-            $linkedOne = LorryReceipt::query()
-                ->where('company_id', $company->id)
-                ->where('branch_id', $branch->id)
-                ->where('external_gr_number', $linkedMarker.':a')
-                ->whereNull('deleted_at')
-                ->first();
+            $linkedMember = fn (string $suffix, string $description, int $freight): array => [
+                'billing_customer_party_id' => $billingCustomer->id,
+                'from_text' => $linkedMarker.':'.$suffix,
+                'to_text' => 'Linked demo '.strtoupper($suffix),
+                'external_gr_number' => $linkedMarker.':'.$suffix,
+                'consignor_party_id' => $consignor->id,
+                'consignee_party_id' => $consignee->id,
+                'goods' => [[
+                    'goods_type_id' => $catalogues['goods']->id,
+                    'package_type_id' => $catalogues['package']->id,
+                    'goods_description' => $description,
+                    'package_count' => 6,
+                    'actual_weight' => 300,
+                    'charged_weight' => 300,
+                    'freight_rate_type' => FreightRateType::FixedAmount->value,
+                    'freight_rate' => $freight,
+                ]],
+            ];
 
-            if ($linkedOne === null) {
-                $linkedOne = $lorryReceipts->create($company, $branch, $owner, [
-                    'workflow_context' => LrWorkflowContext::Broker->value,
-                    'vehicle_id' => $ownerVehicle->id,
-                    'billing_customer_party_id' => $billingCustomer->id,
-                    'intended_payee_type' => 'owner',
-                    'intended_payee_party_id' => $ownerTransporter->id,
-                    'number_mode' => 'auto',
-                    'lr_date' => CarbonImmutable::now()->subDay()->toDateString(),
-                    'from_text' => $linkedMarker.':a',
-                    'external_gr_number' => $linkedMarker.':a',
-                    'to_text' => 'Linked demo A',
-                    'consignor_party_id' => $consignor->id,
-                    'consignee_party_id' => $consignee->id,
-                    'goods' => [[
-                        'goods_type_id' => $catalogues['goods']->id,
-                        'package_type_id' => $catalogues['package']->id,
-                        'goods_description' => 'Linked bilty A',
-                        'package_count' => 6,
-                        'actual_weight' => 300,
-                        'charged_weight' => 300,
-                        'freight_rate_type' => FreightRateType::FixedAmount->value,
-                        'freight_rate' => 6200,
-                    ]],
-                ]);
-            }
-
-            $linkedTwo = LorryReceipt::query()
-                ->where('company_id', $company->id)
-                ->where('branch_id', $branch->id)
-                ->where('external_gr_number', $linkedMarker.':b')
-                ->whereNull('deleted_at')
-                ->first();
-
-            if ($linkedTwo === null) {
-                $linkedTwo = $lorryReceipts->create($company, $branch, $owner, [
-                    'workflow_context' => LrWorkflowContext::Broker->value,
-                    'vehicle_id' => $ownerVehicle->id,
-                    'billing_customer_party_id' => $billingCustomer->id,
-                    'intended_payee_type' => 'owner',
-                    'intended_payee_party_id' => $ownerTransporter->id,
-                    'number_mode' => 'auto',
-                    'lr_date' => CarbonImmutable::now()->subDay()->toDateString(),
-                    'from_text' => $linkedMarker.':b',
-                    'external_gr_number' => $linkedMarker.':b',
-                    'to_text' => 'Linked demo B',
-                    'consignor_party_id' => $consignor->id,
-                    'consignee_party_id' => $consignee->id,
-                    'goods' => [[
-                        'goods_type_id' => $catalogues['goods']->id,
-                        'package_type_id' => $catalogues['package']->id,
-                        'goods_description' => 'Linked bilty B',
-                        'package_count' => 6,
-                        'actual_weight' => 300,
-                        'charged_weight' => 300,
-                        'freight_rate_type' => FreightRateType::FixedAmount->value,
-                        'freight_rate' => 3800,
-                    ]],
-                ]);
-            }
-
-            if ($linkedOne->lorryHire()->whereNull('deleted_at')->doesntExist()) {
-                $lorryHires->createFromLorryReceipt($linkedOne, $owner, [
-                    'transporter_party_id' => $linkedOne->intended_payee_party_id ?? $linkedOne->vehicle?->owner_party_id,
-                    'goods_lines' => $this->brokerGoodsLinesFromLorryReceipt($linkedOne),
-                ]);
-            }
-
-            if ($linkedTwo->lorryHire()->whereNull('deleted_at')->doesntExist()) {
-                $lorryHires->createFromLorryReceipt($linkedTwo, $owner, [
-                    'transporter_party_id' => $linkedTwo->intended_payee_party_id ?? $linkedTwo->vehicle?->owner_party_id,
-                    'goods_lines' => $this->brokerGoodsLinesFromLorryReceipt($linkedTwo),
-                ]);
-            }
-
-            $linkedGroup = $linkedGroups->createGroup($owner, $company, $branch, [
+            $linkedGroup = $linkedGroups->createWithBilties($owner, $company, $branch, [
+                'creation_idempotency_key' => $linkedMarker,
+                'lr_date' => CarbonImmutable::now()->subDay()->toDateString(),
                 'vehicle_id' => $ownerVehicle->id,
-                'group_date' => CarbonImmutable::now()->subDay()->toDateString(),
-                'lorry_receipt_ids' => [$linkedOne->id, $linkedTwo->id],
+                'intended_payee_type' => 'owner',
+                'intended_payee_party_id' => $ownerTransporter->id,
+                'lrs' => [
+                    $linkedMember('a', 'Linked bilty A', 6200),
+                    $linkedMember('b', 'Linked bilty B', 3800),
+                ],
             ]);
+        }
+
+        foreach ($linkedGroup->members as $linkedMemberRow) {
+            $linkedReceipt = $linkedMemberRow->lorryReceipt;
+            if ($linkedReceipt !== null && $linkedReceipt->lorryHire()->whereNull('deleted_at')->doesntExist()) {
+                $lorryHires->createFromLorryReceipt($linkedReceipt, $owner, [
+                    'transporter_party_id' => $linkedReceipt->intended_payee_party_id ?? $linkedReceipt->vehicle?->owner_party_id,
+                    'goods_lines' => $this->brokerGoodsLinesFromLorryReceipt($linkedReceipt),
+                ]);
+            }
         }
 
         if (! TransporterVoucher::query()
@@ -2864,7 +2820,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
             ->where('linked_bilty_group_id', $linkedGroup->id)
             ->whereNull('deleted_at')
             ->exists()) {
-            $linkedVouchers = $linkedGroups->payGroup($linkedGroup->fresh() ?? $linkedGroup, $owner, [
+            $combinedPayment = $combinedPayments->pay($linkedGroup->fresh() ?? $linkedGroup, $owner, [
                 'amount' => '500.00',
                 'payment_type' => VoucherPaymentType::Advance->value,
                 'payment_mode' => VoucherPaymentMode::Cash->value,
@@ -2873,9 +2829,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 'idempotency_key' => 'demo-broker-linked-pay:'.$company->id,
             ]);
 
-            foreach ($linkedVouchers as $linkedVoucher) {
-                $vouchers->transitionStatus($linkedVoucher, $owner, VoucherStatus::Paid);
-            }
+            $combinedPayments->transitionStatus($combinedPayment, $owner, VoucherStatus::Paid);
         }
     }
 

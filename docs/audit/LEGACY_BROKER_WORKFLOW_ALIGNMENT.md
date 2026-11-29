@@ -57,7 +57,7 @@ Legacy hire math uses **float** `weight × trFrRate` (`FreightBookingCalculation
 | Hire          | `Broker\LorryHireController` + `LorryHireCalculationService`  | `/broker/lorry-hires/*`                                      |
 | Vouchers      | `Broker\TransporterVoucherController` + `VoucherService`      | `/broker/vouchers/*`                                         |
 | Invoices      | `Broker\BrokerInvoiceController`                              | `/broker/invoices/*`                                         |
-| Linked bilty  | `Broker\LinkedBiltyGroupController`                           | Post-hire grouping (not at LR create)                        |
+| Linked bilty  | `Broker\LinkedBiltyGroupController`                           | Multi-Bilty create/edit + Combined Payment (legacy-aligned)  |
 | Registers hub | `Broker\BrokerRegistersController`                            | Subset of legacy `ReportController`                          |
 | Masters       | `PartyController`, `VehicleController`, `CatalogueController` | Owner/branch panels                                          |
 
