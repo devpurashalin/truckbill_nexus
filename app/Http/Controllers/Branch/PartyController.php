@@ -902,7 +902,7 @@ class PartyController extends Controller
         return [
             'short_name' => ['nullable', 'string', 'max:255'],
             'contact_person' => ['nullable', 'string', 'max:255'],
-            'contact_number' => ['nullable', 'string', new IndianMobileNumber],
+            'contact_number' => ['nullable', new IndianMobileNumber],
             'email' => ['nullable', 'email', 'max:255'],
             'gstin' => ['nullable', 'string', 'max:20'],
             'pan' => ['nullable', 'string', 'max:20'],
@@ -937,6 +937,10 @@ class PartyController extends Controller
     private function normalizePartyAttributes(array $validated): array
     {
         $attributes = collect($validated)->except(['roles', 'remark', 'return_to'])->all();
+
+        if (array_key_exists('contact_number', $attributes) && is_int($attributes['contact_number'])) {
+            $attributes['contact_number'] = (string) $attributes['contact_number'];
+        }
 
         if (array_key_exists('is_gst_applicable', $attributes) && $attributes['is_gst_applicable'] === null) {
             unset($attributes['is_gst_applicable']);

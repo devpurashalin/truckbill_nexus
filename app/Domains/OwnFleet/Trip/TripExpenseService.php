@@ -54,6 +54,7 @@ final class TripExpenseService
             return $this->withTenant($company, $branch, function () use ($trip, $actor, $normalized): TripExpense {
                 $locked = Trip::query()->whereKey($trip->id)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
                 $this->assertTripAllowsExpenses($locked);
+                $this->assertDieselOdometerInTripRange($locked, $normalized);
 
                 $expense = TripExpense::query()->create([
                     ...$normalized,
@@ -424,6 +425,41 @@ final class TripExpenseService
     {
         if ($trip->status === TripStatus::Cancelled) {
             throw new TripDomainException('Cannot change expenses on a cancelled Trip.');
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $normalized
+     */
+    private function assertDieselOdometerInTripRange(Trip $trip, array $normalized): void
+    {
+        if (! (bool) ($normalized['is_diesel'] ?? false)) {
+            return;
+        }
+
+        $odometer = $normalized['diesel_odometer'] ?? null;
+        if (! is_numeric($odometer)) {
+            return;
+        }
+
+        $odometerStr = $this->storedDecimal($odometer, 1);
+
+        if ($trip->starting_odometer !== null) {
+            $starting = $this->storedDecimal($trip->starting_odometer, 1);
+            if (bccomp($odometerStr, $starting, 1) === -1) {
+                throw ValidationException::withMessages([
+                    'diesel_odometer' => "Diesel odometer cannot be less than Trip starting odometer ({$starting}).",
+                ]);
+            }
+        }
+
+        if ($trip->ending_odometer !== null) {
+            $ending = $this->storedDecimal($trip->ending_odometer, 1);
+            if (bccomp($odometerStr, $ending, 1) === 1) {
+                throw ValidationException::withMessages([
+                    'diesel_odometer' => "Diesel odometer cannot be greater than Trip ending odometer ({$ending}).",
+                ]);
+            }
         }
     }
 

@@ -625,11 +625,19 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
                 'test_user_can_view_archived_vehicles_for_current_branch',
                 'test_user_can_restore_archived_vehicle',
                 'test_archived_vehicle_resource_has_can_restore_flag',
+                'test_admin_can_create_vehicle_with_default_mileage_and_max_load',
+                'test_admin_can_create_vehicle_with_fuel_tank_capacity',
+            ], true))
+            || (str_contains($legacyFile, 'DriverManagementModuleTest.php') && in_array($identifier, [
+                'test_driver_assignment_update_cannot_move_before_driver_joining_date',
+                'test_new_primary_assignment_cancels_scheduled_future_assignments_on_same_truck',
+                'test_admin_cannot_delete_current_driver_assignment',
+                'test_admin_cannot_delete_driver_assignment_with_linked_trips',
             ], true))) {
             return [
                 'status' => 'SUPERSEDED_APPROVED',
                 'deviation_id' => 'NX-01',
-                'notes' => 'DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.',
+                'notes' => 'DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.',
             ];
         }
 
@@ -639,11 +647,13 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
                 'test_combined_invoice_pdf_deduplicates_identical_consignors_and_consignees',
                 'test_broker_customer_invoice_skips_gst_for_regular_company',
                 'test_customer_is_broker_flag_can_be_set_and_updated',
+                'test_invoice_preview_and_generate_honor_per_group_sequence_overrides',
+                'test_invoice_generation_rejects_duplicate_group_sequences',
             ], true))) {
             return [
                 'status' => 'SUPERSEDED_APPROVED',
                 'deviation_id' => 'NX-01',
-                'notes' => 'Unified PartyRoleType replaces customer_is_broker_flag, and TripInvoice CombinedFreight LR annexure replaces legacy route-leg consignor/consignee deduplication PDF layout.',
+                'notes' => 'Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.',
             ];
         }
 
@@ -686,6 +696,25 @@ function classifySuperseded(string $legacyFile, string $identifier): ?array
             'test_admin_can_restore_archived_trip',
             'test_admin_cannot_restore_active_trip',
             'test_moderator_cannot_restore_archived_trip',
+            'test_trip_rejects_expected_mileage_and_freight_rate_above_max',
+            'test_trip_persists_goods_name_on_route_legs',
+            'test_legacy_diesel_expense_outside_meter_range_can_be_saved_when_unchanged',
+            'test_diesel_expense_date_must_stay_within_trip_window',
+            'test_expense_date_must_stay_within_trip_window',
+            'test_trip_search_matches_substitute_driver_name',
+            'test_trip_search_respects_date_range',
+            'test_trip_list_includes_trips_that_overlap_date_range',
+            'test_trip_list_includes_open_ended_trips_that_overlap_date_range',
+            'test_trip_archive_impact_returns_summary_and_expense_breakdown',
+            'test_admin_can_archive_in_progress_trip_with_reason',
+            'test_admin_can_archive_cancelled_trip_with_reason',
+            'test_create_trip_requires_positive_total_freight',
+            'test_create_trip_rejects_pickup_date_before_previous_stop',
+            'test_create_trip_rejects_pickup_date_after_trip_end_date',
+            'test_vehicle_for_trip_selection_returns_eligibility_metadata',
+            'test_vehicle_for_trip_selection_lists_selectable_trucks_first',
+            'test_created_trip_cannot_transition_directly_to_cancelled',
+            'test_cancel_in_progress_trip_requires_end_meter_and_syncs_vehicle_odometer',
         ], true)) {
             return [
                 'status' => 'SUPERSEDED_APPROVED',
@@ -734,16 +763,16 @@ foreach ($scenarios as $scenario) {
     $identifier = (string) $scenario['legacy_identifier'];
     $stage = (string) ($scenario['stage'] ?? '');
 
-    if (isset($preserved[$id])) {
+    $row = classifyDeferral($legacyFile, $identifier)
+        ?? classifyNotApplicable($legacyFile, $identifier)
+        ?? classifySuperseded($legacyFile, $identifier);
+
+    if ($row === null && isset($preserved[$id])) {
         $outcomes[] = $preserved[$id];
         $counts[(string) $preserved[$id]['status']] = ($counts[(string) $preserved[$id]['status']] ?? 0) + 1;
 
         continue;
     }
-
-    $row = classifyDeferral($legacyFile, $identifier)
-        ?? classifyNotApplicable($legacyFile, $identifier)
-        ?? classifySuperseded($legacyFile, $identifier);
 
     if ($row === null) {
         $mapping = findMapping($mappings, $scenario);

@@ -18,8 +18,8 @@ declare(strict_types=1);
  * - StationManagementTest.php (LEG-OWN-00905..00906)
  * - TyreLayoutManagementTest.php (LEG-OWN-00676..00681)
  * - TripExpenseTypeManagementTest.php (LEG-OWN-00824..00836)
- * - VehicleManagementTest.php (LEG-OWN-00648..00653, 00656..00663, 00665..00666)
- * - DriverManagementModuleTest.php (LEG-OWN-00759..00760, 00762..00764, 00767..00777, 00779..00780, 00783..00789)
+ * - VehicleManagementTest.php (LEG-OWN-00648..00653, 00656..00662, 00665..00666)
+ * - DriverManagementModuleTest.php (LEG-OWN-00759..00760, 00762..00764, 00767..00771, 00773..00775, 00777, 00783..00789)
  * - AttendancePhaseOneTest.php (LEG-OWN-00975, 00981..00988, 00994..00995)
  * - AttendanceExceptionFlowTest.php (LEG-OWN-00924, 00926, 00928, 00933..00936)
  * - DriverAdvanceLedgerTest.php (LEG-OWN-00735..00736)
@@ -27,7 +27,11 @@ declare(strict_types=1);
  */
 
 use App\Domains\Auth\WebSessionService;
+use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Company\OwnerBranchAdministrationService;
+use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Catalogue\OwnerCatalogueService;
 use App\Domains\Master\Exceptions\MasterDomainException;
@@ -43,11 +47,14 @@ use App\Domains\OwnFleet\Driver\VehicleDriverAttendanceService;
 use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\OwnFleet\Trip\OwnFleetOperationalOverview;
 use App\Domains\OwnFleet\Trip\TripService;
+use App\Domains\Rbac\Enums\PermissionDomain;
+use App\Domains\Rbac\RoleAssignmentService;
 use App\Models\BankCashAccount;
 use App\Models\City;
 use App\Models\CustomerWebSession;
 use App\Models\OwnerCatalogueItem;
 use App\Models\OwnerTyreLayout;
+use App\Models\Role;
 use App\Models\State;
 use App\Models\Station;
 use App\Models\User;
@@ -292,9 +299,11 @@ test('[LEG-OWN-00732..00734, 00824..00836, 00871..00874, 00905..00906] catalogue
         ->and(OwnerTyreLayout::query()->where('owner_user_id', $ctx['owner']->id)->whereKey($layout->id)->exists())->toBeTrue();
 });
 
-test('[LEG-OWN-00648..00653, 00656..00663, 00665..00666] vehicle master validates registration normalization, duplicates, soft-delete re-create, tyre layout, filters, and specs', function () {
+test('[LEG-OWN-00648..00653, 00656..00662, 00665..00666] vehicle master validates registration normalization, duplicates, soft-delete re-create, tyre layout, filters, operator perms, and year specs', function () {
     $ctx = tripWorkspace();
     $vehicles = app(VehicleService::class);
+    $workspace = app(CompanyWorkspaceService::class);
+    $rbac = app(RoleAssignmentService::class);
 
     $truckType = OwnerCatalogueItem::factory()->create([
         'owner_user_id' => $ctx['owner']->id,
@@ -312,6 +321,42 @@ test('[LEG-OWN-00648..00653, 00656..00663, 00665..00666] vehicle master validate
         'truck_type_id' => $truckType->id,
         'tyre_layout_id' => $layout->id,
     ])->assertForbidden();
+
+    // Operator (customer.operator) can create vehicle via HTTP, but cannot update via HTTP.
+    $operator = User::factory()->customer()->create();
+    $opMembership = $workspace->addMembership($ctx['company'], $operator, 'Join op');
+    $opAssign = $workspace->assignBranch($opMembership, $ctx['branch'], 'Assign op');
+    $opRole = Role::query()->where('slug', 'customer.operator')->where('domain', PermissionDomain::Customer->value)->firstOrFail();
+    $rbac->assignCustomerBranchRole($ctx['owner'], $opMembership, $ctx['branch'], $opAssign, $opRole, 'Grant operator');
+
+    ownFleetDriverHttpAs($operator, $ctx);
+    $this->post(route('branch.vehicles.store'), [
+        'registration_number' => 'mh12op1001',
+        'ownership' => VehicleOwnership::Own->value,
+        'truck_type_id' => $truckType->id,
+        'tyre_layout_id' => $layout->id,
+        'manufacture_year' => (int) now('Asia/Kolkata')->year,
+    ])->assertRedirect();
+
+    $opVehicle = Vehicle::query()->where('company_id', $ctx['company']->id)->where('registration_number', 'MH12OP1001')->firstOrFail();
+    ownFleetDriverHttpAs($operator, $ctx);
+    $this->patch(route('branch.vehicles.update', [$opVehicle]), [
+        'ownership' => VehicleOwnership::Own->value,
+        'truck_type_id' => $truckType->id,
+        'tyre_layout_id' => $layout->id,
+        'make' => 'Blocked Edit',
+        'remark' => 'Operator edit attempt',
+    ])->assertForbidden();
+
+    // Rejects future manufacture_year via HTTP controller.
+    ownFleetDriverHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.vehicles.store'), [
+        'registration_number' => 'mh12yr2099',
+        'ownership' => VehicleOwnership::Own->value,
+        'truck_type_id' => $truckType->id,
+        'tyre_layout_id' => $layout->id,
+        'manufacture_year' => ((int) now('Asia/Kolkata')->year) + 1,
+    ])->assertSessionHasErrors('manufacture_year');
 
     // Rejects missing tyre layout for Own vehicle.
     expect(fn () => $vehicles->create($ctx['member'], $ctx['company'], null, [
@@ -335,11 +380,26 @@ test('[LEG-OWN-00648..00653, 00656..00663, 00665..00666] vehicle master validate
         'truck_type_id' => $truckType->id,
         'tyre_layout_id' => $layout->id,
         'capacity_mt' => 25.5,
-        'manufacture_year' => (int) now()->year,
+        'manufacture_year' => (int) now('Asia/Kolkata')->year,
         'primary_driver_party_id' => $ctx['substituteDriver']->id,
     ]);
     expect($created->registration_number)->toBe('MH12XY9999')
         ->and((float) $created->capacity_mt)->toBe(25.5);
+
+    // HTTP register filters by primary_driver=assigned|unassigned and active/ownership.
+    ownFleetDriverHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.vehicles.index', ['primary_driver' => 'assigned']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('vehicles.data', fn ($rows) => collect($rows)->pluck('registration_number')->contains('MH12XY9999')
+                && ! collect($rows)->pluck('registration_number')->contains('MH12OP1001')));
+
+    ownFleetDriverHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.vehicles.index', ['primary_driver' => 'unassigned']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('vehicles.data', fn ($rows) => collect($rows)->pluck('registration_number')->contains('MH12OP1001')
+                && ! collect($rows)->pluck('registration_number')->contains('MH12XY9999')));
 
     // Duplicate registration blocked while active.
     expect(fn () => $vehicles->create($ctx['member'], $ctx['company'], null, [
@@ -362,7 +422,7 @@ test('[LEG-OWN-00648..00653, 00656..00663, 00665..00666] vehicle master validate
         ->not->toContain($created->id);
 });
 
-test('[LEG-OWN-00759..00760, 00762..00764, 00767..00777, 00779..00780, 00783..00789] driver master and primary assignment lifecycle enforce joining dates, overlaps, removal, and permissions', function () {
+test('[LEG-OWN-00759..00760, 00762..00764, 00767..00771, 00773..00775, 00777, 00783..00789] driver master and primary assignment lifecycle enforce joining dates, availability limits, permissions, and safe deletion', function () {
     $ctx = tripWorkspace();
     $otherCtx = tripWorkspace();
     $parties = app(PartyService::class);
@@ -469,10 +529,148 @@ test('[LEG-OWN-00759..00760, 00762..00764, 00767..00777, 00779..00780, 00783..00
     expect(fn () => $assignments->removePrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truckB->fresh(), '2026-02-11'))
         ->toThrow(ValidationException::class);
 
-    // Soft-deleting driver closes or preserves trips while driver record becomes inactive.
-    $trip = tripCreatePendingTrip($ctx);
-    $parties->softDelete($ctx['owner'], $ctx['primaryDriver'], 'Driver retired');
-    expect($trip->fresh()->driver_party_id)->toBe($ctx['primaryDriver']->id);
+    // Soft-deleting driver closes open primary assignments & clears vehicle pointer while preserving linked trips.
+    $driverRetire = $parties->create($ctx['member'], $ctx['company'], null, [
+        'name' => 'Retiring Driver',
+        'contact_number' => '9810001044',
+    ], [[
+        'role' => PartyRoleType::Driver->value,
+        'attributes' => [
+            'driver_type' => 'permanent',
+            'license_number' => 'MH12DRV1044',
+            'joining_date' => '2026-01-01',
+        ],
+    ]], 'Create retiring driver');
+    $openAssign = $assignments->assignPrimaryDriver(
+        $ctx['member'],
+        $ctx['company'],
+        $ctx['branch'],
+        $truckB->fresh(),
+        $driverRetire->id,
+        now('Asia/Kolkata')->subDays(2)->toDateString(),
+    );
+    $billingCust = tripCreateBillingCustomer($ctx);
+    $lrRetire = app(LorryReceiptService::class)->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'workflow_context' => LrWorkflowContext::OwnFleet->value,
+        'vehicle_id' => $truckB->id,
+        'number_mode' => 'auto',
+        'lr_date' => now()->toDateString(),
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'billing_customer_party_id' => $billingCust->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Steel coils',
+            'package_count' => 1,
+            'actual_weight' => 100,
+            'charged_weight' => 100,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 5000,
+        ]],
+    ]);
+    $trip = app(TripService::class)->createFromLorryReceipt($lrRetire, $ctx['member'], ['vehicle_id' => $truckB->id]);
+    $parties->softDelete($ctx['owner'], $driverRetire, 'Driver retired');
+    expect($trip->fresh()->driver_party_id)->toBe($driverRetire->id)
+        ->and($openAssign->fresh()->assigned_to)->not->toBeNull()
+        ->and($truckB->fresh()->primary_driver_party_id)->toBeNull();
+
+    // Numeric phone coercion from JSON + operator permissions (create/assign allowed; update/delete blocked).
+    $driver3 = $parties->create($ctx['member'], $ctx['company'], $ctx['branch'], [
+        'name' => 'Numeric Phone Driver',
+        'contact_number' => '9810001055',
+    ], [[
+        'role' => PartyRoleType::Driver->value,
+        'attributes' => [
+            'driver_type' => 'permanent',
+            'license_number' => 'MH12DRV1055',
+            'joining_date' => '2026-01-01',
+        ],
+    ]], 'Numeric phone fixture');
+
+    ownFleetDriverHttpAs($ctx['member'], $ctx);
+    $this->patchJson(route('branch.parties.update', [$driver3]), [
+        'name' => 'Numeric Phone Driver',
+        'contact_number' => 9766554433,
+        'roles' => [[
+            'role' => PartyRoleType::Driver->value,
+            'attributes' => [
+                'driver_type' => 'permanent',
+                'license_number' => 'MH12DRV1055',
+                'joining_date' => '2026-01-01',
+            ],
+        ]],
+        'remark' => 'Numeric JSON phone update',
+    ])->assertOk();
+    expect($driver3->fresh()->contact_number)->toBe('9766554433');
+
+    $workspace = app(CompanyWorkspaceService::class);
+    $rbac = app(RoleAssignmentService::class);
+    $operator = User::factory()->customer()->create();
+    $opMembership = $workspace->addMembership($ctx['company'], $operator, 'Join driver op');
+    $opAssign = $workspace->assignBranch($opMembership, $ctx['branch'], 'Assign driver op');
+    $opRole = Role::query()->where('slug', 'customer.operator')->where('domain', PermissionDomain::Customer->value)->firstOrFail();
+    $rbac->assignCustomerBranchRole($ctx['owner'], $opMembership, $ctx['branch'], $opAssign, $opRole, 'Grant driver operator');
+
+    ownFleetDriverHttpAs($operator, $ctx);
+    $this->post(route('branch.parties.store'), [
+        'name' => 'Operator Created Driver',
+        'contact_number' => '9810001088',
+        'roles' => [[
+            'role' => PartyRoleType::Driver->value,
+            'attributes' => [
+                'driver_type' => 'permanent',
+                'license_number' => 'MH12DRV1088',
+                'joining_date' => '2026-01-01',
+            ],
+        ]],
+    ])->assertRedirect();
+
+    ownFleetDriverHttpAs($operator, $ctx);
+    $this->post(route('branch.vehicle-drivers.assign', [$truckB]), [
+        'driver_party_id' => $driver3->id,
+        'assigned_from' => now('Asia/Kolkata')->toDateString(),
+        'remarks' => 'Operator assigns driver',
+    ])->assertRedirect();
+
+    ownFleetDriverHttpAs($operator, $ctx);
+    $this->patch(route('branch.parties.update', [$driver3]), [
+        'name' => 'Operator Edit Blocked',
+        'contact_number' => '9810001099',
+        'roles' => [[
+            'role' => PartyRoleType::Driver->value,
+            'attributes' => [
+                'driver_type' => 'permanent',
+                'license_number' => 'MH12DRV1055',
+                'joining_date' => '2026-01-01',
+            ],
+        ]],
+        'remark' => 'Blocked edit',
+    ])->assertForbidden();
+
+    ownFleetDriverHttpAs($operator, $ctx);
+    $this->delete(route('branch.parties.destroy', [$driver3]), ['remark' => 'Blocked delete'])->assertForbidden();
+
+    // Driver availability limits: future scheduled assignment on truckC limits bounded window on truckB.
+    $limitedDriver = $parties->create($ctx['member'], $ctx['company'], $ctx['branch'], [
+        'name' => 'Limited Window Driver',
+        'contact_number' => '9810001066',
+    ], [[
+        'role' => PartyRoleType::Driver->value,
+        'attributes' => [
+            'driver_type' => 'permanent',
+            'license_number' => 'MH12DRV1066',
+            'joining_date' => '2026-07-01',
+        ],
+    ]], 'Availability driver');
+
+    $assignments->assignPrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truckC, $limitedDriver->id, '2026-07-20');
+    expect(fn () => $assignments->assignPrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truckB, $limitedDriver->id, '2026-07-16'))
+        ->toThrow(ValidationException::class);
+    expect(fn () => $assignments->assignPrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truckB, $limitedDriver->id, '2026-07-16', '2026-07-21'))
+        ->toThrow(ValidationException::class);
+    $bounded = $assignments->assignPrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truckB, $limitedDriver->id, '2026-07-16', '2026-07-19');
+    expect($bounded->assigned_to?->toDateString())->toBe('2026-07-19');
 });
 
 test('[LEG-OWN-00924, 00926, 00928, 00933..00936, 00975, 00981..00988, 00994..00995] driver attendance exceptions handle implicit present, substitute availability, trip busy checks, and roles', function () {
@@ -511,6 +709,48 @@ test('[LEG-OWN-00924, 00926, 00928, 00933..00936, 00975, 00981..00988, 00994..00
     ]);
     expect($marked->temporary_driver_party_id)->toBe($ctx['substituteDriver']->id);
 
+    $absentOverview = $attendance->dailyOverview($ctx['company'], $ctx['branch'], $today);
+    expect($absentOverview['summary']['absent'])->toBeGreaterThanOrEqual(1)
+        ->and($absentOverview['busy_driver_ids'])->toHaveKey($ctx['substituteDriver']->id);
+
+    // Same driver cannot simultaneously act as substitute on another Own truck for the same day.
+    $truckType = OwnerCatalogueItem::query()->where('owner_user_id', $ctx['owner']->id)->where('catalogue_type', OwnerCatalogueType::TruckType->value)->firstOrFail();
+    $layout = OwnerTyreLayout::query()->where('owner_user_id', $ctx['owner']->id)->firstOrFail();
+    $truck2 = Vehicle::query()->create([
+        'company_id' => $ctx['company']->id,
+        'registration_number' => 'MH12ATT0002',
+        'is_active' => true,
+        'ownership' => VehicleOwnership::Own->value,
+        'truck_type_id' => $truckType->id,
+        'tyre_layout_id' => $layout->id,
+    ]);
+    $secondDriver = app(PartyService::class)->create($ctx['member'], $ctx['company'], null, [
+        'name' => 'Second Truck Driver',
+        'contact_number' => '9810002222',
+    ], [[
+        'role' => PartyRoleType::Driver->value,
+        'attributes' => ['driver_type' => 'permanent', 'license_number' => 'MH12ATT2222', 'joining_date' => '2026-01-01'],
+    ]], 'Second driver');
+    $assignments->assignPrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truck2, $secondDriver->id, CarbonImmutable::now('Asia/Kolkata')->subDays(5)->toDateString());
+
+    expect(fn () => $attendance->mark($ctx['member'], $ctx['company'], $ctx['branch'], [
+        'vehicle_id' => $truck2->id,
+        'attendance_date' => $today,
+        'status' => DriverAttendanceStatus::Absent->value,
+        'temporary_driver_party_id' => $ctx['substituteDriver']->id,
+    ]))->toThrow(ValidationException::class);
+
+    // Driver on an active open Trip appears in busy_driver_ids and is blocked as substitute.
+    $openTrip = tripCreatePendingTrip($ctx);
+    $busyOverview = $attendance->dailyOverview($ctx['company'], $ctx['branch'], $today);
+    expect($busyOverview['busy_driver_ids'])->toHaveKey($openTrip->driver_party_id);
+    expect(fn () => $attendance->mark($ctx['member'], $ctx['company'], $ctx['branch'], [
+        'vehicle_id' => $truck2->id,
+        'attendance_date' => $today,
+        'status' => DriverAttendanceStatus::Absent->value,
+        'temporary_driver_party_id' => $openTrip->driver_party_id,
+    ]))->toThrow(ValidationException::class);
+
     // Viewer cannot mutate attendance.
     expect(fn () => $attendance->mark($ctx['viewer'], $ctx['company'], $ctx['branch'], [
         'vehicle_id' => $ctx['vehicle']->id,
@@ -518,7 +758,7 @@ test('[LEG-OWN-00924, 00926, 00928, 00933..00936, 00975, 00981..00988, 00994..00
         'status' => DriverAttendanceStatus::NoWorkDay->value,
     ]))->toThrow(AuthorizationException::class);
 
-    // Clear restores implicit present.
+    // Clear restores implicit present and clears exception row.
     $attendance->clear($ctx['member'], $ctx['company'], $ctx['branch'], $ctx['vehicle'], $today);
     expect(VehicleDriverAttendance::query()->whereKey($marked->id)->whereNull('deleted_at')->exists())->toBeFalse();
 });

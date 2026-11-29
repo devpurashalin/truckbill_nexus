@@ -19,12 +19,15 @@ use App\Models\Party;
 use App\Models\PartyRole;
 use App\Models\State;
 use App\Models\User;
+use App\Models\Vehicle;
+use App\Models\VehicleDriverAssignment;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
 use App\Support\Database\CaseInsensitiveLike;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -173,7 +176,7 @@ final class PartyService
             ? Branch::query()->where('company_id', $company->id)->whereKey($party->branch_id)->first()
             : null;
 
-        $this->assertCanMutate($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
+        $this->assertCanEdit($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
 
         $attributes = $this->withResolvedGeography($attributes);
         $attributes = $this->sanitizeDefaultChargeAttributes(
@@ -242,8 +245,36 @@ final class PartyService
         $this->assertCanDelete($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
 
         $this->auditedTransaction->run(function () use ($actor, $party, $company, $branch, $remark): void {
-            $this->withTenant($actor, $company, $branch, function () use ($party, $remark): void {
+            $this->withTenant($actor, $company, $branch, function () use ($actor, $company, $party, $remark): void {
                 $before = $party->toArray();
+                $today = CarbonImmutable::now(filled($company->timezone) ? (string) $company->timezone : 'Asia/Kolkata')->toDateString();
+
+                $openAssignments = VehicleDriverAssignment::query()
+                    ->where('company_id', $company->id)
+                    ->where('driver_party_id', $party->id)
+                    ->whereNull('deleted_at')
+                    ->where(function (Builder $query) use ($today): void {
+                        $query->whereNull('assigned_to')
+                            ->orWhereDate('assigned_to', '>=', $today);
+                    })
+                    ->get();
+
+                foreach ($openAssignments as $assignment) {
+                    $closedTo = $assignment->assigned_from->toDateString() > $today
+                        ? $assignment->assigned_from->toDateString()
+                        : $today;
+                    $assignment->forceFill([
+                        'assigned_to' => $closedTo,
+                        'updated_by_user_id' => $actor->id,
+                    ])->save();
+                }
+
+                Vehicle::query()
+                    ->where('company_id', $company->id)
+                    ->where('primary_driver_party_id', $party->id)
+                    ->whereNull('deleted_at')
+                    ->update(['primary_driver_party_id' => null]);
+
                 $party->delete();
 
                 $this->audit->write(
@@ -368,7 +399,7 @@ final class PartyService
             ? Branch::query()->where('company_id', $company->id)->whereKey($party->branch_id)->first()
             : null;
 
-        $this->assertCanMutate($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
+        $this->assertCanEdit($actor, $company, $branch ?? $this->resolveActorBranch($actor, $company));
 
         $mismatch = $this->transporterTdsMismatch($party);
         if ($mismatch === null) {
@@ -637,27 +668,51 @@ final class PartyService
 
     private function assertCanMutate(User $actor, Company $company, ?Branch $branch): void
     {
+        $this->assertBranchOrCompanyPermission(
+            $actor,
+            $company,
+            $branch,
+            [PermissionCodes::PLATFORM_CREATE, PermissionCodes::PLATFORM_EDIT],
+            'Not authorized to manage parties.',
+        );
+    }
+
+    private function assertCanEdit(User $actor, Company $company, ?Branch $branch): void
+    {
+        $this->assertBranchOrCompanyPermission(
+            $actor,
+            $company,
+            $branch,
+            [PermissionCodes::PLATFORM_EDIT],
+            'Not authorized to edit parties.',
+        );
+    }
+
+    /**
+     * @param  list<string>  $allowedCodes
+     */
+    private function assertBranchOrCompanyPermission(
+        User $actor,
+        Company $company,
+        ?Branch $branch,
+        array $allowedCodes,
+        string $errorMessage,
+    ): void {
         if ($branch === null) {
-            // Shared company-wide party: Owner or member with create on any accessible branch.
             if ($this->access->isCompanyOwner($actor, $company) && $company->isActive()) {
                 return;
             }
 
             $membership = $this->access->activeMembership($actor, $company);
             if ($membership === null || ! $company->isActive()) {
-                throw new PartyDomainException('Not authorized to manage parties.');
+                throw new PartyDomainException($errorMessage);
             }
 
             $anyBranch = $company->branches()->whereNull('deactivated_at')->get()
-                ->first(fn (Branch $b) => $this->authorizer->allowsCustomer(
-                    $actor,
-                    PermissionCodes::PLATFORM_CREATE,
-                    $company,
-                    $b,
-                ));
+                ->first(fn (Branch $b): bool => $this->actorHasAnyPermission($actor, $company, $b, $allowedCodes));
 
             if ($anyBranch === null) {
-                throw new PartyDomainException('Not authorized to manage parties.');
+                throw new PartyDomainException($errorMessage);
             }
 
             return;
@@ -669,10 +724,23 @@ final class PartyService
             return;
         }
 
-        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::PLATFORM_CREATE, $company, $branch)
-            && ! $this->authorizer->allowsCustomer($actor, PermissionCodes::PLATFORM_EDIT, $company, $branch)) {
-            throw new PartyDomainException('Not authorized to manage parties.');
+        if (! $this->actorHasAnyPermission($actor, $company, $branch, $allowedCodes)) {
+            throw new PartyDomainException($errorMessage);
         }
+    }
+
+    /**
+     * @param  list<string>  $codes
+     */
+    private function actorHasAnyPermission(User $actor, Company $company, Branch $branch, array $codes): bool
+    {
+        foreach ($codes as $code) {
+            if ($this->authorizer->allowsCustomer($actor, $code, $company, $branch)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function assertCanDelete(User $actor, Company $company, ?Branch $branch): void

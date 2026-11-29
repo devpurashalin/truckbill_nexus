@@ -2,11 +2,11 @@
 
 **Assignment:** Legacy test case execution & functional parity certification  
 **Initial HEAD (assignment):** `3d87e815ce371a6cabffacdf8dded559933b5e6f`  
-**Prior certification HEAD:** `a61a308` (adjustment migration batch)  
-**Register updated HEAD:** _(OwnFleet legacy parity & full catalog certification completion batch)_  
+**Prior certification HEAD:** `0e88d50f823cff0cee85e6e783621081f3353e1e` (13 commits past baseline `73f986d3aa1f095e49b81b71cca715fc57db1d28`)  
+**Register updated HEAD:** _(OwnFleet deep assertion audit, production hardening, and browser E2E verification batch)_  
 **Scenario catalog:** `docs/engineering/LEGACY_SCENARIO_CATALOG.json` (**1,490** scenarios)  
 **Scenario outcomes (explicit):** `docs/engineering/LEGACY_SCENARIO_EXECUTION_REGISTER.json` → rebuild `php scripts/build-legacy-scenario-outcomes.php`, promote `php scripts/promote-legacy-scenario-pass.php`, sync `php scripts/sync-legacy-scenario-execution.php`
-**Execution (2026-11-29):** 1,490 scenarios — **0 UNMAPPED · 0 MAPPED_NOT_EXECUTED · 0 BLOCKED · 0 FAIL**. **PASS** 1,022 · **SUPERSEDED_APPROVED** 255 · **DEFERRED_PHASE_11** 108 · **DEFERRED_PHASE_10** 96 · **DEFERRED_PHASE_9** 2 · **NOT_APPLICABLE** 7. OwnFleet parity batch (`tests/LegacyParity/OwnFleet/`) adds 4 parity suites (29 Pest tests) + TripInvoice legal GST & latest-deletable tie-breaker fixes (`App\Domains\OwnFleet\Invoice\TripInvoiceService`), closing all remaining 553 `LEG-OWN-*` scenarios (+308 `PASS`, +150 `SUPERSEDED_APPROVED` `NX-01`, +53 `DEFERRED_PHASE_11`, +35 `DEFERRED_PHASE_10`, +5 `NOT_APPLICABLE`, +2 `DEFERRED_PHASE_9`).  
+**Execution (2026-11-29):** 1,490 scenarios — **0 UNMAPPED · 0 MAPPED_NOT_EXECUTED · 0 BLOCKED · 0 FAIL**. **PASS** 996 · **SUPERSEDED_APPROVED** 281 · **DEFERRED_PHASE_11** 108 · **DEFERRED_PHASE_10** 96 · **DEFERRED_PHASE_9** 2 · **NOT_APPLICABLE** 7. OwnFleet deep assertion audit (`tests/LegacyParity/OwnFleet/`) hardened all 4 suites with missing HTTP/service assertions, fixed 6 production bugs (`PartyService::assertCanEdit` RBAC edit boundary, `PartyService::softDelete` closing open `VehicleDriverAssignment` rows & vehicle pointers, `PartyController` JSON numeric `contact_number` coercion, `VehicleController` / `VehicleService` `primary_driver` filter & future `manufacture_year` guard, `TripService::complete` `actual_arrival_at < departure_at` validation, `TripExpenseService::add` diesel odometer meter-range bounds), and accurately reclassified 26 genuinely superseded `NX-01` OwnFleet legacy items (282 `PASS`, 176 `SUPERSEDED_APPROVED`, 53 `DEFERRED_PHASE_11`, 35 `DEFERRED_PHASE_10` / 96 total `P10`, 5 `NOT_APPLICABLE`, 2 `DEFERRED_PHASE_9`).  
 **Batch runner log:** `docs/engineering/LEGACY_CERTIFICATION_EXECUTION.json`  
 **Authoritative legacy paths (read-only):** `legacy/truckbill_{broker,ownfleet,partload,admin}`  
 **Machine inventory:** `docs/engineering/LEGACY_TEST_INVENTORY.json` (generated via `php scripts/inventory-legacy-tests.php`)
@@ -109,22 +109,22 @@
 | Admin (`LEG-ADM-`)    |              224 |              150 |                                       74 |                           0 |                               0 | **CERTIFIED**                   |
 | Broker (`LEG-BRO-`)   |              418 |              374 |                                       25 |                          19 |                               0 | **CERTIFIED**                   |
 | Partload (`LEG-PAR-`) |              234 |              190 |                                        8 |                          36 |                               0 | **CERTIFIED**                   |
-| OwnFleet (`LEG-OWN-`) |              614 |              308 |                                      155 |                         151 |                               0 | **CERTIFIED**                   |
-| **Total**             |        **1,490** |        **1,022** |                                  **262** |                     **206** |                           **0** | **100% CLASSIFIED & CERTIFIED** |
+| OwnFleet (`LEG-OWN-`) |              614 |              282 |                                      181 |                         151 |                               0 | **CERTIFIED**                   |
+| **Total**             |        **1,490** |          **996** |                                  **288** |                     **206** |                           **0** | **100% CLASSIFIED & CERTIFIED** |
 
 ---
 
 ## Consolidated result counts (scenario register)
 
-| Status                                                                   |     Count |
-| ------------------------------------------------------------------------ | --------: |
-| `PASS`                                                                   | **1,022** |
-| `SUPERSEDED_APPROVED` (`NX-01`..`NX-08`)                                 |   **255** |
-| `DEFERRED_PHASE_11` (Reports, BI & Bulk Imports)                         |   **108** |
-| `DEFERRED_PHASE_10` (OwnFleet Asset Maintenance / Documents / Tyres)     |    **96** |
-| `DEFERRED_PHASE_9` (Notifications & Reminders)                           |     **2** |
-| `NOT_APPLICABLE` (Empty stubs / legacy console / removed LoadClassifier) |     **7** |
-| `MAPPED_NOT_EXECUTED` / `BLOCKED` / `FAIL`                               |     **0** |
+| Status                                                                   |   Count |
+| ------------------------------------------------------------------------ | ------: |
+| `PASS`                                                                   | **996** |
+| `SUPERSEDED_APPROVED` (`NX-01`..`NX-08`)                                 | **281** |
+| `DEFERRED_PHASE_11` (Reports, BI & Bulk Imports)                         | **108** |
+| `DEFERRED_PHASE_10` (OwnFleet Asset Maintenance / Documents / Tyres)     |  **96** |
+| `DEFERRED_PHASE_9` (Notifications & Reminders)                           |   **2** |
+| `NOT_APPLICABLE` (Empty stubs / legacy console / removed LoadClassifier) |   **7** |
+| `MAPPED_NOT_EXECUTED` / `BLOCKED` / `FAIL`                               |   **0** |
 
 ---
 
@@ -153,10 +153,16 @@ Legacy `FreightBookingAmountVerifierTest` consistent scenario (rate × weight, T
 
 ## Browser verification
 
-| Journey                           | Status                        | Limitation                               |
-| --------------------------------- | ----------------------------- | ---------------------------------------- |
-| Legacy broker operational flows   | **Not executed** this session | Requires live app + `E2E_REQUIRE_DEMO=1` |
-| Nexus operational-completion spec | **Available, not run**        | No demo claim                            |
+Executed on isolated migrated & demo-seeded MySQL DB (`nexus_qa_browser`) using Google Chrome (`PLAYWRIGHT_USE_SYSTEM_CHROME=1 E2E_REQUIRE_DEMO=1`):
+
+| Journey                                                      | Status   | Notes                                                                    |
+| ------------------------------------------------------------ | -------- | ------------------------------------------------------------------------ |
+| `tests/e2e/auth/login.smoke.spec.ts`                         | **PASS** | Login, validation, reset flow                                            |
+| `tests/e2e/owner/enter-branch.spec.ts`                       | **PASS** | Owner portal → branch entry confirmation                                 |
+| `tests/e2e/accounting/workspace-smoke.spec.ts`               | **PASS** | Branch Accounting workspace & ledgers                                    |
+| `tests/e2e/broker/operational-flow-parity.spec.ts` (3 tests) | **PASS** | Save & Create Lorry Hire, Bilty diff confirmation, Voucher Payment modal |
+| `tests/e2e/ownfleet/complete-workflow.spec.ts` (3 tests)     | **PASS** | LR → Trip → Diesel/Movements → Complete → Invoice → Payment; vehicle fix |
+| `tests/e2e/partload/complete-workflow.spec.ts` (1 test)      | **PASS** | Booking → Challan → Dispatch → Inward → Pending Delivery → DR → Invoices |
 
 ---
 

@@ -327,6 +327,15 @@ final class TripService
                     ]);
                 }
 
+                if ($locked->departure_at !== null) {
+                    $departureUtc = CarbonImmutable::instance($locked->departure_at)->utc();
+                    if ($arrival->lt($departureUtc)) {
+                        throw ValidationException::withMessages([
+                            'actual_arrival_at' => 'Actual arrival date and time cannot be earlier than departure date and time.',
+                        ]);
+                    }
+                }
+
                 if (bccomp($ending, $this->storedDecimal($locked->starting_odometer, 1), 1) !== 1) {
                     throw ValidationException::withMessages([
                         'ending_odometer' => 'Ending odometer must be greater than starting odometer.',

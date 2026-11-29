@@ -62,13 +62,17 @@ class VehicleController extends Controller
 
         try {
             $active = $request->query('active');
+            $ownership = $request->string('ownership')->toString();
+            $primaryDriver = $request->string('primary_driver')->toString();
             $page = $this->vehicles->search(
                 actor: $actor,
                 company: $company,
                 branch: $branch,
                 query: $request->string('q')->toString() ?: null,
                 isActive: $active === null || $active === '' ? null : filter_var($active, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE),
+                ownership: $ownership !== '' ? $ownership : null,
                 perPage: min(100, max(1, (int) $request->input('per_page', 15))),
+                primaryDriver: $primaryDriver !== '' ? $primaryDriver : null,
             );
         } catch (MasterDomainException $e) {
             abort(403, $e->getMessage());
@@ -81,6 +85,8 @@ class VehicleController extends Controller
             'filters' => [
                 'q' => $request->string('q')->toString(),
                 'active' => $request->string('active')->toString(),
+                'ownership' => $request->string('ownership')->toString(),
+                'primary_driver' => $request->string('primary_driver')->toString(),
             ],
             'vehicles' => [
                 'data' => collect($page->items())->map(fn (Vehicle $vehicle): array => $this->vehiclePayload($vehicle))->values()->all(),
@@ -198,12 +204,14 @@ class VehicleController extends Controller
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
 
+        $maxYear = now(filled($company->timezone) ? (string) $company->timezone : 'Asia/Kolkata')->year;
+
         $validated = $request->validate([
             'registration_number' => ['required', 'string', 'max:32', new IndianVehicleRegistrationRule],
             'vehicle_type' => ['nullable', 'string', 'max:100'],
             'make' => ['nullable', 'string', 'max:100'],
             'model' => ['nullable', 'string', 'max:100'],
-            'manufacture_year' => ['nullable', 'integer', 'min:1950', 'max:2100'],
+            'manufacture_year' => ['nullable', 'integer', 'min:1950', 'max:'.$maxYear],
             'chassis_number' => ['nullable', 'string', 'max:100'],
             'engine_number' => ['nullable', 'string', 'max:100'],
             'capacity_mt' => ['nullable', 'numeric', 'min:0'],
@@ -399,12 +407,14 @@ class VehicleController extends Controller
         /** @var User $actor */
         $actor = $request->user();
 
+        $maxYear = now(filled($company->timezone) ? (string) $company->timezone : 'Asia/Kolkata')->year;
+
         $validated = $request->validate([
             'registration_number' => ['sometimes', 'string', 'max:32', new IndianVehicleRegistrationRule],
             'vehicle_type' => ['nullable', 'string', 'max:100'],
             'make' => ['nullable', 'string', 'max:100'],
             'model' => ['nullable', 'string', 'max:100'],
-            'manufacture_year' => ['nullable', 'integer', 'min:1950', 'max:2100'],
+            'manufacture_year' => ['nullable', 'integer', 'min:1950', 'max:'.$maxYear],
             'chassis_number' => ['nullable', 'string', 'max:100'],
             'engine_number' => ['nullable', 'string', 'max:100'],
             'capacity_mt' => ['nullable', 'numeric', 'min:0'],

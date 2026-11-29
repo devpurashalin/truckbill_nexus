@@ -1,6 +1,6 @@
 {
     "generated_at": "2026-11-28T12:11:38+00:00",
-    "nexus_head": "3c55ac4c64da55b9fea995007c78e9c0c3fbad84",
+    "nexus_head": "0e88d50f823cff0cee85e6e783621081f3353e1e",
     "scenarios": [
         {
             "id": "LEG-BRO-00001",
@@ -5026,7 +5026,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and TripInvoice CombinedFreight LR annexure replaces legacy route-leg consignor/consignee deduplication PDF layout.",
+            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.",
             "deviation_id": "NX-01"
         },
         {
@@ -6099,9 +6099,10 @@
             "legacy_identifier": "test_trip_rejects_expected_mileage_and_freight_rate_above_max",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00553",
@@ -6110,9 +6111,10 @@
             "legacy_identifier": "test_trip_persists_goods_name_on_route_legs",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00554",
@@ -6143,9 +6145,10 @@
             "legacy_identifier": "test_legacy_diesel_expense_outside_meter_range_can_be_saved_when_unchanged",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00557",
@@ -6154,9 +6157,10 @@
             "legacy_identifier": "test_diesel_expense_date_must_stay_within_trip_window",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00558",
@@ -6236,9 +6240,10 @@
             "legacy_identifier": "test_expense_date_must_stay_within_trip_window",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00565",
@@ -6337,9 +6342,10 @@
             "legacy_identifier": "test_trip_search_matches_substitute_driver_name",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00574",
@@ -6348,9 +6354,10 @@
             "legacy_identifier": "test_trip_search_respects_date_range",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00575",
@@ -6359,9 +6366,10 @@
             "legacy_identifier": "test_trip_list_includes_trips_that_overlap_date_range",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00576",
@@ -6370,9 +6378,10 @@
             "legacy_identifier": "test_trip_list_includes_open_ended_trips_that_overlap_date_range",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00577",
@@ -6426,9 +6435,10 @@
             "legacy_identifier": "test_trip_archive_impact_returns_summary_and_expense_breakdown",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00582",
@@ -6448,9 +6458,10 @@
             "legacy_identifier": "test_admin_can_archive_in_progress_trip_with_reason",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00584",
@@ -6459,9 +6470,10 @@
             "legacy_identifier": "test_admin_can_archive_cancelled_trip_with_reason",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00585",
@@ -6559,9 +6571,10 @@
             "legacy_identifier": "test_create_trip_requires_positive_total_freight",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00594",
@@ -6581,9 +6594,10 @@
             "legacy_identifier": "test_create_trip_rejects_pickup_date_before_previous_stop",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00596",
@@ -6592,9 +6606,10 @@
             "legacy_identifier": "test_create_trip_rejects_pickup_date_after_trip_end_date",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00597",
@@ -6614,9 +6629,10 @@
             "legacy_identifier": "test_vehicle_for_trip_selection_returns_eligibility_metadata",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00599",
@@ -6625,9 +6641,10 @@
             "legacy_identifier": "test_vehicle_for_trip_selection_lists_selectable_trucks_first",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00600",
@@ -6695,9 +6712,10 @@
             "legacy_identifier": "test_created_trip_cannot_transition_directly_to_cancelled",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00606",
@@ -6706,9 +6724,10 @@
             "legacy_identifier": "test_cancel_in_progress_trip_requires_end_meter_and_syncs_vehicle_odometer",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php, tests/Feature/Phase5/OwnFleetTripLifecycleTest.php, tests/Feature/Phase5/OwnFleetTripFoundationTest.php, tests/Feature/Phase5/OwnFleetTripCancelDeleteTest.php, tests/Feature/Phase5/OwnFleetTripExpenseTest.php, tests/Feature/Phase5/OwnFleetTripMovementCorrectionTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetTripsAndDieselParityTest.php."
+            "notes": "Unified 1 OwnFleet LR = 1 Trip architecture + TripPickup/TripDrop/TripDropPickupAllocation + DEC-003 non-restorable soft delete replace legacy TripRouteLeg, standalone trip_number sequence, and check-trip-window API.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00607",
@@ -7253,7 +7272,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -7265,7 +7284,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -7321,7 +7340,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -7353,9 +7372,10 @@
             "legacy_identifier": "test_admin_can_create_vehicle_with_default_mileage_and_max_load",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php, tests/Feature/Phase5/VehicleOwnershipClassificationTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php."
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00664",
@@ -7366,7 +7386,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -7400,7 +7420,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -7412,7 +7432,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -7424,7 +7444,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -7436,7 +7456,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -8549,9 +8569,10 @@
             "legacy_identifier": "test_driver_assignment_update_cannot_move_before_driver_joining_date",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php."
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00773",
@@ -8593,9 +8614,10 @@
             "legacy_identifier": "test_new_primary_assignment_cancels_scheduled_future_assignments_on_same_truck",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php."
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00777",
@@ -8627,9 +8649,10 @@
             "legacy_identifier": "test_admin_cannot_delete_current_driver_assignment",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php."
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00780",
@@ -8638,9 +8661,10 @@
             "legacy_identifier": "test_admin_cannot_delete_driver_assignment_with_linked_trips",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetMastersAndDriversParityTest.php."
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00781",
@@ -8807,7 +8831,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and TripInvoice CombinedFreight LR annexure replaces legacy route-leg consignor/consignee deduplication PDF layout.",
+            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.",
             "deviation_id": "NX-01"
         },
         {
@@ -8819,7 +8843,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and TripInvoice CombinedFreight LR annexure replaces legacy route-leg consignor/consignee deduplication PDF layout.",
+            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.",
             "deviation_id": "NX-01"
         },
         {
@@ -8829,9 +8853,10 @@
             "legacy_identifier": "test_invoice_preview_and_generate_honor_per_group_sequence_overrides",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetInvoicingParityTest.php, tests/Feature/Phase5/OwnFleetTripInvoiceTest.php, tests/Feature/Phase5/OwnFleetTripInvoiceChargesEditTest.php, tests/Feature/Phase5/OwnFleetTripInvoicePaymentTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetInvoicingParityTest.php."
+            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00798",
@@ -8840,9 +8865,10 @@
             "legacy_identifier": "test_invoice_generation_rejects_duplicate_group_sequences",
             "legacy_kind": "phpunit",
             "stage": "4-ownfleet",
-            "execution_status": "PASS",
+            "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/LegacyParity/OwnFleet/LegacyOwnFleetInvoicingParityTest.php, tests/Feature/Phase5/OwnFleetTripInvoiceTest.php, tests/Feature/Phase5/OwnFleetTripInvoiceChargesEditTest.php, tests/Feature/Phase5/OwnFleetTripInvoicePaymentTest.php",
-            "notes": "Coverage: complete; adapted Nexus tests \u2014 execute batch then promote via promote-legacy-scenario-pass.php. Promoted: identifier referenced in tests/LegacyParity/OwnFleet/LegacyOwnFleetInvoicingParityTest.php."
+            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.",
+            "deviation_id": "NX-01"
         },
         {
             "id": "LEG-OWN-00799",
@@ -9062,7 +9088,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and TripInvoice CombinedFreight LR annexure replaces legacy route-leg consignor/consignee deduplication PDF layout.",
+            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.",
             "deviation_id": "NX-01"
         },
         {
@@ -9074,7 +9100,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and TripInvoice CombinedFreight LR annexure replaces legacy route-leg consignor/consignee deduplication PDF layout.",
+            "notes": "Unified PartyRoleType replaces customer_is_broker_flag, and Nexus TripInvoice numbering/CombinedFreight LR annexure replace legacy per_group_sequence_overrides and route-leg consignor/consignee deduplication PDF layout.",
             "deviation_id": "NX-01"
         },
         {
@@ -10055,7 +10081,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -10067,7 +10093,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -10113,7 +10139,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -10191,7 +10217,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -10203,7 +10229,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -10215,7 +10241,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -10227,7 +10253,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -10715,7 +10741,7 @@
             "stage": "4-ownfleet",
             "execution_status": "SUPERSEDED_APPROVED",
             "nexus_test": "tests/Feature/Phase5, tests/Feature/TripExpensesWorkspaceTest.php, tests/Feature/EntitlementAndDriverWorkflowTest.php",
-            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index) and Nexus Company/Branch schema replace legacy branch_number, document_color, branch logos, and truck-slot quotas.",
+            "notes": "DEC-003 (no restore / branch deactivation / immutable vehicle registration index), Nexus Company/Branch schema, and immutable assignPrimaryDriver/removePrimaryDriver history replace legacy branch_number, document_color, default_mileage/max_load/fuel_tank_capacity, truck-slot quotas, and mutable assignment delete/edit endpoints.",
             "deviation_id": "NX-01"
         },
         {
@@ -16584,5 +16610,5 @@
     "totals": {
         "scenarios": 1490
     },
-    "scenario_execution_synced_at": "2026-11-28T22:15:50+00:00"
+    "scenario_execution_synced_at": "2026-11-29T00:31:16+00:00"
 }

@@ -249,6 +249,7 @@ final class VehicleService
         ?bool $isActive = null,
         ?string $ownership = null,
         int $perPage = 15,
+        ?string $primaryDriver = null,
     ): LengthAwarePaginator {
         $this->access->assertCanView($actor, $company, $branch);
 
@@ -280,6 +281,12 @@ final class VehicleService
                 throw ValidationException::withMessages(['ownership' => 'Invalid ownership filter.']);
             }
             $builder->where('ownership', $enum->value);
+        }
+
+        if ($primaryDriver === 'assigned') {
+            $builder->whereNotNull('primary_driver_party_id');
+        } elseif ($primaryDriver === 'unassigned') {
+            $builder->whereNull('primary_driver_party_id');
         }
 
         return $builder->paginate($perPage);

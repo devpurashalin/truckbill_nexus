@@ -8,10 +8,14 @@ export const ownFleetDemoPassword = (): string => demoCredentials().password;
  * Shared FormConfirmationDialog — click Confirm create/save when present.
  */
 async function confirmFormDialog(page: Page): Promise<void> {
-    const confirm = page.getByRole('button', {
+    const dialog = page.getByRole('dialog');
+    const confirm = dialog.getByRole('button', {
         name: /Confirm (create|save|delete)|Save Bilty/i,
     });
-    const visible = await confirm.isVisible().catch(() => false);
+    const visible = await confirm
+        .waitFor({ state: 'visible', timeout: 5_000 })
+        .then(() => true)
+        .catch(() => false);
     if (!visible) {
         return;
     }
@@ -70,10 +74,11 @@ async function selectFirstOwnVehicle(page: Page): Promise<void> {
     }
 
     await page.locator('#vehicle_id-trigger').click();
-    const preferred = page
-        .getByRole('listbox')
+    const listbox = page.getByRole('listbox');
+    await expect(listbox).toBeVisible({ timeout: 10_000 });
+    const preferred = listbox
         .getByRole('option')
-        .filter({ hasText: /\bOwn\b/i })
+        .filter({ hasText: /Own vehicle/i })
         .filter({ hasNotText: /PEND|Market/i })
         .filter({ hasText: /FREE/i })
         .first();
@@ -82,10 +87,9 @@ async function selectFirstOwnVehicle(page: Page): Promise<void> {
         await preferred.click();
         return;
     }
-    const ownOption = page
-        .getByRole('listbox')
+    const ownOption = listbox
         .getByRole('option')
-        .filter({ hasText: /\bOwn\b/i })
+        .filter({ hasText: /Own vehicle/i })
         .filter({ hasNotText: /PEND|Market/i })
         .first();
     await expect(ownOption).toBeVisible({ timeout: 10_000 });

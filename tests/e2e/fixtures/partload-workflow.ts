@@ -13,7 +13,8 @@ function todayIsoDate(): string {
 }
 
 async function confirmFormDialog(page: Page): Promise<void> {
-    const confirm = page.getByRole('button', {
+    const dialog = page.getByRole('dialog');
+    const confirm = dialog.getByRole('button', {
         name: /Confirm (create|save|delete)|Save Bilty/i,
     });
     const visible = await confirm
@@ -123,21 +124,22 @@ export async function createPartloadLrViaUi(
     await page.getByRole('button', { name: 'Save Bilty' }).click();
     await confirmFormDialog(page);
 
-    await expect(page).toHaveURL(/\/lorry-receipts\/[^/]+$/, {
+    await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/, {
         timeout: 30_000,
     });
     await expect(page.getByText(/Partload/i).first()).toBeVisible({
         timeout: 15_000,
     });
     const lrPath = page.url();
-    const heading = await page.locator('h1, h2').first().textContent();
+    const heading = await page.getByRole('heading', { level: 1 }).innerText();
+    const lrMatch = heading.match(/^(?:LR|Bilty)\s+(.+)$/i);
     const bodyMatch = await page
         .getByText(/LR[-\s]?\w[\w-]*/i)
         .first()
         .textContent()
         .catch(() => null);
     const lrNumber =
-        heading?.match(/LR[-\s]?\w[\w-]*/i)?.[0] ??
+        lrMatch?.[1]?.trim() ??
         bodyMatch?.match(/LR[-\s]?\w[\w-]*/i)?.[0] ??
         lrPath.split('/').pop() ??
         null;

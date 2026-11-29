@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Covers executable legacy OwnFleet scenarios across:
  * - Unit/Modules/InvoiceManagement/GstCalculatorTest.php (LEG-OWN-00450..00453)
- * - Feature/Api/InvoiceManagementTest.php (LEG-OWN-00790..00794, 00797..00816, 00820..00823)
+ * - Feature/Api/InvoiceManagementTest.php (LEG-OWN-00790..00794, 00799..00816, 00820..00823)
  * - Feature/Api/BulkInvoiceTest.php (LEG-OWN-00875..00881)
  */
 
@@ -15,9 +15,13 @@ use App\Domains\Auth\WebSessionService;
 use App\Domains\Company\Enums\BranchGstMode;
 use App\Domains\Company\Enums\GstRegistrationType;
 use App\Domains\Company\Enums\TaxLiability;
+use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceParticularsMode;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoicePaymentStatus;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
+use App\Domains\OwnFleet\Invoice\Exceptions\TripInvoiceAuthorizationException;
 use App\Domains\OwnFleet\Invoice\Exceptions\TripInvoiceConflictException;
 use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
 use App\Domains\OwnFleet\Invoice\TripInvoiceService;
@@ -165,7 +169,7 @@ test('[LEG-OWN-00450..00453, 00790..00791, 00809] TripInvoiceService applies CGS
     }
 });
 
-test('[LEG-OWN-00792..00794, 00797..00808, 00875..00881] consolidated billing, combined particulars, charges lifecycle, edit locks, and cancellation unbilling', function () {
+test('[LEG-OWN-00792..00794, 00799..00808, 00875..00881] consolidated billing, combined particulars, charges lifecycle, edit locks, cancellation unbilling, and HTTP pages', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     tripEnsureCompanyGstSnapshot($ctx['company']);
@@ -237,6 +241,58 @@ test('[LEG-OWN-00792..00794, 00797..00808, 00875..00881] consolidated billing, c
 
     $reEligibleA = $invoices->listInvoiceEligibleLorryReceipts($ctx['company'], $ctx['branch'], $custA->id);
     expect($reEligibleA->pluck('id')->all())->toContain($lrA1->id, $lrA2->id);
+
+    // Consolidated create rejects < 2 LRs & unauthorized viewer; HTTP index/create/store endpoints work end-to-end.
+    expect(fn () => $invoices->createConsolidated($ctx['company'], $ctx['branch'], $ctx['member'], [$lrA1->id], []))
+        ->toThrow(ValidationException::class);
+    expect(fn () => $invoices->createConsolidated($ctx['company'], $ctx['branch'], $ctx['viewer'], [$lrA1->id, $lrA2->id], []))
+        ->toThrow(TripInvoiceAuthorizationException::class);
+
+    ownFleetInvHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.trip-invoices.create'))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('branch/trip-invoices/create'));
+
+    ownFleetInvHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.trip-invoices.store-consolidated'), [
+        'lorry_receipt_ids' => [$lrA1->id, $lrA2->id],
+        'particulars_mode' => TripInvoiceParticularsMode::CombinedFreight->value,
+        'number_mode' => 'manual',
+        'manual_number' => 'CONS-HTTP-2002',
+    ])->assertRedirect()->assertSessionHasNoErrors();
+    expect(TripInvoice::query()->where('company_id', $ctx['company']->id)->where('invoice_number', 'CONS-HTTP-2002')->exists())->toBeTrue();
+
+    ownFleetInvHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.trip-invoices.index'))
+        ->assertRedirect(route('branch.invoices.index', ['source' => 'own_fleet']));
+
+    ownFleetInvHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.invoices.index', ['source' => 'own_fleet']))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->component('branch/invoices/index'));
+
+    // Invoiced OwnFleet LR blocks financial mutations via LorryReceiptService (LEG-OWN-00807).
+    tripActivate($ctx['company'], $ctx['branch']);
+    $lrA1Fresh = $lrA1->fresh(['goodsRows']);
+    expect(fn () => app(LorryReceiptService::class)->update($lrA1Fresh, $ctx['member'], [
+        'workflow_context' => LrWorkflowContext::OwnFleet->value,
+        'vehicle_id' => $lrA1Fresh->vehicle_id,
+        'lr_date' => $lrA1Fresh->lr_date->toDateString(),
+        'from_station_id' => $lrA1Fresh->from_station_id,
+        'to_station_id' => $lrA1Fresh->to_station_id,
+        'billing_customer_party_id' => $custA->id,
+        'edit_remark' => 'Attempt invoiced LR freight rewrite',
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Updated Freight Attempt',
+            'package_count' => 1,
+            'actual_weight' => 1000,
+            'charged_weight' => 1000,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 99999,
+        ]],
+    ]))->toThrow(ValidationException::class);
 });
 
 test('[LEG-OWN-00810..00816, 00820..00823] payments, TDS 194C cumulative cap, shortage/discount deductions, signature print, and latest-only soft-delete rules', function () {
@@ -291,7 +347,39 @@ test('[LEG-OWN-00810..00816, 00820..00823] payments, TDS 194C cumulative cap, sh
         ->and($inv1Fresh->tds_received_total)->toBe('120.00')
         ->and($inv1Fresh->deductions_total)->toBe('300.00');
 
-    // Invoice with payments cannot be soft-deleted even if latest; first check cumulative TDS cap.
+    // Invoice with payments cannot be soft-deleted or have charges updated; negative/invalid deductions & cumulative TDS cap rejected.
+    expect(fn () => $invoices->updateCharges($inv1Fresh, $ctx['member'], [
+        'edit_remark' => 'Blocked after payment',
+        'charges' => [['charge_type' => 'detention', 'description' => 'After pay', 'amount' => '100']],
+    ]))->toThrow(TripInvoiceConflictException::class);
+
+    expect(fn () => $payments->record($inv1Fresh, $ctx['member'], [
+        'amount_received' => '100.00',
+        'tds_amount' => '-10.00',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => $payments->record($inv1Fresh, $ctx['member'], [
+        'amount_received' => '100.00',
+        'shortage_damage' => '-5.00',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => $payments->record($inv1Fresh, $ctx['member'], [
+        'amount_received' => '100.00',
+        'discount' => '50.00',
+        'discount_reason' => '',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => $payments->record($inv1Fresh, $ctx['member'], [
+        'amount_received' => '0',
+        'tds_amount' => '0',
+        'shortage_damage' => '0',
+        'discount' => '0',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => $payments->record($inv1Fresh, $ctx['member'], [
+        'amount_received' => '50000.00',
+    ]))->toThrow(TripInvoiceConflictException::class);
+
     expect(fn () => $payments->record($inv1Fresh, $ctx['member'], [
         'amount_received' => '0',
         'tds_amount' => '12000.00',

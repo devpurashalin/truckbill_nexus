@@ -10,8 +10,8 @@ declare(strict_types=1);
  * - Unit/Modules/TripManagement/TripDieselPerformanceTest.php (LEG-OWN-00459..00462)
  * - Feature/Api/MultiPointTripTest.php (LEG-OWN-01005..01013)
  * - Feature/Api/ProductionReadinessTest.php (LEG-OWN-00499..00504)
- * - Feature/Api/TripManagementTest.php (executable subset: LEG-OWN-00542, 00552..00557, 00563..00567,
- *   00569, 00571..00576, 00578..00584, 00589, 00593..00599, 00604..00606, 00611..00616, 00622..00628)
+ * - Feature/Api/TripManagementTest.php (executable subset: LEG-OWN-00542, 00554..00555, 00563, 00565..00567,
+ *   00569, 00571..00572, 00578..00580, 00582, 00589, 00594, 00597, 00604, 00611..00616, 00622..00628)
  * - Feature/Api/TripBiltyPdfTest.php (LEG-OWN-00746..00751 via Inertia Bilty Print)
  */
 
@@ -43,6 +43,7 @@ use App\Support\Files\StoredFile;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
@@ -205,7 +206,7 @@ test('[LEG-OWN-01005..01013] TripMovementService supports multi-pickup, multi-dr
         ->and($completed->trip_distance)->toBe('150.0');
 });
 
-test('[LEG-OWN-00499..00504, 00542, 00552..00557, 00563..00567, 00569, 00571..00576, 00578..00584, 00593..00599, 00604..00606, 00611..00616, 00622..00628] trip lifecycle, driver rules, diesel/other expenses, RBAC, and cancel/delete invariants', function () {
+test('[LEG-OWN-00499..00504, 00542, 00554..00555, 00563, 00565..00567, 00569, 00571..00572, 00578..00580, 00582, 00594, 00597, 00604, 00611..00616, 00622..00628] trip lifecycle, driver rules, diesel meter bounds, RBAC, and cancel/delete invariants', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $trips = app(TripService::class);
@@ -295,6 +296,25 @@ test('[LEG-OWN-00499..00504, 00542, 00552..00557, 00563..00567, 00569, 00571..00
     expect($completed->status)->toBe(TripStatus::Completed)
         ->and($completed->timing_performance)->toBe(TripTimingPerformance::NotApplicable);
 
+    // Diesel odometer must stay within dispatched/completed trip meter range when starting/ending odometer exist.
+    expect(fn () => $expenses->add($completed, $ctx['member'], [
+        'expense_category_id' => $fuelCat->id,
+        'expense_date' => now()->toDateString(),
+        'is_diesel' => true,
+        'diesel_litres' => '10.000',
+        'diesel_rate_per_litre' => '95.0000',
+        'diesel_odometer' => '50.0',
+    ]))->toThrow(ValidationException::class);
+
+    expect(fn () => $expenses->add($completed, $ctx['member'], [
+        'expense_category_id' => $fuelCat->id,
+        'expense_date' => now()->toDateString(),
+        'is_diesel' => true,
+        'diesel_litres' => '10.000',
+        'diesel_rate_per_litre' => '95.0000',
+        'diesel_odometer' => '99999.0',
+    ]))->toThrow(ValidationException::class);
+
     $postCompleteExp = $expenses->add($completed, $ctx['member'], [
         'expense_category_id' => $otherCat->id,
         'expense_date' => now()->toDateString(),
@@ -307,15 +327,93 @@ test('[LEG-OWN-00499..00504, 00542, 00552..00557, 00563..00567, 00569, 00571..00
     expect(fn () => $trips->cancel($completed->fresh(), $ctx['member'], 'Late cancel'))->toThrow(TripConflictException::class);
     expect(fn () => $trips->softDelete($completed->fresh(), $ctx['member']))->toThrow(TripConflictException::class);
 
-    // Once completed, same vehicle can take a new Pending trip -> test cancel with required remark -> new trip again.
-    $lr3 = tripCreateOwnFleetLr($ctx);
-    $trip3 = $trips->createFromLorryReceipt($lr3, $ctx['member'], [
-        'vehicle_id' => $ctx['vehicle']->id,
-        'use_substitute_driver' => true,
-        'substitute_driver_party_id' => $ctx['substituteDriver']->id,
+    // Completion rejects actual_arrival_at before departure_at while allowing future departure/arrival dates.
+    $ctx['vehicle']->forceFill(['primary_driver_party_id' => $ctx['primaryDriver']->id])->save();
+    $lrTiming = tripCreateOwnFleetLr($ctx);
+    $tripTiming = $trips->createFromLorryReceipt($lrTiming, $ctx['member'], ['vehicle_id' => $ctx['vehicle']->id]);
+    expect($tripTiming->driver_party_id)->toBe($ctx['primaryDriver']->id);
+
+    $dispatchedTiming = $trips->dispatch($tripTiming->fresh(), $ctx['member'], [
+        'starting_odometer' => '1000.0',
+        'departure_at' => '2027-01-10 08:00:00',
     ]);
-    expect(fn () => $trips->cancel($trip3, $ctx['member'], '   '))->toThrow(ValidationException::class);
-    $cancelled = $trips->cancel($trip3, $ctx['member'], 'Customer rescheduled');
+    $movements = app(TripMovementService::class);
+    $pT = $movements->addPickup($dispatchedTiming, $ctx['member'], [
+        'station_id' => $ctx['fromStation']->id,
+        'weight' => '100',
+        'pickup_date' => '2027-01-10',
+    ]);
+    $dT = $movements->addDrop($dispatchedTiming, $ctx['member'], ['station_id' => $ctx['toStation']->id]);
+    expect(fn () => $movements->upsertAllocation($dispatchedTiming, $ctx['member'], [
+        'trip_pickup_id' => $pT->id,
+        'trip_drop_id' => $dT->id,
+        'allocation_weight' => '100',
+        'distance' => '-5.0',
+        'freight' => '12000',
+    ]))->toThrow(ValidationException::class);
+
+    $movements->upsertAllocation($dispatchedTiming, $ctx['member'], [
+        'trip_pickup_id' => $pT->id,
+        'trip_drop_id' => $dT->id,
+        'allocation_weight' => '100',
+        'freight' => '12000',
+    ]);
+
+    expect(fn () => $trips->complete($dispatchedTiming->fresh(), $ctx['member'], [
+        'ending_odometer' => '1200.0',
+        'actual_arrival_at' => '2027-01-09 20:00:00',
+    ]))->toThrow(ValidationException::class);
+
+    $futureCompleted = $trips->complete($dispatchedTiming->fresh(), $ctx['member'], [
+        'ending_odometer' => '1250.0',
+        'actual_arrival_at' => '2027-01-11 14:00:00',
+    ]);
+    expect($futureCompleted->trip_distance)->toBe('250.0');
+
+    // Operator (customer.operator with view/create/dispatch/edit) can create & manage expenses via HTTP, but cannot cancel or delete trips.
+    $workspace = app(CompanyWorkspaceService::class);
+    $rbac = app(RoleAssignmentService::class);
+    $operator = User::factory()->customer()->create();
+    $opMem = $workspace->addMembership($ctx['company'], $operator, 'Join trip op');
+    $opAssign = $workspace->assignBranch($opMem, $ctx['branch'], 'Assign trip op');
+    $opRole = Role::query()->where('slug', 'customer.operator')->where('domain', PermissionDomain::Customer->value)->firstOrFail();
+    $rbac->assignCustomerBranchRole($ctx['owner'], $opMem, $ctx['branch'], $opAssign, $opRole, 'Grant trip op');
+    foreach ([
+        PermissionCodes::LR_CREATE,
+        PermissionCodes::TRIP_VIEW,
+        PermissionCodes::TRIP_CREATE,
+        PermissionCodes::TRIP_EDIT,
+        PermissionCodes::TRIP_DISPATCH,
+    ] as $code) {
+        tripGrant('customer.operator', $code);
+    }
+
+    $lrOp = tripCreateOwnFleetLr($ctx);
+    ownFleetTripHttpAs($operator, $ctx);
+    $this->post(route('branch.trips.store-from-lr', [$lrOp]), [
+        'vehicle_id' => $ctx['vehicle']->id,
+    ])->assertRedirect();
+
+    $opTrip = Trip::query()->where('lorry_receipt_id', $lrOp->id)->firstOrFail();
+    ownFleetTripHttpAs($operator, $ctx);
+    $this->post(route('branch.trips.expenses.store', [$opTrip]), [
+        'expense_category_id' => $otherCat->id,
+        'expense_date' => now()->toDateString(),
+        'amount' => '225.00',
+        'remarks' => 'Operator toll',
+    ])->assertRedirect();
+
+    ownFleetTripHttpAs($operator, $ctx);
+    $this->post(route('branch.trips.cancel', [$opTrip]), [
+        'cancellation_remark' => 'Blocked cancel',
+    ])->assertForbidden();
+
+    ownFleetTripHttpAs($operator, $ctx);
+    $this->delete(route('branch.trips.destroy', [$opTrip]))->assertForbidden();
+
+    // Admin/member can cancel Pending Trip (requiring non-empty remark) and soft-delete Pending Trip, after which mutations fail.
+    expect(fn () => $trips->cancel($opTrip->fresh(), $ctx['member'], '   '))->toThrow(ValidationException::class);
+    $cancelled = $trips->cancel($opTrip->fresh(), $ctx['member'], 'Customer rescheduled');
     expect($cancelled->status)->toBe(TripStatus::Cancelled);
 
     $lr4 = tripCreateOwnFleetLr($ctx);
@@ -326,6 +424,8 @@ test('[LEG-OWN-00499..00504, 00542, 00552..00557, 00563..00567, 00569, 00571..00
     ]);
     $trips->softDelete($trip4, $ctx['member']);
     expect(Trip::query()->whereKey($trip4->id)->whereNull('deleted_at')->exists())->toBeFalse();
+    expect(fn () => $trips->dispatch($trip4, $ctx['member'], ['starting_odometer' => '100']))->toThrow(ModelNotFoundException::class);
+    expect(fn () => $expenses->add($trip4, $ctx['member'], ['expense_category_id' => $otherCat->id, 'expense_date' => now()->toDateString(), 'amount' => '100']))->toThrow(ModelNotFoundException::class);
 });
 
 test('[LEG-OWN-00746..00751] OwnFleet Bilty print renders with/without freight based on role, includes party details and company signature when present', function () {
