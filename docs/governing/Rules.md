@@ -309,7 +309,7 @@ Before completing any implementation task: review the full diff; remove unused i
 
 - All create, edit and destructive confirmations use the shared `FormConfirmationDialog`. Its density follows the content: a compact single column for short reviews, and a wide two-column layout with tables for transactional documents.
 - **Create:** sectioned label/value review, no remark, actions **Back to edit** and **Confirm**. Totals in financial summaries are emphasized and appear only to users who may view financial values.
-- **Edit:** changed fields only, with previous and new values and a text change type (Changed / Added / Removed), plus the mandatory audit remark entered on the form.
+- **Edit:** changed fields only, with previous and new values and a text change type (Changed / Added / Removed), plus the mandatory audit remark entered on the form. Highlighting follows Rule 46.
 - **Delete / cancel:** lists the consequences and captures a mandatory reason inside the dialog (`MasterAuditRemarkDialog` wraps this variant).
 - After a confirmed submit is rejected, the form stays open with values preserved and every error visible.
 
@@ -342,7 +342,7 @@ Before completing any implementation task: review the full diff; remove unused i
 
 - Transporter payments are recorded only through the Voucher Payment modal, opened from the Good Hires register (single or bulk selection, kept across pages) or from the Lorry Hire page. There are no standalone voucher create or bulk pages. A bulk payment needs the same Payee and Truck. Payment Type, Mode, Date and Remarks are shared, while amounts are entered per Lorry Hire. Payment Type is derived (Final when every row is paid in full, otherwise Advance) and the user can change it. All lines save in one transaction or none do.
 - A payment cannot exceed the Lorry Hire's remaining payable after existing and reserved payments. An Adjust in Advance payment also cannot exceed the transporter's available Book Balance: "Adjustment amount cannot exceed the available Book Balance of ₹X." In a bulk payment, the total adjustment is checked against the balance. The transporter is locked and the balance revalidated inside the transaction. The amount is never reduced or split silently, the balance never goes negative, and the posting stays Dr Transporter Payable / Cr Transporter Advance with no Bank or Cash leg. A voucher with the same hire, amount, mode and date needs explicit confirmation.
-- Memo / POD is one memo number (with an optional memo date that is not in the future) for in-progress Bilties of the same Billing Customer, assigned from the Good Hires register. Assigning it marks each Bilty Delivered. A Bilty with a memo cannot take another. A memo number belongs to one customer, and once invoiced it cannot take more Bilties. A POD file per Bilty is optional. A Bilty can still be delivered without a memo; it then goes to the without-memo invoice section. Pending Memo / POD is a filter on the Good Hires register.
+- Memo / POD is one memo number (with an optional memo date that is not in the future) for in-progress Bilties of the same Billing Customer, assigned from the Good Hires register. Assigning it marks each Bilty Delivered. A Bilty with a memo cannot take another. A memo number belongs to one customer, and once invoiced it cannot take more Bilties. One optional POD document, chosen through the styled upload field (selected filename with Replace and Remove), is shared by all selected Bilties. The dialog is titled **Memo / POD ID Assignment** for one Bilty and **Bulk Memo / POD ID Assignment** for several, and entered values are kept when moving between the form and its confirmation. A Bilty can still be delivered without a memo; it then goes to the without-memo invoice section. Pending Memo / POD is a filter on the Good Hires register.
 
 ## 37. Lorry Hire Edit and Custom Amount (Permanent)
 
@@ -395,6 +395,7 @@ Before completing any implementation task: review the full diff; remove unused i
 
 - Bilty goods summary badges use the four-column flex row at desktop widths (Weight, Units, Freight, Total). Good Hires register balance column shows **available** (`remaining_payable`) after paid and in-progress voucher reservations.
 - Pay To confirmation integrates a non-blocking TDS declaration warning with **Update declaration** (Party edit) and **Confirm Payee**; Payee Type on Lorry Hire is read from the persisted Bilty `intended_payee_type`.
+- The Pay To confirmation shows the payee profile from the Party Master and the TDS preview endpoint, grouped as General (Party Name, Short Name, Payee Type, Contact Person, Contact Number, City and State, Truck Number), Tax (PAN, PAN Status, Declaration Received, Goods Vehicle Count, Applicable TDS Rate), Bank (bank name, holder, masked account number, IFSC and other payment details) and Financial (Available Book Balance). Empty values and sections are hidden. Bank details need freight visibility (No-Freight View hides them), and Book Balance needs the Book Balance capability and view permission. **Declaration Not Submitted** appears as a non-blocking warning only when Pay To is Owner.
 - Voucher balances: `paid_voucher_amount`, `in_progress_voucher_amount`, `reserved_voucher_amount`, and `remaining_payable` are authoritative from `LorryHireCalculationService::summarize()`. Status transitions use idempotent same-state no-ops; voucher show/history refresh via Inertia POST without full page reload.
 - Memo ID may be corrected after delivery with mandatory audit remark (`BrokerDeliveryService::correctMemoNumber`) without reversing delivery. Freight adjustment entry drafts clear only after successful save.
 - Weight, quantity, rate, percentage and money presentation follow Rule 45. Date cells use `text-nowrap` via `DisplayDate`.
@@ -408,3 +409,18 @@ Before completing any implementation task: review the full diff; remove unused i
 - **Weight and Weight per Unit:** in MT, up to 3 decimals with trailing zeros removed (60 MT, 25.125 MT). KG storage is converted for display only (60000 KG shows as 60 MT).
 - **Units / Quantity:** whole numbers without decimals; fractional quantities show up to 3 decimals.
 - This is presentation only. Database precision, stored values and calculations are unchanged, and values are never rounded to their display precision before a calculation.
+
+## 46. Confirmation Highlighting Standard (Permanent)
+
+- Every confirmation (Party Master, Pay To, Vehicle Master, Bilty, Linked Bilty, Lorry Hire, Voucher and Combined Payment, Memo / POD, Invoice, Customer Receipts, OwnFleet, Partload, Accounting, Subscription and platform billing) is rendered by the shared `FormConfirmationDialog`. Highlighting comes from one rule set in `resources/js/components/form-confirmation/highlight.ts`, keyed on the field label and value; screens do not add their own colour styling. An explicit `tone` or `bold` on a field overrides the shared rule.
+- Treatments: TDS amber and bold; GST, IGST, CGST and SGST blue and bold; Declaration Not Submitted amber warning; Inactive PAN red; Active PAN green; Customer Freight blue and bold; Transporter Freight bold; Total Amount prominent; Net Payable green, bold and prominent; Book Balance green and bold; Outstanding amber and bold; deductions and recoveries red; Profit green; Loss red; Cancelled status red.
+- Values are grouped into sections with subtle semantic backgrounds. Totals (Total Amount, Grand Total, Net Payable and equivalents) appear in a prominent totals band. Colour is never the only signal: every highlighted value keeps its text and label. Number formatting follows Rule 45.
+- **Edit confirmations:** every modified field is highlighted with its previous value (struck through) and revised value. Changed money amounts and tax percentages are highlighted, and numeric changes carry an **Increased** or **Decreased** badge. The mandatory **Edit Remark** is shown.
+- Highlighting never reveals data. Values hidden by financial visibility rules, including No-Freight View, stay hidden.
+
+## 47. Optional No. of Units (Permanent)
+
+- In Bilty and Linked Bilty goods, **No. of Units** is optional: no required indicator, blank initial value, and blank is accepted. When entered it must be a positive whole number. **Weight per Unit** is optional.
+- **Exception:** when the Rate Type is **Per Unit**, No. of Units is mandatory. The frontend shows the required indicator and blocks submit, and the server rejects the save ("Enter the No. of Units — it is required when the Rate Type is Per Unit.") in both the HTTP validation and `LorryReceiptService`.
+- Actual Weight = No. of Units × Weight per Unit only when both are entered. Otherwise Actual and Charged Weight are entered independently and are never overwritten by a derivation.
+- Quantities already stored on historical Bilties are preserved unchanged.

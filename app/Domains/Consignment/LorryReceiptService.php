@@ -1185,6 +1185,11 @@ final class LorryReceiptService
                 $row['package_count'] ?? null,
                 "goods.{$index}.package_count",
             );
+            if ($rateType === FreightRateType::PerPackageUnit && $packageCount === null) {
+                throw ValidationException::withMessages([
+                    "goods.{$index}.package_count" => 'Enter the No. of Units — it is required when the Rate Type is Per Unit.',
+                ]);
+            }
             $actualWeight = $this->optionalDecimal($row['actual_weight'] ?? null, "goods.{$index}.actual_weight", 3);
             $chargedWeight = $this->optionalDecimal($row['charged_weight'] ?? null, "goods.{$index}.charged_weight", 3);
             $rate = $this->requireDecimal($row['freight_rate'] ?? null, "goods.{$index}.freight_rate", 4);

@@ -3,6 +3,7 @@ import { Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import { PayeeConfirmationDialog } from '@/components/lorry-receipts/payee-confirmation-dialog';
+import { usePayeeTdsPreview } from '@/components/lorry-receipts/use-payee-tds-preview';
 import { normalizeComparable } from '@/components/form-confirmation/diff';
 import type {
     ChangeReview,
@@ -17,6 +18,7 @@ import {
 import {
     computeFreightPreview,
     emptyBiltyGoods,
+    isUnitsRequired,
     mapGoodsFromReceipt,
     partyLocationText,
     syncGoodsRow,
@@ -58,7 +60,6 @@ import {
     LrfDriverTdsSummary,
     LrfOwnerDeclarationWarning,
     isOwnerDeclarationNotSubmitted,
-    type PayeeDeclarationMeta,
     LrfInnerPanel,
     LrfPage,
     LrfPartyCard,
@@ -71,7 +72,6 @@ import {
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
 import {
     formatAmount,
-    formatPercent,
     formatQuantity,
     formatRate,
     formatWeightMt,
@@ -511,12 +511,6 @@ export default function LrForm({
     const [payeeConfirmOpen, setPayeeConfirmOpen] = useState(false);
     const suppressAgencyDefaultRef = useRef(false);
     const [payeeGateError, setPayeeGateError] = useState<string | null>(null);
-    const [payeeTdsMeta, setPayeeTdsMeta] = useState<
-        | (PayeeDeclarationMeta & {
-              party_edit_url: string | null;
-          })
-        | null
-    >(null);
     const [headerQuickCreate, setHeaderQuickCreate] =
         useState<QuickCreatePartyRole | null>(null);
     const [goodsTypes, setGoodsTypes] = useState<NamedOption[]>(
@@ -660,7 +654,16 @@ export default function LrForm({
     const showPayeeRow =
         showPayTo &&
         (intendedPayeeType === 'owner' || intendedPayeeType === 'agency');
-    const [tdsPreviewLabel, setTdsPreviewLabel] = useState('—');
+    const tdsPayeePartyId = showPayeeRow
+        ? (intendedPayeeType === 'owner'
+              ? (selectedVehicle?.owner_party_id ?? intendedPayeePartyId)
+              : intendedPayeePartyId) || null
+        : null;
+    const {
+        preview: payeeTdsMeta,
+        tdsLabel: tdsPreviewLabel,
+        refresh: refreshPayeeTds,
+    } = usePayeeTdsPreview(urls.parties_tds_for_payee, tdsPayeePartyId);
     const ownerDeclarationMissing =
         showPayeeRow &&
         isOwnerDeclarationNotSubmitted({
@@ -703,7 +706,6 @@ export default function LrForm({
             setIntendedPayeeType('');
             setIntendedPayeePartyId('');
             setAgencyPayeeParty(null);
-            setTdsPreviewLabel('—');
         }
     }, [isMarketVehicle]);
 
@@ -814,73 +816,6 @@ export default function LrForm({
             setIntendedPayeePartyId('');
         }
     }, [intendedPayeeType, selectedVehicle?.owner_party_id]);
-
-    useEffect(() => {
-        const payeeId =
-            intendedPayeeType === 'owner'
-                ? (selectedVehicle?.owner_party_id ?? intendedPayeePartyId)
-                : intendedPayeePartyId;
-        const endpoint = urls.parties_tds_for_payee;
-        if (!payeeId || !endpoint || !showPayeeRow) {
-            setTdsPreviewLabel('—');
-            setPayeeTdsMeta(null);
-            return;
-        }
-        const controller = new AbortController();
-        const loadPayeeTds = () => {
-            const params = new URLSearchParams({ party_id: payeeId });
-            void fetch(`${endpoint}?${params.toString()}`, {
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'same-origin',
-                signal: controller.signal,
-            })
-                .then(async (response) => {
-                    if (!response.ok) {
-                        throw new Error('TDS preview failed');
-                    }
-                    const payload = (await response.json()) as {
-                        applicable_percent?: string | null;
-                        declaration_received?: boolean | null;
-                        party_edit_url?: string | null;
-                    };
-                    const percent = payload.applicable_percent?.trim();
-                    setTdsPreviewLabel(
-                        percent && percent !== ''
-                            ? formatPercent(percent)
-                            : '—',
-                    );
-                    setPayeeTdsMeta({
-                        party_id: payeeId,
-                        declaration_received:
-                            payload.declaration_received ?? null,
-                        party_edit_url: payload.party_edit_url ?? null,
-                    });
-                })
-                .catch((error: unknown) => {
-                    if (
-                        error instanceof DOMException &&
-                        error.name === 'AbortError'
-                    ) {
-                        return;
-                    }
-                    setTdsPreviewLabel('—');
-                });
-        };
-        const timer = window.setTimeout(loadPayeeTds, 200);
-        return () => {
-            controller.abort();
-            window.clearTimeout(timer);
-        };
-    }, [
-        intendedPayeePartyId,
-        intendedPayeeType,
-        selectedVehicle?.owner_party_id,
-        showPayeeRow,
-        urls.parties_tds_for_payee,
-    ]);
 
     const ownershipBadge = useMemo(() => {
         if (!selectedVehicle?.ownership) {
@@ -2662,7 +2597,9 @@ export default function LrForm({
                                                             <Label
                                                                 htmlFor={`goods_${index}_package_count`}
                                                                 className="text-xs"
-                                                                required
+                                                                required={isUnitsRequired(
+                                                                    row,
+                                                                )}
                                                             >
                                                                 No. of Units
                                                             </Label>
@@ -2672,7 +2609,9 @@ export default function LrForm({
                                                                 type="number"
                                                                 min="1"
                                                                 step="1"
-                                                                required
+                                                                required={isUnitsRequired(
+                                                                    row,
+                                                                )}
                                                                 className="h-9"
                                                                 value={
                                                                     row.package_count
@@ -3796,56 +3735,13 @@ export default function LrForm({
                                 ? (agencyPayeeParty?.contact_number ?? null)
                                 : null
                         }
-                        declarationMissing={
-                            payeeTdsMeta?.declaration_received === false
+                        payee={payeeTdsMeta?.payee ?? null}
+                        tdsRateLabel={tdsPreviewLabel}
+                        declarationReceived={
+                            payeeTdsMeta?.declaration_received ?? null
                         }
                         partyEditUrl={payeeTdsMeta?.party_edit_url ?? null}
-                        onRefreshPayee={() => {
-                            const payeeId =
-                                intendedPayeeType === 'owner'
-                                    ? (selectedVehicle?.owner_party_id ??
-                                      intendedPayeePartyId)
-                                    : intendedPayeePartyId;
-                            const endpoint = urls.parties_tds_for_payee;
-                            if (!payeeId || !endpoint) {
-                                return;
-                            }
-                            const params = new URLSearchParams({
-                                party_id: payeeId,
-                            });
-                            void fetch(`${endpoint}?${params.toString()}`, {
-                                headers: {
-                                    Accept: 'application/json',
-                                    'X-Requested-With': 'XMLHttpRequest',
-                                },
-                                credentials: 'same-origin',
-                            })
-                                .then((response) => response.json())
-                                .then(
-                                    (payload: {
-                                        declaration_received?: boolean | null;
-                                        party_edit_url?: string | null;
-                                        applicable_percent?: string | null;
-                                    }) => {
-                                        setPayeeTdsMeta({
-                                            party_id: payeeId,
-                                            declaration_received:
-                                                payload.declaration_received ??
-                                                null,
-                                            party_edit_url:
-                                                payload.party_edit_url ?? null,
-                                        });
-                                        const percent =
-                                            payload.applicable_percent?.trim();
-                                        setTdsPreviewLabel(
-                                            percent && percent !== ''
-                                                ? formatPercent(percent)
-                                                : '—',
-                                        );
-                                    },
-                                )
-                                .catch(() => undefined);
-                        }}
+                        onRefreshPayee={refreshPayeeTds}
                         onConfirm={() => {
                             if (payeeCandidateKey) {
                                 setConfirmedPayeeKey(payeeCandidateKey);

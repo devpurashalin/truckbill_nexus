@@ -1,5 +1,6 @@
 import { useForm, useHttp } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { FileText, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import { Button } from '@/components/ui/button';
 import {
@@ -11,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDisplayDateSmart } from '@/lib/dates';
 import { formatAmount } from '@/lib/display-format';
 import { formatInr } from '@/lib/money';
 
@@ -64,6 +66,7 @@ export function MemoPodDialog({
     });
 
     const idsKey = lorryReceiptIds.join(',');
+    const memoNumberRef = useRef<HTMLInputElement>(null);
 
     useEffect(() => {
         if (!open || idsKey === '') {
@@ -108,7 +111,17 @@ export function MemoPodDialog({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, idsKey]);
 
+    useEffect(() => {
+        if (open && context !== null) {
+            memoNumberRef.current?.focus();
+        }
+    }, [open, context]);
+
     const receipts = context?.receipts ?? [];
+    const isBulk = receipts.length > 1;
+    const dialogTitle = isBulk
+        ? `Bulk Memo / POD ID Assignment — ${receipts.length} Bilties`
+        : 'Memo / POD ID Assignment';
     const memoMissing = form.data.memo_number.trim() === '';
     const futureDate = context !== null && form.data.memo_date > context.today;
     const clientErrors: Partial<Record<keyof MemoForm, string>> = {
@@ -119,7 +132,9 @@ export function MemoPodDialog({
     };
     const errorFor = (key: keyof MemoForm): string | undefined =>
         form.errors[key] ??
-        (attempted || key === 'memo_date' ? clientErrors[key] : undefined);
+        (attempted || (key === 'memo_date' && futureDate)
+            ? clientErrors[key]
+            : undefined);
     const podDocumentError = (form.errors as Record<string, string | undefined>)
         .pod_document;
     const totalFreight = receipts.reduce(
@@ -154,12 +169,16 @@ export function MemoPodDialog({
                 <DialogContent
                     className="fb-pay-dialog gap-0 overflow-hidden border border-slate-200 p-0 sm:max-w-4xl"
                     data-testid="memo-pod-modal"
+                    onOpenAutoFocus={(event) => {
+                        if (context !== null) {
+                            event.preventDefault();
+                            memoNumberRef.current?.focus();
+                        }
+                    }}
                 >
                     <DialogHeader className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-left">
                         <DialogTitle className="text-base font-extrabold text-slate-900">
-                            {context
-                                ? `Bulk Memo / POD ID Assignment — ${receipts.length} ${receipts.length === 1 ? 'Bilty' : 'Bilties'}`
-                                : 'Memo / POD'}
+                            {context ? dialogTitle : 'Memo / POD'}
                         </DialogTitle>
                     </DialogHeader>
 
@@ -206,6 +225,7 @@ export function MemoPodDialog({
                                         Memo / POD No.
                                     </Label>
                                     <Input
+                                        ref={memoNumberRef}
                                         id="memo_number"
                                         maxLength={64}
                                         autoComplete="off"
@@ -234,12 +254,18 @@ export function MemoPodDialog({
                                         type="date"
                                         max={context.today}
                                         value={form.data.memo_date}
-                                        onChange={(event) =>
+                                        aria-invalid={
+                                            errorFor('memo_date')
+                                                ? true
+                                                : undefined
+                                        }
+                                        onChange={(event) => {
                                             form.setData(
                                                 'memo_date',
                                                 event.target.value,
-                                            )
-                                        }
+                                            );
+                                            form.clearErrors('memo_date');
+                                        }}
                                     />
                                     <FieldError
                                         message={errorFor('memo_date')}
@@ -255,16 +281,28 @@ export function MemoPodDialog({
                                     <table className="fb-pay-table mb-0 w-full">
                                         <thead>
                                             <tr>
-                                                <th className="px-3 py-2">
+                                                <th
+                                                    scope="col"
+                                                    className="px-3 py-2 text-start"
+                                                >
                                                     LR No
                                                 </th>
-                                                <th className="px-3 py-2">
+                                                <th
+                                                    scope="col"
+                                                    className="px-3 py-2 text-start"
+                                                >
                                                     Date
                                                 </th>
-                                                <th className="px-3 py-2">
+                                                <th
+                                                    scope="col"
+                                                    className="px-3 py-2 text-start"
+                                                >
                                                     Truck
                                                 </th>
-                                                <th className="px-3 py-2 text-end">
+                                                <th
+                                                    scope="col"
+                                                    className="px-3 py-2 text-end"
+                                                >
                                                     Freight
                                                 </th>
                                             </tr>
@@ -310,32 +348,14 @@ export function MemoPodDialog({
                                 </div>
                             </div>
 
-                            <div
-                                className="space-y-1"
-                                data-testid="memo-common-pod-upload"
-                            >
-                                <Label htmlFor="memo_pod_document">
-                                    POD document (optional, shared)
-                                </Label>
-                                <input
-                                    id="memo_pod_document"
-                                    type="file"
-                                    accept=".pdf,.jpg,.jpeg,.png,.webp"
-                                    className="max-w-md text-sm"
-                                    onChange={(event) => {
-                                        const file =
-                                            event.target.files?.[0] ?? null;
-                                        form.setData('pod_document', file);
-                                        form.clearErrors('pod_document');
-                                    }}
-                                />
-                                <FieldError message={podDocumentError} />
-                                <p className="text-xs text-slate-500">
-                                    One upload applies to every selected Bilty
-                                    (PDF or image, up to 2 MB). This does not
-                                    change delivery status.
-                                </p>
-                            </div>
+                            <PodDocumentField
+                                file={form.data.pod_document}
+                                error={podDocumentError}
+                                onChange={(file) => {
+                                    form.setData('pod_document', file);
+                                    form.clearErrors('pod_document');
+                                }}
+                            />
                             <FieldError
                                 message={
                                     (
@@ -383,7 +403,11 @@ export function MemoPodDialog({
                     onOpenChange={setConfirmOpen}
                     size="extraWide"
                     mode="create"
-                    title="Assign this Memo / POD?"
+                    title={
+                        isBulk
+                            ? `Assign this Memo / POD to ${receipts.length} Bilties?`
+                            : 'Assign this Memo / POD?'
+                    }
                     description="The selected Bilties will be marked Delivered and grouped under this memo for invoicing."
                     processing={form.processing}
                     confirmLabel="Assign Memo / POD"
@@ -402,7 +426,9 @@ export function MemoPodDialog({
                                 },
                                 {
                                     label: 'Memo Date',
-                                    value: form.data.memo_date,
+                                    value: formatDisplayDateSmart(
+                                        form.data.memo_date,
+                                    ),
                                 },
                                 {
                                     label: 'POD document',
@@ -436,6 +462,96 @@ export function MemoPodDialog({
                 />
             ) : null}
         </>
+    );
+}
+
+const POD_ACCEPT = '.pdf,.jpg,.jpeg,.png,.webp';
+
+function fileSizeLabel(bytes: number): string {
+    return bytes >= 1024 * 1024
+        ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+        : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+
+/** Shared POD upload: styled file input, then the chosen file with Replace / Remove. */
+function PodDocumentField({
+    file,
+    error,
+    onChange,
+}: {
+    file: File | null;
+    error?: string;
+    onChange: (file: File | null) => void;
+}) {
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    const clear = () => {
+        if (inputRef.current) {
+            inputRef.current.value = '';
+        }
+        onChange(null);
+    };
+
+    return (
+        <div className="space-y-1.5" data-testid="memo-common-pod-upload">
+            <Label htmlFor="memo_pod_document" className="block">
+                POD Document{' '}
+                <span className="font-normal text-slate-500">
+                    (optional, shared by all selected Bilties)
+                </span>
+            </Label>
+            <Input
+                ref={inputRef}
+                id="memo_pod_document"
+                type="file"
+                accept={POD_ACCEPT}
+                className={file ? 'sr-only' : 'max-w-md cursor-pointer'}
+                aria-invalid={error ? true : undefined}
+                onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+            />
+            {file ? (
+                <div
+                    className="flex max-w-md items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                    data-testid="memo-pod-selected-file"
+                >
+                    <FileText
+                        className="size-4 shrink-0 text-slate-500"
+                        aria-hidden
+                    />
+                    <span className="min-w-0 flex-1 truncate font-medium text-slate-800">
+                        {file.name}
+                    </span>
+                    <span className="shrink-0 text-xs text-slate-500">
+                        {fileSizeLabel(file.size)}
+                    </span>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={() => inputRef.current?.click()}
+                    >
+                        Replace
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs text-destructive"
+                        aria-label={`Remove ${file.name}`}
+                        onClick={clear}
+                    >
+                        <X className="size-3.5" aria-hidden />
+                        Remove
+                    </Button>
+                </div>
+            ) : null}
+            <FieldError message={error} />
+            <p className="text-xs text-slate-500">
+                PDF or image, up to 2 MB. One upload applies to every selected
+                Bilty and does not change delivery status.
+            </p>
+        </div>
     );
 }
 

@@ -625,3 +625,32 @@ test('tenant mismatch raises authorization exception', function () {
         lrPayload($ctx),
     ))->toThrow(LorryReceiptAuthorizationException::class);
 });
+
+test('No. of Units is optional unless the Rate Type is Per Unit', function () {
+    $ctx = lrWorkspace();
+    lrActivate($ctx['company'], $ctx['branch']);
+    lrLoginAs($ctx['member'], 'member-secret');
+    enterBranchWorkspace($ctx['company'], $ctx['branch'])->assertRedirect();
+
+    $goods = fn (array $row): array => [array_merge(lrPayload($ctx)['goods'][0], $row)];
+
+    $this->post(route('branch.lorry-receipts.store'), lrPayload($ctx, [
+        'goods' => $goods(['package_count' => '', 'freight_rate_type' => FreightRateType::PerPackageUnit->value]),
+    ]))->assertSessionHasErrors(['goods.0.package_count' => 'Enter the No. of Units — it is required when the Rate Type is Per Unit.']);
+
+    $this->post(route('branch.lorry-receipts.store'), lrPayload($ctx, [
+        'goods' => $goods(['package_count' => '2.5', 'freight_rate_type' => FreightRateType::FixedAmount->value]),
+    ]))->assertSessionHasErrors('goods.0.package_count');
+
+    $this->post(route('branch.lorry-receipts.store'), lrPayload($ctx, [
+        'goods' => $goods([
+            'package_count' => '',
+            'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+            'freight_rate' => 2,
+        ]),
+    ]))->assertSessionHasNoErrors()->assertRedirect();
+
+    $row = LorryReceipt::query()->where('company_id', $ctx['company']->id)->latest('created_at')->firstOrFail()->goodsRows()->sole();
+    expect($row->package_count)->toBeNull()
+        ->and((float) $row->charged_weight)->toBe(110.0);
+});

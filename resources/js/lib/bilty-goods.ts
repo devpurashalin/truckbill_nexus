@@ -55,7 +55,7 @@ export function emptyBiltyGoods(): BiltyGoodsRow {
         goods_type_id: '',
         package_type_id: '',
         goods_description: '',
-        package_count: '1',
+        package_count: '',
         weight_per_unit: '',
         actual_weight: '',
         charged_weight: '',
@@ -64,6 +64,32 @@ export function emptyBiltyGoods(): BiltyGoodsRow {
         freight_rate: '0',
         goods_value: '',
     };
+}
+
+const PER_UNIT_RATE_TYPE = 'per_package_unit';
+
+/** No. of Units is optional except when the Rate Type is Per Unit (freight needs the count). */
+export function isUnitsRequired(
+    row: Pick<BiltyGoodsRow, 'freight_rate_type'>,
+): boolean {
+    return row.freight_rate_type === PER_UNIT_RATE_TYPE;
+}
+
+/** Client mirror of the server rule: blank, or a positive whole number; mandatory for Per Unit. */
+export function packageCountError(
+    row: Pick<BiltyGoodsRow, 'package_count' | 'freight_rate_type'>,
+): string | null {
+    const raw = row.package_count.trim();
+    if (raw === '') {
+        return isUnitsRequired(row)
+            ? 'Enter the No. of Units — it is required when the Rate Type is Per Unit.'
+            : null;
+    }
+    const units = Number(raw);
+
+    return Number.isInteger(units) && units >= 1
+        ? null
+        : 'No. of Units must be a whole number of at least 1.';
 }
 
 /** Client preview only; the server recalculates freight on save. */
@@ -96,7 +122,8 @@ export function computeFreightPreview(row: BiltyGoodsRow): number | null {
 
 /**
  * Applies an edit to a goods row and keeps Units, Wt/Unit, Actual and Charged weights in step.
- * Charged weight follows Actual weight until the operator edits Charged directly.
+ * Actual weight is derived from Units × Wt/Unit only when both are provided; otherwise the
+ * operator's Actual weight stands. Charged weight follows Actual until edited directly.
  */
 export function syncGoodsRow(
     row: BiltyGoodsRow,
@@ -110,24 +137,24 @@ export function syncGoodsRow(
         next.package_count = formatPackageCount(next.package_count);
     }
 
+    const derivedActual = actualMtFromUnitsAndWpuMt(
+        next.package_count,
+        next.weight_per_unit,
+    );
     if (source === 'weight_per_unit') {
-        next.actual_weight = actualMtFromUnitsAndWpuMt(
-            next.package_count,
-            next.weight_per_unit,
-        );
+        if (derivedActual !== '') {
+            next.actual_weight = derivedActual;
+        }
     } else if (source === 'package_count') {
-        if (next.weight_per_unit !== '') {
-            next.actual_weight = actualMtFromUnitsAndWpuMt(
-                next.package_count,
-                next.weight_per_unit,
-            );
-        } else {
+        if (derivedActual !== '') {
+            next.actual_weight = derivedActual;
+        } else if (next.package_count !== '') {
             next.weight_per_unit = wpuMtFromActualMt(
                 next.actual_weight,
                 next.package_count,
             );
         }
-    } else if (source === 'actual_weight') {
+    } else if (source === 'actual_weight' && next.package_count !== '') {
         next.weight_per_unit = wpuMtFromActualMt(
             next.actual_weight,
             next.package_count,

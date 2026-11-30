@@ -722,7 +722,7 @@ class LorryReceiptController extends Controller
             'goods.*.goods_type_id' => ['nullable', 'uuid'],
             'goods.*.package_type_id' => ['nullable', 'uuid'],
             'goods.*.goods_description' => ['nullable', 'string', 'max:255'],
-            'goods.*.package_count' => ['required', 'integer', 'min:1'],
+            'goods.*.package_count' => ['nullable', 'required_if:goods.*.freight_rate_type,'.FreightRateType::PerPackageUnit->value, 'integer', 'min:1'],
             'goods.*.actual_weight' => ['required', 'numeric', 'gt:0'],
             'goods.*.charged_weight' => ['required', 'numeric', 'gt:0'],
             // Historical rows may still carry per_kg / per_mt; UI options expose only the four new types.
@@ -751,7 +751,11 @@ class LorryReceiptController extends Controller
             $rules['origin'] = ['nullable', 'string', 'max:32'];
         }
 
-        return $request->validate($rules);
+        return $request->validate($rules, [
+            'goods.*.package_count.required_if' => 'Enter the No. of Units — it is required when the Rate Type is Per Unit.',
+            'goods.*.package_count.integer' => 'No. of Units must be a whole number.',
+            'goods.*.package_count.min' => 'No. of Units must be at least 1.',
+        ]);
     }
 
     /**

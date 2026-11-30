@@ -293,7 +293,7 @@ class PartyController extends Controller
      */
     public function tdsForPayee(Request $request, Company $company, Branch $branch): JsonResponse
     {
-        $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
 
         $validated = $request->validate([
             'party_id' => ['required', 'uuid'],
@@ -329,6 +329,7 @@ class PartyController extends Controller
             ['pan' => $party->pan],
             $roleAttrs,
         );
+        $payee = $this->payeeProfilePayload($actor, $company, $branch, $party, $role, $roleAttrs);
 
         try {
             $result = $this->transporterTds->calculate($context);
@@ -337,6 +338,7 @@ class PartyController extends Controller
                 'applicable_percent' => null,
                 'explanation' => null,
                 'declaration_received' => $declarationReceived,
+                'payee' => $payee,
             ]);
         }
 
@@ -346,7 +348,74 @@ class PartyController extends Controller
             'declaration_received' => $declarationReceived,
             'party_name' => $party->name,
             'party_edit_url' => route('branch.parties.edit', [$party], absolute: false),
+            'payee' => $payee,
         ]);
+    }
+
+    /**
+     * Pay To confirmation profile; bank details and Book Balance follow the Party profile financial gates.
+     *
+     * @param  array<string, mixed>  $roleAttrs
+     * @return array{
+     *     name: string,
+     *     short_name: ?string,
+     *     contact_person: ?string,
+     *     contact_number: ?string,
+     *     city: ?string,
+     *     state: ?string,
+     *     pan: ?string,
+     *     pan_status: ?string,
+     *     goods_vehicles_count: ?string,
+     *     bank: array{bank_name: ?string, account_holder_name: ?string, account_number: ?string, ifsc: ?string, bank_short_name: ?string, beneficiary_id: ?string}|null,
+     *     available_book_balance: ?string
+     * }
+     */
+    private function payeeProfilePayload(
+        User $actor,
+        Company $company,
+        Branch $branch,
+        Party $party,
+        ?PartyRole $transporterRole,
+        array $roleAttrs,
+    ): array {
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $vehicleCount = $roleAttrs['goods_vehicles_count'] ?? null;
+
+        return [
+            'name' => $party->name,
+            'short_name' => $this->blankToNull($party->short_name),
+            'contact_person' => $this->blankToNull($party->contact_person),
+            'contact_number' => $this->blankToNull($party->contact_number),
+            'city' => $this->blankToNull($party->city),
+            'state' => $this->blankToNull($party->state),
+            'pan' => $this->blankToNull($party->pan),
+            'pan_status' => PanStatus::tryFrom((string) ($roleAttrs['pan_status'] ?? ''))?->value,
+            'goods_vehicles_count' => is_scalar($vehicleCount) && (string) $vehicleCount !== '' ? (string) $vehicleCount : null,
+            'bank' => $maySeeFreight ? [
+                'bank_name' => $this->blankToNull($party->bank_name),
+                'account_holder_name' => $this->blankToNull($party->bank_account_holder_name),
+                'account_number' => $this->blankToNull(AccountNumberMask::mask($party->bank_account_number)),
+                'ifsc' => $this->blankToNull($party->bank_ifsc),
+                'bank_short_name' => $this->blankToNull($party->bank_short_name),
+                'beneficiary_id' => $this->blankToNull($party->bank_beneficiary_id),
+            ] : null,
+            'available_book_balance' => $transporterRole !== null
+                && $this->mayViewTransporterBookBalance($actor, $company, $branch, $maySeeFreight)
+                    ? $this->bookBalances->availableBalance($company, $branch, $party->id)
+                    : null,
+        ];
+    }
+
+    private function mayViewTransporterBookBalance(User $actor, Company $company, Branch $branch, bool $maySeeFreight): bool
+    {
+        return $maySeeFreight
+            && $this->capabilities()->allowsRead($company, CompanyCapabilities::BROKER_BOOK_BALANCE)
+            && $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_BOOK_BALANCE_VIEW, $company, $branch);
+    }
+
+    private function blankToNull(mixed $value): ?string
+    {
+        return is_scalar($value) && trim((string) $value) !== '' ? trim((string) $value) : null;
     }
 
     public function create(Request $request, Company $company, Branch $branch): Response
@@ -548,14 +617,7 @@ class PartyController extends Controller
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $mayViewBookBalance = $isTransporter
-            && $this->capabilities()->allowsRead($company, CompanyCapabilities::BROKER_BOOK_BALANCE)
-            && $maySeeFreight
-            && $this->authorizer->allowsCustomer(
-                $actor,
-                PermissionCodes::BROKER_BOOK_BALANCE_VIEW,
-                $company,
-                $branch,
-            );
+            && $this->mayViewTransporterBookBalance($actor, $company, $branch, $maySeeFreight);
 
         $bookBalance = null;
         if ($mayViewBookBalance) {

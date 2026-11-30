@@ -2,20 +2,13 @@ import { Form, Head, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
+import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import {
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
@@ -605,89 +598,72 @@ export default function AdminSubscriptionInvoiceShow({
                     </Form>
                 ) : null}
 
-                <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>
-                                Confirm Subscription Invoice Approval
-                            </DialogTitle>
-                            <DialogDescription>
-                                Approving locks the Billing Profile, Invoice
-                                Number, Invoice Date, and Customer snapshot
-                                permanently and makes the invoice available to
-                                the Customer.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <dl className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3 text-xs sm:grid-cols-2">
-                            <div>
-                                <dt className="text-muted-foreground">
-                                    Billing Profile
-                                </dt>
-                                <dd className="font-semibold">
-                                    {selectedProfile?.legal_name || '—'}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground">
-                                    Supplier GSTIN
-                                </dt>
-                                <dd className="font-mono">
-                                    {selectedProfile?.gstin || 'Unregistered'}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground">
-                                    Invoice Number
-                                </dt>
-                                <dd className="font-mono font-semibold">
-                                    {approvalForm.data.invoice_number}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground">
-                                    Invoice Date
-                                </dt>
-                                <dd>
-                                    {formatDisplayDateSmart(
+                <FormConfirmationDialog
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    mode="create"
+                    size="large"
+                    title="Confirm Subscription Invoice Approval"
+                    description="Approving locks the Billing Profile, Invoice Number, Invoice Date, and Customer snapshot permanently and makes the invoice available to the Customer."
+                    processing={approvalForm.processing}
+                    confirmLabel="Confirm & Approve Invoice"
+                    onConfirm={confirmApprove}
+                    sections={[
+                        {
+                            title: 'Invoice',
+                            fields: [
+                                {
+                                    label: 'Billing Profile',
+                                    value: selectedProfile?.legal_name || '—',
+                                },
+                                {
+                                    label: 'Supplier GSTIN',
+                                    value:
+                                        selectedProfile?.gstin ||
+                                        'Unregistered',
+                                },
+                                {
+                                    label: 'Invoice Number',
+                                    value: approvalForm.data.invoice_number,
+                                },
+                                {
+                                    label: 'Invoice Date',
+                                    value: formatDisplayDateSmart(
                                         approvalForm.data.invoice_date,
-                                    )}
-                                </dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground">
-                                    Customer
-                                </dt>
-                                <dd>{document.customer.legal_name}</dd>
-                            </div>
-                            <div>
-                                <dt className="text-muted-foreground">
-                                    Total Amount
-                                </dt>
-                                <dd className="font-semibold">
-                                    {formatAmount(totals.amount)}
-                                </dd>
-                            </div>
-                        </dl>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setConfirmOpen(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="button"
-                                disabled={approvalForm.processing}
-                                onClick={confirmApprove}
-                            >
-                                {approvalForm.processing
-                                    ? 'Approving…'
-                                    : 'Confirm & Approve Invoice'}
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                                    ),
+                                },
+                                {
+                                    label: 'Customer',
+                                    value: document.customer.legal_name ?? '—',
+                                },
+                            ],
+                        },
+                        {
+                            title: 'Amounts',
+                            tone: 'financial',
+                            fields: [
+                                {
+                                    label: 'Taxable Amount',
+                                    value: formatAmount(totals.taxable_amount),
+                                },
+                                {
+                                    label: `GST (${formatPercent(totals.gst_rate_percent)})`,
+                                    value: formatAmount(
+                                        Number(totals.igst_amount) > 0
+                                            ? totals.igst_amount
+                                            : Number(totals.cgst_amount) +
+                                                  Number(totals.sgst_amount),
+                                    ),
+                                },
+                                {
+                                    label: 'Total Amount',
+                                    value: formatAmount(totals.amount),
+                                    emphasis: 'total',
+                                },
+                            ],
+                        },
+                    ]}
+                />
             </PageShell>
         </>
     );

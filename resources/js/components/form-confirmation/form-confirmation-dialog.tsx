@@ -1,4 +1,4 @@
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,8 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
+import { figureValue, isFigure, reviewHighlight } from './highlight';
+import type { ReviewHighlight } from './highlight';
 import type {
     ChangeReview,
     FieldReview,
@@ -34,7 +36,7 @@ const SIZE_CLASS: Record<NonNullable<FormConfirmationProps['size']>, string> = {
 const SECTION_TONE_CLASS: Record<FormConfirmationSectionTone, string> = {
     business: 'rounded-md border border-[#2D8CFF]/20 bg-[#2D8CFF]/5 p-3',
     route: 'rounded-md border border-teal-500/20 bg-teal-500/5 p-3',
-    financial: 'rounded-md border border-amber-500/25 bg-amber-500/10 p-3',
+    financial: 'rounded-md border border-slate-200 bg-slate-50/80 p-3',
     success: 'rounded-md border border-emerald-500/25 bg-emerald-500/10 p-3',
     destructive: 'rounded-md border border-destructive/25 bg-destructive/5 p-3',
 };
@@ -43,7 +45,28 @@ const REVIEW_TONE_CLASS: Record<ReviewTone, string> = {
     warning: 'rounded bg-amber-100 px-1.5 py-0.5 text-amber-900',
     danger: 'rounded bg-red-100 px-1.5 py-0.5 text-red-800',
     success: 'rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800',
+    info: 'rounded bg-sky-100 px-1.5 py-0.5 text-sky-900',
 };
+
+const TOTAL_TONE_CLASS: Record<ReviewTone, string> = {
+    warning: 'text-amber-700',
+    danger: 'text-red-700',
+    success: 'text-emerald-700',
+    info: 'text-sky-800',
+};
+
+/** Explicit tone / bold wins; otherwise the global highlight rules (Rule 46) apply. */
+function resolveHighlight(
+    label: string,
+    value: string,
+    explicit: { tone?: ReviewTone; bold?: boolean },
+): ReviewHighlight {
+    if (explicit.tone || explicit.bold) {
+        return { tone: explicit.tone, bold: explicit.bold };
+    }
+
+    return reviewHighlight(label, value);
+}
 
 function ReviewValue({
     value,
@@ -61,11 +84,11 @@ function ReviewValue({
     return (
         <span
             className={cn(
-                'inline-block',
+                'inline-block tabular-nums',
                 tone && REVIEW_TONE_CLASS[tone],
                 bold && 'font-bold',
             )}
-            data-review-tone={tone}
+            data-review-tone={tone ?? (bold ? 'strong' : undefined)}
         >
             {displayValue(value)}
         </span>
@@ -77,6 +100,23 @@ const CHANGE_TYPE_LABEL: Record<ChangeReview['changeType'], string> = {
     added: 'Added',
     removed: 'Removed',
 };
+
+const CHANGE_TYPE_CLASS: Record<ChangeReview['changeType'], string> = {
+    modified: 'bg-amber-100 text-amber-900',
+    added: 'bg-emerald-100 text-emerald-800',
+    removed: 'bg-red-100 text-red-800',
+};
+
+/** Increase / decrease of a changed figure; null when either side is not a number. */
+function changeDirection(change: ChangeReview): 'up' | 'down' | null {
+    const previous = figureValue(change.previous);
+    const next = figureValue(change.next);
+    if (previous === null || next === null || previous === next) {
+        return null;
+    }
+
+    return next > previous ? 'up' : 'down';
+}
 
 function groupChanges(
     changes: ChangeReview[],
@@ -113,14 +153,21 @@ function displayValue(value: string): string {
 }
 
 function ReviewFields({ fields }: { fields: FieldReview[] }) {
-    const details = fields.filter((field) => field.emphasis !== 'total');
-    const totals = fields.filter((field) => field.emphasis === 'total');
+    const reviewed = fields.map((field) => ({
+        field,
+        highlight: resolveHighlight(field.label, field.value, field),
+    }));
+    const isTotal = (entry: (typeof reviewed)[number]) =>
+        entry.field.emphasis === 'total' ||
+        (entry.highlight.total === true && !entry.field.tone);
+    const details = reviewed.filter((entry) => !isTotal(entry));
+    const totals = reviewed.filter(isTotal);
 
     return (
         <>
             {details.length > 0 ? (
                 <dl className="grid grid-cols-[minmax(7rem,40%)_1fr] gap-x-4 gap-y-2 text-sm">
-                    {details.map((field) => (
+                    {details.map(({ field, highlight }) => (
                         <div key={field.label} className="contents">
                             <dt className="text-muted-foreground">
                                 {field.label}
@@ -128,8 +175,8 @@ function ReviewFields({ fields }: { fields: FieldReview[] }) {
                             <dd className="break-words text-foreground">
                                 <ReviewValue
                                     value={field.value}
-                                    tone={field.tone}
-                                    bold={field.bold}
+                                    tone={highlight.tone}
+                                    bold={highlight.bold}
                                 />
                             </dd>
                         </div>
@@ -137,16 +184,27 @@ function ReviewFields({ fields }: { fields: FieldReview[] }) {
                 </dl>
             ) : null}
             {totals.length > 0 ? (
-                <dl className="mt-3 space-y-1 border-t border-border pt-3">
-                    {totals.map((field) => (
+                <dl
+                    className="mt-3 space-y-1.5"
+                    data-testid="confirmation-totals"
+                >
+                    {totals.map(({ field, highlight }) => (
                         <div
                             key={field.label}
-                            className="flex items-baseline justify-between gap-4"
+                            className="flex items-baseline justify-between gap-4 rounded-md border border-slate-200 bg-white px-3 py-2"
+                            data-review-total
                         >
-                            <dt className="text-sm text-muted-foreground">
+                            <dt className="text-sm font-medium text-slate-600">
                                 {field.label}
                             </dt>
-                            <dd className="text-base font-semibold text-foreground tabular-nums">
+                            <dd
+                                className={cn(
+                                    'text-lg font-bold text-foreground tabular-nums',
+                                    highlight.tone &&
+                                        TOTAL_TONE_CLASS[highlight.tone],
+                                )}
+                                data-review-tone={highlight.tone}
+                            >
                                 {displayValue(field.value)}
                             </dd>
                         </div>
@@ -186,14 +244,28 @@ function ReviewTable({
                             key={index}
                             className="border-b border-border/60 last:border-0"
                         >
-                            {row.map((cell, cellIndex) => (
-                                <td
-                                    key={cellIndex}
-                                    className="px-2 py-1.5 align-top"
-                                >
-                                    {displayValue(cell)}
-                                </td>
-                            ))}
+                            {row.map((cell, cellIndex) => {
+                                const highlight = reviewHighlight(
+                                    headers[cellIndex] ?? '',
+                                    cell,
+                                );
+
+                                return (
+                                    <td
+                                        key={cellIndex}
+                                        className={cn(
+                                            'px-2 py-1.5 align-top',
+                                            isFigure(cell) && 'tabular-nums',
+                                        )}
+                                    >
+                                        <ReviewValue
+                                            value={cell}
+                                            tone={highlight.tone}
+                                            bold={highlight.bold}
+                                        />
+                                    </td>
+                                );
+                            })}
                         </tr>
                     ))}
                 </tbody>
@@ -272,50 +344,100 @@ function ChangesTable({ changes }: { changes: ChangeReview[] }) {
                             </tr>
                         ) : null}
                         {group.changes.map((change) => (
-                            <tr
+                            <ChangeRow
                                 key={`${group.title ?? ''}-${change.label}`}
-                                className="border-b border-border/60 last:border-0"
-                            >
-                                <td className="px-2 py-2 align-top">
-                                    <span className="text-foreground">
-                                        {change.label}
-                                    </span>
-                                    <span className="ml-2 text-xs text-muted-foreground">
-                                        {CHANGE_TYPE_LABEL[change.changeType]}
-                                    </span>
-                                </td>
-                                <td
-                                    className={cn(
-                                        'px-2 py-2 align-top text-muted-foreground',
-                                        !change.previousTone &&
-                                            'line-through decoration-muted-foreground/50',
-                                    )}
-                                >
-                                    <ReviewValue
-                                        value={change.previous}
-                                        tone={change.previousTone}
-                                        bold={change.bold}
-                                    />
-                                </td>
-                                <td className="px-2 py-2 align-top">
-                                    {change.nextTone || change.bold ? (
-                                        <ReviewValue
-                                            value={change.next}
-                                            tone={change.nextTone}
-                                            bold={change.bold}
-                                        />
-                                    ) : (
-                                        <span className="rounded bg-warning/15 px-1 py-0.5 text-foreground">
-                                            {displayValue(change.next)}
-                                        </span>
-                                    )}
-                                </td>
-                            </tr>
+                                change={change}
+                            />
                         ))}
                     </tbody>
                 ))}
             </table>
         </div>
+    );
+}
+
+function ChangeRow({ change }: { change: ChangeReview }) {
+    const direction = changeDirection(change);
+    const figure = isFigure(change.next) || isFigure(change.previous);
+    const nextHighlight = resolveHighlight(change.label, change.next, {
+        tone: change.nextTone,
+        bold: change.bold,
+    });
+
+    return (
+        <tr
+            className="border-b border-border/60 bg-amber-50/40 last:border-0"
+            data-change-type={change.changeType}
+            data-change-direction={direction ?? undefined}
+        >
+            <td className="border-l-2 border-amber-400 px-2 py-2 align-top">
+                <span className="font-medium text-foreground">
+                    {change.label}
+                </span>
+                <span
+                    className={cn(
+                        'ml-2 rounded px-1.5 py-0.5 text-[11px] font-semibold',
+                        CHANGE_TYPE_CLASS[change.changeType],
+                    )}
+                >
+                    {CHANGE_TYPE_LABEL[change.changeType]}
+                </span>
+            </td>
+            <td
+                className={cn(
+                    'px-2 py-2 align-top text-muted-foreground',
+                    figure && 'tabular-nums',
+                    !change.previousTone &&
+                        'line-through decoration-muted-foreground/50',
+                )}
+            >
+                <ReviewValue
+                    value={change.previous}
+                    tone={change.previousTone}
+                    bold={change.bold}
+                />
+            </td>
+            <td className="px-2 py-2 align-top">
+                <span className="inline-flex flex-wrap items-center gap-1.5">
+                    {nextHighlight.tone || nextHighlight.bold ? (
+                        <ReviewValue
+                            value={change.next}
+                            tone={nextHighlight.tone}
+                            bold={nextHighlight.bold}
+                        />
+                    ) : (
+                        <span
+                            className={cn(
+                                'rounded bg-warning/15 px-1 py-0.5 text-foreground',
+                                figure && 'font-bold tabular-nums',
+                            )}
+                        >
+                            {displayValue(change.next)}
+                        </span>
+                    )}
+                    {direction ? (
+                        <span
+                            className={cn(
+                                'inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[11px] font-semibold',
+                                direction === 'up'
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'bg-red-50 text-red-700',
+                            )}
+                        >
+                            {direction === 'up' ? (
+                                <ArrowUpRight className="size-3" aria-hidden />
+                            ) : (
+                                <ArrowDownRight
+                                    className="size-3"
+                                    aria-hidden
+                                />
+                            )}
+                            {direction === 'up' ? 'Increased' : 'Decreased'}
+                        </span>
+                    ) : null}
+                </span>
+            </td>
+        </tr>
     );
 }
 
@@ -475,9 +597,14 @@ export function FormConfirmationDialog({
                     ) : null}
 
                     {mode === 'edit' && remark !== undefined ? (
-                        <dl className="grid grid-cols-[minmax(7rem,40%)_1fr] gap-x-4 border-t border-border pt-4 text-sm">
-                            <dt className="text-muted-foreground">Remark</dt>
-                            <dd className="break-words text-foreground">
+                        <dl
+                            className="rounded-md border border-sky-200 bg-sky-50/60 px-3 py-2 text-sm"
+                            data-testid="confirmation-edit-remark"
+                        >
+                            <dt className="text-xs font-semibold tracking-wide text-sky-900 uppercase">
+                                Edit Remark
+                            </dt>
+                            <dd className="mt-0.5 break-words text-foreground">
                                 {displayValue(remark)}
                             </dd>
                         </dl>

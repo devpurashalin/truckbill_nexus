@@ -562,7 +562,13 @@ test('[LEG-BRO-00280] lorry receipt endpoints expose missing declaration warning
 
     $this->getJson(route('branch.parties.tds-for-payee', ['party_id' => $actors['transporter']->id]))
         ->assertOk()
-        ->assertJsonPath('declaration_received', false);
+        ->assertJsonPath('declaration_received', false)
+        ->assertJsonPath('payee.name', $actors['transporter']->name)
+        ->assertJsonPath('payee.pan', 'AAACA1234A')
+        ->assertJsonPath('payee.pan_status', 'active')
+        ->assertJsonPath('payee.city', 'Surat')
+        ->assertJsonPath('payee.state', 'Gujarat')
+        ->assertJsonPath('payee.goods_vehicles_count', '0');
 
     lrParityActAs($ctx, 'member');
     $this->get(route('branch.lorry-receipts.create'))
@@ -579,7 +585,7 @@ test('[LEG-BRO-00280] lorry receipt endpoints expose missing declaration warning
             ->has('urls.parties_tds_for_payee'));
 
     $lrFormSource = file_get_contents(resource_path('js/pages/branch/lorry-receipts/lr-form.tsx'));
-    expect($lrFormSource)->toContain('declarationMissing')->toContain('LrfOwnerDeclarationWarning');
+    expect($lrFormSource)->toContain('declarationReceived')->toContain('LrfOwnerDeclarationWarning');
 });
 
 test('[LEG-BRO-00281] linked bilty group show displays members and supports member updates', function () {

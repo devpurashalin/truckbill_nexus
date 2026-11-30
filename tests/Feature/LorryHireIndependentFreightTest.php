@@ -132,6 +132,20 @@ test('create form hides customer freight from a No-Freight viewer but keeps bilt
             ->where('customer_freight', null)
             ->where('lorryReceipt.consignor_name', $lr->consignor->name)
             ->where('lorryReceipt.consignee_name', $lr->consignee->name));
+
+    rbacHttpAs($viewer, $ctx);
+    $this->getJson(route('branch.parties.tds-for-payee', ['party_id' => $lr->intended_payee_party_id]))
+        ->assertOk()
+        ->assertJsonPath('payee.name', $lr->intendedPayee->name)
+        ->assertJsonPath('payee.bank', null)
+        ->assertJsonPath('payee.available_book_balance', null);
+
+    rbacHttpAs($ctx['member'], $ctx);
+
+    $this->getJson(route('branch.parties.tds-for-payee', ['party_id' => $lr->intended_payee_party_id]))
+        ->assertOk()
+        ->assertJsonPath('payee.name', $lr->intendedPayee->name)
+        ->assertJsonStructure(['payee' => ['bank' => ['bank_name', 'account_holder_name', 'account_number', 'ifsc']]]);
 });
 
 test('create form blocks hire when the bilty has no resolvable payee', function () {

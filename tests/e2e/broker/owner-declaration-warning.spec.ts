@@ -1,15 +1,17 @@
 import { expect, test, type Page } from '@playwright/test';
 import { loginAndEnterBrokerBranch } from '../fixtures/broker-workflow';
 
-const NO_DECLARATION_TRUCK = 'MH12BRKAGY37';
-const DECLARED_TRUCK = 'MH12BRKOWN19';
+/** Demo truck registrations derive from the company id, so trucks are matched by owner name. */
+const NO_DECLARATION_TRUCK = /Demo Broker No Declaration/;
+const DECLARED_TRUCK = /Demo Broker Owner Transporter/;
 const SCREENSHOTS = 'storage/visual-certification/owner-declaration';
 
-async function pickTruck(page: Page, registration: string): Promise<void> {
+async function pickTruck(page: Page, owner: RegExp): Promise<void> {
     await page.locator('#vehicle_id-trigger').click();
     const option = page
         .getByRole('listbox')
-        .getByRole('option', { name: new RegExp(registration) });
+        .getByRole('option', { name: owner })
+        .first();
     await expect(option).toBeVisible({ timeout: 10_000 });
     await option.click();
     await confirmPayeeDialogIfShown(page);

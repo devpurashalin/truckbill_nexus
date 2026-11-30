@@ -604,7 +604,7 @@ test.describe
             adminPage.getByText(PROFILE_1_EDITED_NAME).first(),
         ).toBeVisible();
         await adminPage
-            .locator('#edit_remark')
+            .locator('#form-confirmation-reason')
             .fill('E2E entity rename verification');
         await adminPage
             .getByRole('button', { name: /Confirm & Save Changes/i })

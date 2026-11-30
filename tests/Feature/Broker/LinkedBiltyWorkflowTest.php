@@ -349,6 +349,34 @@ test('store requires consignor and consignee on every card', function () {
     expect(LorryReceipt::query()->where('company_id', $ctx['company']->id)->count())->toBe(0);
 });
 
+test('Linked Bilty goods accept blank Units except for the Per Unit rate type', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $actors = lbwActors($ctx);
+
+    $perUnit = lbwCard($ctx, $actors, $actors['customerA'], '40');
+    $perUnit['goods'][0]['package_count'] = null;
+    $perUnit['goods'][0]['freight_rate_type'] = FreightRateType::PerPackageUnit->value;
+
+    lbwActAs($ctx);
+    $this->post(route('branch.broker.linked-bilties.store'), lbwPayload($ctx, $actors, [
+        lbwCard($ctx, $actors, $actors['customerA'], '6000'),
+        $perUnit,
+    ]))->assertSessionHasErrors('lrs.1.goods.0.package_count');
+
+    $blankUnits = lbwCard($ctx, $actors, $actors['customerA'], '4000');
+    $blankUnits['goods'][0]['package_count'] = null;
+
+    lbwActAs($ctx);
+    $this->post(route('branch.broker.linked-bilties.store'), lbwPayload($ctx, $actors, [
+        lbwCard($ctx, $actors, $actors['customerA'], '6000'),
+        $blankUnits,
+    ]))->assertSessionHasNoErrors()->assertRedirect();
+
+    $group = LinkedBiltyGroup::query()->where('company_id', $ctx['company']->id)->sole();
+    expect((float) $group->total_amount)->toBe(10000.0);
+});
+
 test('a repeated create submission returns the same Linked Bilty', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);

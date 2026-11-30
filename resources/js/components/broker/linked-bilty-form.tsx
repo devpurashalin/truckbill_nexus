@@ -9,6 +9,7 @@ import type {
 } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
 import { PayeeConfirmationDialog } from '@/components/lorry-receipts/payee-confirmation-dialog';
+import { usePayeeTdsPreview } from '@/components/lorry-receipts/use-payee-tds-preview';
 import {
     QuickCreateCatalogueSheet,
     type QuickCreatedCatalogueItem,
@@ -31,6 +32,8 @@ import { Label } from '@/components/ui/label';
 import {
     computeFreightPreview,
     emptyBiltyGoods,
+    isUnitsRequired,
+    packageCountError,
     goodsRowsToPayload,
     mapGoodsFromReceipt,
     partyLocationText,
@@ -50,7 +53,6 @@ import {
     LrfDriverTdsSummary,
     LrfOwnerDeclarationWarning,
     isOwnerDeclarationNotSubmitted,
-    type PayeeDeclarationMeta,
     LrfInnerPanel,
     LrfPage,
     LrfPayPills,
@@ -59,7 +61,6 @@ import {
     LrfSummaryMetrics,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
 import {
-    formatPercent,
     formatQuantity,
     formatRate,
     formatWeightMt,
@@ -332,13 +333,6 @@ export function LinkedBiltyForm({
         card: number;
         row: number;
     } | null>(null);
-    const [tdsLabel, setTdsLabel] = useState('—');
-    const [tdsMeta, setTdsMeta] = useState<
-        | (PayeeDeclarationMeta & {
-              party_edit_url: string | null;
-          })
-        | null
-    >(null);
     const [payeeConfirmOpen, setPayeeConfirmOpen] = useState(false);
     const [showClientErrors, setShowClientErrors] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
@@ -353,6 +347,14 @@ export function LinkedBiltyForm({
         payeeType === 'owner'
             ? (vehicle?.owner_name ?? '—')
             : (agencyParty?.name ?? partyNames[payeePartyId] ?? '—');
+    const {
+        preview: tdsMeta,
+        tdsLabel,
+        refresh: refreshPayeeTds,
+    } = usePayeeTdsPreview(
+        urls.parties_tds_for_payee,
+        resolvedPayeePartyId || null,
+    );
     const payeeKey =
         vehicleId !== '' && payeeType !== '' && resolvedPayeePartyId !== ''
             ? `${payeeType}:${resolvedPayeePartyId}`
@@ -395,60 +397,6 @@ export function LinkedBiltyForm({
         }
         setPayeeConfirmOpen(true);
     }, [confirmedPayeeKey, payeeConfirmOpen, payeeKey, payeeLocked]);
-
-    useEffect(() => {
-        const endpoint = urls.parties_tds_for_payee;
-        if (!endpoint || resolvedPayeePartyId === '') {
-            setTdsLabel('—');
-            setTdsMeta(null);
-            return;
-        }
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => {
-            const query = new URLSearchParams({
-                party_id: resolvedPayeePartyId,
-            });
-            void fetch(`${endpoint}?${query.toString()}`, {
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                credentials: 'same-origin',
-                signal: controller.signal,
-            })
-                .then(async (response) => {
-                    if (!response.ok) {
-                        throw new Error('TDS preview failed');
-                    }
-                    const payload = (await response.json()) as {
-                        applicable_percent?: string | null;
-                        declaration_received?: boolean | null;
-                        party_edit_url?: string | null;
-                    };
-                    const percent = payload.applicable_percent?.trim();
-                    setTdsLabel(percent ? formatPercent(percent) : '—');
-                    setTdsMeta({
-                        party_id: resolvedPayeePartyId,
-                        declaration_received:
-                            payload.declaration_received ?? null,
-                        party_edit_url: payload.party_edit_url ?? null,
-                    });
-                })
-                .catch((error: unknown) => {
-                    if (
-                        !(error instanceof DOMException) ||
-                        error.name !== 'AbortError'
-                    ) {
-                        setTdsLabel('—');
-                    }
-                });
-        }, 200);
-
-        return () => {
-            controller.abort();
-            window.clearTimeout(timer);
-        };
-    }, [resolvedPayeePartyId, urls.parties_tds_for_payee]);
 
     const updateCard = (index: number, patch: Partial<CardState>) => {
         setCards((current) =>
@@ -553,10 +501,9 @@ export function LinkedBiltyForm({
             }
             card.goods.forEach((row, rowIndex) => {
                 const rowPrefix = `${prefix}.goods.${rowIndex}`;
-                const units = parseNumeric(row.package_count);
-                if (units === null || units < 1 || !Number.isInteger(units)) {
-                    errors[`${rowPrefix}.package_count`] =
-                        'Units must be a whole number of at least 1.';
+                const unitsError = packageCountError(row);
+                if (unitsError !== null) {
+                    errors[`${rowPrefix}.package_count`] = unitsError;
                 }
                 if ((parseNumeric(row.actual_weight) ?? 0) <= 0) {
                     errors[`${rowPrefix}.actual_weight`] =
@@ -1349,10 +1296,13 @@ export function LinkedBiltyForm({
                                 ? (agencyParty?.contact_number ?? null)
                                 : null
                         }
-                        declarationMissing={
-                            tdsMeta?.declaration_received === false
+                        payee={tdsMeta?.payee ?? null}
+                        tdsRateLabel={tdsLabel}
+                        declarationReceived={
+                            tdsMeta?.declaration_received ?? null
                         }
                         partyEditUrl={tdsMeta?.party_edit_url ?? null}
+                        onRefreshPayee={refreshPayeeTds}
                         onConfirm={() => {
                             setConfirmedPayeeKey(payeeKey);
                             setPayeeConfirmOpen(false);
@@ -1847,10 +1797,10 @@ function GoodsRowFields({
                         }
                     />
                 </div>
-                {numberField('package_count', 'Units', {
+                {numberField('package_count', 'No. of Units', {
                     step: '1',
                     min: '1',
-                    required: true,
+                    required: isUnitsRequired(row),
                     source: 'package_count',
                 })}
                 {numberField('weight_per_unit', 'Wt./Unit (MT)', {

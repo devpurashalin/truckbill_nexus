@@ -1175,6 +1175,15 @@
     background: #f8fafc;
     border-bottom-color: #e2e8f0;
     white-space: nowrap;
+    text-align: start;
+}
+
+.fb-pay-table thead th.text-end {
+    text-align: end;
+}
+
+.fb-pay-table thead th.text-center {
+    text-align: center;
 }
 
 .fb-pay-table tbody td {

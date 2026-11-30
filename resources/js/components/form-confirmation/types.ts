@@ -1,5 +1,5 @@
-/** Semantic emphasis for a reviewed value: warning (amber), danger (red), success (green). */
-export type ReviewTone = 'warning' | 'danger' | 'success';
+/** Semantic emphasis for a reviewed value: warning (amber), danger (red), success (green), info (blue). */
+export type ReviewTone = 'warning' | 'danger' | 'success' | 'info';
 
 export type FieldReview = {
     label: string;

@@ -4,17 +4,10 @@ import {
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
+import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import { StateCityFields } from '@/components/geography/state-city-fields';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MobileNumberInput } from '@/components/ui/mobile-number-input';
@@ -190,14 +183,16 @@ export default function BillingProfileForm({ mode, profile, links }: Props) {
         });
     };
 
-    const submitEdit = () => {
-        if (form.data.remark.trim() === '') {
+    const submitEdit = (remark: string) => {
+        if (remark.trim() === '') {
             return;
         }
+        form.setData('remark', remark);
         router.post(
             links.submit,
             {
                 ...form.data,
+                remark,
                 _method: 'put',
             },
             {
@@ -540,104 +535,26 @@ export default function BillingProfileForm({ mode, profile, links }: Props) {
                 </form>
 
                 {mode === 'edit' ? (
-                    <Dialog
+                    <FormConfirmationDialog
                         open={confirmEditOpen}
                         onOpenChange={setConfirmEditOpen}
-                    >
-                        <DialogContent className="max-w-2xl">
-                            <DialogHeader>
-                                <DialogTitle>
-                                    Confirm Billing Profile Update
-                                </DialogTitle>
-                                <DialogDescription>
-                                    Review previous and new field values and
-                                    enter an edit remark. Historical approved
-                                    invoices retain their original snapshot.
-                                </DialogDescription>
-                            </DialogHeader>
-
-                            <div className="max-h-64 overflow-y-auto rounded-lg border border-border">
-                                {editDiffs.length > 0 ? (
-                                    <table className="w-full text-left text-xs">
-                                        <thead className="border-b border-border bg-muted/40">
-                                            <tr>
-                                                <th className="px-3 py-2">
-                                                    Field
-                                                </th>
-                                                <th className="px-3 py-2">
-                                                    Previous Value
-                                                </th>
-                                                <th className="px-3 py-2">
-                                                    New Value
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {editDiffs.map((diff) => (
-                                                <tr
-                                                    key={diff.label}
-                                                    className="border-b border-border last:border-0"
-                                                >
-                                                    <td className="px-3 py-2 font-medium">
-                                                        {diff.label}
-                                                    </td>
-                                                    <td className="px-3 py-2 text-muted-foreground">
-                                                        {diff.previous}
-                                                    </td>
-                                                    <td className="px-3 py-2 font-medium">
-                                                        {diff.next}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                ) : (
-                                    <p className="p-3 text-xs text-muted-foreground">
-                                        No business field values changed.
-                                    </p>
-                                )}
-                            </div>
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="edit_remark" required>
-                                    Edit Remark
-                                </Label>
-                                <textarea
-                                    id="edit_remark"
-                                    required
-                                    rows={2}
-                                    className={textareaClass}
-                                    placeholder="Reason for updating this Billing Profile"
-                                    value={form.data.remark}
-                                    onChange={(e) =>
-                                        form.setData('remark', e.target.value)
-                                    }
-                                />
-                            </div>
-
-                            <DialogFooter>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    onClick={() => setConfirmEditOpen(false)}
-                                >
-                                    Back
-                                </Button>
-                                <Button
-                                    type="button"
-                                    disabled={
-                                        form.processing ||
-                                        form.data.remark.trim() === ''
-                                    }
-                                    onClick={submitEdit}
-                                >
-                                    {form.processing
-                                        ? 'Saving…'
-                                        : 'Confirm & Save Changes'}
-                                </Button>
-                            </DialogFooter>
-                        </DialogContent>
-                    </Dialog>
+                        mode="edit"
+                        title="Confirm Billing Profile Update"
+                        description="Review previous and new field values and enter an edit remark. Historical approved invoices retain their original snapshot."
+                        changes={editDiffs.map((diff) => ({
+                            ...diff,
+                            changeType: 'modified' as const,
+                        }))}
+                        reason={{
+                            label: 'Edit Remark',
+                            placeholder:
+                                'Reason for updating this Billing Profile',
+                            error: errors?.remark ?? null,
+                        }}
+                        processing={form.processing}
+                        confirmLabel="Confirm & Save Changes"
+                        onConfirm={(remark) => submitEdit(remark ?? '')}
+                    />
                 ) : null}
             </PageShell>
         </>
