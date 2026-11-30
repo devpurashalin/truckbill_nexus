@@ -80,12 +80,31 @@ import {
     LrfSummaryMetrics,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
 import {
-    OwnFleetTripPlanningPanel,
+    OwnFleetConfirmationDialog,
+    type OwnFleetConfirmationReview,
+    type OwnFleetRoundTripLegReview,
+} from '@/components/ownfleet/ownfleet-confirmation-dialog';
+import { OwnFleetDriverTripTypePanel } from '@/components/ownfleet/ownfleet-driver-trip-type-panel';
+import { OwnFleetMultiPointSection } from '@/components/ownfleet/ownfleet-multi-point-section';
+import { OwnFleetRoundTripSection } from '@/components/ownfleet/ownfleet-round-trip-section';
+import { OwnFleetTripPlanningSection } from '@/components/ownfleet/ownfleet-trip-planning-section';
+import {
     TRIP_TYPE_LABEL,
+    computeMultiPointBalance,
+    computeOwnFleetTripSummary,
+    createInitialMultiPointDraft,
+    createInitialRoundTripLegs,
     emptyOwnFleetPlanningState,
+    hydrateMultiPointFromServer,
+    hydrateRoundTripLegsFromServer,
+    summarizeRoundTripLegs,
     type BankCashAccountOption,
+    type MultiPointDropDraft,
+    type MultiPointPickupDraft,
     type OwnFleetTripPlanningState,
-} from '@/pages/branch/lorry-receipts/ownfleet-trip-planning-panel';
+    type RoundTripLegDraft,
+    type TripType,
+} from '@/lib/ownfleet-trip';
 import { formatDisplayDateTime } from '@/lib/dates';
 import {
     formatAmount,
@@ -119,7 +138,9 @@ type ChargeRow = {
 type TripPlanningDetail = {
     id: string;
     status: string;
-    trip_type: 'one_way' | 'round_trip' | 'multi_point';
+    trip_type: TripType;
+    trip_type_label?: string | null;
+    trip_locked_reason?: string | null;
     driver_party_id: string | null;
     driver_name?: string | null;
     primary_driver_party_id?: string | null;
@@ -139,16 +160,80 @@ type TripPlanningDetail = {
     planning_notes: string | null;
     has_recorded_advance?: boolean;
     multi_point_url?: string | null;
-    multi_point_pickups?: Array<{
-        station_id: string;
+    route_legs?: Array<{
+        id?: string | null;
+        sequence_no: number;
+        from_station_id: string | null;
+        to_station_id: string | null;
         consignor_party_id?: string | null;
+        consignee_party_id?: string | null;
+        is_return_leg?: boolean;
+        is_empty_leg?: boolean;
+        goods_type_id?: string | null;
+        package_type_id?: string | null;
+        goods_description?: string | null;
+        package_count?: string | null;
+        weight_per_unit?: string | null;
+        actual_weight?: string | null;
+        charged_weight?: string | null;
+        freight_rate_type?: string | null;
+        freight_rate?: string | null;
+        goods_value?: string | null;
+        distance_km?: string | null;
+        mileage_km_per_liter?: string | null;
+        ewb_number?: string | null;
+        ewb_date?: string | null;
+        valid_until?: string | null;
+    }>;
+    multi_point_pickups?: Array<{
+        id?: string | null;
+        pickup_code?: string | null;
+        station_id: string;
+        station_name?: string | null;
+        consignor_party_id?: string | null;
+        consignor_name?: string | null;
+        goods_type_id?: string | null;
+        goods_description?: string | null;
         weight: string;
         pickup_date: string | null;
-        goods_description?: string | null;
     }>;
     multi_point_drops?: Array<{
+        id?: string | null;
+        drop_code?: string | null;
         station_id: string;
+        station_name?: string | null;
         consignee_party_id?: string | null;
+        consignee_name?: string | null;
+        allocations?: Array<{
+            id?: string | null;
+            pickup_code?: string | null;
+            pickup_index?: number;
+            goods_type_id?: string | null;
+            package_type_id?: string | null;
+            goods_description?: string | null;
+            package_count?: string | null;
+            weight_per_unit?: string | null;
+            actual_weight?: string | null;
+            charged_weight?: string | null;
+            freight_rate_type?: string | null;
+            freight_rate?: string | null;
+            goods_value?: string | null;
+            distance_km?: string | null;
+            ewb_number?: string | null;
+            ewb_date?: string | null;
+            valid_until?: string | null;
+        }>;
+    }>;
+    sibling_bilties?: Array<{
+        id: string;
+        lr_number: string;
+        sequence_no: number | null;
+        trip_pickup_code: string | null;
+        trip_drop_code: string | null;
+        route: string;
+        actual_weight_mt: string;
+        charged_weight_mt: string;
+        freight_amount: string | null;
     }>;
 };
 
@@ -492,7 +577,14 @@ export default function LrForm({
     const [formProcessing, setFormProcessing] = useState(false);
     const [biltyReview, setBiltyReview] =
         useState<BiltyConfirmationReview | null>(null);
+    const [ownFleetConfirmReview, setOwnFleetConfirmReview] =
+        useState<OwnFleetConfirmationReview | null>(null);
     const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+    const [tripValidationError, setTripValidationError] = useState<
+        string | null
+    >(null);
+    const [pendingTripTypeSwitch, setPendingTripTypeSwitch] =
+        useState<TripType | null>(null);
     const initialGoodsRowCount = useRef(
         lorryReceipt?.goods?.length ? lorryReceipt.goods.length : 1,
     );
@@ -640,27 +732,79 @@ export default function LrForm({
                           2,
                       )
                     : '',
+                planned_diesel_manually_set: Boolean(tp.planned_diesel_liters),
+                diesel_budget_manually_set: Boolean(tp.diesel_budget),
                 planned_driver_advance: tp.planned_driver_advance
                     ? normalizeEditableDecimal(tp.planned_driver_advance, 2)
                     : '',
                 driver_advance_payment_mode: 'cash',
                 driver_advance_bank_cash_account_id: '',
                 planning_notes: tp.planning_notes ?? '',
-                multi_point_pickups: (tp.multi_point_pickups ?? []).map(
-                    (p) => ({
-                        station_id: p.station_id,
-                        consignor_party_id: p.consignor_party_id ?? '',
-                        weight: p.weight,
-                        pickup_date: p.pickup_date ?? todayIsoLocal(),
-                        goods_description: p.goods_description ?? '',
-                    }),
-                ),
-                multi_point_drops: (tp.multi_point_drops ?? []).map((d) => ({
-                    station_id: d.station_id,
-                    consignee_party_id: d.consignee_party_id ?? '',
-                })),
             };
         });
+    const [roundTripLegs, setRoundTripLegs] = useState<RoundTripLegDraft[]>(
+        () => {
+            const serverLegs = lorryReceipt?.trip_planning?.route_legs ?? [];
+            const fallbackDate = lorryReceipt?.lr_date ?? todayIsoLocal();
+            if (serverLegs.length === 0) {
+                return createInitialRoundTripLegs(fallbackDate);
+            }
+            return hydrateRoundTripLegsFromServer(
+                serverLegs.map((leg) => ({
+                    ...leg,
+                    from_station_id: leg.from_station_id ?? '',
+                    to_station_id: leg.to_station_id ?? '',
+                })),
+                fallbackDate,
+            );
+        },
+    );
+    const [multiPointPickups, setMultiPointPickups] = useState<
+        MultiPointPickupDraft[]
+    >(() => {
+        const serverPickups =
+            lorryReceipt?.trip_planning?.multi_point_pickups ?? [];
+        const serverDrops =
+            lorryReceipt?.trip_planning?.multi_point_drops ?? [];
+        const fallbackDate = lorryReceipt?.lr_date ?? todayIsoLocal();
+        if (serverPickups.length === 0 && serverDrops.length === 0) {
+            return createInitialMultiPointDraft(fallbackDate).pickups;
+        }
+        return hydrateMultiPointFromServer(
+            serverPickups.map((p) => ({
+                ...p,
+                pickup_code: p.pickup_code ?? undefined,
+            })),
+            serverDrops.map((d) => ({
+                ...d,
+                drop_code: d.drop_code ?? undefined,
+            })),
+            fallbackDate,
+        ).pickups;
+    });
+    const [multiPointDrops, setMultiPointDrops] = useState<
+        MultiPointDropDraft[]
+    >(() => {
+        const serverPickups =
+            lorryReceipt?.trip_planning?.multi_point_pickups ?? [];
+        const serverDrops =
+            lorryReceipt?.trip_planning?.multi_point_drops ?? [];
+        const fallbackDate = lorryReceipt?.lr_date ?? todayIsoLocal();
+        if (serverPickups.length === 0 && serverDrops.length === 0) {
+            return createInitialMultiPointDraft(fallbackDate).drops;
+        }
+        return hydrateMultiPointFromServer(
+            serverPickups.map((p) => ({
+                ...p,
+                pickup_code: p.pickup_code ?? undefined,
+            })),
+            serverDrops.map((d) => ({
+                ...d,
+                drop_code: d.drop_code ?? undefined,
+            })),
+            fallbackDate,
+        ).drops;
+    });
     const initialPayeeKey =
         mode === 'edit' &&
         (intendedPayeeType === 'owner' || intendedPayeeType === 'agency') &&
@@ -684,6 +828,7 @@ export default function LrForm({
     const [catalogueQuickCreate, setCatalogueQuickCreate] = useState<{
         kind: 'goods' | 'package';
         rowIndex: number;
+        onCreated?: (itemId: string) => void;
     } | null>(null);
     const [stations, setStations] = useState<NamedOption[]>(
         () => formOptions.stations,
@@ -695,7 +840,7 @@ export default function LrForm({
         lorryReceipt?.to_station_id ?? '',
     );
     const [stationQuickCreateTarget, setStationQuickCreateTarget] = useState<
-        'from' | 'to' | null
+        'from' | 'to' | { onCreated: (stationId: string) => void } | null
     >(null);
     const [goods, setGoods] = useState<GoodsRow[]>(() =>
         lorryReceipt?.goods?.length
@@ -798,7 +943,7 @@ export default function LrForm({
         selectedVehicle?.ownership === 'own';
     const subtitle = isTruckFirstGate
         ? 'Enter the receipt details and select a Truck. Broker or OwnFleet fields load automatically from the Truck ownership.'
-        : isOwnVehicle
+        : isOwnVehicle && ownFleetPlanning.trip_type === 'one_way'
           ? 'Complete steps 1–4 to save. Optional details can be added anytime.'
           : 'Complete steps 1–3 to save. Optional details can be added anytime.';
     const showPayTo = isMarketVehicle;
@@ -861,6 +1006,7 @@ export default function LrForm({
             suppressAgencyDefaultRef.current = false;
             setPayeeGateError(null);
             setPayeeConfirmOpen(false);
+            setTripValidationError(null);
 
             if (!nextOption) {
                 setIntendedPayeeType('');
@@ -875,9 +1021,12 @@ export default function LrForm({
                 setToStationId('');
                 setFromText('');
                 setToText('');
-                setOwnFleetPlanning(
-                    emptyOwnFleetPlanningState(todayIsoLocal()),
-                );
+                const todayDate = todayIsoLocal();
+                const freshMp = createInitialMultiPointDraft(todayDate);
+                setOwnFleetPlanning(emptyOwnFleetPlanningState(todayDate));
+                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setMultiPointPickups(freshMp.pickups);
+                setMultiPointDrops(freshMp.drops);
                 return;
             }
 
@@ -887,9 +1036,12 @@ export default function LrForm({
                 setUseSubstituteDriver(false);
                 setSubstituteDriverPartyId('');
                 setSubstituteDriverParty(null);
-                setOwnFleetPlanning(
-                    emptyOwnFleetPlanningState(todayIsoLocal()),
-                );
+                const todayDate = todayIsoLocal();
+                const freshMp = createInitialMultiPointDraft(todayDate);
+                setOwnFleetPlanning(emptyOwnFleetPlanningState(todayDate));
+                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setMultiPointPickups(freshMp.pickups);
+                setMultiPointDrops(freshMp.drops);
                 setIntendedPayeePartyId('');
                 setAgencyPayeeParty(null);
                 setIntendedPayeeType(nextOption.owner_party_id ? '' : 'agency');
@@ -919,13 +1071,26 @@ export default function LrForm({
                 setAgencyPayeeParty(null);
                 setFromText('');
                 setToText('');
-                setDriverPartyId('');
-                setDriverParty(null);
                 setUseSubstituteDriver(false);
                 setSubstituteDriverPartyId('');
                 setSubstituteDriverParty(null);
-                const freshPlanning =
-                    emptyOwnFleetPlanningState(todayIsoLocal());
+                if (nextOption.primary_driver_party_id) {
+                    setDriverPartyId(nextOption.primary_driver_party_id);
+                    setDriverParty({
+                        id: nextOption.primary_driver_party_id,
+                        name:
+                            nextOption.primary_driver_name ?? 'Primary Driver',
+                        driver_type:
+                            nextOption.primary_driver_type ?? 'permanent',
+                        license_expiry:
+                            nextOption.primary_driver_license_expiry ?? null,
+                    });
+                } else {
+                    setDriverPartyId('');
+                    setDriverParty(null);
+                }
+                const todayDate = todayIsoLocal();
+                const freshPlanning = emptyOwnFleetPlanningState(todayDate);
                 if (nextOption.last_odometer_km) {
                     freshPlanning.planned_starting_odometer =
                         normalizeEditableDecimal(
@@ -933,7 +1098,18 @@ export default function LrForm({
                             1,
                         );
                 }
+                if (nextOption.default_mileage_km_per_liter) {
+                    freshPlanning.planned_mileage_km_per_liter =
+                        normalizeEditableDecimal(
+                            nextOption.default_mileage_km_per_liter,
+                            2,
+                        );
+                }
+                const freshMp = createInitialMultiPointDraft(todayDate);
                 setOwnFleetPlanning(freshPlanning);
+                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setMultiPointPickups(freshMp.pickups);
+                setMultiPointDrops(freshMp.drops);
             }
         },
         [],
@@ -978,6 +1154,17 @@ export default function LrForm({
                 const leavingOwnStations =
                     targetOwnership !== 'own' &&
                     (fromStationId !== '' || toStationId !== '');
+                const defaultDriver =
+                    selectedVehicle.primary_driver_party_id ?? '';
+                const manualDriverChanged =
+                    driverPartyId !== '' && driverPartyId !== defaultDriver;
+                const defaultMileage =
+                    selectedVehicle.default_mileage_km_per_liter
+                        ? normalizeEditableDecimal(
+                              selectedVehicle.default_mileage_km_per_liter,
+                              2,
+                          )
+                        : '';
                 const hasPlanningEdits =
                     ownFleetPlanning.trip_type !== 'one_way' ||
                     ownFleetPlanning.expected_end_at !== '' ||
@@ -985,11 +1172,11 @@ export default function LrForm({
                     ownFleetPlanning.planned_diesel_liters !== '' ||
                     ownFleetPlanning.diesel_rate_per_liter !== '' ||
                     ownFleetPlanning.diesel_budget !== '' ||
-                    ownFleetPlanning.planned_mileage_km_per_liter !== '' ||
+                    (ownFleetPlanning.planned_mileage_km_per_liter !== '' &&
+                        ownFleetPlanning.planned_mileage_km_per_liter !==
+                            defaultMileage) ||
                     ownFleetPlanning.planned_driver_advance !== '' ||
-                    ownFleetPlanning.planning_notes.trim() !== '' ||
-                    ownFleetPlanning.multi_point_pickups.length > 0 ||
-                    ownFleetPlanning.multi_point_drops.length > 0;
+                    ownFleetPlanning.planning_notes.trim() !== '';
                 const defaultOdo = selectedVehicle.last_odometer_km
                     ? normalizeEditableDecimal(
                           selectedVehicle.last_odometer_km,
@@ -1004,7 +1191,7 @@ export default function LrForm({
                     leavingOwnStations ||
                     useSubstituteDriver ||
                     substituteDriverPartyId !== '' ||
-                    driverPartyId !== '' ||
+                    manualDriverChanged ||
                     hasPlanningEdits ||
                     modifiedOdo
                 );
@@ -1244,6 +1431,338 @@ export default function LrForm({
         };
     }, [charges, goods]);
 
+    const roundTripSummary = useMemo(
+        () =>
+            summarizeRoundTripLegs(roundTripLegs, selectedVehicle?.capacity_mt),
+        [roundTripLegs, selectedVehicle?.capacity_mt],
+    );
+
+    const multiPointBalance = useMemo(
+        () =>
+            computeMultiPointBalance(
+                multiPointPickups,
+                multiPointDrops,
+                stations,
+                formOptions.consignors,
+                formOptions.consignees,
+            ),
+        [
+            formOptions.consignees,
+            formOptions.consignors,
+            multiPointDrops,
+            multiPointPickups,
+            stations,
+        ],
+    );
+
+    const activeOwnFleetRouteTotals = useMemo(() => {
+        const additionalNum = charges.reduce(
+            (sum, row) => sum + (parseNumeric(row.amount) ?? 0),
+            0,
+        );
+        if (ownFleetPlanning.trip_type === 'round_trip') {
+            return {
+                totalActualMt: roundTripSummary.totalActualMt,
+                totalChargedMt: roundTripSummary.totalChargedMt,
+                totalFreight: roundTripSummary.totalFreight,
+                totalAdditionalCharges: additionalNum,
+            };
+        }
+        if (ownFleetPlanning.trip_type === 'multi_point') {
+            return {
+                totalActualMt: multiPointBalance.totalPickupMt,
+                totalChargedMt: multiPointBalance.totalChargedMt,
+                totalFreight: multiPointBalance.totalFreight,
+                totalAdditionalCharges: additionalNum,
+            };
+        }
+        return {
+            totalActualMt: parseNumeric(summary.totalActual) ?? 0,
+            totalChargedMt: parseNumeric(summary.totalCharged) ?? 0,
+            totalFreight: parseNumeric(summary.totalFreight) ?? 0,
+            totalAdditionalCharges: additionalNum,
+        };
+    }, [
+        charges,
+        multiPointBalance.totalChargedMt,
+        multiPointBalance.totalFreight,
+        multiPointBalance.totalPickupMt,
+        ownFleetPlanning.trip_type,
+        roundTripSummary.totalActualMt,
+        roundTripSummary.totalChargedMt,
+        roundTripSummary.totalFreight,
+        summary.totalActual,
+        summary.totalCharged,
+        summary.totalFreight,
+    ]);
+
+    const activeOwnFleetSummary = useMemo(
+        () =>
+            computeOwnFleetTripSummary({
+                ...activeOwnFleetRouteTotals,
+                planning: ownFleetPlanning,
+            }),
+        [activeOwnFleetRouteTotals, ownFleetPlanning],
+    );
+
+    const routeDerivedDistanceKm = useMemo<number | null>(() => {
+        if (ownFleetPlanning.trip_type === 'round_trip') {
+            return roundTripSummary.totalDistanceKm > 0
+                ? roundTripSummary.totalDistanceKm
+                : null;
+        }
+        if (ownFleetPlanning.trip_type === 'multi_point') {
+            return multiPointBalance.totalDistanceKm > 0
+                ? multiPointBalance.totalDistanceKm
+                : null;
+        }
+        return null;
+    }, [
+        multiPointBalance.totalDistanceKm,
+        ownFleetPlanning.trip_type,
+        roundTripSummary.totalDistanceKm,
+    ]);
+
+    const handleOwnFleetDriverChange = useCallback(
+        (nextDriverId: string, nextDriverOption: PartyOption | null) => {
+            setDriverPartyId(nextDriverId);
+            setDriverParty(nextDriverOption);
+            const primaryId = selectedVehicle?.primary_driver_party_id ?? '';
+            if (
+                primaryId !== '' &&
+                nextDriverId !== '' &&
+                nextDriverId !== primaryId
+            ) {
+                setUseSubstituteDriver(true);
+                setSubstituteDriverPartyId(nextDriverId);
+                setSubstituteDriverParty(nextDriverOption);
+            } else {
+                setUseSubstituteDriver(false);
+                setSubstituteDriverPartyId('');
+                setSubstituteDriverParty(null);
+            }
+        },
+        [selectedVehicle?.primary_driver_party_id],
+    );
+
+    const hasMeaningfulRouteDataForTripSwitch = useCallback(
+        (fromType: TripType): boolean => {
+            if (fromType === 'one_way') {
+                return (
+                    fromStationId !== '' ||
+                    toStationId !== '' ||
+                    consignorPartyId !== '' ||
+                    consigneePartyId !== '' ||
+                    goods.length > 1 ||
+                    goods.some(
+                        (row) =>
+                            row.actual_weight !== '' ||
+                            row.charged_weight !== '' ||
+                            (row.freight_rate !== '' &&
+                                row.freight_rate !== '0') ||
+                            row.goods_description.trim() !== '',
+                    ) ||
+                    ewbs.length > 0
+                );
+            }
+            if (fromType === 'round_trip') {
+                return (
+                    roundTripLegs.length > 2 ||
+                    roundTripLegs.some(
+                        (leg) =>
+                            leg.from_station_id !== '' ||
+                            leg.to_station_id !== '' ||
+                            leg.actual_weight !== '' ||
+                            (leg.freight_rate !== '' &&
+                                leg.freight_rate !== '0') ||
+                            leg.distance_km !== '',
+                    )
+                );
+            }
+            return (
+                multiPointPickups.length > 1 ||
+                multiPointDrops.length > 1 ||
+                multiPointPickups.some(
+                    (pickup) =>
+                        pickup.station_id !== '' || pickup.weight !== '',
+                ) ||
+                multiPointDrops.some(
+                    (drop) =>
+                        drop.station_id !== '' ||
+                        drop.allocations.some(
+                            (alloc) =>
+                                alloc.actual_weight !== '' ||
+                                (alloc.freight_rate !== '' &&
+                                    alloc.freight_rate !== '0'),
+                        ),
+                )
+            );
+        },
+        [
+            consigneePartyId,
+            consignorPartyId,
+            ewbs.length,
+            fromStationId,
+            goods,
+            multiPointDrops,
+            multiPointPickups,
+            roundTripLegs,
+            toStationId,
+        ],
+    );
+
+    const performTripTypeSwitch = useCallback(
+        (nextType: TripType) => {
+            setTripValidationError(null);
+            const currentType = ownFleetPlanning.trip_type;
+            if (nextType === currentType) {
+                return;
+            }
+
+            const todayDate = lrDate || todayIsoLocal();
+
+            if (nextType === 'one_way') {
+                if (currentType === 'round_trip' && roundTripLegs[0]) {
+                    const firstLeg = roundTripLegs[0];
+                    setFromStationId(firstLeg.from_station_id);
+                    setToStationId(firstLeg.to_station_id);
+                    setConsignorPartyId(firstLeg.consignor_party_id);
+                    setConsigneePartyId(firstLeg.consignee_party_id);
+                    setGoods([
+                        {
+                            goods_type_id: firstLeg.goods_type_id,
+                            package_type_id: firstLeg.package_type_id,
+                            goods_description: firstLeg.goods_description,
+                            package_count: firstLeg.package_count,
+                            weight_per_unit: firstLeg.weight_per_unit,
+                            actual_weight: firstLeg.actual_weight,
+                            charged_weight: firstLeg.charged_weight,
+                            freight_rate_type: firstLeg.freight_rate_type,
+                            rate_semantics:
+                                firstLeg.rate_semantics ?? 'weight_mt',
+                            freight_rate: firstLeg.freight_rate,
+                            goods_value: firstLeg.goods_value,
+                        },
+                    ]);
+                } else {
+                    setFromStationId('');
+                    setToStationId('');
+                    setConsignorPartyId('');
+                    setConsigneePartyId('');
+                    setConsignorParty(null);
+                    setConsigneeParty(null);
+                    setGoods([emptyGoods()]);
+                }
+                const freshMp = createInitialMultiPointDraft(todayDate);
+                setEwbs([]);
+                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setMultiPointPickups(freshMp.pickups);
+                setMultiPointDrops(freshMp.drops);
+            } else if (nextType === 'round_trip') {
+                const seeded = createInitialRoundTripLegs(todayDate);
+                if (
+                    currentType === 'one_way' &&
+                    (fromStationId || toStationId)
+                ) {
+                    const g0 = goods[0] ?? emptyGoods();
+                    seeded[0] = {
+                        ...seeded[0],
+                        from_station_id: fromStationId,
+                        to_station_id: toStationId,
+                        consignor_party_id: consignorPartyId,
+                        consignee_party_id: consigneePartyId,
+                        goods_type_id: g0.goods_type_id,
+                        package_type_id: g0.package_type_id,
+                        goods_description: g0.goods_description,
+                        package_count: g0.package_count,
+                        weight_per_unit: g0.weight_per_unit,
+                        actual_weight: g0.actual_weight,
+                        charged_weight: g0.charged_weight,
+                        freight_rate_type: g0.freight_rate_type,
+                        rate_semantics: g0.rate_semantics ?? 'weight_mt',
+                        freight_rate: g0.freight_rate,
+                        goods_value: g0.goods_value,
+                        ewaybill_no: ewbs[0]?.ewb_number ?? '',
+                        ewaybill_expiry: ewbs[0]?.valid_until ?? '',
+                    };
+                    if (toStationId && fromStationId) {
+                        seeded[1] = {
+                            ...seeded[1],
+                            from_station_id: toStationId,
+                            to_station_id: fromStationId,
+                        };
+                    }
+                }
+                const freshMp = createInitialMultiPointDraft(todayDate);
+                setRoundTripLegs(seeded);
+                setFromStationId('');
+                setToStationId('');
+                setConsignorPartyId('');
+                setConsigneePartyId('');
+                setConsignorParty(null);
+                setConsigneeParty(null);
+                setGoods([emptyGoods()]);
+                setEwbs([]);
+                setMultiPointPickups(freshMp.pickups);
+                setMultiPointDrops(freshMp.drops);
+            } else if (nextType === 'multi_point') {
+                const freshMp = createInitialMultiPointDraft(todayDate);
+                setMultiPointPickups(freshMp.pickups);
+                setMultiPointDrops(freshMp.drops);
+                setFromStationId('');
+                setToStationId('');
+                setConsignorPartyId('');
+                setConsigneePartyId('');
+                setConsignorParty(null);
+                setConsigneeParty(null);
+                setGoods([emptyGoods()]);
+                setEwbs([]);
+                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+            }
+
+            setOwnFleetPlanning((current) => ({
+                ...current,
+                trip_type: nextType,
+            }));
+            setPendingTripTypeSwitch(null);
+        },
+        [
+            consigneePartyId,
+            consignorPartyId,
+            ewbs,
+            fromStationId,
+            goods,
+            lrDate,
+            ownFleetPlanning.trip_type,
+            roundTripLegs,
+            toStationId,
+        ],
+    );
+
+    const handleRequestTripTypeChange = useCallback(
+        (nextType: TripType) => {
+            if (lorryReceipt?.trip_planning?.trip_locked_reason) {
+                return;
+            }
+            if (nextType === ownFleetPlanning.trip_type) {
+                return;
+            }
+            if (
+                hasMeaningfulRouteDataForTripSwitch(ownFleetPlanning.trip_type)
+            ) {
+                setPendingTripTypeSwitch(nextType);
+                return;
+            }
+            performTripTypeSwitch(nextType);
+        },
+        [
+            hasMeaningfulRouteDataForTripSwitch,
+            lorryReceipt?.trip_planning?.trip_locked_reason,
+            ownFleetPlanning.trip_type,
+            performTripTypeSwitch,
+        ],
+    );
+
     const cancelPayeeConfirmation = () => {
         setIntendedPayeeType('');
         setIntendedPayeePartyId('');
@@ -1261,8 +1780,27 @@ export default function LrForm({
         }
         setPayeeGateError(null);
         setConfirmErrors([]);
+        setTripValidationError(null);
         const workflow =
             resolvedContext === 'own_fleet' ? 'own_fleet' : 'broker';
+
+        if (workflow === 'own_fleet') {
+            if (
+                ownFleetPlanning.trip_type === 'round_trip' &&
+                roundTripSummary.validationIssues.length > 0
+            ) {
+                setTripValidationError(roundTripSummary.validationIssues[0]);
+                return;
+            }
+            if (
+                ownFleetPlanning.trip_type === 'multi_point' &&
+                multiPointBalance.validationIssues.length > 0
+            ) {
+                setTripValidationError(multiPointBalance.validationIssues[0]);
+                return;
+            }
+        }
+
         const data = new FormData(form);
         const selectedOptionLabel = (fieldId: string): string => {
             const element = form.querySelector(
@@ -1308,22 +1846,18 @@ export default function LrForm({
                     lorryReceipt?.intended_payee_party_name ??
                     '—')
                   : '—';
-        const effectiveDriverName =
-            isOwnVehicle &&
-            useSubstituteDriver &&
-            substituteDriverPartyId !== ''
-                ? (substituteDriverParty?.name ??
-                  driverOptionsWithSelection.find(
-                      (option) => option.id === substituteDriverPartyId,
-                  )?.name ??
-                  '—')
-                : isOwnVehicle && selectedVehicle?.primary_driver_name
-                  ? selectedVehicle.primary_driver_name
-                  : (driverParty?.name ??
-                    driverOptionsWithSelection.find(
-                        (option) => option.id === driverPartyId,
-                    )?.name ??
-                    '—');
+        const effectiveDriverName = isOwnVehicle
+            ? (driverParty?.name ??
+              driverOptionsWithSelection.find(
+                  (option) => option.id === driverPartyId,
+              )?.name ??
+              selectedVehicle?.primary_driver_name ??
+              '—')
+            : (driverParty?.name ??
+              driverOptionsWithSelection.find(
+                  (option) => option.id === driverPartyId,
+              )?.name ??
+              '—');
         const loadingStation =
             formText('from_text') !== '—'
                 ? formText('from_text')
@@ -1332,6 +1866,58 @@ export default function LrForm({
             formText('to_text') !== '—'
                 ? formText('to_text')
                 : selectedOptionLabel('to_station_id');
+
+        const buildRoundTripLegReviews = (): OwnFleetRoundTripLegReview[] =>
+            roundTripLegs.map((leg, idx) => {
+                const fromName =
+                    stations.find((s) => s.id === leg.from_station_id)?.name ??
+                    '—';
+                const toName =
+                    stations.find((s) => s.id === leg.to_station_id)?.name ??
+                    '—';
+                const legConsignor =
+                    formOptions.consignors.find(
+                        (c) => c.id === leg.consignor_party_id,
+                    )?.name ?? '—';
+                const legConsignee =
+                    formOptions.consignees.find(
+                        (c) => c.id === leg.consignee_party_id,
+                    )?.name ?? '—';
+                const goodsName =
+                    goodsTypes.find((g) => g.id === leg.goods_type_id)?.name ??
+                    leg.goods_description.trim();
+                const freight = leg.is_empty_leg
+                    ? 0
+                    : computeFreightPreview({
+                          goods_type_id: leg.goods_type_id,
+                          package_type_id: leg.package_type_id,
+                          goods_description: leg.goods_description,
+                          package_count: leg.package_count,
+                          weight_per_unit: leg.weight_per_unit,
+                          actual_weight: leg.actual_weight,
+                          charged_weight: leg.charged_weight,
+                          freight_rate_type: leg.freight_rate_type,
+                          rate_semantics: leg.rate_semantics,
+                          freight_rate: leg.freight_rate,
+                          goods_value: leg.goods_value,
+                      });
+                return {
+                    seq: idx + 1,
+                    fromStation: fromName,
+                    toStation: toName,
+                    consignor: legConsignor,
+                    consignee: legConsignee,
+                    isReturnLeg: leg.is_return_leg || idx > 0,
+                    isEmptyLeg: leg.is_empty_leg,
+                    goodsLabel: goodsName,
+                    actualWeightMt: leg.actual_weight || '0',
+                    chargedWeightMt: leg.charged_weight || '0',
+                    rateType: freightRateTypeLabel(leg.freight_rate_type),
+                    rate: mayViewFreight ? leg.freight_rate : null,
+                    freight: mayViewFreight ? freight : null,
+                    distanceKm: leg.distance_km,
+                };
+            });
 
         if (mode === 'edit' && lorryReceipt) {
             const changes: ChangeReview[] = [];
@@ -1353,20 +1939,22 @@ export default function LrForm({
                     : originalPayeeType === 'agency'
                       ? 'Agency'
                       : '—';
-            pushScalarChange(
-                changes,
-                'Pay To',
-                originalPayeeTypeLabel,
-                payeeTypeLabel,
-                'Market Vehicle Information',
-            );
-            pushScalarChange(
-                changes,
-                'Intended Payee',
-                lorryReceipt.intended_payee_party_name ?? '—',
-                payeePartyLabel,
-                'Market Vehicle Information',
-            );
+            if (workflow === 'broker') {
+                pushScalarChange(
+                    changes,
+                    'Pay To',
+                    originalPayeeTypeLabel,
+                    payeeTypeLabel,
+                    'Market Vehicle Information',
+                );
+                pushScalarChange(
+                    changes,
+                    'Intended Payee',
+                    lorryReceipt.intended_payee_party_name ?? '—',
+                    payeePartyLabel,
+                    'Market Vehicle Information',
+                );
+            }
             const originalBillingId =
                 lorryReceipt.billing_customer_party_id ?? '';
             const originalBillingName =
@@ -1380,46 +1968,55 @@ export default function LrForm({
                 customerName,
                 'Bilty Information',
             );
-            pushScalarChange(
-                changes,
-                'Consignor',
-                formOptions.consignors.find(
-                    (option) => option.id === lorryReceipt.consignor_party_id,
-                )?.name ?? '—',
-                consignorName,
-                'Route Information',
-            );
-            pushScalarChange(
-                changes,
-                'Consignee',
-                formOptions.consignees.find(
-                    (option) => option.id === lorryReceipt.consignee_party_id,
-                )?.name ?? '—',
-                consigneeName,
-                'Route Information',
-            );
-            pushScalarChange(
-                changes,
-                'Loading Station',
-                resolveLocationDisplay(
-                    lorryReceipt.from_text,
-                    lorryReceipt.from_station_id,
-                    stations,
-                ),
-                loadingStation,
-                'Route Information',
-            );
-            pushScalarChange(
-                changes,
-                'Unloading Station',
-                resolveLocationDisplay(
-                    lorryReceipt.to_text,
-                    lorryReceipt.to_station_id,
-                    stations,
-                ),
-                unloadingStation,
-                'Route Information',
-            );
+
+            if (
+                workflow === 'broker' ||
+                ownFleetPlanning.trip_type === 'one_way'
+            ) {
+                pushScalarChange(
+                    changes,
+                    'Consignor',
+                    formOptions.consignors.find(
+                        (option) =>
+                            option.id === lorryReceipt.consignor_party_id,
+                    )?.name ?? '—',
+                    consignorName,
+                    'Route Information',
+                );
+                pushScalarChange(
+                    changes,
+                    'Consignee',
+                    formOptions.consignees.find(
+                        (option) =>
+                            option.id === lorryReceipt.consignee_party_id,
+                    )?.name ?? '—',
+                    consigneeName,
+                    'Route Information',
+                );
+                pushScalarChange(
+                    changes,
+                    'Loading Station',
+                    resolveLocationDisplay(
+                        lorryReceipt.from_text,
+                        lorryReceipt.from_station_id,
+                        stations,
+                    ),
+                    loadingStation,
+                    'Route Information',
+                );
+                pushScalarChange(
+                    changes,
+                    'Unloading Station',
+                    resolveLocationDisplay(
+                        lorryReceipt.to_text,
+                        lorryReceipt.to_station_id,
+                        stations,
+                    ),
+                    unloadingStation,
+                    'Route Information',
+                );
+            }
+
             if (isOwnVehicle && lorryReceipt.trip_planning) {
                 const origTrip = lorryReceipt.trip_planning;
                 pushScalarChange(
@@ -1439,15 +2036,23 @@ export default function LrForm({
                 pushScalarChange(
                     changes,
                     'Starting Odometer',
-                    origTrip.planned_starting_odometer ?? '—',
-                    ownFleetPlanning.planned_starting_odometer || '—',
+                    origTrip.planned_starting_odometer
+                        ? `${formatQuantity(origTrip.planned_starting_odometer)} KM`
+                        : '—',
+                    ownFleetPlanning.planned_starting_odometer
+                        ? `${formatQuantity(ownFleetPlanning.planned_starting_odometer)} KM`
+                        : '—',
                     'Trip Planning',
                 );
                 pushScalarChange(
                     changes,
                     'Expected Distance',
-                    origTrip.expected_distance ?? '—',
-                    ownFleetPlanning.expected_distance || '—',
+                    origTrip.expected_distance
+                        ? `${formatQuantity(origTrip.expected_distance)} KM`
+                        : '—',
+                    ownFleetPlanning.expected_distance
+                        ? `${formatQuantity(ownFleetPlanning.expected_distance)} KM`
+                        : '—',
                     'Trip Planning',
                 );
                 if (mayViewFreight) {
@@ -1469,68 +2074,157 @@ export default function LrForm({
             }
 
             const originalGoods = mapGoodsFromReceipt(lorryReceipt.goods);
-            const goodsTypeOptions = goodsTypes;
-            const packageTypeOptions = packageTypes;
-            const maxGoodsRows = Math.max(originalGoods.length, goods.length);
-            for (let index = 0; index < maxGoodsRows; index += 1) {
-                const originalRow = originalGoods[index];
-                const proposedRow = goods[index];
-                const label = `Goods ${index + 1}`;
-                if (originalRow && !proposedRow) {
-                    changes.push({
-                        label,
-                        previous: formatGoodsRowReview(
+            const originalSummary = computeLrSummary(
+                originalGoods,
+                lorryReceipt.additional_charges.map((row) => ({
+                    description: row.description,
+                    amount: row.amount,
+                })),
+            );
+
+            if (
+                workflow === 'own_fleet' &&
+                ownFleetPlanning.trip_type === 'round_trip'
+            ) {
+                const origLegReviews = hydrateRoundTripLegsFromServer(
+                    (lorryReceipt.trip_planning?.route_legs ?? []).map(
+                        (leg) => ({
+                            ...leg,
+                            from_station_id: leg.from_station_id ?? '',
+                            to_station_id: leg.to_station_id ?? '',
+                        }),
+                    ),
+                    lorryReceipt.lr_date ?? todayIsoLocal(),
+                );
+                const nextLegs = buildRoundTripLegReviews();
+                const maxLegs = Math.max(
+                    origLegReviews.length,
+                    nextLegs.length,
+                );
+                for (let i = 0; i < maxLegs; i += 1) {
+                    const prev = origLegReviews[i];
+                    const next = nextLegs[i];
+                    const prevText = prev
+                        ? `${stations.find((s) => s.id === prev.from_station_id)?.name ?? '—'} → ${stations.find((s) => s.id === prev.to_station_id)?.name ?? '—'} (${prev.is_empty_leg ? 'Empty' : `${formatWeightMt(prev.charged_weight)} MT`})`
+                        : '—';
+                    const nextText = next
+                        ? `${next.fromStation} → ${next.toStation} (${next.isEmptyLeg ? 'Empty' : `${formatWeightMt(next.chargedWeightMt)} MT`}${mayViewFreight && !next.isEmptyLeg ? `, ${formatAmount(next.freight)}` : ''})`
+                        : '—';
+                    pushScalarChange(
+                        changes,
+                        `Leg ${i + 1}`,
+                        prevText,
+                        nextText,
+                        'Round Trip Route',
+                    );
+                }
+            } else if (
+                workflow === 'own_fleet' &&
+                ownFleetPlanning.trip_type === 'multi_point'
+            ) {
+                const origPickupCount =
+                    lorryReceipt.trip_planning?.multi_point_pickups?.length ??
+                    0;
+                const origDropCount =
+                    lorryReceipt.trip_planning?.multi_point_drops?.length ?? 0;
+                const origBiltyCount =
+                    lorryReceipt.trip_planning?.sibling_bilties?.length ??
+                    multiPointBalance.generatedBilties.length;
+                pushScalarChange(
+                    changes,
+                    'Pickups / Deliveries',
+                    `${origPickupCount} pickups · ${origDropCount} drops`,
+                    `${multiPointPickups.length} pickups · ${multiPointDrops.length} drops`,
+                    'Multi-Point Allocation',
+                );
+                pushScalarChange(
+                    changes,
+                    'Generated Bilties',
+                    `${origBiltyCount} Bilties`,
+                    `${multiPointBalance.generatedBilties.length} Bilties`,
+                    'Multi-Point Allocation',
+                );
+                pushScalarChange(
+                    changes,
+                    'Route Summary',
+                    lorryReceipt.trip_planning?.sibling_bilties
+                        ?.map((b) => `${b.lr_number} (${b.route})`)
+                        .join('; ') || '—',
+                    multiPointBalance.generatedBilties
+                        .map(
+                            (b) =>
+                                `${b.pickupCode}→${b.dropCode}: ${b.fromStationName} → ${b.toStationName} (${formatWeightMt(b.chargedWeightMt)})`,
+                        )
+                        .join('; '),
+                    'Multi-Point Allocation',
+                );
+            } else {
+                const goodsTypeOptions = goodsTypes;
+                const packageTypeOptions = packageTypes;
+                const maxGoodsRows = Math.max(
+                    originalGoods.length,
+                    goods.length,
+                );
+                for (let index = 0; index < maxGoodsRows; index += 1) {
+                    const originalRow = originalGoods[index];
+                    const proposedRow = goods[index];
+                    const label = `Goods ${index + 1}`;
+                    if (originalRow && !proposedRow) {
+                        changes.push({
+                            label,
+                            previous: formatGoodsRowReview(
+                                originalRow,
+                                index,
+                                goodsTypeOptions,
+                                packageTypeOptions,
+                                mayViewFreight,
+                            ),
+                            next: '—',
+                            changeType: 'removed',
+                            group: 'Goods and Freight',
+                        });
+                        continue;
+                    }
+                    if (!originalRow && proposedRow) {
+                        changes.push({
+                            label,
+                            previous: '—',
+                            next: formatGoodsRowReview(
+                                proposedRow,
+                                index,
+                                goodsTypeOptions,
+                                packageTypeOptions,
+                                mayViewFreight,
+                            ),
+                            changeType: 'added',
+                            group: 'Goods and Freight',
+                        });
+                        continue;
+                    }
+                    if (originalRow && proposedRow) {
+                        const previous = formatGoodsRowReview(
                             originalRow,
                             index,
                             goodsTypeOptions,
                             packageTypeOptions,
                             mayViewFreight,
-                        ),
-                        next: '—',
-                        changeType: 'removed',
-                        group: 'Goods and Freight',
-                    });
-                    continue;
-                }
-                if (!originalRow && proposedRow) {
-                    changes.push({
-                        label,
-                        previous: '—',
-                        next: formatGoodsRowReview(
+                        );
+                        const next = formatGoodsRowReview(
                             proposedRow,
                             index,
                             goodsTypeOptions,
                             packageTypeOptions,
                             mayViewFreight,
-                        ),
-                        changeType: 'added',
-                        group: 'Goods and Freight',
-                    });
-                    continue;
-                }
-                if (originalRow && proposedRow) {
-                    const previous = formatGoodsRowReview(
-                        originalRow,
-                        index,
-                        goodsTypeOptions,
-                        packageTypeOptions,
-                        mayViewFreight,
-                    );
-                    const next = formatGoodsRowReview(
-                        proposedRow,
-                        index,
-                        goodsTypeOptions,
-                        packageTypeOptions,
-                        mayViewFreight,
-                    );
-                    if (previous !== next) {
-                        changes.push({
-                            label,
-                            previous,
-                            next,
-                            changeType: 'modified',
-                            group: 'Goods and Freight',
-                        });
+                        );
+                        if (previous !== next) {
+                            changes.push({
+                                label,
+                                previous,
+                                next,
+                                changeType: 'modified',
+                                group: 'Goods and Freight',
+                            });
+                        }
                     }
                 }
             }
@@ -1542,13 +2236,18 @@ export default function LrForm({
                     valid_until: row.valid_until ?? '',
                 }),
             );
-            pushScalarChange(
-                changes,
-                'E-Way Bills',
-                formatEwbReview(originalEwbs),
-                formatEwbReview(ewbs),
-                'Additional Information',
-            );
+            if (
+                workflow === 'broker' ||
+                ownFleetPlanning.trip_type === 'one_way'
+            ) {
+                pushScalarChange(
+                    changes,
+                    'E-Way Bills',
+                    formatEwbReview(originalEwbs),
+                    formatEwbReview(ewbs),
+                    'Additional Information',
+                );
+            }
 
             const originalCharges: ChargeRow[] =
                 lorryReceipt.additional_charges.map((row) => ({
@@ -1563,35 +2262,39 @@ export default function LrForm({
                 'Additional Information',
             );
 
-            const originalSummary = computeLrSummary(
-                originalGoods,
-                originalCharges,
-            );
+            const targetActual =
+                workflow === 'own_fleet'
+                    ? activeOwnFleetSummary.totalActualMt
+                    : summary.totalActual;
+            const targetCharged =
+                workflow === 'own_fleet'
+                    ? activeOwnFleetSummary.totalChargedMt
+                    : summary.totalCharged;
+            const targetFreight =
+                workflow === 'own_fleet'
+                    ? activeOwnFleetSummary.totalCustomerFreight
+                    : summary.totalFreight;
+            const targetAdditional =
+                workflow === 'own_fleet'
+                    ? activeOwnFleetSummary.totalAdditionalCharges
+                    : summary.totalAdditional;
+            const targetTotal =
+                workflow === 'own_fleet'
+                    ? activeOwnFleetSummary.totalCustomerRevenue
+                    : summary.totalAmount;
+
             pushScalarChange(
                 changes,
                 'Total Actual Weight',
                 formatWeightMt(originalSummary.totalActual),
-                formatWeightMt(summary.totalActual),
+                formatWeightMt(targetActual),
                 'Goods and Freight',
             );
             pushScalarChange(
                 changes,
                 'Total Charged Weight',
                 formatWeightMt(originalSummary.totalCharged),
-                formatWeightMt(summary.totalCharged),
-                'Goods and Freight',
-            );
-            pushScalarChange(
-                changes,
-                'Total Units',
-                formatPackageCount(
-                    String(
-                        sumNumericStrings(
-                            originalGoods.map((row) => row.package_count),
-                        ),
-                    ),
-                ),
-                summary.totalUnits,
+                formatWeightMt(targetCharged),
                 'Goods and Freight',
             );
             if (mayViewFreight) {
@@ -1599,23 +2302,76 @@ export default function LrForm({
                     changes,
                     'Freight',
                     formatAmount(originalSummary.totalFreight),
-                    formatAmount(summary.totalFreight),
+                    formatAmount(targetFreight),
                     'Goods and Freight',
                 );
                 pushScalarChange(
                     changes,
                     'Additional Charges',
                     formatAmount(originalSummary.totalAdditional),
-                    formatAmount(summary.totalAdditional),
+                    formatAmount(targetAdditional),
                     'Goods and Freight',
                 );
                 pushScalarChange(
                     changes,
                     'Final Amount',
                     formatAmount(originalSummary.totalAmount),
-                    formatAmount(summary.totalAmount),
+                    formatAmount(targetTotal),
                     'Goods and Freight',
                 );
+            }
+
+            if (workflow === 'own_fleet') {
+                const routeSummaryLabel =
+                    ownFleetPlanning.trip_type === 'round_trip'
+                        ? roundTripLegs
+                              .map(
+                                  (leg) =>
+                                      stations.find(
+                                          (s) => s.id === leg.from_station_id,
+                                      )?.name ?? '?',
+                              )
+                              .concat(
+                                  stations.find(
+                                      (s) =>
+                                          s.id ===
+                                          roundTripLegs[
+                                              roundTripLegs.length - 1
+                                          ]?.to_station_id,
+                                  )?.name ?? '?',
+                              )
+                              .join(' → ')
+                        : ownFleetPlanning.trip_type === 'multi_point'
+                          ? `${multiPointPickups.length} Pickups → ${multiPointDrops.length} Drops`
+                          : `${loadingStation} → ${unloadingStation}`;
+                setOwnFleetConfirmReview({
+                    mode: 'edit',
+                    tripType: ownFleetPlanning.trip_type,
+                    tripTypeLabel: TRIP_TYPE_LABEL[ownFleetPlanning.trip_type],
+                    biltyNumber: lorryReceipt.lr_number ?? '—',
+                    biltyDate: lrDate,
+                    customer: customerName,
+                    vehicle: vehicleLabel,
+                    driver: effectiveDriverName,
+                    routeLabel: routeSummaryLabel,
+                    generatedBiltiesCount:
+                        multiPointBalance.generatedBilties.length,
+                    roundTripLegsCount: roundTripLegs.length,
+                    totals: {
+                        actualWeightMt: targetActual,
+                        chargedWeightMt: targetCharged,
+                        freight: mayViewFreight ? targetFreight : null,
+                        dieselBudget: mayViewFreight
+                            ? ownFleetPlanning.diesel_budget || '0'
+                            : null,
+                        driverAdvance: mayViewFreight
+                            ? ownFleetPlanning.planned_driver_advance || '0'
+                            : null,
+                    },
+                    changes,
+                });
+                setConfirmOpen(true);
+                return;
             }
 
             setBiltyReview({
@@ -1633,6 +2389,11 @@ export default function LrForm({
 
         const lrNumberValue = data.get('lr_number');
         const lrDateValue = data.get('lr_date');
+        const resolvedBiltyNo =
+            (typeof lrNumberValue === 'string' ? lrNumberValue.trim() : '') ||
+            'Auto';
+        const resolvedBiltyDate =
+            typeof lrDateValue === 'string' ? lrDateValue : '';
         const substituteDriverLabel =
             useSubstituteDriver && substituteDriverPartyId !== ''
                 ? effectiveDriverName
@@ -1664,7 +2425,7 @@ export default function LrForm({
                 value: clientInvoiceNumber.trim(),
             });
         }
-        if (ewbs.length > 0) {
+        if (ewbs.length > 0 && ownFleetPlanning.trip_type === 'one_way') {
             additional.push({
                 label: 'E-Way Bill',
                 value: formatEwbReview(ewbs),
@@ -1688,14 +2449,102 @@ export default function LrForm({
             additional.push({ label: 'Notes', value: notes.trim() });
         }
 
+        if (workflow === 'own_fleet') {
+            const roundTripLegReviews = buildRoundTripLegReviews();
+            setOwnFleetConfirmReview({
+                mode: 'create',
+                tripType: ownFleetPlanning.trip_type,
+                biltyNumber: resolvedBiltyNo,
+                biltyDate: resolvedBiltyDate,
+                customer: customerName,
+                vehicle: vehicleLabel,
+                vehicleCapacityMt: selectedVehicle?.capacity_mt
+                    ? formatFixed(
+                          parseNumeric(selectedVehicle.capacity_mt) ?? 0,
+                          2,
+                      )
+                    : '',
+                driver: effectiveDriverName,
+                from: loadingStation,
+                to: unloadingStation,
+                consignor: consignorName,
+                consignee: consigneeName,
+                goods: goodsReview,
+                roundTripLegs: roundTripLegReviews,
+                roundTripClosedLoop: roundTripSummary.isClosedLoop,
+                multiPointPickupsSummary: multiPointPickups.map((p, idx) => ({
+                    code: `P${String(idx + 1).padStart(3, '0')}`,
+                    station:
+                        stations.find((s) => s.id === p.station_id)?.name ??
+                        '—',
+                    weightMt: p.weight || '0',
+                    pickupDate: p.pickup_date,
+                })),
+                multiPointDropsSummary: multiPointDrops.map((d, idx) => ({
+                    code: `D${String(idx + 1).padStart(3, '0')}`,
+                    station:
+                        stations.find((s) => s.id === d.station_id)?.name ??
+                        '—',
+                    weightMt: formatFixed(
+                        d.allocations.reduce(
+                            (sum, a) =>
+                                sum + (parseNumeric(a.actual_weight) ?? 0),
+                            0,
+                        ),
+                        3,
+                    ),
+                })),
+                generatedBilties: multiPointBalance.generatedBilties,
+                totals: {
+                    actualWeightMt: activeOwnFleetSummary.totalActualMt,
+                    chargedWeightMt: activeOwnFleetSummary.totalChargedMt,
+                    units: summary.totalUnits,
+                    freight: mayViewFreight
+                        ? activeOwnFleetSummary.totalCustomerFreight
+                        : null,
+                    additional: mayViewFreight
+                        ? activeOwnFleetSummary.totalAdditionalCharges
+                        : null,
+                    total: mayViewFreight
+                        ? activeOwnFleetSummary.totalCustomerRevenue
+                        : null,
+                },
+                planning: {
+                    tripType: ownFleetPlanning.trip_type,
+                    tripTypeLabel: TRIP_TYPE_LABEL[ownFleetPlanning.trip_type],
+                    assignedDriver:
+                        selectedVehicle?.primary_driver_name?.trim() ||
+                        effectiveDriverName,
+                    substituteDriver: substituteDriverLabel,
+                    startAt: formatDisplayDateTime(ownFleetPlanning.start_at),
+                    expectedEndAt: formatDisplayDateTime(
+                        ownFleetPlanning.expected_end_at,
+                    ),
+                    startingOdometerKm:
+                        ownFleetPlanning.planned_starting_odometer,
+                    expectedDistanceKm: ownFleetPlanning.expected_distance,
+                    fuelLitres: ownFleetPlanning.planned_diesel_liters,
+                    mileageKmPerLtr:
+                        ownFleetPlanning.planned_mileage_km_per_liter,
+                    dieselBudget: mayViewFreight
+                        ? ownFleetPlanning.diesel_budget || null
+                        : null,
+                    driverAdvance: mayViewFreight
+                        ? ownFleetPlanning.planned_driver_advance || null
+                        : null,
+                    notes: ownFleetPlanning.planning_notes,
+                },
+                additional,
+            });
+            setConfirmOpen(true);
+            return;
+        }
+
         setBiltyReview({
             mode: 'create',
             workflow: workflow,
-            biltyNumber:
-                (typeof lrNumberValue === 'string'
-                    ? lrNumberValue.trim()
-                    : '') || 'Auto',
-            biltyDate: typeof lrDateValue === 'string' ? lrDateValue : '',
+            biltyNumber: resolvedBiltyNo,
+            biltyDate: resolvedBiltyDate,
             customer: customerName,
             referenceBy: referenceBy.trim(),
             vehicle: vehicleLabel,
@@ -1722,30 +2571,7 @@ export default function LrForm({
                           payee: payeePartyLabel,
                       }
                     : null,
-            tripPlanning:
-                selectedVehicle?.ownership === 'own'
-                    ? {
-                          tripType: TRIP_TYPE_LABEL[ownFleetPlanning.trip_type],
-                          assignedDriver:
-                              selectedVehicle.primary_driver_name?.trim() ||
-                              effectiveDriverName,
-                          substituteDriver: substituteDriverLabel,
-                          startAt: formatDisplayDateTime(
-                              ownFleetPlanning.start_at,
-                          ),
-                          startingOdometerKm:
-                              ownFleetPlanning.planned_starting_odometer,
-                          expectedDistanceKm:
-                              ownFleetPlanning.expected_distance,
-                          fuelLitres: ownFleetPlanning.planned_diesel_liters,
-                          dieselBudget: mayViewFreight
-                              ? ownFleetPlanning.diesel_budget || null
-                              : null,
-                          driverAdvance: mayViewFreight
-                              ? ownFleetPlanning.planned_driver_advance || null
-                              : null,
-                      }
-                    : null,
+            tripPlanning: null,
         });
         setConfirmOpen(true);
     };
@@ -1818,7 +2644,11 @@ export default function LrForm({
     };
 
     const goodsStep = isOwnVehicle ? 4 : 3;
-    const optionalStep = isOwnVehicle ? 5 : 4;
+    const optionalStep = isOwnVehicle
+        ? ownFleetPlanning.trip_type === 'one_way'
+            ? 5
+            : 4
+        : 4;
 
     return (
         <>
@@ -2146,64 +2976,53 @@ export default function LrForm({
                                                         ) : null}
                                                     </div>
                                                 ) : null}
-
-                                                {isOwnVehicle ? (
-                                                    selectedVehicle?.primary_driver_party_id ? (
-                                                        <div className="space-y-2">
-                                                            <div className="flex min-h-5 items-center justify-between gap-2">
-                                                                <Label>
-                                                                    Driver
-                                                                </Label>
-                                                                <span className="text-xs text-muted-foreground">
-                                                                    Assigned
-                                                                    Primary
-                                                                    Driver
-                                                                </span>
-                                                            </div>
-                                                            <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
-                                                                <span className="truncate">
-                                                                    {
-                                                                        selectedVehicle.primary_driver_name
-                                                                    }
-                                                                </span>
-                                                            </div>
-                                                        </div>
-                                                    ) : (
-                                                        <SearchablePartySelect
-                                                            id="driver_party_id"
-                                                            name="driver_party_id"
-                                                            label="Driver"
-                                                            options={
-                                                                driverOptionsWithSelection
-                                                            }
-                                                            searchUrl={
-                                                                urls.parties_options
-                                                            }
-                                                            role="driver"
-                                                            createStoreUrl={
-                                                                urls.parties_store
-                                                            }
-                                                            createLabel="Add"
-                                                            createRole="driver"
-                                                            driverModule="ownfleet"
-                                                            value={
-                                                                driverPartyId
-                                                            }
-                                                            onValueChange={
-                                                                setDriverPartyId
-                                                            }
-                                                            onPartyChange={
-                                                                setDriverParty
-                                                            }
-                                                            required
-                                                            emptyMessage="No eligible drivers in this branch."
-                                                            error={
-                                                                errors.driver_party_id
-                                                            }
-                                                        />
-                                                    )
-                                                ) : null}
                                             </div>
+
+                                            {isOwnVehicle ? (
+                                                <div className="lrf-receipt-card__row">
+                                                    <OwnFleetDriverTripTypePanel
+                                                        selectedVehicle={
+                                                            selectedVehicle
+                                                        }
+                                                        driverOptions={
+                                                            driverOptionsWithSelection
+                                                        }
+                                                        driverPartyId={
+                                                            driverPartyId
+                                                        }
+                                                        driverParty={
+                                                            driverParty
+                                                        }
+                                                        onDriverChange={
+                                                            handleOwnFleetDriverChange
+                                                        }
+                                                        tripType={
+                                                            ownFleetPlanning.trip_type
+                                                        }
+                                                        onRequestTripTypeChange={
+                                                            handleRequestTripTypeChange
+                                                        }
+                                                        tripLockedReason={
+                                                            mode === 'edit'
+                                                                ? (lorryReceipt
+                                                                      ?.trip_planning
+                                                                      ?.trip_locked_reason ??
+                                                                  null)
+                                                                : null
+                                                        }
+                                                        tripStartDate={
+                                                            ownFleetPlanning.start_at
+                                                        }
+                                                        partiesOptionsUrl={
+                                                            urls.parties_options
+                                                        }
+                                                        partiesStoreUrl={
+                                                            urls.parties_store
+                                                        }
+                                                        errors={errors}
+                                                    />
+                                                </div>
+                                            ) : null}
 
                                             <div className="lrf-receipt-card__row space-y-3">
                                                 {isMarketVehicle ? (
@@ -2375,99 +3194,6 @@ export default function LrForm({
                                                     </div>
                                                 ) : null}
 
-                                                {isOwnVehicle &&
-                                                selectedVehicle?.primary_driver_party_id ? (
-                                                    <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
-                                                        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={
-                                                                    useSubstituteDriver
-                                                                }
-                                                                onChange={(
-                                                                    e,
-                                                                ) => {
-                                                                    const checked =
-                                                                        e.target
-                                                                            .checked;
-                                                                    setUseSubstituteDriver(
-                                                                        checked,
-                                                                    );
-                                                                    if (
-                                                                        !checked
-                                                                    ) {
-                                                                        setSubstituteDriverPartyId(
-                                                                            '',
-                                                                        );
-                                                                        setSubstituteDriverParty(
-                                                                            null,
-                                                                        );
-                                                                    }
-                                                                }}
-                                                            />
-                                                            Use substitute
-                                                            driver for this Trip
-                                                        </label>
-                                                        <input
-                                                            type="hidden"
-                                                            name="use_substitute_driver"
-                                                            value={
-                                                                useSubstituteDriver
-                                                                    ? '1'
-                                                                    : '0'
-                                                            }
-                                                        />
-                                                        {useSubstituteDriver ? (
-                                                            <div className="space-y-1.5 pt-1">
-                                                                <SearchablePartySelect
-                                                                    id="substitute_driver_party_id"
-                                                                    name="substitute_driver_party_id"
-                                                                    label="Substitute Driver"
-                                                                    options={
-                                                                        driverOptionsWithSelection
-                                                                    }
-                                                                    searchUrl={
-                                                                        urls.parties_options
-                                                                    }
-                                                                    role="driver"
-                                                                    createStoreUrl={
-                                                                        urls.parties_store
-                                                                    }
-                                                                    createLabel="Add"
-                                                                    createRole="driver"
-                                                                    driverModule="ownfleet"
-                                                                    value={
-                                                                        substituteDriverPartyId
-                                                                    }
-                                                                    onValueChange={
-                                                                        setSubstituteDriverPartyId
-                                                                    }
-                                                                    onPartyChange={
-                                                                        setSubstituteDriverParty
-                                                                    }
-                                                                    required
-                                                                    emptyMessage="No eligible drivers in this branch."
-                                                                    error={
-                                                                        errors.substitute_driver_party_id
-                                                                    }
-                                                                />
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    Applies only
-                                                                    to this
-                                                                    Trip. The
-                                                                    vehicle&apos;s
-                                                                    permanent
-                                                                    Primary
-                                                                    Driver
-                                                                    assignment
-                                                                    will not
-                                                                    change.
-                                                                </p>
-                                                            </div>
-                                                        ) : null}
-                                                    </div>
-                                                ) : null}
-
                                                 <InputError
                                                     message={
                                                         errors.workflow_context
@@ -2481,10 +3207,184 @@ export default function LrForm({
 
                             {!isTruckFirstGate ? (
                                 <>
-                                    {needsTextLocations ||
-                                    needsStations ||
-                                    needsParties ||
-                                    partiesOptional ? (
+                                    {isOwnVehicle &&
+                                    ownFleetPlanning.trip_type ===
+                                        'round_trip' ? (
+                                        <LrfSection
+                                            step={2}
+                                            title="Round Trip Journey & Freight"
+                                            description="Sequential outward, intermediate, and return journey legs with per-leg cargo and freight"
+                                            tone="route"
+                                        >
+                                            <OwnFleetRoundTripSection
+                                                legs={roundTripLegs}
+                                                onChangeLegs={setRoundTripLegs}
+                                                charges={charges}
+                                                onChangeCharges={setCharges}
+                                                stations={stations}
+                                                consignors={
+                                                    formOptions.consignors
+                                                }
+                                                consignees={
+                                                    formOptions.consignees
+                                                }
+                                                goodsTypes={goodsTypes}
+                                                packageTypes={packageTypes}
+                                                rateTypeOptions={
+                                                    formOptions.rateTypeOptions
+                                                }
+                                                truckCapacityMt={
+                                                    selectedVehicle?.capacity_mt ??
+                                                    null
+                                                }
+                                                defaultPickupDate={
+                                                    lrDate || todayIsoLocal()
+                                                }
+                                                mayViewFreight={mayViewFreight}
+                                                canQuickCreateStations={
+                                                    canQuickCreateCatalogues &&
+                                                    Boolean(urls.stations_store)
+                                                }
+                                                canQuickCreateCatalogues={
+                                                    canQuickCreateCatalogues &&
+                                                    Boolean(
+                                                        urls.goods_types_store ||
+                                                        urls.package_types_store,
+                                                    )
+                                                }
+                                                onQuickCreateStation={(
+                                                    onCreated,
+                                                ) =>
+                                                    setStationQuickCreateTarget(
+                                                        {
+                                                            onCreated,
+                                                        },
+                                                    )
+                                                }
+                                                onQuickCreateCatalogue={(
+                                                    kind,
+                                                    onCreated,
+                                                ) =>
+                                                    setCatalogueQuickCreate({
+                                                        kind,
+                                                        rowIndex: -1,
+                                                        onCreated,
+                                                    })
+                                                }
+                                                partiesOptionsUrl={
+                                                    urls.parties_options
+                                                }
+                                                partiesStoreUrl={
+                                                    urls.parties_store
+                                                }
+                                                partiesCreateUrl={
+                                                    urls.parties_create
+                                                }
+                                                errors={errors}
+                                            />
+                                        </LrfSection>
+                                    ) : isOwnVehicle &&
+                                      ownFleetPlanning.trip_type ===
+                                          'multi_point' ? (
+                                        <LrfSection
+                                            step={2}
+                                            title="Multi-Point Pickups, Deliveries & Allocations"
+                                            description="Configure pickup stops, delivery stops, and cargo allocations on a single Trip"
+                                            tone="route"
+                                        >
+                                            <OwnFleetMultiPointSection
+                                                pickups={multiPointPickups}
+                                                drops={multiPointDrops}
+                                                onChangePickupsAndDrops={(
+                                                    nextPickups,
+                                                    nextDrops,
+                                                ) => {
+                                                    setMultiPointPickups(
+                                                        nextPickups,
+                                                    );
+                                                    setMultiPointDrops(
+                                                        nextDrops,
+                                                    );
+                                                }}
+                                                charges={charges}
+                                                onChangeCharges={setCharges}
+                                                stations={stations}
+                                                consignors={
+                                                    formOptions.consignors
+                                                }
+                                                consignees={
+                                                    formOptions.consignees
+                                                }
+                                                goodsTypes={goodsTypes}
+                                                packageTypes={packageTypes}
+                                                rateTypeOptions={
+                                                    formOptions.rateTypeOptions
+                                                }
+                                                billingCustomerName={
+                                                    formOptions.billingCustomers?.find(
+                                                        (c) =>
+                                                            c.id ===
+                                                            billingCustomerId,
+                                                    )?.name ?? null
+                                                }
+                                                defaultPickupDate={
+                                                    lrDate || todayIsoLocal()
+                                                }
+                                                mayViewFreight={mayViewFreight}
+                                                canQuickCreateStations={
+                                                    canQuickCreateCatalogues &&
+                                                    Boolean(urls.stations_store)
+                                                }
+                                                canQuickCreateCatalogues={
+                                                    canQuickCreateCatalogues &&
+                                                    Boolean(
+                                                        urls.goods_types_store ||
+                                                        urls.package_types_store,
+                                                    )
+                                                }
+                                                onQuickCreateStation={(
+                                                    onCreated,
+                                                ) =>
+                                                    setStationQuickCreateTarget(
+                                                        {
+                                                            onCreated,
+                                                        },
+                                                    )
+                                                }
+                                                onQuickCreateCatalogue={(
+                                                    kind,
+                                                    onCreated,
+                                                ) =>
+                                                    setCatalogueQuickCreate({
+                                                        kind,
+                                                        rowIndex: -1,
+                                                        onCreated,
+                                                    })
+                                                }
+                                                partiesOptionsUrl={
+                                                    urls.parties_options
+                                                }
+                                                partiesStoreUrl={
+                                                    urls.parties_store
+                                                }
+                                                partiesCreateUrl={
+                                                    urls.parties_create
+                                                }
+                                                siblingBilties={
+                                                    mode === 'edit'
+                                                        ? (lorryReceipt
+                                                              ?.trip_planning
+                                                              ?.sibling_bilties ??
+                                                          [])
+                                                        : []
+                                                }
+                                                errors={errors}
+                                            />
+                                        </LrfSection>
+                                    ) : needsTextLocations ||
+                                      needsStations ||
+                                      needsParties ||
+                                      partiesOptional ? (
                                         <LrfSection
                                             step={2}
                                             title="Parties & Route"
@@ -2870,11 +3770,10 @@ export default function LrForm({
                                         <LrfSection
                                             step={3}
                                             title="Trip Planning"
-                                            description="Trip dates, odometer, fuel plan, driver advance and multi-point route"
+                                            description="Schedule, distance, diesel planning, driver advance and live planning summary"
                                             tone="optional"
                                         >
-                                            <OwnFleetTripPlanningPanel
-                                                mode={mode}
+                                            <OwnFleetTripPlanningSection
                                                 state={ownFleetPlanning}
                                                 onChange={(patch) =>
                                                     setOwnFleetPlanning(
@@ -2887,6 +3786,18 @@ export default function LrForm({
                                                 vehicleLastOdometer={
                                                     selectedVehicle?.last_odometer_km
                                                 }
+                                                vehicleDefaultMileage={
+                                                    selectedVehicle?.default_mileage_km_per_liter
+                                                }
+                                                vehicleTankCapacity={
+                                                    selectedVehicle?.fuel_tank_capacity_ltr
+                                                }
+                                                routeExpectedDistanceKm={
+                                                    routeDerivedDistanceKm
+                                                }
+                                                routeTotals={
+                                                    activeOwnFleetRouteTotals
+                                                }
                                                 mayViewFreight={mayViewFreight}
                                                 hasRecordedAdvance={Boolean(
                                                     lorryReceipt?.trip_planning
@@ -2896,456 +3807,87 @@ export default function LrForm({
                                                     formOptions.bankCashAccounts ??
                                                     []
                                                 }
-                                                stations={stations}
-                                                consignors={
-                                                    formOptions.consignors
-                                                }
-                                                consignees={
-                                                    formOptions.consignees
-                                                }
-                                                multiPointUrl={
-                                                    lorryReceipt?.trip_planning
-                                                        ?.multi_point_url ??
-                                                    null
-                                                }
                                                 errors={errors}
                                             />
                                         </LrfSection>
                                     ) : null}
 
-                                    <LrfSection
-                                        step={goodsStep}
-                                        title="Goods & Charges"
-                                        description="Cargo details and auto-calculated freight amount"
-                                        tone="goods"
-                                    >
-                                        <div className="space-y-3">
-                                            <LrfInnerPanel
-                                                title="Goods"
-                                                action={
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        size="sm"
-                                                        onClick={() =>
-                                                            setGoods(
-                                                                (current) => [
-                                                                    ...current,
-                                                                    emptyGoods(),
-                                                                ],
-                                                            )
-                                                        }
-                                                    >
-                                                        Add row
-                                                    </Button>
-                                                }
-                                            >
-                                                <InputError
-                                                    message={errors.goods}
-                                                />
-
-                                                <div className="space-y-3">
-                                                    {goods.map((row, index) => (
-                                                        <div
-                                                            key={index}
-                                                            className="space-y-3 rounded-lg border border-border/70 p-3"
+                                    {!isOwnVehicle ||
+                                    ownFleetPlanning.trip_type === 'one_way' ? (
+                                        <LrfSection
+                                            step={goodsStep}
+                                            title="Goods & Charges"
+                                            description="Cargo details and auto-calculated freight amount"
+                                            tone="goods"
+                                        >
+                                            <div className="space-y-3">
+                                                <LrfInnerPanel
+                                                    title="Goods"
+                                                    action={
+                                                        <Button
+                                                            type="button"
+                                                            variant="secondary"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                setGoods(
+                                                                    (
+                                                                        current,
+                                                                    ) => [
+                                                                        ...current,
+                                                                        emptyGoods(),
+                                                                    ],
+                                                                )
+                                                            }
                                                         >
-                                                            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-                                                                <div className="space-y-1">
-                                                                    <div className="flex items-center justify-between gap-2">
-                                                                        <Label className="text-xs">
-                                                                            Goods
-                                                                            Type
-                                                                        </Label>
-                                                                        {canQuickCreateCatalogues &&
-                                                                        urls.goods_types_store ? (
-                                                                            <button
-                                                                                type="button"
-                                                                                className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                                                onClick={() =>
-                                                                                    setCatalogueQuickCreate(
-                                                                                        {
-                                                                                            kind: 'goods',
-                                                                                            rowIndex:
-                                                                                                index,
-                                                                                        },
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                +
-                                                                                Add
-                                                                            </button>
-                                                                        ) : null}
-                                                                    </div>
-                                                                    <select
-                                                                        name={`goods[${index}][goods_type_id]`}
-                                                                        className={
-                                                                            fieldClass
-                                                                        }
-                                                                        value={
-                                                                            row.goods_type_id
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    goods_type_id:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'other',
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <option value="">
-                                                                            Select
-                                                                        </option>
-                                                                        {goodsTypes.map(
-                                                                            (
-                                                                                item,
-                                                                            ) => (
-                                                                                <option
-                                                                                    key={
-                                                                                        item.id
-                                                                                    }
-                                                                                    value={
-                                                                                        item.id
-                                                                                    }
-                                                                                >
-                                                                                    {
-                                                                                        item.name
-                                                                                    }
-                                                                                </option>
-                                                                            ),
-                                                                        )}
-                                                                    </select>
-                                                                    <InputError
-                                                                        message={
-                                                                            errors[
-                                                                                `goods.${index}.goods_type_id`
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <div className="flex items-center justify-between gap-2">
-                                                                        <Label className="text-xs">
-                                                                            Package
-                                                                            Type
-                                                                        </Label>
-                                                                        {canQuickCreateCatalogues &&
-                                                                        urls.package_types_store ? (
-                                                                            <button
-                                                                                type="button"
-                                                                                className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                                                onClick={() =>
-                                                                                    setCatalogueQuickCreate(
-                                                                                        {
-                                                                                            kind: 'package',
-                                                                                            rowIndex:
-                                                                                                index,
-                                                                                        },
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                +
-                                                                                Add
-                                                                            </button>
-                                                                        ) : null}
-                                                                    </div>
-                                                                    <select
-                                                                        name={`goods[${index}][package_type_id]`}
-                                                                        className={
-                                                                            fieldClass
-                                                                        }
-                                                                        value={
-                                                                            row.package_type_id
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    package_type_id:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'other',
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <option value="">
-                                                                            Select
-                                                                        </option>
-                                                                        {packageTypes.map(
-                                                                            (
-                                                                                item,
-                                                                            ) => (
-                                                                                <option
-                                                                                    key={
-                                                                                        item.id
-                                                                                    }
-                                                                                    value={
-                                                                                        item.id
-                                                                                    }
-                                                                                >
-                                                                                    {
-                                                                                        item.name
-                                                                                    }
-                                                                                </option>
-                                                                            ),
-                                                                        )}
-                                                                    </select>
-                                                                    <InputError
-                                                                        message={
-                                                                            errors[
-                                                                                `goods.${index}.package_type_id`
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <Label
-                                                                        htmlFor={`goods_${index}_package_count`}
-                                                                        className="text-xs"
-                                                                        required={isUnitsRequired(
-                                                                            row,
-                                                                        )}
-                                                                    >
-                                                                        No. of
-                                                                        Units
-                                                                    </Label>
-                                                                    <Input
-                                                                        id={`goods_${index}_package_count`}
-                                                                        name={`goods[${index}][package_count]`}
-                                                                        type="number"
-                                                                        min="1"
-                                                                        step="1"
-                                                                        required={isUnitsRequired(
-                                                                            row,
-                                                                        )}
-                                                                        className="h-9"
-                                                                        value={
-                                                                            row.package_count
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    package_count:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'package_count',
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                    <InputError
-                                                                        message={
-                                                                            errors[
-                                                                                `goods.${index}.package_count`
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <Label className="text-xs">
-                                                                        Wt./Unit
-                                                                        (MT)
-                                                                    </Label>
-                                                                    <Input
-                                                                        type="number"
-                                                                        min="0"
-                                                                        step="0.001"
-                                                                        className="h-9"
-                                                                        value={
-                                                                            row.weight_per_unit
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    weight_per_unit:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'weight_per_unit',
-                                                                            )
-                                                                        }
-                                                                        aria-label={`Weight per unit MT row ${index + 1}`}
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <Label
-                                                                        htmlFor={`goods_${index}_actual_weight`}
-                                                                        className="text-xs"
-                                                                        required
-                                                                    >
-                                                                        Actual
-                                                                        Weight
-                                                                        (MT)
-                                                                    </Label>
-                                                                    <input
-                                                                        type="hidden"
-                                                                        name={`goods[${index}][actual_weight]`}
-                                                                        value={mtToKg(
-                                                                            row.actual_weight,
-                                                                        )}
-                                                                    />
-                                                                    <Input
-                                                                        id={`goods_${index}_actual_weight`}
-                                                                        type="number"
-                                                                        min="0"
-                                                                        step="0.001"
-                                                                        required
-                                                                        className="h-9"
-                                                                        value={
-                                                                            row.actual_weight
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    actual_weight:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'actual_weight',
-                                                                            )
-                                                                        }
-                                                                        aria-label={`Actual weight MT row ${index + 1}`}
-                                                                    />
-                                                                    <InputError
-                                                                        message={
-                                                                            errors[
-                                                                                `goods.${index}.actual_weight`
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1">
-                                                                    <div className="flex items-center justify-between gap-2">
-                                                                        <Label
-                                                                            htmlFor={`goods_${index}_charged_weight`}
-                                                                            className="text-xs"
-                                                                            required
-                                                                        >
-                                                                            Charged
-                                                                            Weight
-                                                                            (MT)
-                                                                        </Label>
-                                                                        {row.charged_weight !==
-                                                                            row.actual_weight &&
-                                                                        row.actual_weight !==
-                                                                            '' ? (
-                                                                            <button
-                                                                                type="button"
-                                                                                className="text-[11px] font-medium text-[#2A6FDB] underline"
-                                                                                onClick={() =>
-                                                                                    applyGoodsField(
-                                                                                        index,
-                                                                                        {},
-                                                                                        'match_actual',
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                Match
-                                                                                Actual
-                                                                            </button>
-                                                                        ) : null}
-                                                                    </div>
-                                                                    {row.id ? (
-                                                                        <input
-                                                                            type="hidden"
-                                                                            name={`goods[${index}][id]`}
-                                                                            value={
-                                                                                row.id
-                                                                            }
-                                                                        />
-                                                                    ) : null}
-                                                                    <input
-                                                                        type="hidden"
-                                                                        name={`goods[${index}][charged_weight]`}
-                                                                        value={mtToKg(
-                                                                            row.charged_weight,
-                                                                        )}
-                                                                    />
-                                                                    <Input
-                                                                        id={`goods_${index}_charged_weight`}
-                                                                        type="number"
-                                                                        min="0"
-                                                                        step="0.001"
-                                                                        required
-                                                                        className="h-9"
-                                                                        value={
-                                                                            row.charged_weight
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    charged_weight:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'charged_weight',
-                                                                            )
-                                                                        }
-                                                                        aria-label={`Charged weight MT row ${index + 1}`}
-                                                                    />
-                                                                    <InputError
-                                                                        message={
-                                                                            errors[
-                                                                                `goods.${index}.charged_weight`
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-12">
-                                                                {mayViewFreight ? (
-                                                                    <>
-                                                                        <div className="space-y-1 xl:col-span-3">
-                                                                            <Label
-                                                                                htmlFor={`goods_${index}_rate_type`}
-                                                                                className="text-xs"
-                                                                                required
-                                                                            >
-                                                                                Rate
-                                                                                Type
-                                                                            </Label>
-                                                                            <input
-                                                                                type="hidden"
-                                                                                name={`goods[${index}][rate_semantics]`}
-                                                                                value={
-                                                                                    row.rate_semantics
-                                                                                }
-                                                                            />
+                                                            Add row
+                                                        </Button>
+                                                    }
+                                                >
+                                                    <InputError
+                                                        message={errors.goods}
+                                                    />
+
+                                                    <div className="space-y-3">
+                                                        {goods.map(
+                                                            (row, index) => (
+                                                                <div
+                                                                    key={index}
+                                                                    className="space-y-3 rounded-lg border border-border/70 p-3"
+                                                                >
+                                                                    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+                                                                        <div className="space-y-1">
+                                                                            <div className="flex items-center justify-between gap-2">
+                                                                                <Label className="text-xs">
+                                                                                    Goods
+                                                                                    Type
+                                                                                </Label>
+                                                                                {canQuickCreateCatalogues &&
+                                                                                urls.goods_types_store ? (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                                                        onClick={() =>
+                                                                                            setCatalogueQuickCreate(
+                                                                                                {
+                                                                                                    kind: 'goods',
+                                                                                                    rowIndex:
+                                                                                                        index,
+                                                                                                },
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        +
+                                                                                        Add
+                                                                                    </button>
+                                                                                ) : null}
+                                                                            </div>
                                                                             <select
-                                                                                id={`goods_${index}_rate_type`}
-                                                                                name={`goods[${index}][freight_rate_type]`}
+                                                                                name={`goods[${index}][goods_type_id]`}
                                                                                 className={
                                                                                     fieldClass
                                                                                 }
                                                                                 value={
-                                                                                    row.freight_rate_type
+                                                                                    row.goods_type_id
                                                                                 }
                                                                                 onChange={(
                                                                                     e,
@@ -3353,7 +3895,7 @@ export default function LrForm({
                                                                                     applyGoodsField(
                                                                                         index,
                                                                                         {
-                                                                                            freight_rate_type:
+                                                                                            goods_type_id:
                                                                                                 e
                                                                                                     .target
                                                                                                     .value,
@@ -3361,29 +3903,24 @@ export default function LrForm({
                                                                                         'other',
                                                                                     )
                                                                                 }
-                                                                                required
                                                                             >
-                                                                                {rateTypeOptionsForRow(
-                                                                                    row,
-                                                                                    formOptions.rateTypeOptions,
-                                                                                    mode ===
-                                                                                        'create' ||
-                                                                                        index >=
-                                                                                            initialGoodsRowCount.current,
-                                                                                ).map(
+                                                                                <option value="">
+                                                                                    Select
+                                                                                </option>
+                                                                                {goodsTypes.map(
                                                                                     (
-                                                                                        option,
+                                                                                        item,
                                                                                     ) => (
                                                                                         <option
                                                                                             key={
-                                                                                                option.value
+                                                                                                item.id
                                                                                             }
                                                                                             value={
-                                                                                                option.value
+                                                                                                item.id
                                                                                             }
                                                                                         >
                                                                                             {
-                                                                                                option.label
+                                                                                                item.name
                                                                                             }
                                                                                         </option>
                                                                                     ),
@@ -3392,28 +3929,44 @@ export default function LrForm({
                                                                             <InputError
                                                                                 message={
                                                                                     errors[
-                                                                                        `goods.${index}.freight_rate_type`
+                                                                                        `goods.${index}.goods_type_id`
                                                                                     ]
                                                                                 }
                                                                             />
                                                                         </div>
-                                                                        <div className="space-y-1 xl:col-span-2">
-                                                                            <Label
-                                                                                htmlFor={`goods_${index}_freight_rate`}
-                                                                                className="text-xs"
-                                                                                required
-                                                                            >
-                                                                                Rate
-                                                                            </Label>
-                                                                            <Input
-                                                                                id={`goods_${index}_freight_rate`}
-                                                                                name={`goods[${index}][freight_rate]`}
-                                                                                type="number"
-                                                                                min="0"
-                                                                                step="0.01"
-                                                                                className="h-9"
+                                                                        <div className="space-y-1">
+                                                                            <div className="flex items-center justify-between gap-2">
+                                                                                <Label className="text-xs">
+                                                                                    Package
+                                                                                    Type
+                                                                                </Label>
+                                                                                {canQuickCreateCatalogues &&
+                                                                                urls.package_types_store ? (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                                                        onClick={() =>
+                                                                                            setCatalogueQuickCreate(
+                                                                                                {
+                                                                                                    kind: 'package',
+                                                                                                    rowIndex:
+                                                                                                        index,
+                                                                                                },
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        +
+                                                                                        Add
+                                                                                    </button>
+                                                                                ) : null}
+                                                                            </div>
+                                                                            <select
+                                                                                name={`goods[${index}][package_type_id]`}
+                                                                                className={
+                                                                                    fieldClass
+                                                                                }
                                                                                 value={
-                                                                                    row.freight_rate
+                                                                                    row.package_type_id
                                                                                 }
                                                                                 onChange={(
                                                                                     e,
@@ -3421,7 +3974,7 @@ export default function LrForm({
                                                                                     applyGoodsField(
                                                                                         index,
                                                                                         {
-                                                                                            freight_rate:
+                                                                                            package_type_id:
                                                                                                 e
                                                                                                     .target
                                                                                                     .value,
@@ -3429,588 +3982,946 @@ export default function LrForm({
                                                                                         'other',
                                                                                     )
                                                                                 }
-                                                                                required
-                                                                            />
+                                                                            >
+                                                                                <option value="">
+                                                                                    Select
+                                                                                </option>
+                                                                                {packageTypes.map(
+                                                                                    (
+                                                                                        item,
+                                                                                    ) => (
+                                                                                        <option
+                                                                                            key={
+                                                                                                item.id
+                                                                                            }
+                                                                                            value={
+                                                                                                item.id
+                                                                                            }
+                                                                                        >
+                                                                                            {
+                                                                                                item.name
+                                                                                            }
+                                                                                        </option>
+                                                                                    ),
+                                                                                )}
+                                                                            </select>
                                                                             <InputError
                                                                                 message={
                                                                                     errors[
-                                                                                        `goods.${index}.freight_rate`
+                                                                                        `goods.${index}.package_type_id`
                                                                                     ]
                                                                                 }
                                                                             />
                                                                         </div>
+                                                                        <div className="space-y-1">
+                                                                            <Label
+                                                                                htmlFor={`goods_${index}_package_count`}
+                                                                                className="text-xs"
+                                                                                required={isUnitsRequired(
+                                                                                    row,
+                                                                                )}
+                                                                            >
+                                                                                No.
+                                                                                of
+                                                                                Units
+                                                                            </Label>
+                                                                            <Input
+                                                                                id={`goods_${index}_package_count`}
+                                                                                name={`goods[${index}][package_count]`}
+                                                                                type="number"
+                                                                                min="1"
+                                                                                step="1"
+                                                                                required={isUnitsRequired(
+                                                                                    row,
+                                                                                )}
+                                                                                className="h-9"
+                                                                                value={
+                                                                                    row.package_count
+                                                                                }
+                                                                                onChange={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            package_count:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'package_count',
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <InputError
+                                                                                message={
+                                                                                    errors[
+                                                                                        `goods.${index}.package_count`
+                                                                                    ]
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                        <div className="space-y-1">
+                                                                            <Label className="text-xs">
+                                                                                Wt./Unit
+                                                                                (MT)
+                                                                            </Label>
+                                                                            <Input
+                                                                                type="number"
+                                                                                min="0"
+                                                                                step="0.001"
+                                                                                className="h-9"
+                                                                                value={
+                                                                                    row.weight_per_unit
+                                                                                }
+                                                                                onChange={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            weight_per_unit:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'weight_per_unit',
+                                                                                    )
+                                                                                }
+                                                                                aria-label={`Weight per unit MT row ${index + 1}`}
+                                                                            />
+                                                                        </div>
+                                                                        <div className="space-y-1">
+                                                                            <Label
+                                                                                htmlFor={`goods_${index}_actual_weight`}
+                                                                                className="text-xs"
+                                                                                required
+                                                                            >
+                                                                                Actual
+                                                                                Weight
+                                                                                (MT)
+                                                                            </Label>
+                                                                            <input
+                                                                                type="hidden"
+                                                                                name={`goods[${index}][actual_weight]`}
+                                                                                value={mtToKg(
+                                                                                    row.actual_weight,
+                                                                                )}
+                                                                            />
+                                                                            <Input
+                                                                                id={`goods_${index}_actual_weight`}
+                                                                                type="number"
+                                                                                min="0"
+                                                                                step="0.001"
+                                                                                required
+                                                                                className="h-9"
+                                                                                value={
+                                                                                    row.actual_weight
+                                                                                }
+                                                                                onChange={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            actual_weight:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'actual_weight',
+                                                                                    )
+                                                                                }
+                                                                                aria-label={`Actual weight MT row ${index + 1}`}
+                                                                            />
+                                                                            <InputError
+                                                                                message={
+                                                                                    errors[
+                                                                                        `goods.${index}.actual_weight`
+                                                                                    ]
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                        <div className="space-y-1">
+                                                                            <div className="flex items-center justify-between gap-2">
+                                                                                <Label
+                                                                                    htmlFor={`goods_${index}_charged_weight`}
+                                                                                    className="text-xs"
+                                                                                    required
+                                                                                >
+                                                                                    Charged
+                                                                                    Weight
+                                                                                    (MT)
+                                                                                </Label>
+                                                                                {row.charged_weight !==
+                                                                                    row.actual_weight &&
+                                                                                row.actual_weight !==
+                                                                                    '' ? (
+                                                                                    <button
+                                                                                        type="button"
+                                                                                        className="text-[11px] font-medium text-[#2A6FDB] underline"
+                                                                                        onClick={() =>
+                                                                                            applyGoodsField(
+                                                                                                index,
+                                                                                                {},
+                                                                                                'match_actual',
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        Match
+                                                                                        Actual
+                                                                                    </button>
+                                                                                ) : null}
+                                                                            </div>
+                                                                            {row.id ? (
+                                                                                <input
+                                                                                    type="hidden"
+                                                                                    name={`goods[${index}][id]`}
+                                                                                    value={
+                                                                                        row.id
+                                                                                    }
+                                                                                />
+                                                                            ) : null}
+                                                                            <input
+                                                                                type="hidden"
+                                                                                name={`goods[${index}][charged_weight]`}
+                                                                                value={mtToKg(
+                                                                                    row.charged_weight,
+                                                                                )}
+                                                                            />
+                                                                            <Input
+                                                                                id={`goods_${index}_charged_weight`}
+                                                                                type="number"
+                                                                                min="0"
+                                                                                step="0.001"
+                                                                                required
+                                                                                className="h-9"
+                                                                                value={
+                                                                                    row.charged_weight
+                                                                                }
+                                                                                onChange={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            charged_weight:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'charged_weight',
+                                                                                    )
+                                                                                }
+                                                                                aria-label={`Charged weight MT row ${index + 1}`}
+                                                                            />
+                                                                            <InputError
+                                                                                message={
+                                                                                    errors[
+                                                                                        `goods.${index}.charged_weight`
+                                                                                    ]
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-12">
+                                                                        {mayViewFreight ? (
+                                                                            <>
+                                                                                <div className="space-y-1 xl:col-span-3">
+                                                                                    <Label
+                                                                                        htmlFor={`goods_${index}_rate_type`}
+                                                                                        className="text-xs"
+                                                                                        required
+                                                                                    >
+                                                                                        Rate
+                                                                                        Type
+                                                                                    </Label>
+                                                                                    <input
+                                                                                        type="hidden"
+                                                                                        name={`goods[${index}][rate_semantics]`}
+                                                                                        value={
+                                                                                            row.rate_semantics
+                                                                                        }
+                                                                                    />
+                                                                                    <select
+                                                                                        id={`goods_${index}_rate_type`}
+                                                                                        name={`goods[${index}][freight_rate_type]`}
+                                                                                        className={
+                                                                                            fieldClass
+                                                                                        }
+                                                                                        value={
+                                                                                            row.freight_rate_type
+                                                                                        }
+                                                                                        onChange={(
+                                                                                            e,
+                                                                                        ) =>
+                                                                                            applyGoodsField(
+                                                                                                index,
+                                                                                                {
+                                                                                                    freight_rate_type:
+                                                                                                        e
+                                                                                                            .target
+                                                                                                            .value,
+                                                                                                },
+                                                                                                'other',
+                                                                                            )
+                                                                                        }
+                                                                                        required
+                                                                                    >
+                                                                                        {rateTypeOptionsForRow(
+                                                                                            row,
+                                                                                            formOptions.rateTypeOptions,
+                                                                                            mode ===
+                                                                                                'create' ||
+                                                                                                index >=
+                                                                                                    initialGoodsRowCount.current,
+                                                                                        ).map(
+                                                                                            (
+                                                                                                option,
+                                                                                            ) => (
+                                                                                                <option
+                                                                                                    key={
+                                                                                                        option.value
+                                                                                                    }
+                                                                                                    value={
+                                                                                                        option.value
+                                                                                                    }
+                                                                                                >
+                                                                                                    {
+                                                                                                        option.label
+                                                                                                    }
+                                                                                                </option>
+                                                                                            ),
+                                                                                        )}
+                                                                                    </select>
+                                                                                    <InputError
+                                                                                        message={
+                                                                                            errors[
+                                                                                                `goods.${index}.freight_rate_type`
+                                                                                            ]
+                                                                                        }
+                                                                                    />
+                                                                                </div>
+                                                                                <div className="space-y-1 xl:col-span-2">
+                                                                                    <Label
+                                                                                        htmlFor={`goods_${index}_freight_rate`}
+                                                                                        className="text-xs"
+                                                                                        required
+                                                                                    >
+                                                                                        Rate
+                                                                                    </Label>
+                                                                                    <Input
+                                                                                        id={`goods_${index}_freight_rate`}
+                                                                                        name={`goods[${index}][freight_rate]`}
+                                                                                        type="number"
+                                                                                        min="0"
+                                                                                        step="0.01"
+                                                                                        className="h-9"
+                                                                                        value={
+                                                                                            row.freight_rate
+                                                                                        }
+                                                                                        onChange={(
+                                                                                            e,
+                                                                                        ) =>
+                                                                                            applyGoodsField(
+                                                                                                index,
+                                                                                                {
+                                                                                                    freight_rate:
+                                                                                                        e
+                                                                                                            .target
+                                                                                                            .value,
+                                                                                                },
+                                                                                                'other',
+                                                                                            )
+                                                                                        }
+                                                                                        required
+                                                                                    />
+                                                                                    <InputError
+                                                                                        message={
+                                                                                            errors[
+                                                                                                `goods.${index}.freight_rate`
+                                                                                            ]
+                                                                                        }
+                                                                                    />
+                                                                                </div>
+                                                                                <div className="space-y-1 xl:col-span-2">
+                                                                                    <Label className="text-xs">
+                                                                                        Freight
+                                                                                        Amount
+                                                                                    </Label>
+                                                                                    <span className="flex h-9 items-center text-muted-foreground tabular-nums">
+                                                                                        {formatAmount(
+                                                                                            computeFreightPreview(
+                                                                                                row,
+                                                                                            ),
+                                                                                        )}
+                                                                                    </span>
+                                                                                </div>
+                                                                            </>
+                                                                        ) : null}
                                                                         <div className="space-y-1 xl:col-span-2">
                                                                             <Label className="text-xs">
-                                                                                Freight
+                                                                                Goods
+                                                                                Value
+                                                                            </Label>
+                                                                            <Input
+                                                                                name={`goods[${index}][goods_value]`}
+                                                                                type="number"
+                                                                                min="0"
+                                                                                step="0.01"
+                                                                                className="h-9"
+                                                                                value={
+                                                                                    row.goods_value
+                                                                                }
+                                                                                onChange={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            goods_value:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'other',
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <InputError
+                                                                                message={
+                                                                                    errors[
+                                                                                        `goods.${index}.goods_value`
+                                                                                    ]
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                        <div className="space-y-1 md:col-span-2 xl:col-span-3">
+                                                                            <Label className="flex items-center gap-1 text-xs">
+                                                                                <span>
+                                                                                    Goods
+                                                                                    Description
+                                                                                </span>
+                                                                                <span className="font-normal text-muted-foreground">
+                                                                                    (optional)
+                                                                                </span>
+                                                                            </Label>
+                                                                            <Input
+                                                                                name={`goods[${index}][goods_description]`}
+                                                                                className="h-9"
+                                                                                value={
+                                                                                    row.goods_description
+                                                                                }
+                                                                                onChange={(
+                                                                                    e,
+                                                                                ) =>
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            goods_description:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'other',
+                                                                                    )
+                                                                                }
+                                                                            />
+                                                                            <InputError
+                                                                                message={
+                                                                                    errors[
+                                                                                        `goods.${index}.goods_description`
+                                                                                    ]
+                                                                                }
+                                                                            />
+                                                                        </div>
+                                                                    </div>
+                                                                    <div className="flex justify-end">
+                                                                        {goods.length >
+                                                                        1 ? (
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="destructive"
+                                                                                size="sm"
+                                                                                className="gap-1.5"
+                                                                                onClick={() =>
+                                                                                    setGoods(
+                                                                                        (
+                                                                                            current,
+                                                                                        ) =>
+                                                                                            current.filter(
+                                                                                                (
+                                                                                                    _,
+                                                                                                    i,
+                                                                                                ) =>
+                                                                                                    i !==
+                                                                                                    index,
+                                                                                            ),
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                <Trash2
+                                                                                    className="size-3.5"
+                                                                                    aria-hidden
+                                                                                />
+                                                                                Remove
+                                                                            </Button>
+                                                                        ) : null}
+                                                                    </div>
+                                                                </div>
+                                                            ),
+                                                        )}
+                                                    </div>
+                                                </LrfInnerPanel>
+
+                                                <LrfInnerPanel
+                                                    title="E-way bills"
+                                                    action={
+                                                        <Button
+                                                            type="button"
+                                                            variant="secondary"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                setEwbs(
+                                                                    (
+                                                                        current,
+                                                                    ) => [
+                                                                        ...current,
+                                                                        {
+                                                                            ewb_number:
+                                                                                '',
+                                                                            ewb_date:
+                                                                                '',
+                                                                            valid_until:
+                                                                                '',
+                                                                        },
+                                                                    ],
+                                                                )
+                                                            }
+                                                        >
+                                                            Add EWB
+                                                        </Button>
+                                                    }
+                                                >
+                                                    {ewbs.length === 0 ? (
+                                                        <p className="text-sm text-muted-foreground">
+                                                            No e-way bills added
+                                                            yet.
+                                                        </p>
+                                                    ) : (
+                                                        <div className="overflow-x-auto">
+                                                            <table className="w-full min-w-[520px] text-left text-sm">
+                                                                <thead className="text-muted-foreground">
+                                                                    <tr className="border-b border-border">
+                                                                        <th className="px-2 py-2 font-medium">
+                                                                            <Label
+                                                                                required
+                                                                            >
+                                                                                Number
+                                                                            </Label>
+                                                                        </th>
+                                                                        <th className="px-2 py-2 font-medium">
+                                                                            Date
+                                                                        </th>
+                                                                        <th className="px-2 py-2 font-medium">
+                                                                            <Label
+                                                                                required
+                                                                            >
+                                                                                Valid
+                                                                                until
+                                                                            </Label>
+                                                                        </th>
+                                                                        <th className="px-2 py-2 font-medium">
+                                                                            Remove
+                                                                        </th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {ewbs.map(
+                                                                        (
+                                                                            row,
+                                                                            index,
+                                                                        ) => (
+                                                                            <tr
+                                                                                key={
+                                                                                    index
+                                                                                }
+                                                                                className="border-b border-border/70"
+                                                                            >
+                                                                                <td className="px-2 py-2">
+                                                                                    <Input
+                                                                                        name={`eway_bills[${index}][ewb_number]`}
+                                                                                        className="h-9"
+                                                                                        value={
+                                                                                            row.ewb_number
+                                                                                        }
+                                                                                        onChange={(
+                                                                                            e,
+                                                                                        ) =>
+                                                                                            setEwbs(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    current.map(
+                                                                                                        (
+                                                                                                            item,
+                                                                                                            i,
+                                                                                                        ) =>
+                                                                                                            i ===
+                                                                                                            index
+                                                                                                                ? {
+                                                                                                                      ...item,
+                                                                                                                      ewb_number:
+                                                                                                                          e
+                                                                                                                              .target
+                                                                                                                              .value,
+                                                                                                                  }
+                                                                                                                : item,
+                                                                                                    ),
+                                                                                            )
+                                                                                        }
+                                                                                        required
+                                                                                    />
+                                                                                </td>
+                                                                                <td className="px-2 py-2">
+                                                                                    <Input
+                                                                                        name={`eway_bills[${index}][ewb_date]`}
+                                                                                        type="date"
+                                                                                        className={
+                                                                                            dateFieldClass
+                                                                                        }
+                                                                                        value={
+                                                                                            row.ewb_date
+                                                                                        }
+                                                                                        onChange={(
+                                                                                            e,
+                                                                                        ) =>
+                                                                                            setEwbs(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    current.map(
+                                                                                                        (
+                                                                                                            item,
+                                                                                                            i,
+                                                                                                        ) =>
+                                                                                                            i ===
+                                                                                                            index
+                                                                                                                ? {
+                                                                                                                      ...item,
+                                                                                                                      ewb_date:
+                                                                                                                          e
+                                                                                                                              .target
+                                                                                                                              .value,
+                                                                                                                  }
+                                                                                                                : item,
+                                                                                                    ),
+                                                                                            )
+                                                                                        }
+                                                                                    />
+                                                                                </td>
+                                                                                <td className="px-2 py-2">
+                                                                                    <Input
+                                                                                        name={`eway_bills[${index}][valid_until]`}
+                                                                                        type="date"
+                                                                                        className={
+                                                                                            dateFieldClass
+                                                                                        }
+                                                                                        value={
+                                                                                            row.valid_until
+                                                                                        }
+                                                                                        onChange={(
+                                                                                            e,
+                                                                                        ) =>
+                                                                                            setEwbs(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    current.map(
+                                                                                                        (
+                                                                                                            item,
+                                                                                                            i,
+                                                                                                        ) =>
+                                                                                                            i ===
+                                                                                                            index
+                                                                                                                ? {
+                                                                                                                      ...item,
+                                                                                                                      valid_until:
+                                                                                                                          e
+                                                                                                                              .target
+                                                                                                                              .value,
+                                                                                                                  }
+                                                                                                                : item,
+                                                                                                    ),
+                                                                                            )
+                                                                                        }
+                                                                                        required
+                                                                                    />
+                                                                                </td>
+                                                                                <td className="px-2 py-2">
+                                                                                    <Button
+                                                                                        type="button"
+                                                                                        variant="destructive"
+                                                                                        size="sm"
+                                                                                        className="gap-1.5"
+                                                                                        onClick={() =>
+                                                                                            setEwbs(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    current.filter(
+                                                                                                        (
+                                                                                                            _,
+                                                                                                            i,
+                                                                                                        ) =>
+                                                                                                            i !==
+                                                                                                            index,
+                                                                                                    ),
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        <Trash2
+                                                                                            className="size-3.5"
+                                                                                            aria-hidden
+                                                                                        />
+                                                                                        Remove
+                                                                                    </Button>
+                                                                                </td>
+                                                                            </tr>
+                                                                        ),
+                                                                    )}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    )}
+                                                </LrfInnerPanel>
+
+                                                <LrfInnerPanel
+                                                    title="Additional charges"
+                                                    action={
+                                                        <Button
+                                                            type="button"
+                                                            variant="secondary"
+                                                            size="sm"
+                                                            onClick={() =>
+                                                                setCharges(
+                                                                    (
+                                                                        current,
+                                                                    ) => [
+                                                                        ...current,
+                                                                        {
+                                                                            description:
+                                                                                '',
+                                                                            amount: '',
+                                                                        },
+                                                                    ],
+                                                                )
+                                                            }
+                                                        >
+                                                            Add charge
+                                                        </Button>
+                                                    }
+                                                >
+                                                    {charges.length === 0 ? (
+                                                        <p className="text-sm text-muted-foreground">
+                                                            No additional
+                                                            charges added yet.
+                                                        </p>
+                                                    ) : (
+                                                        <div className="overflow-x-auto">
+                                                            <table className="w-full min-w-[420px] text-left text-sm">
+                                                                <thead className="text-muted-foreground">
+                                                                    <tr className="border-b border-border">
+                                                                        <th className="px-2 py-2 font-medium">
+                                                                            <Label
+                                                                                required
+                                                                            >
+                                                                                Description
+                                                                            </Label>
+                                                                        </th>
+                                                                        <th className="px-2 py-2 font-medium">
+                                                                            <Label
+                                                                                required
+                                                                            >
                                                                                 Amount
                                                                             </Label>
-                                                                            <span className="flex h-9 items-center text-muted-foreground tabular-nums">
-                                                                                {formatAmount(
-                                                                                    computeFreightPreview(
-                                                                                        row,
-                                                                                    ),
-                                                                                )}
-                                                                            </span>
-                                                                        </div>
-                                                                    </>
-                                                                ) : null}
-                                                                <div className="space-y-1 xl:col-span-2">
-                                                                    <Label className="text-xs">
-                                                                        Goods
-                                                                        Value
-                                                                    </Label>
-                                                                    <Input
-                                                                        name={`goods[${index}][goods_value]`}
-                                                                        type="number"
-                                                                        min="0"
-                                                                        step="0.01"
-                                                                        className="h-9"
-                                                                        value={
-                                                                            row.goods_value
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    goods_value:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'other',
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                    <InputError
-                                                                        message={
-                                                                            errors[
-                                                                                `goods.${index}.goods_value`
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                                <div className="space-y-1 md:col-span-2 xl:col-span-3">
-                                                                    <Label className="flex items-center gap-1 text-xs">
-                                                                        <span>
-                                                                            Goods
-                                                                            Description
-                                                                        </span>
-                                                                        <span className="font-normal text-muted-foreground">
-                                                                            (optional)
-                                                                        </span>
-                                                                    </Label>
-                                                                    <Input
-                                                                        name={`goods[${index}][goods_description]`}
-                                                                        className="h-9"
-                                                                        value={
-                                                                            row.goods_description
-                                                                        }
-                                                                        onChange={(
-                                                                            e,
-                                                                        ) =>
-                                                                            applyGoodsField(
-                                                                                index,
-                                                                                {
-                                                                                    goods_description:
-                                                                                        e
-                                                                                            .target
-                                                                                            .value,
-                                                                                },
-                                                                                'other',
-                                                                            )
-                                                                        }
-                                                                    />
-                                                                    <InputError
-                                                                        message={
-                                                                            errors[
-                                                                                `goods.${index}.goods_description`
-                                                                            ]
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                            </div>
-                                                            <div className="flex justify-end">
-                                                                {goods.length >
-                                                                1 ? (
-                                                                    <Button
-                                                                        type="button"
-                                                                        variant="destructive"
-                                                                        size="sm"
-                                                                        className="gap-1.5"
-                                                                        onClick={() =>
-                                                                            setGoods(
-                                                                                (
-                                                                                    current,
-                                                                                ) =>
-                                                                                    current.filter(
-                                                                                        (
-                                                                                            _,
-                                                                                            i,
+                                                                        </th>
+                                                                        <th className="px-2 py-2 font-medium">
+                                                                            Remove
+                                                                        </th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {charges.map(
+                                                                        (
+                                                                            row,
+                                                                            index,
+                                                                        ) => (
+                                                                            <tr
+                                                                                key={
+                                                                                    index
+                                                                                }
+                                                                                className="border-b border-border/70"
+                                                                            >
+                                                                                <td className="px-2 py-2">
+                                                                                    <Input
+                                                                                        name={`additional_charges[${index}][description]`}
+                                                                                        className="h-9"
+                                                                                        value={
+                                                                                            row.description
+                                                                                        }
+                                                                                        onChange={(
+                                                                                            e,
                                                                                         ) =>
-                                                                                            i !==
-                                                                                            index,
-                                                                                    ),
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        <Trash2
-                                                                            className="size-3.5"
-                                                                            aria-hidden
-                                                                        />
-                                                                        Remove
-                                                                    </Button>
-                                                                ) : null}
-                                                            </div>
+                                                                                            setCharges(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    current.map(
+                                                                                                        (
+                                                                                                            item,
+                                                                                                            i,
+                                                                                                        ) =>
+                                                                                                            i ===
+                                                                                                            index
+                                                                                                                ? {
+                                                                                                                      ...item,
+                                                                                                                      description:
+                                                                                                                          e
+                                                                                                                              .target
+                                                                                                                              .value,
+                                                                                                                  }
+                                                                                                                : item,
+                                                                                                    ),
+                                                                                            )
+                                                                                        }
+                                                                                        required
+                                                                                    />
+                                                                                </td>
+                                                                                <td className="px-2 py-2">
+                                                                                    <Input
+                                                                                        name={`additional_charges[${index}][amount]`}
+                                                                                        type="number"
+                                                                                        min="0.01"
+                                                                                        step="0.01"
+                                                                                        className="h-9"
+                                                                                        value={
+                                                                                            row.amount
+                                                                                        }
+                                                                                        onChange={(
+                                                                                            e,
+                                                                                        ) =>
+                                                                                            setCharges(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    current.map(
+                                                                                                        (
+                                                                                                            item,
+                                                                                                            i,
+                                                                                                        ) =>
+                                                                                                            i ===
+                                                                                                            index
+                                                                                                                ? {
+                                                                                                                      ...item,
+                                                                                                                      amount: e
+                                                                                                                          .target
+                                                                                                                          .value,
+                                                                                                                  }
+                                                                                                                : item,
+                                                                                                    ),
+                                                                                            )
+                                                                                        }
+                                                                                        required
+                                                                                    />
+                                                                                </td>
+                                                                                <td className="px-2 py-2">
+                                                                                    <Button
+                                                                                        type="button"
+                                                                                        variant="destructive"
+                                                                                        size="sm"
+                                                                                        className="gap-1.5"
+                                                                                        onClick={() =>
+                                                                                            setCharges(
+                                                                                                (
+                                                                                                    current,
+                                                                                                ) =>
+                                                                                                    current.filter(
+                                                                                                        (
+                                                                                                            _,
+                                                                                                            i,
+                                                                                                        ) =>
+                                                                                                            i !==
+                                                                                                            index,
+                                                                                                    ),
+                                                                                            )
+                                                                                        }
+                                                                                    >
+                                                                                        <Trash2
+                                                                                            className="size-3.5"
+                                                                                            aria-hidden
+                                                                                        />
+                                                                                        Remove
+                                                                                    </Button>
+                                                                                </td>
+                                                                            </tr>
+                                                                        ),
+                                                                    )}
+                                                                </tbody>
+                                                            </table>
                                                         </div>
-                                                    ))}
-                                                </div>
-                                            </LrfInnerPanel>
+                                                    )}
+                                                </LrfInnerPanel>
 
-                                            <LrfInnerPanel
-                                                title="E-way bills"
-                                                action={
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        size="sm"
-                                                        onClick={() =>
-                                                            setEwbs(
-                                                                (current) => [
-                                                                    ...current,
-                                                                    {
-                                                                        ewb_number:
-                                                                            '',
-                                                                        ewb_date:
-                                                                            '',
-                                                                        valid_until:
-                                                                            '',
-                                                                    },
-                                                                ],
-                                                            )
-                                                        }
-                                                    >
-                                                        Add EWB
-                                                    </Button>
-                                                }
-                                            >
-                                                {ewbs.length === 0 ? (
-                                                    <p className="text-sm text-muted-foreground">
-                                                        No e-way bills added
-                                                        yet.
-                                                    </p>
-                                                ) : (
-                                                    <div className="overflow-x-auto">
-                                                        <table className="w-full min-w-[520px] text-left text-sm">
-                                                            <thead className="text-muted-foreground">
-                                                                <tr className="border-b border-border">
-                                                                    <th className="px-2 py-2 font-medium">
-                                                                        <Label
-                                                                            required
-                                                                        >
-                                                                            Number
-                                                                        </Label>
-                                                                    </th>
-                                                                    <th className="px-2 py-2 font-medium">
-                                                                        Date
-                                                                    </th>
-                                                                    <th className="px-2 py-2 font-medium">
-                                                                        <Label
-                                                                            required
-                                                                        >
-                                                                            Valid
-                                                                            until
-                                                                        </Label>
-                                                                    </th>
-                                                                    <th className="px-2 py-2 font-medium">
-                                                                        Remove
-                                                                    </th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody>
-                                                                {ewbs.map(
-                                                                    (
-                                                                        row,
-                                                                        index,
-                                                                    ) => (
-                                                                        <tr
-                                                                            key={
-                                                                                index
-                                                                            }
-                                                                            className="border-b border-border/70"
-                                                                        >
-                                                                            <td className="px-2 py-2">
-                                                                                <Input
-                                                                                    name={`eway_bills[${index}][ewb_number]`}
-                                                                                    className="h-9"
-                                                                                    value={
-                                                                                        row.ewb_number
-                                                                                    }
-                                                                                    onChange={(
-                                                                                        e,
-                                                                                    ) =>
-                                                                                        setEwbs(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.map(
-                                                                                                    (
-                                                                                                        item,
-                                                                                                        i,
-                                                                                                    ) =>
-                                                                                                        i ===
-                                                                                                        index
-                                                                                                            ? {
-                                                                                                                  ...item,
-                                                                                                                  ewb_number:
-                                                                                                                      e
-                                                                                                                          .target
-                                                                                                                          .value,
-                                                                                                              }
-                                                                                                            : item,
-                                                                                                ),
-                                                                                        )
-                                                                                    }
-                                                                                    required
-                                                                                />
-                                                                            </td>
-                                                                            <td className="px-2 py-2">
-                                                                                <Input
-                                                                                    name={`eway_bills[${index}][ewb_date]`}
-                                                                                    type="date"
-                                                                                    className={
-                                                                                        dateFieldClass
-                                                                                    }
-                                                                                    value={
-                                                                                        row.ewb_date
-                                                                                    }
-                                                                                    onChange={(
-                                                                                        e,
-                                                                                    ) =>
-                                                                                        setEwbs(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.map(
-                                                                                                    (
-                                                                                                        item,
-                                                                                                        i,
-                                                                                                    ) =>
-                                                                                                        i ===
-                                                                                                        index
-                                                                                                            ? {
-                                                                                                                  ...item,
-                                                                                                                  ewb_date:
-                                                                                                                      e
-                                                                                                                          .target
-                                                                                                                          .value,
-                                                                                                              }
-                                                                                                            : item,
-                                                                                                ),
-                                                                                        )
-                                                                                    }
-                                                                                />
-                                                                            </td>
-                                                                            <td className="px-2 py-2">
-                                                                                <Input
-                                                                                    name={`eway_bills[${index}][valid_until]`}
-                                                                                    type="date"
-                                                                                    className={
-                                                                                        dateFieldClass
-                                                                                    }
-                                                                                    value={
-                                                                                        row.valid_until
-                                                                                    }
-                                                                                    onChange={(
-                                                                                        e,
-                                                                                    ) =>
-                                                                                        setEwbs(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.map(
-                                                                                                    (
-                                                                                                        item,
-                                                                                                        i,
-                                                                                                    ) =>
-                                                                                                        i ===
-                                                                                                        index
-                                                                                                            ? {
-                                                                                                                  ...item,
-                                                                                                                  valid_until:
-                                                                                                                      e
-                                                                                                                          .target
-                                                                                                                          .value,
-                                                                                                              }
-                                                                                                            : item,
-                                                                                                ),
-                                                                                        )
-                                                                                    }
-                                                                                    required
-                                                                                />
-                                                                            </td>
-                                                                            <td className="px-2 py-2">
-                                                                                <Button
-                                                                                    type="button"
-                                                                                    variant="destructive"
-                                                                                    size="sm"
-                                                                                    className="gap-1.5"
-                                                                                    onClick={() =>
-                                                                                        setEwbs(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.filter(
-                                                                                                    (
-                                                                                                        _,
-                                                                                                        i,
-                                                                                                    ) =>
-                                                                                                        i !==
-                                                                                                        index,
-                                                                                                ),
-                                                                                        )
-                                                                                    }
-                                                                                >
-                                                                                    <Trash2
-                                                                                        className="size-3.5"
-                                                                                        aria-hidden
-                                                                                    />
-                                                                                    Remove
-                                                                                </Button>
-                                                                            </td>
-                                                                        </tr>
-                                                                    ),
-                                                                )}
-                                                            </tbody>
-                                                        </table>
-                                                    </div>
-                                                )}
-                                            </LrfInnerPanel>
-
-                                            <LrfInnerPanel
-                                                title="Additional charges"
-                                                action={
-                                                    <Button
-                                                        type="button"
-                                                        variant="secondary"
-                                                        size="sm"
-                                                        onClick={() =>
-                                                            setCharges(
-                                                                (current) => [
-                                                                    ...current,
-                                                                    {
-                                                                        description:
-                                                                            '',
-                                                                        amount: '',
-                                                                    },
-                                                                ],
-                                                            )
-                                                        }
-                                                    >
-                                                        Add charge
-                                                    </Button>
-                                                }
-                                            >
-                                                {charges.length === 0 ? (
-                                                    <p className="text-sm text-muted-foreground">
-                                                        No additional charges
-                                                        added yet.
-                                                    </p>
-                                                ) : (
-                                                    <div className="overflow-x-auto">
-                                                        <table className="w-full min-w-[420px] text-left text-sm">
-                                                            <thead className="text-muted-foreground">
-                                                                <tr className="border-b border-border">
-                                                                    <th className="px-2 py-2 font-medium">
-                                                                        <Label
-                                                                            required
-                                                                        >
-                                                                            Description
-                                                                        </Label>
-                                                                    </th>
-                                                                    <th className="px-2 py-2 font-medium">
-                                                                        <Label
-                                                                            required
-                                                                        >
-                                                                            Amount
-                                                                        </Label>
-                                                                    </th>
-                                                                    <th className="px-2 py-2 font-medium">
-                                                                        Remove
-                                                                    </th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody>
-                                                                {charges.map(
-                                                                    (
-                                                                        row,
-                                                                        index,
-                                                                    ) => (
-                                                                        <tr
-                                                                            key={
-                                                                                index
-                                                                            }
-                                                                            className="border-b border-border/70"
-                                                                        >
-                                                                            <td className="px-2 py-2">
-                                                                                <Input
-                                                                                    name={`additional_charges[${index}][description]`}
-                                                                                    className="h-9"
-                                                                                    value={
-                                                                                        row.description
-                                                                                    }
-                                                                                    onChange={(
-                                                                                        e,
-                                                                                    ) =>
-                                                                                        setCharges(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.map(
-                                                                                                    (
-                                                                                                        item,
-                                                                                                        i,
-                                                                                                    ) =>
-                                                                                                        i ===
-                                                                                                        index
-                                                                                                            ? {
-                                                                                                                  ...item,
-                                                                                                                  description:
-                                                                                                                      e
-                                                                                                                          .target
-                                                                                                                          .value,
-                                                                                                              }
-                                                                                                            : item,
-                                                                                                ),
-                                                                                        )
-                                                                                    }
-                                                                                    required
-                                                                                />
-                                                                            </td>
-                                                                            <td className="px-2 py-2">
-                                                                                <Input
-                                                                                    name={`additional_charges[${index}][amount]`}
-                                                                                    type="number"
-                                                                                    min="0.01"
-                                                                                    step="0.01"
-                                                                                    className="h-9"
-                                                                                    value={
-                                                                                        row.amount
-                                                                                    }
-                                                                                    onChange={(
-                                                                                        e,
-                                                                                    ) =>
-                                                                                        setCharges(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.map(
-                                                                                                    (
-                                                                                                        item,
-                                                                                                        i,
-                                                                                                    ) =>
-                                                                                                        i ===
-                                                                                                        index
-                                                                                                            ? {
-                                                                                                                  ...item,
-                                                                                                                  amount: e
-                                                                                                                      .target
-                                                                                                                      .value,
-                                                                                                              }
-                                                                                                            : item,
-                                                                                                ),
-                                                                                        )
-                                                                                    }
-                                                                                    required
-                                                                                />
-                                                                            </td>
-                                                                            <td className="px-2 py-2">
-                                                                                <Button
-                                                                                    type="button"
-                                                                                    variant="destructive"
-                                                                                    size="sm"
-                                                                                    className="gap-1.5"
-                                                                                    onClick={() =>
-                                                                                        setCharges(
-                                                                                            (
-                                                                                                current,
-                                                                                            ) =>
-                                                                                                current.filter(
-                                                                                                    (
-                                                                                                        _,
-                                                                                                        i,
-                                                                                                    ) =>
-                                                                                                        i !==
-                                                                                                        index,
-                                                                                                ),
-                                                                                        )
-                                                                                    }
-                                                                                >
-                                                                                    <Trash2
-                                                                                        className="size-3.5"
-                                                                                        aria-hidden
-                                                                                    />
-                                                                                    Remove
-                                                                                </Button>
-                                                                            </td>
-                                                                        </tr>
-                                                                    ),
-                                                                )}
-                                                            </tbody>
-                                                        </table>
-                                                    </div>
-                                                )}
-                                            </LrfInnerPanel>
-
-                                            <LrfSummaryMetrics
-                                                className={
-                                                    mayViewFreight
-                                                        ? 'lrf-summary-metrics--4'
-                                                        : undefined
-                                                }
-                                                items={[
-                                                    {
-                                                        name: 'Weight',
-                                                        value: formatWeightMt(
-                                                            summary.totalCharged,
-                                                        ),
-                                                    },
-                                                    {
-                                                        name: 'Units',
-                                                        value: formatQuantity(
-                                                            summary.totalUnits,
-                                                        ),
-                                                    },
-                                                    ...(mayViewFreight
-                                                        ? [
-                                                              {
-                                                                  name: 'Freight',
-                                                                  value: formatAmount(
-                                                                      summary.totalFreight,
-                                                                  ),
-                                                              },
-                                                              {
-                                                                  name: 'Total Amount',
-                                                                  value: formatAmount(
-                                                                      summary.totalAmount,
-                                                                  ),
-                                                                  hero: true,
-                                                              },
-                                                          ]
-                                                        : [
-                                                              {
-                                                                  name: 'Goods Value',
-                                                                  value: formatAmount(
-                                                                      summary.totalGoodsValue,
-                                                                  ),
-                                                                  hero: true,
-                                                              },
-                                                          ]),
-                                                ]}
-                                            />
-                                        </div>
-                                    </LrfSection>
+                                                <LrfSummaryMetrics
+                                                    className={
+                                                        mayViewFreight
+                                                            ? 'lrf-summary-metrics--4'
+                                                            : undefined
+                                                    }
+                                                    items={[
+                                                        {
+                                                            name: 'Weight',
+                                                            value: formatWeightMt(
+                                                                summary.totalCharged,
+                                                            ),
+                                                        },
+                                                        {
+                                                            name: 'Units',
+                                                            value: formatQuantity(
+                                                                summary.totalUnits,
+                                                            ),
+                                                        },
+                                                        ...(mayViewFreight
+                                                            ? [
+                                                                  {
+                                                                      name: 'Freight',
+                                                                      value: formatAmount(
+                                                                          summary.totalFreight,
+                                                                      ),
+                                                                  },
+                                                                  {
+                                                                      name: 'Total Amount',
+                                                                      value: formatAmount(
+                                                                          summary.totalAmount,
+                                                                      ),
+                                                                      hero: true,
+                                                                  },
+                                                              ]
+                                                            : [
+                                                                  {
+                                                                      name: 'Goods Value',
+                                                                      value: formatAmount(
+                                                                          summary.totalGoodsValue,
+                                                                      ),
+                                                                      hero: true,
+                                                                  },
+                                                              ]),
+                                                    ]}
+                                                />
+                                            </div>
+                                        </LrfSection>
+                                    ) : null}
 
                                     <LrfSection
                                         step={optionalStep}
@@ -4141,6 +5052,16 @@ export default function LrForm({
                                 </>
                             ) : null}
 
+                            {tripValidationError ? (
+                                <div
+                                    role="alert"
+                                    className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm text-destructive"
+                                    data-testid="ownfleet-trip-validation-error"
+                                >
+                                    {tripValidationError}
+                                </div>
+                            ) : null}
+
                             <LrfActions>
                                 <Button
                                     variant="outline"
@@ -4165,6 +5086,51 @@ export default function LrForm({
                         </>
                     )}
                 </Form>
+
+                <Dialog
+                    open={pendingTripTypeSwitch !== null}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setPendingTripTypeSwitch(null);
+                        }
+                    }}
+                >
+                    <DialogContent>
+                        <DialogHeader>
+                            <DialogTitle>Switch Trip Type?</DialogTitle>
+                            <DialogDescription>
+                                Switching to{' '}
+                                {pendingTripTypeSwitch
+                                    ? TRIP_TYPE_LABEL[pendingTripTypeSwitch]
+                                    : 'another Trip Type'}{' '}
+                                preserves Receipt Details, Truck, Driver, and
+                                compatible Trip Planning while clearing
+                                incompatible route, leg, or allocation entries.
+                            </DialogDescription>
+                        </DialogHeader>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setPendingTripTypeSwitch(null)}
+                            >
+                                Keep Current Trip Type
+                            </Button>
+                            <Button
+                                type="button"
+                                onClick={() => {
+                                    if (pendingTripTypeSwitch) {
+                                        performTripTypeSwitch(
+                                            pendingTripTypeSwitch,
+                                        );
+                                    }
+                                }}
+                            >
+                                Switch Trip Type
+                            </Button>
+                        </DialogFooter>
+                    </DialogContent>
+                </Dialog>
 
                 <Dialog
                     open={pendingVehicleSwitch !== null}
@@ -4252,46 +5218,60 @@ export default function LrForm({
                     />
                 ) : null}
 
-                <BiltyConfirmationDialog
-                    open={confirmOpen}
-                    onOpenChange={setConfirmOpen}
-                    review={biltyReview}
-                    payeeCompliance={
-                        payeeTdsMeta
-                            ? {
-                                  tdsPercent:
-                                      payeeTdsMeta.applicable_percent ?? null,
-                                  declarationReceived:
-                                      intendedPayeeType === 'owner'
-                                          ? (payeeTdsMeta.declaration_received ??
-                                            null)
-                                          : null,
-                                  panStatus:
-                                      payeeTdsMeta.payee?.pan_status ?? null,
-                              }
-                            : null
-                    }
-                    processing={formProcessing}
-                    errors={confirmErrors}
-                    onConfirm={handleConfirm}
-                    secondaryAction={
-                        mode === 'create' &&
-                        resolvedContext === 'broker' &&
-                        canCreateLorryHire
-                            ? {
-                                  label: 'Save & Create Lorry Hire',
-                                  onClick: handleConfirmAndCreateHire,
-                              }
-                            : mode === 'create' &&
-                                resolvedContext === 'own_fleet' &&
-                                canManageExpenses
-                              ? {
-                                    label: 'Save & Manage Expenses',
-                                    onClick: handleConfirmAndCreateTrip,
-                                }
-                              : undefined
-                    }
-                />
+                {resolvedContext === 'own_fleet' ? (
+                    <OwnFleetConfirmationDialog
+                        open={confirmOpen}
+                        onOpenChange={setConfirmOpen}
+                        review={ownFleetConfirmReview}
+                        processing={formProcessing}
+                        errors={confirmErrors}
+                        onConfirm={handleConfirm}
+                        secondaryAction={
+                            mode === 'create' && canManageExpenses
+                                ? {
+                                      label: 'Save & Manage Expenses',
+                                      onClick: handleConfirmAndCreateTrip,
+                                  }
+                                : undefined
+                        }
+                    />
+                ) : (
+                    <BiltyConfirmationDialog
+                        open={confirmOpen}
+                        onOpenChange={setConfirmOpen}
+                        review={biltyReview}
+                        payeeCompliance={
+                            payeeTdsMeta
+                                ? {
+                                      tdsPercent:
+                                          payeeTdsMeta.applicable_percent ??
+                                          null,
+                                      declarationReceived:
+                                          intendedPayeeType === 'owner'
+                                              ? (payeeTdsMeta.declaration_received ??
+                                                null)
+                                              : null,
+                                      panStatus:
+                                          payeeTdsMeta.payee?.pan_status ??
+                                          null,
+                                  }
+                                : null
+                        }
+                        processing={formProcessing}
+                        errors={confirmErrors}
+                        onConfirm={handleConfirm}
+                        secondaryAction={
+                            mode === 'create' &&
+                            resolvedContext === 'broker' &&
+                            canCreateLorryHire
+                                ? {
+                                      label: 'Save & Create Lorry Hire',
+                                      onClick: handleConfirmAndCreateHire,
+                                  }
+                                : undefined
+                        }
+                    />
+                )}
 
                 {urls.parties_store && headerQuickCreate ? (
                     <QuickCreatePartySheet
@@ -4344,11 +5324,15 @@ export default function LrForm({
                                     }
                                     return [...current, option];
                                 });
-                                applyGoodsField(
-                                    catalogueQuickCreate.rowIndex,
-                                    { goods_type_id: item.id },
-                                    'other',
-                                );
+                                if (catalogueQuickCreate.onCreated) {
+                                    catalogueQuickCreate.onCreated(item.id);
+                                } else if (catalogueQuickCreate.rowIndex >= 0) {
+                                    applyGoodsField(
+                                        catalogueQuickCreate.rowIndex,
+                                        { goods_type_id: item.id },
+                                        'other',
+                                    );
+                                }
                             } else {
                                 setPackageTypes((current) => {
                                     if (
@@ -4360,11 +5344,15 @@ export default function LrForm({
                                     }
                                     return [...current, option];
                                 });
-                                applyGoodsField(
-                                    catalogueQuickCreate.rowIndex,
-                                    { package_type_id: item.id },
-                                    'other',
-                                );
+                                if (catalogueQuickCreate.onCreated) {
+                                    catalogueQuickCreate.onCreated(item.id);
+                                } else if (catalogueQuickCreate.rowIndex >= 0) {
+                                    applyGoodsField(
+                                        catalogueQuickCreate.rowIndex,
+                                        { package_type_id: item.id },
+                                        'other',
+                                    );
+                                }
                             }
                             setCatalogueQuickCreate(null);
                         }}
@@ -4399,8 +5387,12 @@ export default function LrForm({
                             });
                             if (stationQuickCreateTarget === 'from') {
                                 setFromStationId(station.id);
-                            } else {
+                            } else if (stationQuickCreateTarget === 'to') {
                                 setToStationId(station.id);
+                            } else if (
+                                typeof stationQuickCreateTarget === 'object'
+                            ) {
+                                stationQuickCreateTarget.onCreated(station.id);
                             }
                             setStationQuickCreateTarget(null);
                         }}

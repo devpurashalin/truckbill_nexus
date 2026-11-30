@@ -592,6 +592,16 @@ final class TripMovementService
 
     public function assertCompletionReconciliation(Trip $trip): void
     {
+        if ($trip->trip_type === 'round_trip' && $trip->routeLegs()->whereNull('deleted_at')->exists()) {
+            $loadedFreight = '0.00';
+            foreach ($trip->routeLegs()->whereNull('deleted_at')->where('is_empty_leg', false)->pluck('freight_amount') as $amount) {
+                $loadedFreight = bcadd($loadedFreight, $this->storedDecimal($amount), 2);
+            }
+            if (bccomp($loadedFreight, '0.00', 2) === 1) {
+                return;
+            }
+        }
+
         $summary = $this->reconciliationSummary($trip);
         if (! $summary['all_reconciled']) {
             throw ValidationException::withMessages([

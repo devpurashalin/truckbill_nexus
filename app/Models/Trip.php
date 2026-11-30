@@ -137,6 +137,18 @@ class Trip extends Model
         return $this->belongsTo(Party::class, 'substitute_driver_party_id');
     }
 
+    /** @return HasMany<LorryReceipt, $this> */
+    public function lorryReceipts(): HasMany
+    {
+        return $this->hasMany(LorryReceipt::class, 'trip_id')->orderBy('trip_sequence_no')->orderBy('lr_number');
+    }
+
+    /** @return HasMany<TripRouteLeg, $this> */
+    public function routeLegs(): HasMany
+    {
+        return $this->hasMany(TripRouteLeg::class)->orderBy('sequence_no');
+    }
+
     /** @return HasMany<TripPickup, $this> */
     public function pickups(): HasMany
     {

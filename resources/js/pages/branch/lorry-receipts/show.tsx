@@ -52,6 +52,10 @@ type LorryReceipt = {
     lr_number: string;
     lr_date: string | null;
     workflow_context: string;
+    trip_id?: string | null;
+    trip_sequence_no?: number | null;
+    trip_pickup_code?: string | null;
+    trip_drop_code?: string | null;
     status: string;
     status_label?: string | null;
     from_text: string | null;
@@ -140,6 +144,41 @@ type Props = {
         planned_mileage_km_per_liter?: string | null;
         planned_driver_advance?: string | null;
         planning_notes?: string | null;
+        route_legs?: Array<{
+            id: string;
+            sequence_no: number;
+            from_station_name: string | null;
+            to_station_name: string | null;
+            consignor_name: string | null;
+            consignee_name: string | null;
+            is_return_leg: boolean;
+            is_empty_leg: boolean;
+            goods_type_name: string | null;
+            goods_description: string | null;
+            actual_weight: string | null;
+            charged_weight: string | null;
+            freight_amount: string | null;
+            distance_km: string | null;
+        }>;
+        sibling_bilties?: Array<{
+            id: string;
+            lr_number: string;
+            lr_date: string | null;
+            status: string;
+            status_label: string;
+            trip_sequence_no: number | null;
+            trip_pickup_code: string | null;
+            trip_drop_code: string | null;
+            from_station_name: string | null;
+            to_station_name: string | null;
+            consignor_name: string | null;
+            consignee_name: string | null;
+            actual_weight: string;
+            charged_weight: string;
+            freight_total: string | null;
+            show_url: string;
+            print_url: string;
+        }>;
         show_url: string;
         expenses_url?: string;
         multi_point_url?: string;
@@ -564,11 +603,23 @@ export default function LorryReceiptShow({
                                     <FbInfoGrid>
                                         <FbInfoItem
                                             label="Trip Type"
-                                            value={(
-                                                linkedTrip.trip_type ??
-                                                'one_way'
-                                            ).replaceAll('_', ' ')}
+                                            value={
+                                                linkedTrip.trip_type ===
+                                                'round_trip'
+                                                    ? 'Round Trip'
+                                                    : linkedTrip.trip_type ===
+                                                        'multi_point'
+                                                      ? 'Multi-Point'
+                                                      : 'One Way'
+                                            }
                                         />
+                                        {lorryReceipt.trip_pickup_code &&
+                                        lorryReceipt.trip_drop_code ? (
+                                            <FbInfoItem
+                                                label="Trip Allocation"
+                                                value={`${lorryReceipt.trip_pickup_code} → ${lorryReceipt.trip_drop_code}`}
+                                            />
+                                        ) : null}
                                         <FbInfoItem
                                             label="Start Date"
                                             value={
@@ -649,6 +700,124 @@ export default function LorryReceiptShow({
                                         ) : null}
                                     </FbInfoGrid>
                                 </FbDetailCard>
+                            ) : null}
+
+                            {linkedTrip?.route_legs &&
+                            linkedTrip.route_legs.length > 0 ? (
+                                <FbCompactTable
+                                    title="Round Trip Route Legs"
+                                    count={linkedTrip.route_legs.length}
+                                    headers={[
+                                        'Leg',
+                                        'Route',
+                                        'Cargo / Status',
+                                        'Weight (act. / chg.)',
+                                        ...(mayViewFreight ? ['Freight'] : []),
+                                    ]}
+                                    empty="No route legs recorded."
+                                >
+                                    {linkedTrip.route_legs.map((leg) => (
+                                        <tr
+                                            key={leg.id}
+                                            className="border-t border-slate-100"
+                                        >
+                                            <td className="px-2.5 py-2 font-medium whitespace-nowrap">
+                                                #{leg.sequence_no}{' '}
+                                                {leg.is_empty_leg
+                                                    ? 'Empty'
+                                                    : leg.is_return_leg
+                                                      ? 'Return'
+                                                      : 'Outward'}
+                                            </td>
+                                            <td className="px-2.5 py-2">
+                                                {leg.from_station_name ?? '—'} →{' '}
+                                                {leg.to_station_name ?? '—'}
+                                            </td>
+                                            <td className="px-2.5 py-2">
+                                                {leg.is_empty_leg
+                                                    ? 'Empty deadhead'
+                                                    : leg.goods_description ||
+                                                      leg.goods_type_name ||
+                                                      'Loaded'}
+                                            </td>
+                                            <td className="px-2.5 py-2 whitespace-nowrap">
+                                                {leg.is_empty_leg
+                                                    ? '0.000 MT'
+                                                    : `${formatKgAsMt(leg.actual_weight)} / ${formatKgAsMt(leg.charged_weight)}`}
+                                            </td>
+                                            {mayViewFreight ? (
+                                                <td className="px-2.5 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                                                    {formatAmount(
+                                                        leg.freight_amount,
+                                                    )}
+                                                </td>
+                                            ) : null}
+                                        </tr>
+                                    ))}
+                                </FbCompactTable>
+                            ) : null}
+
+                            {linkedTrip?.sibling_bilties &&
+                            linkedTrip.sibling_bilties.length > 1 ? (
+                                <FbCompactTable
+                                    title="Connected Trip Bilties"
+                                    count={linkedTrip.sibling_bilties.length}
+                                    headers={[
+                                        'Bilty No.',
+                                        'Allocation',
+                                        'Route',
+                                        'Weight (chg.)',
+                                        ...(mayViewFreight ? ['Freight'] : []),
+                                        'Status',
+                                    ]}
+                                    empty="No sibling bilties."
+                                >
+                                    {linkedTrip.sibling_bilties.map((sib) => (
+                                        <tr
+                                            key={sib.id}
+                                            className="border-t border-slate-100"
+                                        >
+                                            <td className="px-2.5 py-2 font-medium whitespace-nowrap">
+                                                <Link
+                                                    href={sib.show_url}
+                                                    className="text-[#2D8CFF] hover:underline"
+                                                >
+                                                    {sib.lr_number}
+                                                </Link>
+                                                {sib.id === lorryReceipt.id ? (
+                                                    <span className="ml-1.5 text-xs text-slate-500">
+                                                        (current)
+                                                    </span>
+                                                ) : null}
+                                            </td>
+                                            <td className="px-2.5 py-2 whitespace-nowrap">
+                                                {sib.trip_pickup_code &&
+                                                sib.trip_drop_code
+                                                    ? `${sib.trip_pickup_code} → ${sib.trip_drop_code}`
+                                                    : '—'}
+                                            </td>
+                                            <td className="px-2.5 py-2">
+                                                {sib.from_station_name ?? '—'} →{' '}
+                                                {sib.to_station_name ?? '—'}
+                                            </td>
+                                            <td className="px-2.5 py-2 whitespace-nowrap tabular-nums">
+                                                {formatKgAsMt(
+                                                    sib.charged_weight,
+                                                )}
+                                            </td>
+                                            {mayViewFreight ? (
+                                                <td className="px-2.5 py-2 text-right font-medium whitespace-nowrap tabular-nums">
+                                                    {formatAmount(
+                                                        sib.freight_total,
+                                                    )}
+                                                </td>
+                                            ) : null}
+                                            <td className="px-2.5 py-2 whitespace-nowrap">
+                                                {sib.status_label}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </FbCompactTable>
                             ) : null}
 
                             <FbCompactTable

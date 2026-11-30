@@ -24,6 +24,7 @@ class TripDrop extends Model
         'company_id',
         'trip_id',
         'position',
+        'drop_code',
         'station_id',
         'consignee_party_id',
     ];

@@ -394,9 +394,22 @@ final class TripService
                     'planning_notes' => $planning['planning_notes'],
                 ])->save();
 
-                $lr = $locked->lorryReceipt;
-                if ($lr !== null && $lr->driver_party_id !== $driverId) {
-                    $lr->forceFill(['driver_party_id' => $driverId])->save();
+                $lrIds = LorryReceipt::query()
+                    ->where('company_id', $locked->company_id)
+                    ->whereNull('deleted_at')
+                    ->where(function ($q) use ($locked): void {
+                        $q->where('trip_id', $locked->id)
+                            ->orWhere('id', $locked->lorry_receipt_id);
+                    })
+                    ->pluck('id');
+                if ($lrIds->isNotEmpty()) {
+                    LorryReceipt::query()
+                        ->whereIn('id', $lrIds)
+                        ->where(function ($q) use ($driverId): void {
+                            $q->whereNull('driver_party_id')
+                                ->orWhere('driver_party_id', '!=', $driverId);
+                        })
+                        ->update(['driver_party_id' => $driverId]);
                 }
 
                 $this->recordOptionalInitialDriverAdvance($locked, $company, $branch, $actor, $driverId, $planning['planned_driver_advance'], $payload);
@@ -424,7 +437,21 @@ final class TripService
             ->where('branch_id', $branch->id)
             ->whereKey($tripId)
             ->whereNull('deleted_at')
-            ->with(['lorryReceipt', 'vehicle', 'driver', 'primaryDriver', 'substituteDriver', 'pickups.station', 'drops.station', 'allocations'])
+            ->with([
+                'lorryReceipt',
+                'lorryReceipts',
+                'routeLegs.fromStation',
+                'routeLegs.toStation',
+                'routeLegs.consignor',
+                'routeLegs.consignee',
+                'vehicle',
+                'driver',
+                'primaryDriver',
+                'substituteDriver',
+                'pickups.station',
+                'drops.station',
+                'allocations.lorryReceipt',
+            ])
             ->first();
 
         if ($trip === null) {
@@ -436,6 +463,17 @@ final class TripService
 
     public function tripForLorryReceipt(LorryReceipt $lorryReceipt): ?Trip
     {
+        if ($lorryReceipt->trip_id !== null) {
+            $byTripId = Trip::query()
+                ->where('company_id', $lorryReceipt->company_id)
+                ->whereKey($lorryReceipt->trip_id)
+                ->whereNull('deleted_at')
+                ->first();
+            if ($byTripId !== null) {
+                return $byTripId;
+            }
+        }
+
         return Trip::query()
             ->where('company_id', $lorryReceipt->company_id)
             ->where('lorry_receipt_id', $lorryReceipt->id)
@@ -952,10 +990,29 @@ final class TripService
         }
 
         $plannedDiesel = $this->optionalNonNegativeDecimal($payload['planned_diesel_liters'] ?? null, 'planned_diesel_liters', 2);
+        if ($plannedDiesel !== null && bccomp($plannedDiesel, '10000.00', 2) === 1) {
+            throw ValidationException::withMessages([
+                'planned_diesel_liters' => 'Planned diesel quantity cannot exceed 10,000 liters.',
+            ]);
+        }
+
         $dieselRate = $this->optionalNonNegativeDecimal($payload['diesel_rate_per_liter'] ?? null, 'diesel_rate_per_liter', 2);
+        if ($dieselRate !== null && bccomp($dieselRate, '1000.00', 2) === 1) {
+            throw ValidationException::withMessages([
+                'diesel_rate_per_liter' => 'Diesel rate cannot exceed ₹1,000 per liter.',
+            ]);
+        }
+
         $dieselBudget = $this->optionalNonNegativeDecimal($payload['diesel_budget'] ?? null, 'diesel_budget', 2);
         if ($dieselBudget === null && $plannedDiesel !== null && $dieselRate !== null) {
             $dieselBudget = bcmul($plannedDiesel, $dieselRate, 2);
+        }
+
+        $plannedMileage = $this->optionalNonNegativeDecimal($payload['planned_mileage_km_per_liter'] ?? null, 'planned_mileage_km_per_liter', 2);
+        if ($plannedMileage !== null && bccomp($plannedMileage, '50.00', 2) === 1) {
+            throw ValidationException::withMessages([
+                'planned_mileage_km_per_liter' => 'Expected fuel efficiency cannot exceed 50 KM/LTR.',
+            ]);
         }
 
         return [
@@ -967,7 +1024,7 @@ final class TripService
             'planned_diesel_liters' => $plannedDiesel,
             'diesel_rate_per_liter' => $dieselRate,
             'diesel_budget' => $dieselBudget,
-            'planned_mileage_km_per_liter' => $this->optionalNonNegativeDecimal($payload['planned_mileage_km_per_liter'] ?? null, 'planned_mileage_km_per_liter', 2),
+            'planned_mileage_km_per_liter' => $plannedMileage,
             'planned_driver_advance' => $this->optionalNonNegativeDecimal($payload['planned_driver_advance'] ?? null, 'planned_driver_advance', 2),
             'planning_notes' => filled($payload['planning_notes'] ?? null)
                 ? trim((string) $payload['planning_notes'])

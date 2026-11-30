@@ -116,11 +116,16 @@ class TripController extends Controller
             'pickups.consignor',
             'drops.station',
             'drops.consignee',
-            'allocations',
+            'allocations.lorryReceipt',
+            'routeLegs.fromStation',
+            'routeLegs.toStation',
             'expenses.category',
             'expenses.paymentMode',
             'lorryReceipt.fromStation',
             'lorryReceipt.toStation',
+            'lorryReceipts.fromStation',
+            'lorryReceipts.toStation',
+            'lorryReceipts.tripInvoiceLines.invoice',
         ]);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
@@ -192,11 +197,17 @@ class TripController extends Controller
             'expenses.vendor',
             'pickups',
             'drops',
-            'allocations',
+            'allocations.lorryReceipt',
+            'routeLegs.fromStation',
+            'routeLegs.toStation',
             'lorryReceipt.fromStation',
             'lorryReceipt.toStation',
             'lorryReceipt.billingCustomer',
             'lorryReceipt.tripInvoiceLines.invoice',
+            'lorryReceipts.fromStation',
+            'lorryReceipts.toStation',
+            'lorryReceipts.billingCustomer',
+            'lorryReceipts.tripInvoiceLines.invoice',
             'vehicle',
             'driver',
             'primaryDriver',
@@ -589,14 +600,39 @@ class TripController extends Controller
     private function detailPayload(Trip $trip, bool $maySeeFreight): array
     {
         $lr = $trip->lorryReceipt;
+        $bilties = $this->tripBiltiesPayload($trip, $maySeeFreight);
+        $combinedFreight = '0.00';
+        $combinedCharges = '0.00';
+        foreach ($trip->lorryReceipts->isNotEmpty() ? $trip->lorryReceipts : collect(array_filter([$lr])) as $row) {
+            if ($row->status === LrStatus::Cancelled) {
+                continue;
+            }
+            $combinedFreight = bcadd($combinedFreight, number_format((float) $row->freight_total, 2, '.', ''), 2);
+            $combinedCharges = bcadd($combinedCharges, number_format((float) $row->additional_charges_total, 2, '.', ''), 2);
+        }
 
         return [
             'id' => $trip->id,
             'status' => $trip->status->value,
+            'trip_type' => $trip->trip_type ?? 'one_way',
             'lorry_receipt_id' => $trip->lorry_receipt_id,
             'lr_number' => $lr?->lr_number,
-            'lr_freight_total' => $this->freightPresentation->presentAmount($lr?->freight_total, $maySeeFreight),
-            'lr_additional_charges_total' => $this->freightPresentation->presentAmount($lr?->additional_charges_total, $maySeeFreight),
+            'lr_freight_total' => $this->freightPresentation->presentAmount($combinedFreight, $maySeeFreight),
+            'lr_additional_charges_total' => $this->freightPresentation->presentAmount($combinedCharges, $maySeeFreight),
+            'bilties' => $bilties,
+            'route_legs' => $trip->relationLoaded('routeLegs')
+                ? $trip->routeLegs->map(fn ($leg): array => [
+                    'id' => $leg->id,
+                    'sequence_no' => $leg->sequence_no,
+                    'from_station_name' => $leg->fromStation?->name,
+                    'to_station_name' => $leg->toStation?->name,
+                    'is_return_leg' => (bool) $leg->is_return_leg,
+                    'is_empty_leg' => (bool) $leg->is_empty_leg,
+                    'actual_weight' => $leg->actual_weight,
+                    'charged_weight' => $leg->charged_weight,
+                    'freight_amount' => $this->freightPresentation->presentAmount($leg->freight_amount, $maySeeFreight),
+                ])->values()->all()
+                : [],
             'from_station_name' => $lr?->fromStation?->name,
             'to_station_name' => $lr?->toStation?->name,
             'vehicle' => $trip->vehicle === null ? null : [
@@ -943,10 +979,20 @@ class TripController extends Controller
         $reconciliation = $this->movements->reconciliationSummary($trip);
         $timezone = filled($company->timezone) ? (string) $company->timezone : 'Asia/Kolkata';
 
+        $bilties = $this->tripBiltiesPayload($trip, $maySeeFreight);
+        $combinedFreight = '0.00';
+        foreach ($trip->lorryReceipts->isNotEmpty() ? $trip->lorryReceipts : collect(array_filter([$lr])) as $row) {
+            if ($row->status === LrStatus::Cancelled) {
+                continue;
+            }
+            $combinedFreight = bcadd($combinedFreight, number_format((float) $row->freight_total, 2, '.', ''), 2);
+        }
+
         return [
             'trip' => [
                 'id' => $trip->id,
                 'status' => $trip->status->value,
+                'trip_type' => $trip->trip_type ?? 'one_way',
                 'lorry_receipt_id' => $trip->lorry_receipt_id,
                 'lr_number' => $lr?->lr_number,
                 'lr_status' => $lr?->status?->value,
@@ -976,7 +1022,21 @@ class TripController extends Controller
                 'drop_count' => $trip->drops->count(),
                 'allocation_count' => $trip->allocations->count(),
                 'reconciliation_ready' => $reconciliation['completion_ready'],
-                'lr_freight_total' => $this->freightPresentation->presentAmount($lr?->freight_total, $maySeeFreight),
+                'lr_freight_total' => $this->freightPresentation->presentAmount($combinedFreight, $maySeeFreight),
+                'bilties' => $bilties,
+                'route_legs' => $trip->relationLoaded('routeLegs')
+                    ? $trip->routeLegs->map(fn ($leg): array => [
+                        'id' => $leg->id,
+                        'sequence_no' => $leg->sequence_no,
+                        'from_station_name' => $leg->fromStation?->name,
+                        'to_station_name' => $leg->toStation?->name,
+                        'is_return_leg' => (bool) $leg->is_return_leg,
+                        'is_empty_leg' => (bool) $leg->is_empty_leg,
+                        'actual_weight' => $leg->actual_weight,
+                        'charged_weight' => $leg->charged_weight,
+                        'freight_amount' => $this->freightPresentation->presentAmount($leg->freight_amount, $maySeeFreight),
+                    ])->values()->all()
+                    : [],
                 'active_invoice' => ($activeInvoice !== null && $canViewInvoice) ? [
                     'id' => $activeInvoice->id,
                     'invoice_number' => $activeInvoice->invoice_number,
@@ -1038,5 +1098,38 @@ class TripController extends Controller
                 ],
             ),
         ];
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    private function tripBiltiesPayload(Trip $trip, bool $maySeeFreight): array
+    {
+        $rows = $trip->relationLoaded('lorryReceipts') && $trip->lorryReceipts->isNotEmpty()
+            ? $trip->lorryReceipts
+            : LorryReceipt::query()
+                ->where('company_id', $trip->company_id)
+                ->whereNull('deleted_at')
+                ->where(function ($q) use ($trip): void {
+                    $q->where('trip_id', $trip->id)->orWhere('id', $trip->lorry_receipt_id);
+                })
+                ->with(['fromStation', 'toStation', 'tripInvoiceLines.invoice'])
+                ->orderBy('trip_sequence_no')
+                ->orderBy('lr_number')
+                ->get();
+
+        return array_values($rows->map(fn (LorryReceipt $row): array => [
+            'id' => $row->id,
+            'lr_number' => $row->lr_number,
+            'status' => $row->status->value,
+            'status_label' => $row->status->label(),
+            'trip_sequence_no' => $row->trip_sequence_no,
+            'trip_pickup_code' => $row->trip_pickup_code,
+            'trip_drop_code' => $row->trip_drop_code,
+            'from_station_name' => $row->fromStation?->name,
+            'to_station_name' => $row->toStation?->name,
+            'freight_total' => $this->freightPresentation->presentAmount($row->freight_total, $maySeeFreight),
+            'show_url' => route('branch.lorry-receipts.show', [$row], absolute: false),
+        ])->all());
     }
 }

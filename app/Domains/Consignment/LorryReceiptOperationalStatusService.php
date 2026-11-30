@@ -8,12 +8,14 @@ use App\Domains\Consignment\Exceptions\LorryReceiptDomainException;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Trip\Exceptions\TripConflictException;
 use App\Domains\OwnFleet\Trip\Exceptions\TripDomainException;
+use App\Domains\OwnFleet\Trip\TripMovementService;
 use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LorryReceipt;
+use App\Models\Trip;
 use App\Models\User;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
@@ -30,10 +32,16 @@ final class LorryReceiptOperationalStatusService
 {
     public function __construct(
         private readonly TripService $trips = new TripService,
+        private readonly ?TripMovementService $movements = null,
         private readonly PermissionAuthorizer $authorizer = new PermissionAuthorizer,
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
     ) {}
+
+    private function movements(): TripMovementService
+    {
+        return $this->movements ?? app(TripMovementService::class);
+    }
 
     /**
      * @param  array{
@@ -161,11 +169,33 @@ final class LorryReceiptOperationalStatusService
                         throw ValidationException::withMessages(['starting_odometer' => $e->getMessage()]);
                     }
                 }
+
+                // Multi-Point trips share one physical dispatch: advance sibling Pending Bilties too.
+                $siblings = LorryReceipt::query()
+                    ->where('company_id', $company->id)
+                    ->where('trip_id', $trip->id)
+                    ->whereKeyNot($lorryReceipt->id)
+                    ->where('status', LrStatus::Pending->value)
+                    ->whereNull('deleted_at')
+                    ->get();
+                foreach ($siblings as $sibling) {
+                    $this->applyStatus(
+                        $sibling,
+                        $actor,
+                        $company,
+                        $branch,
+                        LrStatus::Pending,
+                        LrStatus::InProgress,
+                        'OwnFleet Trip dispatched — sibling Bilty In Progress',
+                    );
+                }
             }
 
             if ($target === LrStatus::Delivered) {
                 $freshTrip = $trip->fresh();
                 if ($freshTrip !== null && $freshTrip->status === TripStatus::InProgress) {
+                    $this->reconcileSimpleOneWayIfEmpty($freshTrip, $lorryReceipt, $actor, $company);
+
                     try {
                         $this->trips->complete($freshTrip, $actor, [
                             'ending_odometer' => (string) ($payload['ending_odometer'] ?? ''),
@@ -193,6 +223,66 @@ final class LorryReceiptOperationalStatusService
                 filled($payload['remark'] ?? null) ? (string) $payload['remark'] : null,
             );
         });
+    }
+
+    /**
+     * When a One Way OwnFleet Bilty is marked Delivered directly from Bilty Register without
+     * manual entries on the legacy Movement tab, reconcile its route + cargo weight/freight cleanly.
+     */
+    private function reconcileSimpleOneWayIfEmpty(
+        Trip $trip,
+        LorryReceipt $lr,
+        User $actor,
+        Company $company,
+    ): void {
+        if (($trip->trip_type ?? 'one_way') !== 'one_way') {
+            return;
+        }
+
+        if ($trip->pickups()->whereNull('deleted_at')->exists()) {
+            return;
+        }
+
+        if ($lr->from_station_id === null || $lr->to_station_id === null) {
+            return;
+        }
+
+        $goodsRows = $lr->goodsRows()->get();
+        if ($goodsRows->isEmpty()) {
+            return;
+        }
+
+        $actualKg = '0.000';
+        foreach ($goodsRows as $row) {
+            $actualKg = bcadd($actualKg, number_format((float) $row->actual_weight, 3, '.', ''), 3);
+        }
+        $freight = number_format((float) $lr->freight_total, 2, '.', '');
+
+        if (bccomp($actualKg, '0.000', 3) !== 1 || bccomp($freight, '0.00', 2) !== 1) {
+            return;
+        }
+
+        $timezone = filled($company->timezone) ? (string) $company->timezone : 'Asia/Kolkata';
+        $pickupDate = $lr->lr_date?->toDateString() ?? CarbonImmutable::now($timezone)->toDateString();
+
+        $firstGoodsRow = $goodsRows->first();
+        $pickup = $this->movements()->addPickup($trip, $actor, [
+            'station_id' => $lr->from_station_id,
+            'consignor_party_id' => $lr->consignor_party_id,
+            'goods_description' => $firstGoodsRow->goods_description,
+            'weight' => $actualKg,
+            'pickup_date' => $pickupDate,
+        ]);
+        $drop = $this->movements()->addDrop($trip, $actor, [
+            'station_id' => $lr->to_station_id,
+            'consignee_party_id' => $lr->consignee_party_id,
+        ]);
+        $this->movements()->upsertAllocation($trip, $actor, [
+            'trip_pickup_id' => $pickup->id,
+            'trip_drop_id' => $drop->id,
+            'allocation_weight' => $actualKg,
+            'freight' => $freight,
+        ]);
     }
 
     private function forceStatus(

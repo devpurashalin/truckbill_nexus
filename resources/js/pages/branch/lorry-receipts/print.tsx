@@ -26,6 +26,8 @@ type LorryReceipt = {
     lr_number: string;
     lr_date: string | null;
     workflow_context: string;
+    trip_pickup_code?: string | null;
+    trip_drop_code?: string | null;
     status: string;
     from_text: string | null;
     to_text: string | null;
@@ -48,6 +50,30 @@ type LorryReceipt = {
     gst_liability_by?: string | null;
     less_advance_received?: string | null;
     advance_payment_mode?: string | null;
+    trip_planning?: {
+        trip_type?: string | null;
+        route_legs?: Array<{
+            id: string;
+            sequence_no: number;
+            from_station_name: string | null;
+            to_station_name: string | null;
+            is_return_leg: boolean;
+            is_empty_leg: boolean;
+            goods_type_name: string | null;
+            goods_description: string | null;
+            actual_weight: string | null;
+            charged_weight: string | null;
+            freight_amount: string | null;
+        }>;
+        sibling_bilties?: Array<{
+            id: string;
+            lr_number: string;
+            trip_pickup_code: string | null;
+            trip_drop_code: string | null;
+            from_station_name: string | null;
+            to_station_name: string | null;
+        }>;
+    } | null;
     goods: Array<{
         id: string;
         goods_type_name?: string | null;
@@ -158,7 +184,14 @@ export default function LorryReceiptPrint({
                                         {lorryReceipt.workflow_context.replaceAll(
                                             '_',
                                             ' ',
-                                        )}{' '}
+                                        )}
+                                        {lorryReceipt.trip_planning?.trip_type
+                                            ? ` · ${lorryReceipt.trip_planning.trip_type.replaceAll('_', ' ')}`
+                                            : ''}
+                                        {lorryReceipt.trip_pickup_code &&
+                                        lorryReceipt.trip_drop_code
+                                            ? ` (${lorryReceipt.trip_pickup_code} → ${lorryReceipt.trip_drop_code})`
+                                            : ''}{' '}
                                         · {lorryReceipt.status}
                                     </p>
                                     {branch.gstin || company.gstin ? (
@@ -305,6 +338,83 @@ export default function LorryReceiptPrint({
                                 </tbody>
                             </table>
                         </section>
+
+                        {lorryReceipt.trip_planning?.route_legs &&
+                        lorryReceipt.trip_planning.route_legs.length > 0 ? (
+                            <section>
+                                <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                                    Round Trip Route Legs
+                                </h2>
+                                <table className="w-full text-left text-sm">
+                                    <thead>
+                                        <tr className="border-b border-border">
+                                            <th className="py-1.5 font-medium">
+                                                Leg
+                                            </th>
+                                            <th className="py-1.5 font-medium">
+                                                Route
+                                            </th>
+                                            <th className="py-1.5 font-medium">
+                                                Cargo / Status
+                                            </th>
+                                            <th className="py-1.5 font-medium">
+                                                Weight
+                                            </th>
+                                            {copy.show_amount ? (
+                                                <th className="py-1.5 font-medium">
+                                                    Freight
+                                                </th>
+                                            ) : null}
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {lorryReceipt.trip_planning.route_legs.map(
+                                            (leg) => (
+                                                <tr
+                                                    key={leg.id}
+                                                    className="border-b border-border/60"
+                                                >
+                                                    <td className="py-1.5">
+                                                        #{leg.sequence_no}{' '}
+                                                        {leg.is_empty_leg
+                                                            ? 'Empty'
+                                                            : leg.is_return_leg
+                                                              ? 'Return'
+                                                              : 'Outward'}
+                                                    </td>
+                                                    <td className="py-1.5">
+                                                        {leg.from_station_name ??
+                                                            '—'}{' '}
+                                                        →{' '}
+                                                        {leg.to_station_name ??
+                                                            '—'}
+                                                    </td>
+                                                    <td className="py-1.5">
+                                                        {leg.is_empty_leg
+                                                            ? 'Empty deadhead'
+                                                            : leg.goods_description ||
+                                                              leg.goods_type_name ||
+                                                              'Loaded'}
+                                                    </td>
+                                                    <td className="py-1.5">
+                                                        {leg.is_empty_leg
+                                                            ? '0.000 MT'
+                                                            : `${formatKgAsMt(leg.actual_weight)} / ${formatKgAsMt(leg.charged_weight)}`}
+                                                    </td>
+                                                    {copy.show_amount ? (
+                                                        <td className="py-1.5">
+                                                            {formatAmount(
+                                                                leg.freight_amount,
+                                                            )}
+                                                        </td>
+                                                    ) : null}
+                                                </tr>
+                                            ),
+                                        )}
+                                    </tbody>
+                                </table>
+                            </section>
+                        ) : null}
 
                         {lorryReceipt.eway_bills.length > 0 ? (
                             <section className="text-sm">

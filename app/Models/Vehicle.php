@@ -39,6 +39,8 @@ class Vehicle extends Model
         'chassis_number',
         'engine_number',
         'capacity_mt',
+        'default_mileage_km_per_liter',
+        'fuel_tank_capacity_ltr',
         'is_active',
         'ownership',
         'truck_type_id',
@@ -54,6 +56,8 @@ class Vehicle extends Model
             'registration_date' => 'date',
             'manufacture_year' => 'integer',
             'capacity_mt' => 'decimal:3',
+            'default_mileage_km_per_liter' => 'decimal:2',
+            'fuel_tank_capacity_ltr' => 'decimal:2',
             'ownership' => VehicleOwnership::class,
         ];
     }

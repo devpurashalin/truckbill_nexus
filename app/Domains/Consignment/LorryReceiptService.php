@@ -41,6 +41,10 @@ use App\Models\Party;
 use App\Models\PartyRole;
 use App\Models\Station;
 use App\Models\Trip;
+use App\Models\TripDrop;
+use App\Models\TripDropPickupAllocation;
+use App\Models\TripPickup;
+use App\Models\TripRouteLeg;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Support\Audit\AuditAction;
@@ -116,6 +120,7 @@ final class LorryReceiptService
                 'vehicle',
                 'driver',
                 'trip',
+                'linkedTrip',
                 'tripInvoiceLines.invoice',
                 'lorryHire',
                 'linkedBiltyMembership.group',
@@ -180,12 +185,16 @@ final class LorryReceiptService
         if ($awaitingTrip) {
             $builder->where('workflow_context', LrWorkflowContext::OwnFleet->value)
                 ->where('status', LrStatus::Pending->value)
-                ->whereDoesntHave('trip', fn ($query) => $query->whereNull('deleted_at'));
+                ->whereDoesntHave('trip', fn ($query) => $query->whereNull('deleted_at'))
+                ->whereDoesntHave('linkedTrip', fn ($query) => $query->whereNull('deleted_at'));
         }
 
         if ($hasTrip) {
             $builder->where('workflow_context', LrWorkflowContext::OwnFleet->value)
-                ->whereHas('trip', fn ($query) => $query->whereNull('deleted_at'));
+                ->where(function ($query): void {
+                    $query->whereHas('trip', fn ($trip) => $trip->whereNull('deleted_at'))
+                        ->orWhereHas('linkedTrip', fn ($trip) => $trip->whereNull('deleted_at'));
+                });
         }
 
         return $builder->paginate(min(100, max(1, $perPage)));
@@ -511,6 +520,37 @@ final class LorryReceiptService
                     ->values();
 
                 $targetReceipts = collect([$lorryReceipt]);
+
+                $ownFleetTrip = $lorryReceipt->workflow_context === LrWorkflowContext::OwnFleet
+                    ? Trip::query()
+                        ->where('company_id', $lorryReceipt->company_id)
+                        ->where(function ($q) use ($lorryReceipt): void {
+                            $q->where('lorry_receipt_id', $lorryReceipt->id);
+                            if ($lorryReceipt->trip_id !== null) {
+                                $q->orWhere('id', $lorryReceipt->trip_id);
+                            }
+                        })
+                        ->where('status', TripStatus::Pending->value)
+                        ->whereNull('deleted_at')
+                        ->whereDoesntHave('expenses', fn ($q) => $q->whereNull('deleted_at'))
+                        ->first()
+                    : null;
+
+                if ($ownFleetTrip !== null) {
+                    $tripSiblings = LorryReceipt::query()
+                        ->where('company_id', $lorryReceipt->company_id)
+                        ->where('trip_id', $ownFleetTrip->id)
+                        ->whereKeyNot($lorryReceipt->id)
+                        ->whereNull('deleted_at')
+                        ->get();
+                    $targetReceipts = $targetReceipts->merge($tripSiblings);
+
+                    TripRouteLeg::query()->where('trip_id', $ownFleetTrip->id)->whereNull('deleted_at')->each(fn ($row) => $row->delete());
+                    TripDropPickupAllocation::query()->where('trip_id', $ownFleetTrip->id)->whereNull('deleted_at')->each(fn ($row) => $row->delete());
+                    TripDrop::query()->where('trip_id', $ownFleetTrip->id)->whereNull('deleted_at')->each(fn ($row) => $row->delete());
+                    TripPickup::query()->where('trip_id', $ownFleetTrip->id)->whereNull('deleted_at')->each(fn ($row) => $row->delete());
+                    $ownFleetTrip->delete();
+                }
 
                 if ($groupIds->isNotEmpty()) {
                     $memberReceiptIds = LinkedBiltyGroupMember::query()

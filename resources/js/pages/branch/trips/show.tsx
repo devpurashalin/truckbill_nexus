@@ -32,9 +32,30 @@ import { Label } from '@/components/ui/label';
 type Trip = {
     id: string;
     status: string;
+    trip_type?: string;
     lr_number: string | null;
     lr_freight_total: string | null;
     lr_additional_charges_total: string | null;
+    bilties?: Array<{
+        id: string;
+        lr_number: string;
+        status_label: string;
+        trip_pickup_code: string | null;
+        trip_drop_code: string | null;
+        route: string;
+        freight_total: string | null;
+        show_url: string;
+    }>;
+    route_legs?: Array<{
+        id: string;
+        sequence_no: number;
+        from_station_name: string | null;
+        to_station_name: string | null;
+        is_return_leg: boolean;
+        is_empty_leg: boolean;
+        charged_weight: string | null;
+        freight_amount: string | null;
+    }>;
     from_station_name: string | null;
     to_station_name: string | null;
     vehicle: { id: string; registration_number: string } | null;
@@ -338,9 +359,24 @@ export default function TripShow({
                             <TripDetailCard
                                 title={`Trip Information (${tripTitle})`}
                                 badges={
-                                    <WorkspaceStatusBadge
-                                        status={statusLabel(trip.status)}
-                                    />
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        {trip.trip_type ? (
+                                            <WorkspaceStatusBadge
+                                                status={
+                                                    trip.trip_type ===
+                                                    'round_trip'
+                                                        ? 'Round Trip'
+                                                        : trip.trip_type ===
+                                                            'multi_point'
+                                                          ? 'Multi-Point'
+                                                          : 'One Way'
+                                                }
+                                            />
+                                        ) : null}
+                                        <WorkspaceStatusBadge
+                                            status={statusLabel(trip.status)}
+                                        />
+                                    </div>
                                 }
                                 actions={
                                     <>
@@ -501,6 +537,149 @@ export default function TripShow({
                                     ) : null}
                                 </TripInfoGrid>
                             </TripDetailCard>
+
+                            {trip.route_legs && trip.route_legs.length > 0 ? (
+                                <TripDetailCard
+                                    title={`Round Trip Route Legs (${trip.route_legs.length})`}
+                                >
+                                    <div className="overflow-x-auto p-3">
+                                        <table className="w-full text-left text-sm">
+                                            <thead className="border-b border-border text-xs text-muted-foreground">
+                                                <tr>
+                                                    <th className="py-1.5 pr-3">
+                                                        Leg
+                                                    </th>
+                                                    <th className="py-1.5 pr-3">
+                                                        Route
+                                                    </th>
+                                                    <th className="py-1.5 pr-3">
+                                                        Status
+                                                    </th>
+                                                    <th className="py-1.5 pr-3 text-right">
+                                                        Charged Wt
+                                                    </th>
+                                                    <th className="py-1.5 text-right">
+                                                        Freight
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {trip.route_legs.map((leg) => (
+                                                    <tr
+                                                        key={leg.id}
+                                                        className="border-t border-border/60"
+                                                    >
+                                                        <td className="py-1.5 pr-3 font-medium">
+                                                            #{leg.sequence_no}{' '}
+                                                            {leg.is_empty_leg
+                                                                ? 'Empty'
+                                                                : leg.is_return_leg
+                                                                  ? 'Return'
+                                                                  : 'Outward'}
+                                                        </td>
+                                                        <td className="py-1.5 pr-3">
+                                                            {leg.from_station_name ??
+                                                                '—'}{' '}
+                                                            →{' '}
+                                                            {leg.to_station_name ??
+                                                                '—'}
+                                                        </td>
+                                                        <td className="py-1.5 pr-3">
+                                                            {leg.is_empty_leg
+                                                                ? 'Empty deadhead'
+                                                                : 'Loaded'}
+                                                        </td>
+                                                        <td className="py-1.5 pr-3 text-right tabular-nums">
+                                                            {leg.is_empty_leg
+                                                                ? '0.000 MT'
+                                                                : formatKgAsMt(
+                                                                      leg.charged_weight,
+                                                                  )}
+                                                        </td>
+                                                        <td className="py-1.5 text-right tabular-nums">
+                                                            {leg.freight_amount !==
+                                                            null
+                                                                ? formatAmount(
+                                                                      leg.freight_amount,
+                                                                  )
+                                                                : '—'}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </TripDetailCard>
+                            ) : null}
+
+                            {trip.bilties && trip.bilties.length > 1 ? (
+                                <TripDetailCard
+                                    title={`Connected Trip Bilties (${trip.bilties.length})`}
+                                >
+                                    <div className="overflow-x-auto p-3">
+                                        <table className="w-full text-left text-sm">
+                                            <thead className="border-b border-border text-xs text-muted-foreground">
+                                                <tr>
+                                                    <th className="py-1.5 pr-3">
+                                                        Bilty No.
+                                                    </th>
+                                                    <th className="py-1.5 pr-3">
+                                                        Allocation
+                                                    </th>
+                                                    <th className="py-1.5 pr-3">
+                                                        Route
+                                                    </th>
+                                                    <th className="py-1.5 pr-3 text-right">
+                                                        Freight
+                                                    </th>
+                                                    <th className="py-1.5">
+                                                        Status
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {trip.bilties.map((b) => (
+                                                    <tr
+                                                        key={b.id}
+                                                        className="border-t border-border/60"
+                                                    >
+                                                        <td className="py-1.5 pr-3 font-medium">
+                                                            <Link
+                                                                href={
+                                                                    b.show_url
+                                                                }
+                                                                className="text-[#2D8CFF] hover:underline"
+                                                            >
+                                                                {b.lr_number}
+                                                            </Link>
+                                                        </td>
+                                                        <td className="py-1.5 pr-3">
+                                                            {b.trip_pickup_code &&
+                                                            b.trip_drop_code
+                                                                ? `${b.trip_pickup_code} → ${b.trip_drop_code}`
+                                                                : '—'}
+                                                        </td>
+                                                        <td className="py-1.5 pr-3">
+                                                            {b.route}
+                                                        </td>
+                                                        <td className="py-1.5 pr-3 text-right tabular-nums">
+                                                            {b.freight_total !==
+                                                            null
+                                                                ? formatAmount(
+                                                                      b.freight_total,
+                                                                  )
+                                                                : '—'}
+                                                        </td>
+                                                        <td className="py-1.5">
+                                                            {b.status_label}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </TripDetailCard>
+                            ) : null}
 
                             <WorkflowProgress steps={workflowSteps} />
 

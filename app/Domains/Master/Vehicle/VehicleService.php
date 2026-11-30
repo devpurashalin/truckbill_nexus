@@ -44,6 +44,8 @@ final class VehicleService
         'chassis_number',
         'engine_number',
         'capacity_mt',
+        'default_mileage_km_per_liter',
+        'fuel_tank_capacity_ltr',
     ];
 
     private readonly CompanyCapabilityResolver $capabilities;

@@ -71,10 +71,15 @@ final class LrFinancialImmutabilityService
         // once dispatched/completed or once expenses, advances, or movement allocations exist, freeze LR financials.
         $activeTrips = Trip::query()
             ->where('company_id', $lorryReceipt->company_id)
-            ->where('lorry_receipt_id', $lorryReceipt->id)
+            ->where(function ($q) use ($lorryReceipt): void {
+                $q->where('lorry_receipt_id', $lorryReceipt->id);
+                if ($lorryReceipt->trip_id !== null) {
+                    $q->orWhere('id', $lorryReceipt->trip_id);
+                }
+            })
             ->whereNull('deleted_at')
             ->where('status', '!=', TripStatus::Cancelled->value)
-            ->get(['id', 'status']);
+            ->get(['id', 'status', 'trip_type']);
 
         $tripLocked = $activeTrips->contains(function (Trip $trip) use ($lorryReceipt): bool {
             if ($trip->status !== TripStatus::Pending) {
@@ -85,7 +90,7 @@ final class LrFinancialImmutabilityService
                 return true;
             }
 
-            if ($trip->allocations()->whereNull('deleted_at')->exists()) {
+            if ($trip->trip_type !== 'multi_point' && $trip->allocations()->whereNull('deleted_at')->exists()) {
                 return true;
             }
 

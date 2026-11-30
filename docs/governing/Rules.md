@@ -80,12 +80,22 @@ Editable until delivery; all goods delivered together; delivered locks entire LR
 
 ## 9. OwnFleet Trip
 
-One OwnFleet LR=one Trip. One vehicle/driver for full trip; substitute driver trip-only. Multi-point pickup/drop:
+One OwnFleet Bilty creates and binds one internal Trip atomically in a single transaction (no separate Trip creation page/workflow); Multi-Point Trips generate connected sibling Bilties sharing one `trip_id`. One vehicle and driver operate for the full trip; selecting an Own Vehicle auto-populates its Primary Driver and allows selecting a Permanent or Temporary driver as a trip-only substitute without altering Vehicle Master assignment.
+
+**Trip Types (`One Way`, `Round Trip`, `Multi-Point`):**
+
+- **One Way:** Loading/Unloading Station Master required, Consignor/Consignee optional, common goods grid & charges, Trip Planning, optional details; no return-leg or multi-point allocation fields.
+- **Round Trip:** Sequential route legs (`trip_route_legs`) — Outward, optional intermediate stops, and Return — chained end-to-start into a closed loop returning to the first leg's origin station (`from_station_id != to_station_id` per leg). Return leg may be marked empty (`is_empty_leg`, zero weight/freight) provided at least one leg carries weight or freight. Currently governed by one Billing Customer on the Bilty; independent per-leg Billing Customers remain **Pending** PO decision.
+- **Multi-Point:** Single Billing Customer per Trip. Pickups (`P001…`: Station, optional Consignor, Goods Type/Description, Weight MT, Pickup Date) and Drops (`D001…`: Station, optional Consignee) link via explicit Pickup→Drop allocations (Package Type, optional No. of Units, Actual/Charged Weight MT, Rate Type, Rate, Freight, optional Distance/EWB/Goods Value). Total pickup weight must equal total allocated drop weight before save. Each Pickup→Drop allocation generates one connected Bilty sharing `trip_id`, `trip_sequence_no`, `trip_pickup_code`, and `trip_drop_code`. Trip-level Additional Charges currently attach to the lead Bilty (`trip_sequence_no = 1`); proportional allocation across sibling Bilties remains **Pending** PO decision.
+- **Trip Type switching & structural lock:** Switching Trip Type preserves compatible Receipt Details, Vehicle/Driver, and Trip Planning, prompts for confirmation before discarding meaningful route/goods/allocation state, clears incompatible route fields, and is locked on Edit once expenses, advances, non-Pending Trip status, or invoices exist.
+- **Trip Planning:** Grouped into Schedule (`start_at`, `expected_end_at`), Distance & Vehicle (`planned_starting_odometer`, `expected_distance` optionally synced from leg/allocation distances), Diesel Planning (`planned_mileage_km_per_liter`, auto `planned_diesel_liters = expected_distance ÷ efficiency` unless manually overridden, `diesel_rate_per_liter`, `diesel_budget = litres × rate`), Driver Advance (planning estimate only unless a Bank/Cash disbursement account is explicitly selected), and Notes. Planned figures are clearly badged and never post GL accounting entries.
+
+Multi-point pickup/drop runtime rules:
 
 - Pickup: Station, Consignor, Goods, Weight, Pickup Date.
 - Drop: Station, Consignee, selected pickups, allocation weight, Rate, Freight, Distance, Package, EWB, Goods Value.
 - Pickup can split across drops; drop can combine pickups.
-- Total allocated weight per pickup must exactly equal original before completion; partial allowed Pending/In Progress.
+- Total allocated weight per pickup must exactly equal original before completion; partial allowed Pending/In Progress on Trip workspace, while unified Multi-Point Bilty create/edit requires exact pickup-drop weight balance before generating sibling Bilties.
 - Allocation >0; rate may be zero; freight may be zero per allocation but total freight must >0. Distance/package/EWB/Goods Value optional.
 - Distance manual per pickup-drop; automated routing deferred. Pickup Date only; no Drop Date.
   Dispatch Pending→In Progress; starting odometer required, no comparison with last vehicle odometer. Departure datetime optional; blank defaults dispatch timestamp. Completion end odometer > start, actual arrival required/default current editable; distance=end-start. Expected end optional; if set Early/On Time/Delayed else N/A; company timezone.

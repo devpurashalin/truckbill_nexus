@@ -17,6 +17,7 @@ use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Company\Enums\DataVisibility;
+use App\Domains\Consignment\Enums\FreightRateSemantics;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\LorryReceiptService;
@@ -41,6 +42,7 @@ use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
 use App\Domains\OwnFleet\Invoice\TripInvoiceService;
+use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
 use App\Domains\OwnFleet\Trip\TripMovementService;
 use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\Partload\Challan\PartloadChallanService;
@@ -586,6 +588,34 @@ class LocalDemoWorkspaceSeeder extends Seeder
             truckTypeId: $catalogues['truck']->id,
             tyreLayoutId: $catalogues['tyre']->id,
         );
+        $vehicleRoundTrip = $this->ensureVehicle(
+            $company,
+            $head,
+            'MH12RT'.substr((string) crc32($company->id.'rt'), 0, 4),
+            ownership: VehicleOwnership::Own,
+            primaryDriverPartyId: $primaryDriver->id,
+            truckTypeId: $catalogues['truck']->id,
+            tyreLayoutId: $catalogues['tyre']->id,
+        );
+        $vehicleMultiPoint = $this->ensureVehicle(
+            $company,
+            $head,
+            'MH12MP'.substr((string) crc32($company->id.'mp'), 0, 4),
+            ownership: VehicleOwnership::Own,
+            primaryDriverPartyId: $freeVehicleDriver->id,
+            truckTypeId: $catalogues['truck']->id,
+            tyreLayoutId: $catalogues['tyre']->id,
+        );
+        foreach ([$vehicleHead, $vehiclePendingTrip, $vehicleFree, $vehicleRoundTrip, $vehicleMultiPoint] as $ownTruck) {
+            $ownTruck->forceFill([
+                'capacity_mt' => $ownTruck->capacity_mt ?? '16.000',
+                'default_mileage_km_per_liter' => $ownTruck->default_mileage_km_per_liter ?? '4.50',
+                'fuel_tank_capacity_ltr' => $ownTruck->fuel_tank_capacity_ltr ?? '320.00',
+            ])->save();
+        }
+        $midStation = $companyName === self::COMPANY_A_NAME
+            ? $this->ensureStation($owner, 'Pune Terminal', 'Maharashtra', 'Pune')
+            : $this->ensureStation($owner, 'Surat Terminal', 'Gujarat', 'Surat');
         $this->ensureOwnFleetDriverHistoryAndAttendanceFixtures(
             $company,
             $head,
@@ -717,6 +747,24 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $customerParty,
             $catalogues,
             'demo-ownfleet:'.$company->id.':pending',
+        );
+        $this->ensureOwnFleetTripTypeFixtures(
+            app(OwnFleetBiltyTripOrchestrator::class),
+            app(TripService::class),
+            app(TripMovementService::class),
+            $company,
+            $head,
+            $owner,
+            $vehicleHead,
+            $vehicleRoundTrip,
+            $vehicleMultiPoint,
+            $fromStation,
+            $midStation,
+            $toStation,
+            $customerParty,
+            $consignorParty,
+            $consigneeParty,
+            $catalogues,
         );
 
         if ($companyName === self::COMPANY_A_NAME) {
@@ -2116,6 +2164,271 @@ class LocalDemoWorkspaceSeeder extends Seeder
             'freight' => '0',
             'rate' => '0',
         ]);
+    }
+
+    /**
+     * Valid OwnFleet fixtures for every Trip Type (One Way completed + Round Trip & Multi-Point pending).
+     *
+     * @param  array{truck: OwnerCatalogueItem, goods: OwnerCatalogueItem, package: OwnerCatalogueItem}  $catalogues
+     */
+    private function ensureOwnFleetTripTypeFixtures(
+        OwnFleetBiltyTripOrchestrator $orchestrator,
+        TripService $trips,
+        TripMovementService $movements,
+        Company $company,
+        Branch $branch,
+        User $actor,
+        Vehicle $oneWayVehicle,
+        Vehicle $roundTripVehicle,
+        Vehicle $multiPointVehicle,
+        Station $fromStation,
+        Station $midStation,
+        Station $toStation,
+        Party $billingCustomer,
+        Party $consignor,
+        Party $consignee,
+        array $catalogues,
+    ): void {
+        $today = CarbonImmutable::now();
+
+        $oneWayMarker = 'demo-ownfleet:'.$company->id.':one-way-completed';
+        if (! LorryReceipt::query()->where('company_id', $company->id)->where('external_gr_number', $oneWayMarker)->whereNull('deleted_at')->exists()) {
+            $created = $orchestrator->create($company, $branch, $actor, [
+                'workflow_context' => LrWorkflowContext::OwnFleet->value,
+                'vehicle_id' => $oneWayVehicle->id,
+                'driver_party_id' => $oneWayVehicle->primary_driver_party_id,
+                'billing_customer_party_id' => $billingCustomer->id,
+                'number_mode' => 'auto',
+                'lr_date' => $today->subDays(3)->toDateString(),
+                'from_station_id' => $fromStation->id,
+                'to_station_id' => $toStation->id,
+                'consignor_party_id' => $consignor->id,
+                'consignee_party_id' => $consignee->id,
+                'external_gr_number' => $oneWayMarker,
+                'trip_type' => 'one_way',
+                'start_at' => $today->subDays(3)->setTime(8, 30)->format('Y-m-d\TH:i'),
+                'expected_end_at' => $today->subDays(2)->setTime(19, 0)->format('Y-m-d\TH:i'),
+                'planned_starting_odometer' => '4360.0',
+                'expected_distance' => '420.0',
+                'planned_mileage_km_per_liter' => '4.50',
+                'planned_diesel_liters' => '93.33',
+                'diesel_rate_per_liter' => '95.00',
+                'diesel_budget' => '8866.35',
+                'planned_driver_advance' => '4500.00',
+                'planning_notes' => 'Demo One Way completed trip with full planning',
+                'goods' => [[
+                    'goods_type_id' => $catalogues['goods']->id,
+                    'package_type_id' => $catalogues['package']->id,
+                    'goods_description' => 'One Way OwnFleet steel coils',
+                    'package_count' => 12,
+                    'actual_weight' => '6000.000',
+                    'charged_weight' => '6000.000',
+                    'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                    'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                    'freight_rate' => '3200.00',
+                    'goods_value' => '420000.00',
+                ]],
+            ]);
+            $trip = $created['trip'];
+            if ($trip !== null) {
+                $pickup = $movements->addPickup($trip, $actor, [
+                    'station_id' => $fromStation->id,
+                    'weight' => '6000.000',
+                    'pickup_date' => $today->subDays(3)->toDateString(),
+                    'goods_description' => 'One Way steel coils',
+                ]);
+                $drop = $movements->addDrop($trip, $actor, ['station_id' => $toStation->id]);
+                $movements->upsertAllocation($trip, $actor, [
+                    'trip_pickup_id' => $pickup->id,
+                    'trip_drop_id' => $drop->id,
+                    'allocation_weight' => '6000.000',
+                    'freight' => '19200.00',
+                ]);
+                $dispatched = $trips->dispatch($trip->fresh(), $actor, ['starting_odometer' => '4360']);
+                $trips->complete($dispatched->fresh(), $actor, ['ending_odometer' => '4780']);
+            }
+        }
+
+        $roundTripMarker = 'demo-ownfleet:'.$company->id.':round-trip-pending';
+        $hasActiveRoundTripVehicle = Trip::query()
+            ->where('company_id', $company->id)
+            ->where('vehicle_id', $roundTripVehicle->id)
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->whereNull('deleted_at')
+            ->exists();
+        if (! $hasActiveRoundTripVehicle && ! LorryReceipt::query()->where('company_id', $company->id)->where('external_gr_number', $roundTripMarker)->whereNull('deleted_at')->exists()) {
+            $orchestrator->create($company, $branch, $actor, [
+                'workflow_context' => LrWorkflowContext::OwnFleet->value,
+                'vehicle_id' => $roundTripVehicle->id,
+                'driver_party_id' => $roundTripVehicle->primary_driver_party_id,
+                'billing_customer_party_id' => $billingCustomer->id,
+                'number_mode' => 'auto',
+                'lr_date' => $today->toDateString(),
+                'external_gr_number' => $roundTripMarker,
+                'trip_type' => 'round_trip',
+                'start_at' => $today->setTime(9, 0)->format('Y-m-d\TH:i'),
+                'expected_end_at' => $today->addDays(1)->setTime(21, 0)->format('Y-m-d\TH:i'),
+                'planned_starting_odometer' => '12450.0',
+                'expected_distance' => '320.0',
+                'planned_mileage_km_per_liter' => '4.50',
+                'planned_diesel_liters' => '71.11',
+                'diesel_rate_per_liter' => '95.00',
+                'diesel_budget' => '6755.45',
+                'planned_driver_advance' => '3500.00',
+                'planning_notes' => 'Demo Round Trip closed-loop fixture (Outward + Loaded Return)',
+                'route_legs' => [
+                    [
+                        'from_station_id' => $fromStation->id,
+                        'to_station_id' => $midStation->id,
+                        'consignor_party_id' => $consignor->id,
+                        'consignee_party_id' => $consignee->id,
+                        'pickup_date' => $today->toDateString(),
+                        'is_return_leg' => false,
+                        'is_empty_leg' => false,
+                        'goods_type_id' => $catalogues['goods']->id,
+                        'package_type_id' => $catalogues['package']->id,
+                        'goods_description' => 'Outward machinery crates',
+                        'package_count' => 10,
+                        'actual_weight' => '5000.000',
+                        'charged_weight' => '5000.000',
+                        'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                        'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                        'freight_rate' => '2800.00',
+                        'goods_value' => '320000.00',
+                        'distance_km' => '160.0',
+                    ],
+                    [
+                        'from_station_id' => $midStation->id,
+                        'to_station_id' => $fromStation->id,
+                        'consignor_party_id' => $consignee->id,
+                        'consignee_party_id' => $consignor->id,
+                        'pickup_date' => $today->addDay()->toDateString(),
+                        'is_return_leg' => true,
+                        'is_empty_leg' => false,
+                        'goods_type_id' => $catalogues['goods']->id,
+                        'package_type_id' => $catalogues['package']->id,
+                        'goods_description' => 'Return pallets cargo',
+                        'package_count' => 7,
+                        'actual_weight' => '3500.000',
+                        'charged_weight' => '3500.000',
+                        'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                        'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                        'freight_rate' => '2600.00',
+                        'goods_value' => '180000.00',
+                        'distance_km' => '160.0',
+                    ],
+                ],
+            ]);
+        }
+
+        $multiPointMarker = 'demo-ownfleet:'.$company->id.':multi-point-pending';
+        $hasActiveMultiPointVehicle = Trip::query()
+            ->where('company_id', $company->id)
+            ->where('vehicle_id', $multiPointVehicle->id)
+            ->whereIn('status', ['pending', 'in_progress'])
+            ->whereNull('deleted_at')
+            ->exists();
+        if (! $hasActiveMultiPointVehicle && ! LorryReceipt::query()->where('company_id', $company->id)->where('external_gr_number', $multiPointMarker)->whereNull('deleted_at')->exists()) {
+            $orchestrator->create($company, $branch, $actor, [
+                'workflow_context' => LrWorkflowContext::OwnFleet->value,
+                'vehicle_id' => $multiPointVehicle->id,
+                'driver_party_id' => $multiPointVehicle->primary_driver_party_id,
+                'billing_customer_party_id' => $billingCustomer->id,
+                'number_mode' => 'auto',
+                'lr_date' => $today->toDateString(),
+                'external_gr_number' => $multiPointMarker,
+                'trip_type' => 'multi_point',
+                'multi_point_mode' => 'builder',
+                'start_at' => $today->setTime(7, 30)->format('Y-m-d\TH:i'),
+                'expected_end_at' => $today->addDays(2)->setTime(20, 0)->format('Y-m-d\TH:i'),
+                'planned_starting_odometer' => '18400.0',
+                'expected_distance' => '740.0',
+                'planned_mileage_km_per_liter' => '4.50',
+                'planned_diesel_liters' => '164.44',
+                'diesel_rate_per_liter' => '95.00',
+                'diesel_budget' => '15621.80',
+                'planned_driver_advance' => '6000.00',
+                'planning_notes' => 'Demo Multi-Point N→N fixture generating 3 connected Bilties',
+                'multi_point_pickups' => [
+                    [
+                        'pickup_code' => 'P001',
+                        'station_id' => $fromStation->id,
+                        'consignor_party_id' => $consignor->id,
+                        'goods_type_id' => $catalogues['goods']->id,
+                        'goods_description' => 'Batch P001 Polymer Bags',
+                        'weight' => '5000.000',
+                        'pickup_date' => $today->toDateString(),
+                    ],
+                    [
+                        'pickup_code' => 'P002',
+                        'station_id' => $midStation->id,
+                        'consignor_party_id' => $consignor->id,
+                        'goods_type_id' => $catalogues['goods']->id,
+                        'goods_description' => 'Batch P002 Drums',
+                        'weight' => '3000.000',
+                        'pickup_date' => $today->toDateString(),
+                    ],
+                ],
+                'multi_point_drops' => [
+                    [
+                        'drop_code' => 'D001',
+                        'station_id' => $toStation->id,
+                        'consignee_party_id' => $consignee->id,
+                        'allocations' => [
+                            [
+                                'pickup_index' => 0,
+                                'goods_type_id' => $catalogues['goods']->id,
+                                'package_type_id' => $catalogues['package']->id,
+                                'goods_description' => 'P001 Polymer Bags to Nagpur',
+                                'package_count' => 60,
+                                'actual_weight' => '3000.000',
+                                'charged_weight' => '3000.000',
+                                'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                                'freight_rate' => '3100.00',
+                                'distance' => '480.0',
+                                'goods_value' => '190000.00',
+                            ],
+                            [
+                                'pickup_index' => 1,
+                                'goods_type_id' => $catalogues['goods']->id,
+                                'package_type_id' => $catalogues['package']->id,
+                                'goods_description' => 'P002 Drums to Nagpur',
+                                'package_count' => 24,
+                                'actual_weight' => '3000.000',
+                                'charged_weight' => '3000.000',
+                                'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                                'freight_rate' => '2900.00',
+                                'distance' => '180.0',
+                                'goods_value' => '160000.00',
+                            ],
+                        ],
+                    ],
+                    [
+                        'drop_code' => 'D002',
+                        'station_id' => $midStation->id,
+                        'consignee_party_id' => $consignee->id,
+                        'allocations' => [
+                            [
+                                'pickup_index' => 0,
+                                'goods_type_id' => $catalogues['goods']->id,
+                                'package_type_id' => $catalogues['package']->id,
+                                'goods_description' => 'P001 Partial Bags to Terminal',
+                                'package_count' => 40,
+                                'actual_weight' => '2000.000',
+                                'charged_weight' => '2000.000',
+                                'freight_rate_type' => FreightRateType::FixedAmount->value,
+                                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                                'freight_rate' => '6500.00',
+                                'distance' => '80.0',
+                                'goods_value' => '120000.00',
+                            ],
+                        ],
+                    ],
+                ],
+            ]);
+        }
     }
 
     /**

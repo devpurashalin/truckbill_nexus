@@ -61,6 +61,12 @@ type LrRow = {
     unloading_station: string | null;
     vehicle_registration: string | null;
     vehicle_ownership_label: string | null;
+    trip_id?: string | null;
+    trip_type?: string | null;
+    trip_type_label?: string | null;
+    trip_sequence_no?: number | null;
+    trip_pickup_code?: string | null;
+    trip_drop_code?: string | null;
     billing_customer_name: string | null;
     charged_weight_total: string;
     freight_total: string;
@@ -529,6 +535,31 @@ export default function LorryReceiptsIndex({
                                                                 <span className="rounded border border-slate-200 bg-slate-50 px-1 py-0 text-[10px] font-medium text-slate-700">
                                                                     {
                                                                         row.vehicle_ownership_label
+                                                                    }
+                                                                </span>
+                                                            ) : null}
+                                                            {row.trip_type_label ? (
+                                                                <span
+                                                                    className="rounded border border-sky-200 bg-sky-50 px-1 py-0 text-[10px] font-medium text-sky-800"
+                                                                    data-testid="lr-trip-type-badge"
+                                                                >
+                                                                    {
+                                                                        row.trip_type_label
+                                                                    }
+                                                                </span>
+                                                            ) : null}
+                                                            {row.trip_pickup_code &&
+                                                            row.trip_drop_code ? (
+                                                                <span
+                                                                    className="rounded border border-indigo-200 bg-indigo-50 px-1 py-0 text-[10px] font-medium text-indigo-800"
+                                                                    title="Multi-Point Trip allocation"
+                                                                >
+                                                                    {
+                                                                        row.trip_pickup_code
+                                                                    }
+                                                                    →
+                                                                    {
+                                                                        row.trip_drop_code
                                                                     }
                                                                 </span>
                                                             ) : null}

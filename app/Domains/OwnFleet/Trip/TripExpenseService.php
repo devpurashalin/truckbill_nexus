@@ -3,6 +3,7 @@
 namespace App\Domains\OwnFleet\Trip;
 
 use App\Domains\Accounting\OperationalAccountingPoster;
+use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\OwnFleet\Enums\TripStatus;
@@ -13,6 +14,7 @@ use App\Domains\Rbac\PermissionCodes;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\LorryReceipt;
 use App\Models\OwnerCatalogueItem;
 use App\Models\Party;
 use App\Models\PartyRole;
@@ -154,9 +156,24 @@ final class TripExpenseService
      */
     public function profitSummary(Trip $trip): array
     {
-        $lr = $trip->lorryReceipt;
-        $agreed = $this->money($lr === null ? '0' : $this->storedDecimal($lr->freight_total));
-        $charges = $this->money($lr === null ? '0' : $this->storedDecimal($lr->additional_charges_total));
+        $lrs = LorryReceipt::query()
+            ->where('company_id', $trip->company_id)
+            ->whereNull('deleted_at')
+            ->where('status', '!=', LrStatus::Cancelled->value)
+            ->where(function ($query) use ($trip): void {
+                $query->where('trip_id', $trip->id)
+                    ->orWhere('id', $trip->lorry_receipt_id);
+            })
+            ->get(['id', 'freight_total', 'additional_charges_total']);
+
+        $agreed = '0.00';
+        $charges = '0.00';
+        foreach ($lrs as $lr) {
+            $agreed = bcadd($agreed, $this->storedDecimal($lr->freight_total), 2);
+            $charges = bcadd($charges, $this->storedDecimal($lr->additional_charges_total), 2);
+        }
+        $agreed = $this->money($agreed);
+        $charges = $this->money($charges);
 
         $expenses = TripExpense::query()
             ->where('trip_id', $trip->id)

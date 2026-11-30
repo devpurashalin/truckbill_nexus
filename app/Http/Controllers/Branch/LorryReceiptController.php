@@ -6,6 +6,8 @@ use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Consignment\Dependency\CompositeLrDependencyGuard;
+use App\Domains\Consignment\Enums\FreightRateSemantics;
+use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\Exceptions\LorryReceiptAuthorizationException;
@@ -39,6 +41,7 @@ use App\Models\DriverAdvanceEntry;
 use App\Models\LorryReceipt;
 use App\Models\Trip;
 use App\Models\TripInvoice;
+use App\Models\TripRouteLeg;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\RedirectResponse;
@@ -311,9 +314,18 @@ class LorryReceiptController extends Controller
         }
 
         if ($trip !== null) {
+            $createdList = $created['lorry_receipts'] ?? [$lr];
+            $msg = count($createdList) > 1
+                ? sprintf(
+                    'Created %d Multi-Point Bilties (%s) on shared OwnFleet Trip.',
+                    count($createdList),
+                    collect($createdList)->pluck('lr_number')->implode(', '),
+                )
+                : 'Bilty created with OwnFleet Trip context.';
+
             return redirect()
                 ->route('branch.lorry-receipts.show', [$lr])
-                ->with('success', 'Bilty created with OwnFleet Trip context.');
+                ->with('success', $msg);
         }
 
         return redirect()
@@ -395,7 +407,7 @@ class LorryReceiptController extends Controller
         ]);
 
         $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
-        $linkedTrip?->loadMissing(['driver', 'primaryDriver', 'substituteDriver', 'pickups.station', 'drops.station']);
+        $linkedTrip?->loadMissing($this->ownFleetTripRelations());
         $lorryReceipt->setRelation('trip', $linkedTrip);
         $linkedLorryHire = $this->lorryHires->hireForLorryReceipt($lorryReceipt);
         $lorryReceipt->setRelation('lorryHire', $linkedLorryHire);
@@ -474,7 +486,7 @@ class LorryReceiptController extends Controller
             'referenceByParty',
         ]);
         $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
-        $linkedTrip?->loadMissing(['driver', 'primaryDriver', 'substituteDriver', 'pickups.station', 'drops.station']);
+        $linkedTrip?->loadMissing($this->ownFleetTripRelations());
         $lorryReceipt->setRelation('trip', $linkedTrip);
         $context = $lorryReceipt->workflow_context;
         $formMode = LrWorkflowContextResolver::FORM_TRUCK;
@@ -605,6 +617,10 @@ class LorryReceiptController extends Controller
             'referenceByParty',
         ]);
 
+        $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
+        $linkedTrip?->loadMissing($this->ownFleetTripRelations());
+        $lorryReceipt->setRelation('trip', $linkedTrip);
+
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $shell = $this->biltyPrintShellData($lorryReceipt, $company, $branch, $maySeeFreight);
 
@@ -690,10 +706,65 @@ class LorryReceiptController extends Controller
     }
 
     /**
+     * @return list<string>
+     */
+    private function ownFleetTripRelations(): array
+    {
+        return [
+            'driver',
+            'primaryDriver',
+            'substituteDriver',
+            'routeLegs.fromStation',
+            'routeLegs.toStation',
+            'routeLegs.consignor',
+            'routeLegs.consignee',
+            'routeLegs.goodsType',
+            'routeLegs.packageType',
+            'pickups.station',
+            'pickups.consignor',
+            'pickups.goodsType',
+            'drops.station',
+            'drops.consignee',
+            'allocations.lorryReceipt',
+            'allocations.goodsType',
+            'allocations.packageType',
+            'lorryReceipts.fromStation',
+            'lorryReceipts.toStation',
+            'lorryReceipts.consignor',
+            'lorryReceipts.consignee',
+            'lorryReceipts.goodsRows',
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function validatedPayload(Request $request, bool $forUpdate = false): array
     {
+        $tripType = trim((string) $request->input('trip_type', ''));
+        $routeLegs = $request->input('route_legs');
+        $drops = $request->input('multi_point_drops');
+        $hasDropAllocs = false;
+        if (is_array($drops)) {
+            foreach ($drops as $drop) {
+                if (is_array($drop) && is_array($drop['allocations'] ?? null) && $drop['allocations'] !== []) {
+                    $hasDropAllocs = true;
+                    break;
+                }
+            }
+        }
+        $isStructuredOwnFleetRoute = ($tripType === 'round_trip' && is_array($routeLegs) && $routeLegs !== [])
+            || ($tripType === 'multi_point' && ($request->input('multi_point_mode') === 'builder' || $hasDropAllocs));
+
+        $coreRules = $this->biltyCorePayloadRules($forUpdate);
+        if ($isStructuredOwnFleetRoute) {
+            $coreRules['goods'] = ['nullable', 'array'];
+            $coreRules['goods.*.actual_weight'] = ['nullable', 'numeric', 'gt:0'];
+            $coreRules['goods.*.charged_weight'] = ['nullable', 'numeric', 'gt:0'];
+            $coreRules['goods.*.freight_rate_type'] = ['nullable', Rule::enum(FreightRateType::class)];
+            $coreRules['goods.*.freight_rate'] = ['nullable', 'numeric', 'gt:0'];
+        }
+
         $rules = [
             'form_mode' => ['nullable', Rule::in([LrWorkflowContextResolver::FORM_TRUCK])],
             'workflow_context' => ['nullable', Rule::in([LrWorkflowContext::Broker->value, LrWorkflowContext::OwnFleet->value])],
@@ -702,6 +773,7 @@ class LorryReceiptController extends Controller
             'use_substitute_driver' => ['sometimes', 'boolean'],
             'substitute_driver_party_id' => ['nullable', 'uuid', 'required_if:use_substitute_driver,1,true'],
             'trip_type' => ['nullable', Rule::in(['one_way', 'round_trip', 'multi_point'])],
+            'multi_point_mode' => ['nullable', Rule::in(['builder', 'legacy'])],
             'start_at' => ['nullable', 'date'],
             'expected_end_at' => ['nullable', 'date'],
             'planned_starting_odometer' => ['nullable', 'numeric', 'min:0'],
@@ -714,20 +786,61 @@ class LorryReceiptController extends Controller
             'driver_advance_payment_mode' => ['nullable', Rule::in(['cash', 'bank'])],
             'driver_advance_bank_cash_account_id' => ['nullable', 'uuid'],
             'planning_notes' => ['nullable', 'string', 'max:2000'],
+            'route_legs' => ['nullable', 'array'],
+            'route_legs.*.from_station_id' => ['required', 'uuid'],
+            'route_legs.*.to_station_id' => ['required', 'uuid'],
+            'route_legs.*.consignor_party_id' => ['nullable', 'uuid'],
+            'route_legs.*.consignee_party_id' => ['nullable', 'uuid'],
+            'route_legs.*.pickup_date' => ['nullable', 'date'],
+            'route_legs.*.is_return_leg' => ['sometimes', 'boolean'],
+            'route_legs.*.is_empty_leg' => ['sometimes', 'boolean'],
+            'route_legs.*.goods_type_id' => ['nullable', 'uuid'],
+            'route_legs.*.package_type_id' => ['nullable', 'uuid'],
+            'route_legs.*.goods_description' => ['nullable', 'string', 'max:255'],
+            'route_legs.*.package_count' => ['nullable', 'integer', 'min:1'],
+            'route_legs.*.actual_weight' => ['nullable', 'numeric', 'min:0'],
+            'route_legs.*.charged_weight' => ['nullable', 'numeric', 'min:0'],
+            'route_legs.*.freight_rate_type' => ['nullable', Rule::enum(FreightRateType::class)],
+            'route_legs.*.rate_semantics' => ['nullable', 'string', Rule::in(['weight_kg', 'weight_mt'])],
+            'route_legs.*.freight_rate' => ['nullable', 'numeric', 'min:0'],
+            'route_legs.*.goods_value' => ['nullable', 'numeric', 'min:0'],
+            'route_legs.*.ewaybill_no' => ['nullable', 'string', 'max:64'],
+            'route_legs.*.ewaybill_expiry' => ['nullable', 'date'],
+            'route_legs.*.distance_km' => ['nullable', 'numeric', 'min:0'],
+            'route_legs.*.expected_mileage_km_per_liter' => ['nullable', 'numeric', 'gt:0'],
             'multi_point_pickups' => ['nullable', 'array'],
+            'multi_point_pickups.*.pickup_code' => ['nullable', 'string', 'max:16'],
             'multi_point_pickups.*.station_id' => ['required', 'uuid'],
             'multi_point_pickups.*.consignor_party_id' => ['nullable', 'uuid'],
-            'multi_point_pickups.*.goods_description' => ['nullable', 'string', 'max:255'],
+            'multi_point_pickups.*.goods_type_id' => ['nullable', 'uuid'],
+            'multi_point_pickups.*.goods_description' => ['nullable', 'string', 'max:500'],
             'multi_point_pickups.*.weight' => ['required', 'numeric', 'gt:0'],
             'multi_point_pickups.*.pickup_date' => ['required', 'date'],
             'multi_point_drops' => ['nullable', 'array'],
+            'multi_point_drops.*.drop_code' => ['nullable', 'string', 'max:16'],
             'multi_point_drops.*.station_id' => ['required', 'uuid'],
             'multi_point_drops.*.consignee_party_id' => ['nullable', 'uuid'],
+            'multi_point_drops.*.allocations' => ['nullable', 'array'],
+            'multi_point_drops.*.allocations.*.pickup_index' => ['nullable', 'integer', 'min:0'],
+            'multi_point_drops.*.allocations.*.pickup_code' => ['nullable', 'string', 'max:16'],
+            'multi_point_drops.*.allocations.*.goods_type_id' => ['nullable', 'uuid'],
+            'multi_point_drops.*.allocations.*.package_type_id' => ['nullable', 'uuid'],
+            'multi_point_drops.*.allocations.*.goods_description' => ['nullable', 'string', 'max:255'],
+            'multi_point_drops.*.allocations.*.package_count' => ['nullable', 'integer', 'min:1'],
+            'multi_point_drops.*.allocations.*.actual_weight' => ['required', 'numeric', 'gt:0'],
+            'multi_point_drops.*.allocations.*.charged_weight' => ['nullable', 'numeric', 'gt:0'],
+            'multi_point_drops.*.allocations.*.freight_rate_type' => ['required', Rule::enum(FreightRateType::class)],
+            'multi_point_drops.*.allocations.*.rate_semantics' => ['nullable', 'string', Rule::in(['weight_kg', 'weight_mt'])],
+            'multi_point_drops.*.allocations.*.freight_rate' => ['required', 'numeric', 'gt:0'],
+            'multi_point_drops.*.allocations.*.distance' => ['nullable', 'numeric', 'min:0'],
+            'multi_point_drops.*.allocations.*.ewb_number' => ['nullable', 'string', 'max:64'],
+            'multi_point_drops.*.allocations.*.ewb_expiry' => ['nullable', 'date'],
+            'multi_point_drops.*.allocations.*.goods_value' => ['nullable', 'numeric', 'min:0'],
             'intended_payee_type' => ['nullable', Rule::in(['owner', 'agency'])],
             'intended_payee_party_id' => ['nullable', 'uuid'],
             'from_text' => ['nullable', 'string', 'max:255'],
             'to_text' => ['nullable', 'string', 'max:255'],
-            ...$this->biltyCorePayloadRules($forUpdate),
+            ...$coreRules,
         ];
 
         if (! $forUpdate) {
@@ -854,11 +967,26 @@ class LorryReceiptController extends Controller
             $chargedWeight = bcadd($chargedWeight, $weight, 3);
         }
 
+        $linkedTrip = $lr->linkedTrip ?? $lr->trip;
+        $tripType = $linkedTrip?->trip_type;
+        $tripTypeLabel = match ($tripType) {
+            'round_trip' => 'Round Trip',
+            'multi_point' => 'Multi-Point',
+            'one_way' => 'One Way',
+            default => null,
+        };
+
         return [
             'id' => $lr->id,
             'lr_number' => $lr->lr_number,
             'lr_date' => $lr->lr_date?->toDateString(),
             'workflow_context' => $lr->workflow_context->value,
+            'trip_id' => $linkedTrip?->id,
+            'trip_type' => $tripType,
+            'trip_type_label' => $tripTypeLabel,
+            'trip_sequence_no' => $lr->trip_sequence_no,
+            'trip_pickup_code' => $lr->trip_pickup_code,
+            'trip_drop_code' => $lr->trip_drop_code,
             'status' => $lr->status->value,
             'status_label' => $lr->status->label(),
             'from_text' => $lr->from_text,
@@ -924,7 +1052,7 @@ class LorryReceiptController extends Controller
         }
 
         if ($lr->workflow_context === LrWorkflowContext::OwnFleet) {
-            $trip = $lr->trip;
+            $trip = $lr->linkedTrip ?? $lr->trip;
             if ($trip === null) {
                 return null;
             }
@@ -1037,10 +1165,33 @@ class LorryReceiptController extends Controller
             ->whereNull('deleted_at')
             ->exists();
 
+        $pickups = $trip->relationLoaded('pickups') ? $trip->pickups->values() : collect();
+        $pickupIndexById = [];
+        foreach ($pickups as $pIdx => $pickupRow) {
+            $pickupIndexById[$pickupRow->id] = $pIdx;
+        }
+        $allocationsByDrop = $trip->relationLoaded('allocations')
+            ? $trip->allocations->sortBy('drop_sequence_no')->groupBy('trip_drop_id')
+            : collect();
+
+        $siblingLrs = $trip->relationLoaded('lorryReceipts') && $trip->lorryReceipts->isNotEmpty()
+            ? $trip->lorryReceipts
+            : LorryReceipt::query()
+                ->where('company_id', $trip->company_id)
+                ->whereNull('deleted_at')
+                ->where(function ($q) use ($trip): void {
+                    $q->where('trip_id', $trip->id)->orWhere('id', $trip->lorry_receipt_id);
+                })
+                ->with(['fromStation', 'toStation', 'consignor', 'consignee', 'goodsRows'])
+                ->orderBy('trip_sequence_no')
+                ->orderBy('lr_number')
+                ->get();
+
         return [
             'id' => $trip->id,
             'status' => $trip->status->value,
             'trip_type' => $trip->trip_type ?? 'one_way',
+            'trip_locked_reason' => $this->ownFleetBiltyTrip->tripStructuralLockReason($trip),
             'driver_party_id' => $trip->driver_party_id,
             'driver_name' => $trip->driver?->name,
             'primary_driver_party_id' => $trip->primary_driver_party_id,
@@ -1060,25 +1211,122 @@ class LorryReceiptController extends Controller
             'planned_driver_advance' => $this->freightPresentation->presentAmount($trip->planned_driver_advance, $maySeeFreight),
             'planning_notes' => $trip->planning_notes,
             'has_recorded_advance' => $hasRecordedAdvance,
-            'multi_point_pickups' => $trip->relationLoaded('pickups')
-                ? $trip->pickups->map(fn ($p): array => [
-                    'id' => $p->id,
-                    'station_id' => $p->station_id,
-                    'station_name' => $p->station?->name,
-                    'consignor_party_id' => $p->consignor_party_id,
-                    'weight' => (string) $p->weight,
-                    'pickup_date' => $p->pickup_date->toDateString(),
-                    'goods_description' => $p->goods_description,
+            'route_legs' => $trip->relationLoaded('routeLegs')
+                ? $trip->routeLegs->map(fn (TripRouteLeg $leg): array => [
+                    'id' => $leg->id,
+                    'sequence_no' => $leg->sequence_no,
+                    'from_station_id' => $leg->from_station_id,
+                    'from_station_name' => $leg->fromStation?->name,
+                    'to_station_id' => $leg->to_station_id,
+                    'to_station_name' => $leg->toStation?->name,
+                    'consignor_party_id' => $leg->consignor_party_id,
+                    'consignor_name' => $leg->consignor?->name,
+                    'consignee_party_id' => $leg->consignee_party_id,
+                    'consignee_name' => $leg->consignee?->name,
+                    'pickup_date' => $leg->pickup_date?->toDateString(),
+                    'is_return_leg' => $leg->is_return_leg,
+                    'is_empty_leg' => $leg->is_empty_leg,
+                    'goods_type_id' => $leg->goods_type_id,
+                    'goods_type_name' => $leg->goodsType?->name,
+                    'package_type_id' => $leg->package_type_id,
+                    'package_type_name' => $leg->packageType?->name,
+                    'goods_description' => $leg->goods_description,
+                    'package_count' => $leg->package_count !== null ? (string) $leg->package_count : null,
+                    'actual_weight' => (string) $leg->actual_weight,
+                    'charged_weight' => (string) $leg->charged_weight,
+                    'freight_rate_type' => ($leg->freight_rate_type ?? FreightRateType::PerChargedWeight)->value,
+                    'rate_semantics' => ($leg->rate_semantics ?? FreightRateSemantics::WeightMt)->value,
+                    'freight_rate' => $this->freightPresentation->presentRate($leg->freight_rate, $maySeeFreight),
+                    'freight_amount' => $this->freightPresentation->presentAmount($leg->freight_amount, $maySeeFreight),
+                    'goods_value' => $leg->goods_value !== null ? (string) $leg->goods_value : null,
+                    'ewaybill_no' => $leg->ewaybill_no,
+                    'ewaybill_expiry' => $leg->ewaybill_expiry?->toDateString(),
+                    'distance_km' => $leg->distance_km !== null ? (string) $leg->distance_km : null,
+                    'expected_mileage_km_per_liter' => $leg->expected_mileage_km_per_liter !== null ? (string) $leg->expected_mileage_km_per_liter : null,
                 ])->values()->all()
                 : [],
+            'multi_point_pickups' => $pickups->map(fn ($p): array => [
+                'id' => $p->id,
+                'pickup_code' => $p->pickup_code ?? ('P'.str_pad((string) $p->position, 3, '0', STR_PAD_LEFT)),
+                'station_id' => $p->station_id,
+                'station_name' => $p->station?->name,
+                'consignor_party_id' => $p->consignor_party_id,
+                'consignor_name' => $p->consignor?->name,
+                'goods_type_id' => $p->goods_type_id,
+                'goods_type_name' => $p->goodsType?->name,
+                'weight' => (string) $p->weight,
+                'pickup_date' => $p->pickup_date->toDateString(),
+                'goods_description' => $p->goods_description,
+            ])->values()->all(),
             'multi_point_drops' => $trip->relationLoaded('drops')
-                ? $trip->drops->map(fn ($d): array => [
-                    'id' => $d->id,
-                    'station_id' => $d->station_id,
-                    'station_name' => $d->station?->name,
-                    'consignee_party_id' => $d->consignee_party_id,
-                ])->values()->all()
+                ? $trip->drops->map(function ($d) use ($allocationsByDrop, $pickupIndexById, $maySeeFreight): array {
+                    $dropCode = $d->drop_code ?? ('D'.str_pad((string) $d->position, 3, '0', STR_PAD_LEFT));
+                    $dropAllocs = $allocationsByDrop->get($d->id, collect());
+
+                    return [
+                        'id' => $d->id,
+                        'drop_code' => $dropCode,
+                        'station_id' => $d->station_id,
+                        'station_name' => $d->station?->name,
+                        'consignee_party_id' => $d->consignee_party_id,
+                        'consignee_name' => $d->consignee?->name,
+                        'allocations' => $dropAllocs->map(fn ($a): array => [
+                            'id' => $a->id,
+                            'lorry_receipt_id' => $a->lorry_receipt_id,
+                            'lr_number' => $a->lorryReceipt?->lr_number,
+                            'pickup_index' => $pickupIndexById[$a->trip_pickup_id] ?? 0,
+                            'pickup_code' => $a->pickup_code,
+                            'goods_type_id' => $a->goods_type_id,
+                            'goods_type_name' => $a->goodsType?->name,
+                            'package_type_id' => $a->package_type_id,
+                            'package_type_name' => $a->packageType?->name,
+                            'goods_description' => $a->goods_description,
+                            'package_count' => $a->package_count !== null ? (string) $a->package_count : null,
+                            'actual_weight' => (string) ($a->actual_weight ?? $a->allocation_weight),
+                            'charged_weight' => (string) ($a->charged_weight ?? $a->actual_weight ?? $a->allocation_weight),
+                            'freight_rate_type' => $a->freight_rate_type ?? 'per_charged_weight',
+                            'rate_semantics' => $a->rate_semantics ?? 'weight_mt',
+                            'freight_rate' => $this->freightPresentation->presentRate($a->rate, $maySeeFreight),
+                            'freight_amount' => $this->freightPresentation->presentAmount($a->freight, $maySeeFreight),
+                            'distance' => $a->distance !== null ? (string) $a->distance : null,
+                            'ewb_number' => $a->ewb_number,
+                            'ewb_expiry' => $a->ewb_expiry?->toDateString(),
+                            'goods_value' => $a->goods_value !== null ? (string) $a->goods_value : null,
+                        ])->values()->all(),
+                    ];
+                })->values()->all()
                 : [],
+            'sibling_bilties' => $siblingLrs->map(function (LorryReceipt $sib) use ($maySeeFreight): array {
+                $actual = '0.000';
+                $charged = '0.000';
+                foreach ($sib->goodsRows as $row) {
+                    $actual = bcadd($actual, number_format((float) $row->actual_weight, 3, '.', ''), 3);
+                    $charged = bcadd($charged, number_format((float) $row->charged_weight, 3, '.', ''), 3);
+                }
+
+                return [
+                    'id' => $sib->id,
+                    'lr_number' => $sib->lr_number,
+                    'lr_date' => $sib->lr_date?->toDateString(),
+                    'status' => $sib->status->value,
+                    'status_label' => $sib->status->label(),
+                    'trip_sequence_no' => $sib->trip_sequence_no,
+                    'trip_pickup_code' => $sib->trip_pickup_code,
+                    'trip_drop_code' => $sib->trip_drop_code,
+                    'from_station_name' => $sib->fromStation?->name,
+                    'to_station_name' => $sib->toStation?->name,
+                    'consignor_name' => $sib->consignor?->name,
+                    'consignee_name' => $sib->consignee?->name,
+                    'actual_weight' => $actual,
+                    'charged_weight' => $charged,
+                    'freight_total' => $this->freightPresentation->presentAmount($sib->freight_total, $maySeeFreight),
+                    'show_url' => route('branch.lorry-receipts.show', [$sib], absolute: false),
+                    'print_url' => route('branch.lorry-receipts.print', [$sib], absolute: false),
+                    'edit_url' => $sib->status === LrStatus::Pending
+                        ? route('branch.lorry-receipts.edit', [$sib], absolute: false)
+                        : null,
+                ];
+            })->values()->all(),
             'show_url' => route('branch.trips.show', [$trip], absolute: false),
             'expenses_url' => route('branch.trips.expenses', [$trip], absolute: false),
             'multi_point_url' => route('branch.trips.multi-point', [$trip], absolute: false),

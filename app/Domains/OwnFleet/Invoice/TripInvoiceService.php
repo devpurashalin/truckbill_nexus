@@ -120,11 +120,16 @@ final class TripInvoiceService
             ->whereNull('deleted_at')
             ->whereNotNull('billing_customer_party_id')
             ->whereNotIn('id', $invoicedIds)
-            ->whereHas('trip', function ($query): void {
-                $query->where('status', TripStatus::Completed)
-                    ->whereNull('deleted_at');
+            ->where(function ($outer): void {
+                $outer->whereHas('linkedTrip', function ($query): void {
+                    $query->where('status', TripStatus::Completed)
+                        ->whereNull('deleted_at');
+                })->orWhereHas('trip', function ($query): void {
+                    $query->where('status', TripStatus::Completed)
+                        ->whereNull('deleted_at');
+                });
             })
-            ->with(['trip', 'billingCustomer']);
+            ->with(['trip', 'linkedTrip', 'billingCustomer']);
 
         if (filled($billingCustomerId)) {
             $builder->where('billing_customer_party_id', $billingCustomerId);
@@ -464,7 +469,10 @@ final class TripInvoiceService
                 foreach ($receipts as $receipt) {
                     $freight = $this->storedDecimal($receipt->freight_total);
                     $baseFreight = bcadd($baseFreight, $freight, 2);
-                    $trip = Trip::query()->where('lorry_receipt_id', $receipt->id)->whereNull('deleted_at')->firstOrFail();
+                    $trip = $receipt->trip_id !== null
+                        ? Trip::query()->where('company_id', $receipt->company_id)->whereKey($receipt->trip_id)->whereNull('deleted_at')->first()
+                        : null;
+                    $trip ??= Trip::query()->where('lorry_receipt_id', $receipt->id)->whereNull('deleted_at')->firstOrFail();
                     $lines[] = [
                         'lorry_receipt_id' => $receipt->id,
                         'trip_id' => $trip->id,
@@ -529,7 +537,11 @@ final class TripInvoiceService
                     LorryReceipt::query()
                         ->where('id', $line['lorry_receipt_id'])
                         ->where('company_id', $company->id)
-                        ->whereIn('status', [LrStatus::Delivered->value, LrStatus::InProgress->value])
+                        ->whereIn('status', [
+                            LrStatus::Pending->value,
+                            LrStatus::Delivered->value,
+                            LrStatus::InProgress->value,
+                        ])
                         ->update(['status' => LrStatus::Invoiced->value]);
                 }
 
@@ -601,7 +613,10 @@ final class TripInvoiceService
             ]);
         }
 
-        $trip = Trip::query()
+        $trip = $receipt->trip_id !== null
+            ? Trip::query()->where('company_id', $receipt->company_id)->whereKey($receipt->trip_id)->whereNull('deleted_at')->first()
+            : null;
+        $trip ??= Trip::query()
             ->where('lorry_receipt_id', $receipt->id)
             ->whereNull('deleted_at')
             ->first();

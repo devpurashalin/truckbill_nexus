@@ -28,8 +28,10 @@ class TripPickup extends Model
         'company_id',
         'trip_id',
         'position',
+        'pickup_code',
         'station_id',
         'consignor_party_id',
+        'goods_type_id',
         'goods_description',
         'lr_goods_row_id',
         'weight',
@@ -70,6 +72,12 @@ class TripPickup extends Model
     public function consignor(): BelongsTo
     {
         return $this->belongsTo(Party::class, 'consignor_party_id');
+    }
+
+    /** @return BelongsTo<OwnerCatalogueItem, $this> */
+    public function goodsType(): BelongsTo
+    {
+        return $this->belongsTo(OwnerCatalogueItem::class, 'goods_type_id');
     }
 
     /** @return HasMany<TripDropPickupAllocation, $this> */

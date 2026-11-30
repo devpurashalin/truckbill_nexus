@@ -5,6 +5,7 @@ namespace App\Domains\OwnFleet\Trip;
 use App\Domains\Consignment\Dependency\LrDependencyBlocker;
 use App\Domains\Consignment\Dependency\LrDependencyGuard;
 use App\Domains\OwnFleet\Enums\TripStatus;
+use App\Models\DriverAdvanceEntry;
 use App\Models\LorryReceipt;
 use App\Models\Trip;
 
@@ -17,7 +18,12 @@ final class TripLrDependencyGuard implements LrDependencyGuard
     {
         $active = Trip::query()
             ->where('company_id', $lorryReceipt->company_id)
-            ->where('lorry_receipt_id', $lorryReceipt->id)
+            ->where(function ($q) use ($lorryReceipt): void {
+                $q->where('lorry_receipt_id', $lorryReceipt->id);
+                if ($lorryReceipt->trip_id !== null) {
+                    $q->orWhere('id', $lorryReceipt->trip_id);
+                }
+            })
             ->whereNull('deleted_at')
             ->where('status', '!=', TripStatus::Cancelled->value)
             ->exists();
@@ -39,7 +45,12 @@ final class TripLrDependencyGuard implements LrDependencyGuard
     {
         $trip = Trip::query()
             ->where('company_id', $lorryReceipt->company_id)
-            ->where('lorry_receipt_id', $lorryReceipt->id)
+            ->where(function ($q) use ($lorryReceipt): void {
+                $q->where('lorry_receipt_id', $lorryReceipt->id);
+                if ($lorryReceipt->trip_id !== null) {
+                    $q->orWhere('id', $lorryReceipt->trip_id);
+                }
+            })
             ->whereNull('deleted_at')
             ->withCount('expenses')
             ->first();
@@ -48,8 +59,14 @@ final class TripLrDependencyGuard implements LrDependencyGuard
             return [];
         }
 
-        // Draft Trip created with the Own Vehicle Bilty may be cascade soft-deleted.
-        if ($trip->status === TripStatus::Pending && (int) $trip->expenses_count === 0) {
+        $hasAdvances = DriverAdvanceEntry::query()
+            ->where('company_id', $lorryReceipt->company_id)
+            ->where('trip_id', $trip->id)
+            ->whereNull('deleted_at')
+            ->exists();
+
+        // Draft Trip created with the Own Vehicle Bilty may be cascade soft-deleted when clean.
+        if ($trip->status === TripStatus::Pending && (int) $trip->expenses_count === 0 && ! $hasAdvances) {
             return [];
         }
 

@@ -19,7 +19,7 @@ final class PartyOptionQuery
 
     /**
      * @param  PartyRoleType|list<PartyRoleType>  $roles
-     * @return list<array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, transporter_declaration_received?: bool|null, driver_type?: string|null}>
+     * @return list<array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, transporter_declaration_received?: bool|null, driver_type?: string|null, license_number?: string|null, license_expiry?: string|null}>
      */
     public function forRoles(
         Company $company,
@@ -123,7 +123,7 @@ final class PartyOptionQuery
 
     /**
      * @param  list<string>  $roleValues
-     * @return array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, gstin: string|null, default_bilty_charge: string|null, default_bilty_charge_type: string, default_surcharge: string|null, default_surcharge_type: string, default_handling_charge: string|null, default_handling_charge_type: string, transporter_declaration_received?: bool|null, driver_type?: string|null}
+     * @return array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, gstin: string|null, default_bilty_charge: string|null, default_bilty_charge_type: string, default_surcharge: string|null, default_surcharge_type: string, default_handling_charge: string|null, default_handling_charge_type: string, transporter_declaration_received?: bool|null, driver_type?: string|null, license_number?: string|null, license_expiry?: string|null}
      */
     private function optionPayload(Party $party, array $roleValues): array
     {
@@ -157,6 +157,12 @@ final class PartyOptionQuery
         if ($roleValues === [PartyRoleType::Driver->value]) {
             $attrs = $party->roles->first()?->role_attributes;
             $payload['driver_type'] = is_array($attrs) ? ($attrs['driver_type'] ?? null) : null;
+            $payload['license_number'] = is_array($attrs) && filled($attrs['license_number'] ?? null)
+                ? (string) $attrs['license_number']
+                : null;
+            $payload['license_expiry'] = is_array($attrs) && filled($attrs['license_expiry'] ?? null)
+                ? (string) $attrs['license_expiry']
+                : null;
         }
 
         return $payload;

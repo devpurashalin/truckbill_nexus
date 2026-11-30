@@ -24,12 +24,24 @@ class TripDropPickupAllocation extends Model
         'trip_id',
         'trip_drop_id',
         'trip_pickup_id',
+        'lorry_receipt_id',
+        'pickup_code',
+        'drop_code',
+        'drop_sequence_no',
+        'goods_type_id',
+        'package_type_id',
+        'goods_description',
         'allocation_weight',
+        'actual_weight',
+        'charged_weight',
+        'freight_rate_type',
+        'rate_semantics',
         'rate',
         'freight',
         'distance',
         'package_count',
         'ewb_number',
+        'ewb_expiry',
         'goods_value',
         'lock_version',
     ];
@@ -37,14 +49,36 @@ class TripDropPickupAllocation extends Model
     protected function casts(): array
     {
         return [
+            'drop_sequence_no' => 'integer',
             'allocation_weight' => 'decimal:3',
+            'actual_weight' => 'decimal:3',
+            'charged_weight' => 'decimal:3',
             'rate' => 'decimal:4',
             'freight' => 'decimal:2',
             'distance' => 'decimal:1',
             'package_count' => 'decimal:3',
+            'ewb_expiry' => 'date',
             'goods_value' => 'decimal:2',
             'lock_version' => 'integer',
         ];
+    }
+
+    /** @return BelongsTo<LorryReceipt, $this> */
+    public function lorryReceipt(): BelongsTo
+    {
+        return $this->belongsTo(LorryReceipt::class, 'lorry_receipt_id');
+    }
+
+    /** @return BelongsTo<OwnerCatalogueItem, $this> */
+    public function goodsType(): BelongsTo
+    {
+        return $this->belongsTo(OwnerCatalogueItem::class, 'goods_type_id');
+    }
+
+    /** @return BelongsTo<OwnerCatalogueItem, $this> */
+    public function packageType(): BelongsTo
+    {
+        return $this->belongsTo(OwnerCatalogueItem::class, 'package_type_id');
     }
 
     protected static function booted(): void

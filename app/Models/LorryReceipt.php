@@ -44,6 +44,7 @@ class LorryReceipt extends Model
         'lr_date',
         'from_text', 'to_text', 'from_station_id', 'to_station_id',
         'consignor_party_id', 'consignee_party_id', 'vehicle_id', 'driver_party_id',
+        'trip_id', 'trip_sequence_no', 'trip_pickup_code', 'trip_drop_code',
         'intended_payee_type', 'intended_payee_party_id',
         'billing_customer_party_id',
         'status', 'goods_value',
@@ -148,6 +149,12 @@ class LorryReceipt extends Model
     public function trip(): HasOne
     {
         return $this->hasOne(Trip::class);
+    }
+
+    /** @return BelongsTo<Trip, $this> */
+    public function linkedTrip(): BelongsTo
+    {
+        return $this->belongsTo(Trip::class, 'trip_id');
     }
 
     /** @return HasOne<LorryHire, $this> */

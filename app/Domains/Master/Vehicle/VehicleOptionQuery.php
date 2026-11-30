@@ -187,7 +187,10 @@ final class VehicleOptionQuery
      *     primary_driver_party_id: string|null,
      *     primary_driver_name: string|null,
      *     primary_driver_type: string|null,
+     *     primary_driver_license_expiry: string|null,
      *     capacity_mt: string|null,
+     *     default_mileage_km_per_liter: string|null,
+     *     fuel_tank_capacity_ltr: string|null,
      *     last_odometer_km: string|null,
      *     has_active_trip?: bool,
      *     selectable?: bool,
@@ -215,6 +218,9 @@ final class VehicleOptionQuery
         $driverType = is_array($driverAttrs) && isset($driverAttrs['driver_type'])
             ? (string) $driverAttrs['driver_type']
             : null;
+        $driverLicenseExpiry = is_array($driverAttrs) && filled($driverAttrs['license_expiry'] ?? null)
+            ? (string) $driverAttrs['license_expiry']
+            : null;
 
         $payload = [
             'id' => $vehicle->id,
@@ -228,7 +234,10 @@ final class VehicleOptionQuery
             'primary_driver_party_id' => $vehicle->primaryDriver?->id,
             'primary_driver_name' => $vehicle->primaryDriver?->name,
             'primary_driver_type' => $driverType,
+            'primary_driver_license_expiry' => $driverLicenseExpiry,
             'capacity_mt' => $vehicle->capacity_mt !== null ? (string) $vehicle->capacity_mt : null,
+            'default_mileage_km_per_liter' => $vehicle->default_mileage_km_per_liter !== null ? (string) $vehicle->default_mileage_km_per_liter : null,
+            'fuel_tank_capacity_ltr' => $vehicle->fuel_tank_capacity_ltr !== null ? (string) $vehicle->fuel_tank_capacity_ltr : null,
             'last_odometer_km' => $lastOdometerMap[$vehicle->id] ?? null,
         ];
 
