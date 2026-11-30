@@ -7,6 +7,7 @@ import {
     FolderOpen,
     Pencil,
     Printer,
+    Receipt,
     Trash2,
     Truck,
     Wallet,
@@ -52,6 +53,7 @@ type LorryReceipt = {
     lr_date: string | null;
     workflow_context: string;
     status: string;
+    status_label?: string | null;
     from_text: string | null;
     to_text: string | null;
     from_station_name: string | null;
@@ -107,6 +109,9 @@ type PrimaryOperation = {
     change_status_url?: string;
     next_status?: string | null;
     default_starting_odometer?: string | null;
+    invoice_create_url?: string | null;
+    invoice_show_url?: string | null;
+    invoice_number?: string | null;
 };
 
 type Props = {
@@ -316,6 +321,32 @@ export default function LorryReceiptShow({
                                                 size="sm"
                                             />
                                         ) : null}
+                                        {primaryOperation?.invoice_create_url ? (
+                                            <AppIconAction
+                                                icon={Receipt}
+                                                label="Create Invoice"
+                                                href={
+                                                    primaryOperation.invoice_create_url
+                                                }
+                                                variant="primary"
+                                                size="sm"
+                                            />
+                                        ) : null}
+                                        {primaryOperation?.invoice_show_url ? (
+                                            <AppIconAction
+                                                icon={Receipt}
+                                                label={
+                                                    primaryOperation.invoice_number
+                                                        ? `View Invoice ${primaryOperation.invoice_number}`
+                                                        : 'View Invoice'
+                                                }
+                                                href={
+                                                    primaryOperation.invoice_show_url
+                                                }
+                                                variant="primary"
+                                                size="sm"
+                                            />
+                                        ) : null}
                                         {primaryOperation?.kind ===
                                             'create_lorry_hire' ||
                                         primaryOperation?.kind ===
@@ -401,7 +432,13 @@ export default function LorryReceiptShow({
                                     />
                                     <FbInfoItem
                                         label="Status"
-                                        value={lorryReceipt.status}
+                                        value={
+                                            lorryReceipt.status_label ??
+                                            lorryReceipt.status.replaceAll(
+                                                '_',
+                                                ' ',
+                                            )
+                                        }
                                     />
                                     {lorryReceipt.vehicle_registration ? (
                                         <FbInfoItem
@@ -947,7 +984,13 @@ export default function LorryReceiptShow({
                                     />
                                     <FbInfoItem
                                         label="Status"
-                                        value={lorryReceipt.status}
+                                        value={
+                                            lorryReceipt.status_label ??
+                                            lorryReceipt.status.replaceAll(
+                                                '_',
+                                                ' ',
+                                            )
+                                        }
                                     />
                                     {linkedTrip ? (
                                         <>
@@ -956,9 +999,12 @@ export default function LorryReceiptShow({
                                                 value={
                                                     <Link
                                                         href={tripManageUrl!}
-                                                        className="text-[#2A6FDB] underline"
+                                                        className="text-[#2A6FDB] capitalize underline"
                                                     >
-                                                        {linkedTrip.status}
+                                                        {linkedTrip.status.replaceAll(
+                                                            '_',
+                                                            ' ',
+                                                        )}
                                                     </Link>
                                                 }
                                             />

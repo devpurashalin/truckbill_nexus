@@ -420,6 +420,7 @@ test('[LEG-OWN-00499..00504, 00542, 00554..00555, 00563, 00565..00567, 00569, 00
     $lrOp = LorryReceipt::query()
         ->where('company_id', $ctx['company']->id)
         ->where('branch_id', $ctx['branch']->id)
+        ->where('created_by_user_id', $operator->id)
         ->latest('created_at')
         ->firstOrFail();
     $opTrip = Trip::query()->where('lorry_receipt_id', $lrOp->id)->firstOrFail();

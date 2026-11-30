@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePage } from '@inertiajs/react';
 import { ArrowLeft, Banknote, Pencil, Printer } from 'lucide-react';
 import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
@@ -37,7 +37,12 @@ type Props = {
             payment_date: string | null;
             amount_received: string;
             tds_amount: string;
+            shortage_damage?: string | null;
+            discount?: string | null;
+            discount_reason?: string | null;
             settlement_amount: string;
+            reference?: string | null;
+            payment_mode?: string | null;
         }>;
     };
     permissions: {
@@ -69,6 +74,7 @@ export default function TripInvoiceShow({
     paymentModes,
     sampleBanner,
 }: Props) {
+    const { errors } = usePage<{ errors?: Record<string, string> }>().props;
     const [showPayment, setShowPayment] = useState(false);
     const [tab, setTab] = useState('overview');
     const mayViewFreight = permissions.can_view_freight;
@@ -275,6 +281,12 @@ export default function TripInvoiceShow({
                                                 {formatDisplayDate(
                                                     p.payment_date,
                                                 )}
+                                                {p.payment_mode
+                                                    ? ` · ${p.payment_mode}`
+                                                    : ''}
+                                                {p.reference
+                                                    ? ` · Ref ${p.reference}`
+                                                    : ''}
                                             </span>
                                             <span>
                                                 Received{' '}
@@ -287,6 +299,14 @@ export default function TripInvoiceShow({
                                                     p.tds_amount,
                                                     mayViewFreight,
                                                 )}
+                                                {p.shortage_damage &&
+                                                Number(p.shortage_damage) > 0
+                                                    ? ` · Shortage ${moneyLabel(p.shortage_damage, mayViewFreight)}`
+                                                    : ''}
+                                                {p.discount &&
+                                                Number(p.discount) > 0
+                                                    ? ` · Discount ${moneyLabel(p.discount, mayViewFreight)}${p.discount_reason ? ` (${p.discount_reason})` : ''}`
+                                                    : ''}
                                             </span>
                                             <span className="font-medium">
                                                 Settlement{' '}
@@ -322,6 +342,7 @@ export default function TripInvoiceShow({
                                         <Form
                                             action={`/trip-invoices/${invoice.id}/payments`}
                                             method="post"
+                                            resetOnSuccess
                                             className="grid gap-3 md:grid-cols-2"
                                         >
                                             {({ processing }) => (
@@ -390,6 +411,50 @@ export default function TripInvoiceShow({
                                                             min="0"
                                                         />
                                                     </div>
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="shortage_damage">
+                                                            Shortage / Damage
+                                                        </Label>
+                                                        <Input
+                                                            id="shortage_damage"
+                                                            name="shortage_damage"
+                                                            type="number"
+                                                            step="0.01"
+                                                            min="0"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="discount">
+                                                            Discount
+                                                        </Label>
+                                                        <Input
+                                                            id="discount"
+                                                            name="discount"
+                                                            type="number"
+                                                            step="0.01"
+                                                            min="0"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="discount_reason">
+                                                            Discount reason
+                                                        </Label>
+                                                        <Input
+                                                            id="discount_reason"
+                                                            name="discount_reason"
+                                                            placeholder="Required when discount > 0"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label htmlFor="reference">
+                                                            Reference
+                                                        </Label>
+                                                        <Input
+                                                            id="reference"
+                                                            name="reference"
+                                                            placeholder="UTR / Cheque no."
+                                                        />
+                                                    </div>
                                                     <label className="flex items-center gap-2 text-sm md:col-span-2">
                                                         <input
                                                             type="checkbox"
@@ -399,6 +464,20 @@ export default function TripInvoiceShow({
                                                         Fill net (auto amount
                                                         received)
                                                     </label>
+                                                    {errors?.amount_received ? (
+                                                        <p className="text-xs text-destructive md:col-span-2">
+                                                            {
+                                                                errors.amount_received
+                                                            }
+                                                        </p>
+                                                    ) : null}
+                                                    {errors?.discount_reason ? (
+                                                        <p className="text-xs text-destructive md:col-span-2">
+                                                            {
+                                                                errors.discount_reason
+                                                            }
+                                                        </p>
+                                                    ) : null}
                                                     <Button
                                                         type="submit"
                                                         variant="primary"

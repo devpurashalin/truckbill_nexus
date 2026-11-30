@@ -3,11 +3,14 @@
 namespace App\Http\Controllers\Branch;
 
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\OwnFleet\Driver\DriverAdvanceService;
+use App\Domains\OwnFleet\Enums\TripStatus;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Domains\OwnFleet\Trip\Exceptions\TripAuthorizationException;
 use App\Domains\OwnFleet\Trip\Exceptions\TripConflictException;
 use App\Domains\OwnFleet\Trip\Exceptions\TripDomainException;
@@ -17,6 +20,8 @@ use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\OwnFleet\Trip\VendorExpensePaymentService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
+use App\Domains\Subscription\Entitlement\CompanyCapabilities;
+use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
 use App\Http\Controllers\Controller;
@@ -185,11 +190,17 @@ class TripController extends Controller
             'expenses.category',
             'expenses.paymentMode',
             'expenses.vendor',
+            'pickups',
+            'drops',
+            'allocations',
             'lorryReceipt.fromStation',
             'lorryReceipt.toStation',
             'lorryReceipt.billingCustomer',
+            'lorryReceipt.tripInvoiceLines.invoice',
             'vehicle',
             'driver',
+            'primaryDriver',
+            'substituteDriver',
         ]);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
@@ -558,6 +569,8 @@ class TripController extends Controller
             'can_complete' => $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_COMPLETE, $company, $branch),
             'can_cancel' => $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_CANCEL, $company, $branch),
             'can_delete' => $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_DELETE, $company, $branch),
+            'can_create_invoice' => app(CompanyCapabilityResolver::class)->allowsMutate($company, CompanyCapabilities::OWNFLEET_INVOICES)
+                && $this->authorizer->allowsCustomer($actor, PermissionCodes::INVOICE_CREATE, $company, $branch),
             'can_view_freight' => $maySeeFreight,
             'can_quick_create_catalogues' => (int) $actor->id === (int) $company->owner_user_id,
             'can_create_bank_cash' => $this->masterPermissions(
@@ -727,6 +740,7 @@ class TripController extends Controller
                 'profit_per_km',
                 'planned_diesel_amount',
                 'diesel_amount_variance',
+                'planned_driver_advance',
             ],
             $maySeeFreight,
         );
@@ -870,6 +884,64 @@ class TripController extends Controller
         bool $maySeeFreight,
     ): array {
         $lr = $trip->lorryReceipt;
+        $capabilities = app(CompanyCapabilityResolver::class);
+        $driverAdvances = app(DriverAdvanceService::class)->summaryForBranch(
+            $company,
+            $branch,
+            $actor,
+            tripId: $trip->id,
+            maySeeFreight: $maySeeFreight,
+        );
+
+        $tripAdv = '0.00';
+        $tripSettle = '0.00';
+        $tripRecover = '0.00';
+        if ($maySeeFreight) {
+            foreach ($driverAdvances['entries'] as $entry) {
+                $amt = is_numeric($entry['amount'] ?? null)
+                    ? number_format((float) $entry['amount'], 2, '.', '')
+                    : '0.00';
+                if ($entry['entry_type'] === 'advance') {
+                    $tripAdv = bcadd($tripAdv, $amt, 2);
+                } elseif ($entry['entry_type'] === 'settlement') {
+                    $tripSettle = bcadd($tripSettle, $amt, 2);
+                } else {
+                    $tripRecover = bcadd($tripRecover, $amt, 2);
+                }
+            }
+        }
+        $tripDriverNet = bcsub($tripAdv, bcadd($tripSettle, $tripRecover, 2), 2);
+
+        $activeInvoice = null;
+        if ($lr !== null && $lr->relationLoaded('tripInvoiceLines')) {
+            foreach ($lr->tripInvoiceLines as $line) {
+                if ($line->deleted_at !== null) {
+                    continue;
+                }
+                $inv = $line->invoice;
+                if ($inv !== null && $inv->deleted_at === null && $inv->status !== TripInvoiceStatus::Cancelled) {
+                    $activeInvoice = $inv;
+                    break;
+                }
+            }
+        }
+
+        $nextLrStatus = match ($lr?->status) {
+            LrStatus::Pending => LrStatus::InProgress->value,
+            LrStatus::InProgress => LrStatus::Delivered->value,
+            default => null,
+        };
+        $canViewInvoice = $capabilities->allowsRead($company, CompanyCapabilities::OWNFLEET_INVOICES)
+            && $this->authorizer->allowsCustomer($actor, PermissionCodes::INVOICE_VIEW, $company, $branch);
+        $canCreateInvoice = $activeInvoice === null
+            && $trip->status === TripStatus::Completed
+            && $lr !== null
+            && $lr->billing_customer_party_id !== null
+            && $capabilities->allowsMutate($company, CompanyCapabilities::OWNFLEET_INVOICES)
+            && $this->authorizer->allowsCustomer($actor, PermissionCodes::INVOICE_CREATE, $company, $branch);
+
+        $reconciliation = $this->movements->reconciliationSummary($trip);
+        $timezone = filled($company->timezone) ? (string) $company->timezone : 'Asia/Kolkata';
 
         return [
             'trip' => [
@@ -877,20 +949,51 @@ class TripController extends Controller
                 'status' => $trip->status->value,
                 'lorry_receipt_id' => $trip->lorry_receipt_id,
                 'lr_number' => $lr?->lr_number,
+                'lr_status' => $lr?->status?->value,
+                'lr_status_label' => $lr?->status?->label(),
+                'next_lr_status' => $nextLrStatus,
                 'customer_name' => $lr?->billingCustomer?->name,
                 'from_station_name' => $lr?->fromStation?->name,
                 'to_station_name' => $lr?->toStation?->name,
                 'vehicle_registration' => $trip->vehicle?->registration_number,
                 'driver_party_id' => $trip->driver_party_id,
                 'driver_name' => $trip->driver?->name,
+                'is_substitute_driver' => $trip->substitute_driver_party_id !== null,
                 'starting_odometer' => $trip->starting_odometer,
                 'ending_odometer' => $trip->ending_odometer,
                 'trip_distance' => $trip->trip_distance,
+                'planned_starting_odometer' => $trip->planned_starting_odometer !== null ? (string) $trip->planned_starting_odometer : null,
+                'expected_distance' => $trip->expected_distance !== null ? (string) $trip->expected_distance : null,
+                'planned_diesel_liters' => $trip->planned_diesel_liters !== null ? (string) $trip->planned_diesel_liters : null,
+                'diesel_budget' => $this->freightPresentation->presentAmount($trip->diesel_budget, $maySeeFreight),
+                'planned_mileage_km_per_liter' => $trip->planned_mileage_km_per_liter !== null ? (string) $trip->planned_mileage_km_per_liter : null,
+                'planned_driver_advance' => $this->freightPresentation->presentAmount($trip->planned_driver_advance, $maySeeFreight),
+                'departure_at' => $trip->departure_at?->timezone($timezone)->format('d-m-Y H:i'),
+                'actual_arrival_at' => $trip->actual_arrival_at?->timezone($timezone)->format('d-m-Y H:i'),
+                'expected_end_at' => $trip->expected_end_at?->timezone($timezone)->format('d-m-Y H:i'),
+                'timing_performance' => $trip->timing_performance?->value,
+                'pickup_count' => $trip->pickups->count(),
+                'drop_count' => $trip->drops->count(),
+                'allocation_count' => $trip->allocations->count(),
+                'reconciliation_ready' => $reconciliation['completion_ready'],
                 'lr_freight_total' => $this->freightPresentation->presentAmount($lr?->freight_total, $maySeeFreight),
+                'active_invoice' => ($activeInvoice !== null && $canViewInvoice) ? [
+                    'id' => $activeInvoice->id,
+                    'invoice_number' => $activeInvoice->invoice_number,
+                    'show_url' => route('branch.trip-invoices.show', [$activeInvoice], absolute: false),
+                ] : null,
+                'can_create_invoice' => $canCreateInvoice,
+                'driver_trip_balance' => [
+                    'planned_advance' => $this->freightPresentation->presentAmount($trip->planned_driver_advance, $maySeeFreight),
+                    'advances' => $maySeeFreight ? $tripAdv : null,
+                    'settlements' => $maySeeFreight ? $tripSettle : null,
+                    'recoveries' => $maySeeFreight ? $tripRecover : null,
+                    'net_balance' => $maySeeFreight ? $tripDriverNet : null,
+                ],
             ],
             'expenses' => $this->expenseRows($trip, $maySeeFreight),
             'profit' => $this->profitPayload($trip, $maySeeFreight),
-            'driverAdvances' => app(DriverAdvanceService::class)->summaryForBranch($company, $branch, $actor, tripId: $trip->id, maySeeFreight: $maySeeFreight),
+            'driverAdvances' => $driverAdvances,
             'vendorPayables' => app(VendorExpensePaymentService::class)->summaryForBranch($company, $branch, $actor, maySeeFreight: $maySeeFreight),
             'formOptions' => $this->expenseFormOptions($company, $branch),
             'permissions' => $this->tripPermissions($actor, $company, $branch, $maySeeFreight),
@@ -899,6 +1002,17 @@ class TripController extends Controller
                 'multi_point' => route('branch.trips.multi-point', [$trip], absolute: false),
                 'lr_show' => route('branch.lorry-receipts.show', [$trip->lorry_receipt_id], absolute: false),
                 'index' => route('branch.lorry-receipts.index', absolute: false),
+                'change_status' => ($lr !== null && $nextLrStatus !== null && $capabilities->allowsMutate($company, CompanyCapabilities::OWNFLEET_LR))
+                    ? route('branch.lorry-receipts.change-status', [$lr], absolute: false)
+                    : null,
+                'dispatch' => route('branch.trips.dispatch', [$trip], absolute: false),
+                'complete' => route('branch.trips.complete', [$trip], absolute: false),
+                'invoice_create' => $canCreateInvoice
+                    ? route('branch.trip-invoices.create', ['lorry_receipt_id' => $lr->id], absolute: false)
+                    : null,
+                'invoice_show' => ($activeInvoice !== null && $canViewInvoice)
+                    ? route('branch.trip-invoices.show', [$activeInvoice], absolute: false)
+                    : null,
                 'add_expense' => route('branch.trips.expenses.store', [$trip], absolute: false),
                 'remove_expense' => route('branch.trips.expenses.destroy', [$trip, 'EXPENSE_ID'], absolute: false),
                 'driver_advance_store' => route('branch.driver-advances.store', absolute: false),

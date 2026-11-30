@@ -137,9 +137,13 @@ final class TripExpenseService
      *     trip_mileage_label: string,
      *     total_revenue: string,
      *     trip_distance: string|null,
+     *     expected_distance: string|null,
      *     diesel_litres_total: string,
      *     planned_diesel_litres: string|null,
      *     planned_diesel_amount: string|null,
+     *     planned_mileage_km_per_liter: string|null,
+     *     mileage_variance: string|null,
+     *     planned_driver_advance: string|null,
      *     diesel_litres_variance: string|null,
      *     diesel_amount_variance: string|null,
      *     revenue_per_km: string|null,
@@ -164,7 +168,7 @@ final class TripExpenseService
         $dieselLitres = bcadd('0', '0', 3);
         $plannedLitres = bcadd('0', '0', 3);
         $plannedAmount = bcadd('0', '0', 2);
-        $hasPlannedDiesel = false;
+        $hasExpensePlannedDiesel = false;
 
         foreach ($expenses as $expense) {
             if ($expense->is_diesel) {
@@ -173,7 +177,7 @@ final class TripExpenseService
                     $dieselLitres = bcadd($dieselLitres, $this->storedDecimal($expense->diesel_litres, 3), 3);
                 }
                 if ($expense->planned_diesel_quantity !== null) {
-                    $hasPlannedDiesel = true;
+                    $hasExpensePlannedDiesel = true;
                     $plannedLitres = bcadd(
                         $plannedLitres,
                         $this->storedDecimal($expense->planned_diesel_quantity, 3),
@@ -181,7 +185,7 @@ final class TripExpenseService
                     );
                 }
                 if ($expense->planned_diesel_amount !== null) {
-                    $hasPlannedDiesel = true;
+                    $hasExpensePlannedDiesel = true;
                     $plannedAmount = bcadd(
                         $plannedAmount,
                         $this->storedDecimal($expense->planned_diesel_amount),
@@ -193,12 +197,40 @@ final class TripExpenseService
             }
         }
 
+        // Fall back to Bilty Trip planning diesel budgets when individual fills have no planned figures.
+        $hasTripPlannedDiesel = ! $hasExpensePlannedDiesel
+            && ($trip->planned_diesel_liters !== null || $trip->diesel_budget !== null);
+        if ($hasTripPlannedDiesel) {
+            if ($trip->planned_diesel_liters !== null) {
+                $plannedLitres = $this->storedDecimal($trip->planned_diesel_liters, 3);
+            }
+            if ($trip->diesel_budget !== null) {
+                $plannedAmount = $this->storedDecimal($trip->diesel_budget, 2);
+            } elseif ($trip->planned_diesel_liters !== null && $trip->diesel_rate_per_liter !== null) {
+                $plannedAmount = bcmul(
+                    $this->storedDecimal($trip->planned_diesel_liters, 3),
+                    $this->storedDecimal($trip->diesel_rate_per_liter, 2),
+                    2,
+                );
+            }
+        }
+        $hasPlannedDiesel = $hasExpensePlannedDiesel || $hasTripPlannedDiesel;
+
         $totalExpenses = bcadd($diesel, $other, 2);
         $revenue = bcadd($agreed, $charges, 2);
         $profit = bcsub($revenue, $totalExpenses, 2);
 
         $distance = $trip->trip_distance !== null
             ? $this->storedDecimal($trip->trip_distance, 1)
+            : null;
+        $expectedDistance = $trip->expected_distance !== null
+            ? $this->storedDecimal($trip->expected_distance, 1)
+            : null;
+        $plannedMileage = $trip->planned_mileage_km_per_liter !== null
+            ? $this->storedDecimal($trip->planned_mileage_km_per_liter, 2)
+            : null;
+        $plannedDriverAdvance = $trip->planned_driver_advance !== null
+            ? $this->storedDecimal($trip->planned_driver_advance, 2)
             : null;
 
         $mileage = null;
@@ -211,6 +243,10 @@ final class TripExpenseService
             $mileage = bcdiv($distance, $dieselLitres, 3);
             $mileageLabel = $mileage.' km/L';
         }
+
+        $mileageVariance = ($mileage !== null && $plannedMileage !== null)
+            ? bcsub($mileage, $plannedMileage, 2)
+            : null;
 
         $revenuePerKm = null;
         $expensePerKm = null;
@@ -239,9 +275,13 @@ final class TripExpenseService
             'trip_mileage_label' => $mileageLabel,
             'total_revenue' => $revenue,
             'trip_distance' => $distance,
+            'expected_distance' => $expectedDistance,
             'diesel_litres_total' => $dieselLitres,
             'planned_diesel_litres' => $hasPlannedDiesel ? $plannedLitres : null,
             'planned_diesel_amount' => $hasPlannedDiesel ? $plannedAmount : null,
+            'planned_mileage_km_per_liter' => $plannedMileage,
+            'mileage_variance' => $mileageVariance,
+            'planned_driver_advance' => $plannedDriverAdvance,
             'diesel_litres_variance' => $litresVariance,
             'diesel_amount_variance' => $amountVariance,
             'revenue_per_km' => $revenuePerKm,

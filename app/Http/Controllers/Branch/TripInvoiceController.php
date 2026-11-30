@@ -97,11 +97,33 @@ class TripInvoiceController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::INVOICE_CREATE);
 
         $billingCustomerId = $request->string('billing_customer_party_id')->toString() ?: null;
+        $preselectedLrIds = array_values(array_unique(array_filter(
+            array_map('strval', (array) $request->input('lorry_receipt_ids', [])),
+            static fn (string $id): bool => $id !== '',
+        )));
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
 
+        $allEligible = $this->invoices->listInvoiceEligibleLorryReceipts($company, $branch);
+        $customerOptions = $allEligible
+            ->filter(fn ($lr): bool => $lr->billing_customer_party_id !== null && $lr->billingCustomer !== null)
+            ->map(fn ($lr): array => [
+                'id' => (string) $lr->billing_customer_party_id,
+                'name' => (string) $lr->billingCustomer->name,
+            ])
+            ->unique('id')
+            ->sortBy('name')
+            ->values()
+            ->all();
+
+        $filteredEligible = $billingCustomerId !== null
+            ? $allEligible->filter(fn ($lr): bool => (string) $lr->billing_customer_party_id === $billingCustomerId)->values()
+            : $allEligible;
+
         return Inertia::render('branch/trip-invoices/consolidate', [
-            'eligibleReceipts' => $this->invoices->listInvoiceEligibleLorryReceipts($company, $branch, $billingCustomerId)
+            'preselectedLrIds' => $preselectedLrIds,
+            'customerOptions' => $customerOptions,
+            'eligibleReceipts' => $filteredEligible
                 ->map(fn ($lr) => [
                     'id' => $lr->id,
                     'lr_number' => $lr->lr_number,

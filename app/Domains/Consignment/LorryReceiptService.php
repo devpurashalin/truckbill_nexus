@@ -113,6 +113,7 @@ final class LorryReceiptService
                 'vehicle',
                 'driver',
                 'trip',
+                'tripInvoiceLines.invoice',
                 'lorryHire',
                 'linkedBiltyMembership.group',
             ])

@@ -1274,6 +1274,11 @@ class LocalDemoWorkspaceSeeder extends Seeder
         $package = $this->ensureCatalogue($owner, OwnerCatalogueType::PackageType, 'Bag');
         $this->ensureCatalogue($owner, OwnerCatalogueType::DocumentType, 'PAN Card', 'PAN');
         $this->ensureCatalogue($owner, OwnerCatalogueType::ExpenseCategory, 'Fuel');
+        $this->ensureCatalogue($owner, OwnerCatalogueType::ExpenseCategory, 'Toll / FASTag');
+        $this->ensureCatalogue($owner, OwnerCatalogueType::ExpenseCategory, 'Driver Allowance');
+        $this->ensureCatalogue($owner, OwnerCatalogueType::ExpenseCategory, 'Loading / Unloading');
+        $this->ensureCatalogue($owner, OwnerCatalogueType::ExpenseCategory, 'Repairs & Maintenance');
+        $this->ensureCatalogue($owner, OwnerCatalogueType::ExpenseCategory, 'Other');
         $tyre = $this->ensureDemoTyreLayout($owner, $company);
 
         return ['truck' => $truck, 'tyre' => $tyre, 'goods' => $goods, 'package' => $package];

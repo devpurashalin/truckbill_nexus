@@ -7,6 +7,7 @@ import {
     Pencil,
     Plus,
     Printer,
+    Receipt,
     RotateCcw,
     Trash2,
     Truck,
@@ -42,6 +43,9 @@ type PrimaryOperation = {
     change_status_url?: string;
     next_status?: string | null;
     default_starting_odometer?: string | null;
+    invoice_create_url?: string | null;
+    invoice_show_url?: string | null;
+    invoice_number?: string | null;
 };
 
 type LrRow = {
@@ -677,6 +681,36 @@ export default function LorryReceiptsIndex({
                                                                     op.expenses_url
                                                                 }
                                                                 variant="outline"
+                                                                size="sm"
+                                                            />
+                                                        ) : null}
+                                                        {op?.kind ===
+                                                            'manage_expenses' &&
+                                                        op.invoice_create_url ? (
+                                                            <AppIconAction
+                                                                icon={Receipt}
+                                                                label="Create Invoice"
+                                                                href={
+                                                                    op.invoice_create_url
+                                                                }
+                                                                variant="primary"
+                                                                size="sm"
+                                                            />
+                                                        ) : null}
+                                                        {op?.kind ===
+                                                            'manage_expenses' &&
+                                                        op.invoice_show_url ? (
+                                                            <AppIconAction
+                                                                icon={Receipt}
+                                                                label={
+                                                                    op.invoice_number
+                                                                        ? `View Invoice ${op.invoice_number}`
+                                                                        : 'View Invoice'
+                                                                }
+                                                                href={
+                                                                    op.invoice_show_url
+                                                                }
+                                                                variant="primary"
                                                                 size="sm"
                                                             />
                                                         ) : null}

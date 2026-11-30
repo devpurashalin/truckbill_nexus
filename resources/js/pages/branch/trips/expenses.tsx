@@ -1,5 +1,13 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { FileText, Fuel, Route, Wallet } from 'lucide-react';
+import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import {
+    ArrowRightLeft,
+    FileText,
+    Fuel,
+    Receipt,
+    Route,
+    SlidersHorizontal,
+    Wallet,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
@@ -26,6 +34,14 @@ import {
     type TripProfitProps,
 } from '@/components/trip-detail';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
@@ -60,16 +76,47 @@ type TripSummary = {
     status: string;
     lorry_receipt_id: string;
     lr_number: string | null;
+    lr_status?: string | null;
+    lr_status_label?: string | null;
+    next_lr_status?: string | null;
     customer_name: string | null;
     from_station_name: string | null;
     to_station_name: string | null;
     vehicle_registration: string | null;
     driver_party_id?: string | null;
     driver_name: string | null;
+    is_substitute_driver?: boolean;
     starting_odometer: string | null;
     ending_odometer: string | null;
     trip_distance: string | null;
+    planned_starting_odometer?: string | null;
+    expected_distance?: string | null;
+    planned_diesel_liters?: string | null;
+    diesel_budget?: string | null;
+    planned_mileage_km_per_liter?: string | null;
+    planned_driver_advance?: string | null;
+    departure_at?: string | null;
+    actual_arrival_at?: string | null;
+    expected_end_at?: string | null;
+    timing_performance?: string | null;
+    pickup_count?: number;
+    drop_count?: number;
+    allocation_count?: number;
+    reconciliation_ready?: boolean;
     lr_freight_total: string | null;
+    active_invoice?: {
+        id: string;
+        invoice_number: string;
+        show_url: string;
+    } | null;
+    can_create_invoice?: boolean;
+    driver_trip_balance?: {
+        planned_advance: string | null;
+        advances: string | null;
+        settlements: string | null;
+        recoveries: string | null;
+        net_balance: string | null;
+    };
 };
 
 type FormOptions = {
@@ -135,6 +182,9 @@ type Props = {
     formOptions: FormOptions;
     permissions: {
         can_edit: boolean;
+        can_dispatch?: boolean;
+        can_complete?: boolean;
+        can_create_invoice?: boolean;
         can_view_freight: boolean;
         can_quick_create_catalogues?: boolean;
         can_create_bank_cash?: boolean;
@@ -144,6 +194,11 @@ type Props = {
         multi_point?: string;
         lr_show: string;
         index: string;
+        change_status?: string | null;
+        dispatch?: string;
+        complete?: string;
+        invoice_create?: string | null;
+        invoice_show?: string | null;
         add_expense: string;
         remove_expense: string;
         driver_advance_store?: string;
@@ -160,7 +215,7 @@ function statusLabel(status: string): string {
         case 'pending':
             return 'Pending';
         case 'in_progress':
-            return 'In progress';
+            return 'In Progress';
         case 'completed':
             return 'Completed';
         case 'cancelled':
@@ -169,6 +224,60 @@ function statusLabel(status: string): string {
             return status;
     }
 }
+
+function todayIsoLocal(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+}
+
+type QuickExpensePreset = {
+    key: string;
+    label: string;
+    isDiesel: boolean;
+    patterns: RegExp[];
+};
+
+const QUICK_EXPENSE_PRESETS: QuickExpensePreset[] = [
+    {
+        key: 'diesel',
+        label: 'Diesel',
+        isDiesel: true,
+        patterns: [/\bdiesel\b/i, /\bfuel\b/i],
+    },
+    {
+        key: 'fastag',
+        label: 'Toll / FASTag',
+        isDiesel: false,
+        patterns: [/fastag/i, /\btoll\b/i],
+    },
+    {
+        key: 'allowance',
+        label: 'Driver Allowance',
+        isDiesel: false,
+        patterns: [/allowance/i, /bhatta/i, /driver/i],
+    },
+    {
+        key: 'loading',
+        label: 'Loading / Unloading',
+        isDiesel: false,
+        patterns: [/loading/i, /unloading/i, /labour/i],
+    },
+    {
+        key: 'repair',
+        label: 'Repairs & Maintenance',
+        isDiesel: false,
+        patterns: [/repair/i, /maint/i],
+    },
+    {
+        key: 'other',
+        label: 'Other',
+        isDiesel: false,
+        patterns: [/^other$/i, /\bmisc\b/i],
+    },
+];
 
 function expenseTableHeaders(mutable: boolean): string[] {
     const headers = [
@@ -216,6 +325,17 @@ export default function TripExpensesWorkspace({
     const [paidFromBankCashAccountId, setPaidFromBankCashAccountId] =
         useState('');
     const [expenseCategoryId, setExpenseCategoryId] = useState('');
+    const [dieselLitresInput, setDieselLitresInput] = useState('');
+    const [dieselRateInput, setDieselRateInput] = useState('');
+    const [advEntryType, setAdvEntryType] = useState('advance');
+    const [advPaymentMode, setAdvPaymentMode] = useState('cash');
+    const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+    const [startingOdometerInput, setStartingOdometerInput] = useState(
+        () => trip.planned_starting_odometer ?? '',
+    );
+    const [endingOdometerInput, setEndingOdometerInput] = useState('');
+    const [statusDateTimeInput, setStatusDateTimeInput] = useState('');
+    const [statusRemarkInput, setStatusRemarkInput] = useState('');
     const [expenseCategoryQuickCreateOpen, setExpenseCategoryQuickCreateOpen] =
         useState(false);
     const [bankCashQuickCreateOpen, setBankCashQuickCreateOpen] =
@@ -235,6 +355,59 @@ export default function TripExpensesWorkspace({
                 .toFixed(3),
         [expenses],
     );
+    const liveDieselAmountPreview = useMemo(() => {
+        const litres = Number(dieselLitresInput);
+        const rate = Number(dieselRateInput);
+        if (
+            !Number.isFinite(litres) ||
+            !Number.isFinite(rate) ||
+            litres <= 0 ||
+            rate <= 0
+        ) {
+            return null;
+        }
+        return (litres * rate).toFixed(2);
+    }, [dieselLitresInput, dieselRateInput]);
+
+    const applyQuickPreset = (preset: QuickExpensePreset): void => {
+        setIsDiesel(preset.isDiesel);
+        const matched = expenseCategories.find((cat) =>
+            preset.patterns.some((pattern) => pattern.test(cat.name)),
+        );
+        if (matched) {
+            setExpenseCategoryId(matched.id);
+        }
+    };
+
+    const submitStatusChange = (): void => {
+        if (!urls.change_status || !trip.next_lr_status) {
+            return;
+        }
+        const payload: Record<string, string> = {
+            status: trip.next_lr_status,
+            remark: statusRemarkInput,
+            return_to: 'expenses',
+        };
+        if (trip.next_lr_status === 'in_progress') {
+            payload.starting_odometer = startingOdometerInput;
+            if (statusDateTimeInput.trim() !== '') {
+                payload.departure_at = statusDateTimeInput;
+            }
+        } else if (trip.next_lr_status === 'delivered') {
+            payload.ending_odometer = endingOdometerInput;
+            if (statusDateTimeInput.trim() !== '') {
+                payload.actual_arrival_at = statusDateTimeInput;
+            }
+        }
+        router.post(urls.change_status, payload, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setStatusDialogOpen(false);
+                setStatusRemarkInput('');
+                setStatusDateTimeInput('');
+            },
+        });
+    };
 
     const routeLabel = [trip.from_station_name, trip.to_station_name]
         .filter(Boolean)
@@ -250,8 +423,8 @@ export default function TripExpensesWorkspace({
                         ? `Bilty ${trip.lr_number} · Trip expenses, diesel and profitability`
                         : 'Trip expenses, diesel and profitability'
                 }
-                backHref={urls.show}
-                backLabel="Trip workspace"
+                backHref={urls.lr_show}
+                backLabel="Back to Bilty"
                 actions={
                     <>
                         <AppIconAction
@@ -260,12 +433,38 @@ export default function TripExpensesWorkspace({
                             href={urls.index}
                             variant="outline"
                         />
+                        <AppIconAction
+                            icon={SlidersHorizontal}
+                            label="Trip workspace"
+                            href={urls.show}
+                            variant="outline"
+                        />
                         {urls.multi_point ? (
                             <AppIconAction
                                 icon={Route}
                                 label="Multi-point route"
                                 href={urls.multi_point}
                                 variant="outline"
+                            />
+                        ) : null}
+                        {urls.invoice_create ? (
+                            <AppIconAction
+                                icon={Receipt}
+                                label="Create Invoice"
+                                href={urls.invoice_create}
+                                variant="primary"
+                            />
+                        ) : null}
+                        {urls.invoice_show ? (
+                            <AppIconAction
+                                icon={Receipt}
+                                label={
+                                    trip.active_invoice
+                                        ? `View Invoice ${trip.active_invoice.invoice_number}`
+                                        : 'View Invoice'
+                                }
+                                href={urls.invoice_show}
+                                variant="primary"
                             />
                         ) : null}
                         {documentDrawer ? (
@@ -303,9 +502,59 @@ export default function TripExpensesWorkspace({
                                 <TripDetailCard
                                     title="Trip context"
                                     badges={
-                                        <WorkspaceStatusBadge
-                                            status={statusLabel(trip.status)}
-                                        />
+                                        <>
+                                            <WorkspaceStatusBadge
+                                                status={statusLabel(
+                                                    trip.status,
+                                                )}
+                                            />
+                                            {trip.timing_performance &&
+                                            trip.timing_performance !==
+                                                'not_applicable' ? (
+                                                <WorkspaceStatusBadge
+                                                    status={trip.timing_performance.replaceAll(
+                                                        '_',
+                                                        ' ',
+                                                    )}
+                                                />
+                                            ) : null}
+                                        </>
+                                    }
+                                    actions={
+                                        <>
+                                            {urls.change_status &&
+                                            trip.next_lr_status ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="primary"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        setStartingOdometerInput(
+                                                            trip.planned_starting_odometer ??
+                                                                '',
+                                                        );
+                                                        setEndingOdometerInput(
+                                                            '',
+                                                        );
+                                                        setStatusDateTimeInput(
+                                                            '',
+                                                        );
+                                                        setStatusRemarkInput(
+                                                            '',
+                                                        );
+                                                        setStatusDialogOpen(
+                                                            true,
+                                                        );
+                                                    }}
+                                                >
+                                                    <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" />
+                                                    {trip.next_lr_status ===
+                                                    'in_progress'
+                                                        ? 'Start Trip'
+                                                        : 'Mark Delivered'}
+                                                </Button>
+                                            ) : null}
+                                        </>
                                     }
                                 >
                                     <TripInfoGrid>
@@ -319,6 +568,10 @@ export default function TripExpensesWorkspace({
                                                     {trip.lr_number ?? '—'}
                                                 </Link>
                                             }
+                                            sub={
+                                                trip.lr_status_label ??
+                                                undefined
+                                            }
                                         />
                                         <TripInfoItem
                                             label="Customer"
@@ -330,7 +583,13 @@ export default function TripExpensesWorkspace({
                                         />
                                         <TripInfoItem
                                             label="Driver"
-                                            value={trip.driver_name}
+                                            value={
+                                                trip.driver_name
+                                                    ? trip.is_substitute_driver
+                                                        ? `${trip.driver_name} (Substitute)`
+                                                        : trip.driver_name
+                                                    : null
+                                            }
                                         />
                                         <TripInfoItem
                                             label="Route"
@@ -352,7 +611,9 @@ export default function TripExpensesWorkspace({
                                             value={
                                                 trip.trip_distance
                                                     ? `${trip.trip_distance} km`
-                                                    : null
+                                                    : trip.expected_distance
+                                                      ? `Planned ${trip.expected_distance} km`
+                                                      : null
                                             }
                                         />
                                         <TripInfoItem
@@ -361,7 +622,9 @@ export default function TripExpensesWorkspace({
                                                 trip.starting_odometer ||
                                                 trip.ending_odometer
                                                     ? `${trip.starting_odometer ?? '—'} → ${trip.ending_odometer ?? '—'}`
-                                                    : null
+                                                    : trip.planned_starting_odometer
+                                                      ? `Planned start ${trip.planned_starting_odometer} km`
+                                                      : null
                                             }
                                         />
                                     </TripInfoGrid>
@@ -462,9 +725,42 @@ export default function TripExpensesWorkspace({
                                         description="Vendor, diesel and other direct trip costs. Diesel amount is calculated from litres × rate."
                                         tone="goods"
                                     >
+                                        <div
+                                            className="mb-3 flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
+                                            role="group"
+                                            aria-label="Quick expense types"
+                                        >
+                                            {QUICK_EXPENSE_PRESETS.map(
+                                                (preset) => (
+                                                    <Button
+                                                        key={preset.key}
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        className="h-7 rounded-full bg-white px-2.5 text-xs font-semibold"
+                                                        onClick={() =>
+                                                            applyQuickPreset(
+                                                                preset,
+                                                            )
+                                                        }
+                                                    >
+                                                        {preset.label}
+                                                    </Button>
+                                                ),
+                                            )}
+                                        </div>
                                         <Form
                                             action={urls.add_expense}
                                             method="post"
+                                            resetOnSuccess
+                                            onReset={() => {
+                                                setDieselLitresInput('');
+                                                setDieselRateInput('');
+                                            }}
+                                            onSuccess={() => {
+                                                setDieselLitresInput('');
+                                                setDieselRateInput('');
+                                            }}
                                             className="grid gap-3 md:grid-cols-2"
                                         >
                                             {({ processing }) => (
@@ -536,6 +832,7 @@ export default function TripExpensesWorkspace({
                                                             id="expense_date"
                                                             name="expense_date"
                                                             type="date"
+                                                            defaultValue={todayIsoLocal()}
                                                             required
                                                         />
                                                     </div>
@@ -725,6 +1022,18 @@ export default function TripExpensesWorkspace({
                                                                     type="number"
                                                                     step="0.001"
                                                                     min="0"
+                                                                    value={
+                                                                        dieselLitresInput
+                                                                    }
+                                                                    onChange={(
+                                                                        e,
+                                                                    ) =>
+                                                                        setDieselLitresInput(
+                                                                            e
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
                                                                     required
                                                                 />
                                                             </div>
@@ -738,8 +1047,30 @@ export default function TripExpensesWorkspace({
                                                                     type="number"
                                                                     step="0.01"
                                                                     min="0"
+                                                                    value={
+                                                                        dieselRateInput
+                                                                    }
+                                                                    onChange={(
+                                                                        e,
+                                                                    ) =>
+                                                                        setDieselRateInput(
+                                                                            e
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
                                                                     required
                                                                 />
+                                                                {liveDieselAmountPreview ? (
+                                                                    <p className="text-xs font-medium text-slate-600">
+                                                                        Calculated
+                                                                        diesel
+                                                                        amount:{' '}
+                                                                        {formatAmount(
+                                                                            liveDieselAmountPreview,
+                                                                        )}
+                                                                    </p>
+                                                                ) : null}
                                                             </div>
                                                             <div className="space-y-1.5">
                                                                 <Label htmlFor="diesel_odometer">
@@ -845,9 +1176,78 @@ export default function TripExpensesWorkspace({
                                         description="Issue trip advance, record expense settlement, or capture driver cash recovery."
                                         tone="goods"
                                     >
+                                        {trip.driver_trip_balance ? (
+                                            <div className="mb-3 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:grid-cols-5">
+                                                <div>
+                                                    <span className="block text-slate-500">
+                                                        Planned Advance
+                                                    </span>
+                                                    <strong className="text-slate-900 tabular-nums">
+                                                        {trip
+                                                            .driver_trip_balance
+                                                            .planned_advance
+                                                            ? formatAmount(
+                                                                  trip
+                                                                      .driver_trip_balance
+                                                                      .planned_advance,
+                                                              )
+                                                            : '—'}
+                                                    </strong>
+                                                </div>
+                                                <div>
+                                                    <span className="block text-slate-500">
+                                                        Advances Paid
+                                                    </span>
+                                                    <strong className="text-slate-900 tabular-nums">
+                                                        {formatAmount(
+                                                            trip
+                                                                .driver_trip_balance
+                                                                .advances,
+                                                        )}
+                                                    </strong>
+                                                </div>
+                                                <div>
+                                                    <span className="block text-slate-500">
+                                                        Expenses Settled
+                                                    </span>
+                                                    <strong className="text-slate-900 tabular-nums">
+                                                        {formatAmount(
+                                                            trip
+                                                                .driver_trip_balance
+                                                                .settlements,
+                                                        )}
+                                                    </strong>
+                                                </div>
+                                                <div>
+                                                    <span className="block text-slate-500">
+                                                        Cash Recovered
+                                                    </span>
+                                                    <strong className="text-slate-900 tabular-nums">
+                                                        {formatAmount(
+                                                            trip
+                                                                .driver_trip_balance
+                                                                .recoveries,
+                                                        )}
+                                                    </strong>
+                                                </div>
+                                                <div>
+                                                    <span className="block text-slate-500">
+                                                        Net Driver Balance
+                                                    </span>
+                                                    <strong className="text-slate-900 tabular-nums">
+                                                        {formatAmount(
+                                                            trip
+                                                                .driver_trip_balance
+                                                                .net_balance,
+                                                        )}
+                                                    </strong>
+                                                </div>
+                                            </div>
+                                        ) : null}
                                         <Form
                                             action={urls.driver_advance_store}
                                             method="post"
+                                            resetOnSuccess
                                             className="grid gap-3 md:grid-cols-3"
                                         >
                                             {({ processing }) => (
@@ -907,7 +1307,21 @@ export default function TripExpensesWorkspace({
                                                             id="adv_entry_type"
                                                             name="entry_type"
                                                             required
-                                                            defaultValue="advance"
+                                                            value={advEntryType}
+                                                            onChange={(e) => {
+                                                                const nextType =
+                                                                    e.target
+                                                                        .value;
+                                                                setAdvEntryType(
+                                                                    nextType,
+                                                                );
+                                                                setAdvPaymentMode(
+                                                                    nextType ===
+                                                                        'settlement'
+                                                                        ? 'adjustment'
+                                                                        : 'cash',
+                                                                );
+                                                            }}
                                                             className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                                                         >
                                                             <option value="advance">
@@ -937,6 +1351,46 @@ export default function TripExpensesWorkspace({
                                                             min="0.01"
                                                             required
                                                         />
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                        <Label htmlFor="adv_entry_date">
+                                                            Entry Date
+                                                        </Label>
+                                                        <Input
+                                                            id="adv_entry_date"
+                                                            name="entry_date"
+                                                            type="date"
+                                                            defaultValue={todayIsoLocal()}
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                        <Label htmlFor="adv_payment_mode">
+                                                            Payment Mode
+                                                        </Label>
+                                                        <select
+                                                            id="adv_payment_mode"
+                                                            name="payment_mode"
+                                                            value={
+                                                                advPaymentMode
+                                                            }
+                                                            onChange={(e) =>
+                                                                setAdvPaymentMode(
+                                                                    e.target
+                                                                        .value,
+                                                                )
+                                                            }
+                                                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                                        >
+                                                            <option value="cash">
+                                                                Cash
+                                                            </option>
+                                                            <option value="bank">
+                                                                Bank
+                                                            </option>
+                                                            <option value="adjustment">
+                                                                Adjustment
+                                                            </option>
+                                                        </select>
                                                     </div>
                                                     <div className="space-y-1.5">
                                                         <Label htmlFor="adv_bank_cash_account_id">
@@ -970,7 +1424,7 @@ export default function TripExpensesWorkspace({
                                                             )}
                                                         </select>
                                                     </div>
-                                                    <div className="space-y-1.5 md:col-span-2">
+                                                    <div className="space-y-1.5 md:col-span-3">
                                                         <Label htmlFor="adv_remark">
                                                             Remark
                                                         </Label>
@@ -980,6 +1434,20 @@ export default function TripExpensesWorkspace({
                                                             placeholder="Optional advance/settlement note"
                                                         />
                                                     </div>
+                                                    {errors?.bank_cash_account_id ? (
+                                                        <p className="text-sm text-destructive md:col-span-3">
+                                                            {
+                                                                errors.bank_cash_account_id
+                                                            }
+                                                        </p>
+                                                    ) : null}
+                                                    {errors?.driver_party_id ? (
+                                                        <p className="text-sm text-destructive md:col-span-3">
+                                                            {
+                                                                errors.driver_party_id
+                                                            }
+                                                        </p>
+                                                    ) : null}
                                                     <div className="md:col-span-3">
                                                         <Button
                                                             type="submit"
@@ -1203,7 +1671,8 @@ export default function TripExpensesWorkspace({
                                                 Expected-vs-actual diesel is
                                                 unavailable until planned
                                                 quantity or amount is recorded
-                                                on a diesel expense.
+                                                on the Bilty or a diesel
+                                                expense.
                                             </p>
                                         ) : null}
                                     </div>
@@ -1213,6 +1682,162 @@ export default function TripExpensesWorkspace({
                     />
                 </TripDetailPage>
             </LrfPage>
+
+            <Dialog
+                open={statusDialogOpen}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setStatusDialogOpen(false);
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            {trip.next_lr_status === 'in_progress'
+                                ? 'Start Trip (Move to In Progress)'
+                                : 'Mark Delivered & Complete Trip'}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Bilty {trip.lr_number ?? '—'} · Updates Trip and
+                            Bilty operational status together.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3">
+                        {trip.next_lr_status === 'in_progress' ? (
+                            <>
+                                <div className="space-y-1">
+                                    <Label htmlFor="exp_starting_odo" required>
+                                        Starting odometer (KM)
+                                    </Label>
+                                    <Input
+                                        id="exp_starting_odo"
+                                        value={startingOdometerInput}
+                                        onChange={(e) =>
+                                            setStartingOdometerInput(
+                                                e.target.value,
+                                            )
+                                        }
+                                        inputMode="decimal"
+                                        required
+                                    />
+                                    {errors?.starting_odometer ? (
+                                        <p className="text-xs text-destructive">
+                                            {errors.starting_odometer}
+                                        </p>
+                                    ) : null}
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="exp_departure_at">
+                                        Departure date &amp; time (optional)
+                                    </Label>
+                                    <Input
+                                        id="exp_departure_at"
+                                        type="datetime-local"
+                                        value={statusDateTimeInput}
+                                        onChange={(e) =>
+                                            setStatusDateTimeInput(
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                </div>
+                            </>
+                        ) : null}
+                        {trip.next_lr_status === 'delivered' ? (
+                            <>
+                                {trip.reconciliation_ready === false ? (
+                                    <p className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                                        Multi-point pickups are not yet fully
+                                        allocated with positive freight. Update{' '}
+                                        {urls.multi_point ? (
+                                            <Link
+                                                href={urls.multi_point}
+                                                className="font-semibold underline"
+                                            >
+                                                Multi-point route
+                                            </Link>
+                                        ) : (
+                                            'Multi-point route'
+                                        )}{' '}
+                                        before completing.
+                                    </p>
+                                ) : null}
+                                <div className="space-y-1">
+                                    <Label htmlFor="exp_ending_odo" required>
+                                        Ending odometer (KM)
+                                    </Label>
+                                    <Input
+                                        id="exp_ending_odo"
+                                        value={endingOdometerInput}
+                                        onChange={(e) =>
+                                            setEndingOdometerInput(
+                                                e.target.value,
+                                            )
+                                        }
+                                        inputMode="decimal"
+                                        required
+                                    />
+                                    {errors?.ending_odometer ? (
+                                        <p className="text-xs text-destructive">
+                                            {errors.ending_odometer}
+                                        </p>
+                                    ) : null}
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="exp_arrival_at">
+                                        Actual arrival date &amp; time
+                                        (optional)
+                                    </Label>
+                                    <Input
+                                        id="exp_arrival_at"
+                                        type="datetime-local"
+                                        value={statusDateTimeInput}
+                                        onChange={(e) =>
+                                            setStatusDateTimeInput(
+                                                e.target.value,
+                                            )
+                                        }
+                                    />
+                                    {errors?.actual_arrival_at ? (
+                                        <p className="text-xs text-destructive">
+                                            {errors.actual_arrival_at}
+                                        </p>
+                                    ) : null}
+                                </div>
+                            </>
+                        ) : null}
+                        <div className="space-y-1">
+                            <Label htmlFor="exp_status_remark">Remark</Label>
+                            <Input
+                                id="exp_status_remark"
+                                value={statusRemarkInput}
+                                onChange={(e) =>
+                                    setStatusRemarkInput(e.target.value)
+                                }
+                                placeholder="Optional operational note"
+                            />
+                        </div>
+                        {errors?.status ? (
+                            <p className="text-xs text-destructive">
+                                {errors.status}
+                            </p>
+                        ) : null}
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setStatusDialogOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button type="button" onClick={submitStatusChange}>
+                            Confirm Status Change
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             {documentDrawer ? (
                 <DocumentDrawer

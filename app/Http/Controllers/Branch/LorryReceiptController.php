@@ -21,6 +21,8 @@ use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
+use App\Domains\OwnFleet\Enums\TripStatus;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Domains\OwnFleet\Trip\Exceptions\TripAuthorizationException;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
 use App\Domains\OwnFleet\Trip\TripService;
@@ -43,6 +45,7 @@ use App\Models\LrAdditionalCharge;
 use App\Models\LrEwayBill;
 use App\Models\LrGoodsRow;
 use App\Models\Trip;
+use App\Models\TripInvoice;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\RedirectResponse;
@@ -355,6 +358,7 @@ class LorryReceiptController extends Controller
             'departure_at' => ['nullable', 'date'],
             'actual_arrival_at' => ['nullable', 'date'],
             'remark' => ['nullable', 'string', 'max:500'],
+            'return_to' => ['nullable', 'string', Rule::in(['index', 'expenses'])],
         ]);
 
         try {
@@ -366,6 +370,15 @@ class LorryReceiptController extends Controller
         }
 
         $statusLabel = LrStatus::from($validated['status'])->label();
+
+        if (($validated['return_to'] ?? null) === 'expenses') {
+            $trip = $this->trips->tripForLorryReceipt($lorryReceipt);
+            if ($trip !== null) {
+                return redirect()
+                    ->route('branch.trips.expenses', [$trip])
+                    ->with('success', 'Bilty status updated to '.$statusLabel.'.');
+            }
+        }
 
         return redirect()
             ->route('branch.lorry-receipts.index')
@@ -391,6 +404,7 @@ class LorryReceiptController extends Controller
             'driver',
             'intendedPayee',
             'referenceByParty',
+            'tripInvoiceLines.invoice',
         ]);
 
         $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
@@ -967,9 +981,12 @@ class LorryReceiptController extends Controller
      *     url: string,
      *     kind: string,
      *     expenses_url?: string,
-     *     change_status_url?: string,
+     *     change_status_url?: string|null,
      *     next_status?: string|null,
      *     default_starting_odometer?: string|null,
+     *     invoice_create_url?: string|null,
+     *     invoice_show_url?: string|null,
+     *     invoice_number?: string|null,
      *     destroy_url?: string
      * }|null
      */
@@ -985,8 +1002,9 @@ class LorryReceiptController extends Controller
                 return null;
             }
 
+            $capabilities = app(CompanyCapabilityResolver::class);
             if (
-                ! app(CompanyCapabilityResolver::class)->allowsRead($company, CompanyCapabilities::OWNFLEET_TRIPS)
+                ! $capabilities->allowsRead($company, CompanyCapabilities::OWNFLEET_TRIPS)
                 || ! $this->customerAllows($actor, $company, $branch, PermissionCodes::TRIP_VIEW)
             ) {
                 return null;
@@ -998,18 +1016,36 @@ class LorryReceiptController extends Controller
                 default => null,
             };
 
+            $activeInvoice = $this->activeTripInvoice($lr);
+            $canViewInvoice = $capabilities->allowsRead($company, CompanyCapabilities::OWNFLEET_INVOICES)
+                && $this->customerAllows($actor, $company, $branch, PermissionCodes::INVOICE_VIEW);
+            $canCreateInvoice = $activeInvoice === null
+                && $trip->status === TripStatus::Completed
+                && $lr->billing_customer_party_id !== null
+                && $capabilities->allowsMutate($company, CompanyCapabilities::OWNFLEET_INVOICES)
+                && $this->customerAllows($actor, $company, $branch, PermissionCodes::INVOICE_CREATE);
+
             return [
                 'kind' => 'manage_expenses',
                 'label' => 'Manage Expenses',
                 'url' => route('branch.trips.expenses', [$trip], absolute: false),
                 'expenses_url' => route('branch.trips.expenses', [$trip], absolute: false),
                 'change_status_url' => $nextStatus !== null
-                    && app(CompanyCapabilityResolver::class)->allowsMutate($company, CompanyCapabilities::OWNFLEET_LR)
+                    && $capabilities->allowsMutate($company, CompanyCapabilities::OWNFLEET_LR)
                     ? route('branch.lorry-receipts.change-status', [$lr], absolute: false)
                     : null,
                 'next_status' => $nextStatus,
                 'default_starting_odometer' => $nextStatus === LrStatus::InProgress->value && $trip->planned_starting_odometer !== null
                     ? (string) $trip->planned_starting_odometer
+                    : null,
+                'invoice_create_url' => $canCreateInvoice
+                    ? route('branch.trip-invoices.create', ['lorry_receipt_id' => $lr->id], absolute: false)
+                    : null,
+                'invoice_show_url' => $activeInvoice !== null && $canViewInvoice
+                    ? route('branch.trip-invoices.show', [$activeInvoice], absolute: false)
+                    : null,
+                'invoice_number' => $activeInvoice !== null && $canViewInvoice
+                    ? $activeInvoice->invoice_number
                     : null,
             ];
         }
@@ -1060,6 +1096,7 @@ class LorryReceiptController extends Controller
             'lr_date' => $lr->lr_date?->toDateString(),
             'workflow_context' => $lr->workflow_context->value,
             'status' => $lr->status->value,
+            'status_label' => $lr->status->label(),
             'from_text' => $lr->from_text,
             'to_text' => $lr->to_text,
             'from_station_id' => $lr->from_station_id,
@@ -1201,5 +1238,24 @@ class LorryReceiptController extends Controller
             'expenses_url' => route('branch.trips.expenses', [$trip], absolute: false),
             'multi_point_url' => route('branch.trips.multi-point', [$trip], absolute: false),
         ];
+    }
+
+    private function activeTripInvoice(LorryReceipt $lr): ?TripInvoice
+    {
+        if (! $lr->relationLoaded('tripInvoiceLines')) {
+            return null;
+        }
+
+        foreach ($lr->tripInvoiceLines as $line) {
+            if ($line->deleted_at !== null) {
+                continue;
+            }
+            $invoice = $line->invoice;
+            if ($invoice !== null && $invoice->deleted_at === null && $invoice->status !== TripInvoiceStatus::Cancelled) {
+                return $invoice;
+            }
+        }
+
+        return null;
     }
 }

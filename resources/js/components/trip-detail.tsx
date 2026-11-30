@@ -123,9 +123,13 @@ export type TripProfitProps = {
     trip_mileage_label: string;
     total_revenue?: string | null;
     trip_distance?: string | null;
+    expected_distance?: string | null;
     diesel_litres_total?: string | null;
     planned_diesel_litres?: string | null;
     planned_diesel_amount?: string | null;
+    planned_mileage_km_per_liter?: string | null;
+    mileage_variance?: string | null;
+    planned_driver_advance?: string | null;
     diesel_litres_variance?: string | null;
     diesel_amount_variance?: string | null;
     revenue_per_km?: string | null;
@@ -393,13 +397,28 @@ export function TripDieselCard({
                                     : '—'}
                             </span>
                         </div>
+                        {profit.planned_mileage_km_per_liter ? (
+                            <div className="flex justify-between gap-2 border-t border-slate-200 pt-1 text-slate-600">
+                                <span>Expected efficiency</span>
+                                <span className="font-medium text-slate-800 tabular-nums">
+                                    {Number(
+                                        profit.planned_mileage_km_per_liter,
+                                    ).toFixed(2)}{' '}
+                                    km/L
+                                    {profit.mileage_variance !== null &&
+                                    profit.mileage_variance !== undefined
+                                        ? ` (${Number(profit.mileage_variance) >= 0 ? '+' : ''}${Number(profit.mileage_variance).toFixed(2)})`
+                                        : ''}
+                                </span>
+                            </div>
+                        ) : null}
                     </div>
                 ) : (
                     <p className="mt-3 text-xs leading-relaxed text-slate-500">
                         Expected-vs-actual diesel is unavailable until planned
-                        quantity or amount is recorded on a diesel expense.
-                        Values above reflect recorded fills and completion
-                        mileage.
+                        quantity or amount is recorded on the Bilty or a diesel
+                        expense. Values above reflect recorded fills and
+                        completion mileage.
                     </p>
                 )}
             </div>
