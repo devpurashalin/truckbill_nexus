@@ -9,6 +9,7 @@
         'linkedin' => ['url' => $brand['social']['linkedin'] ?? null, 'label' => 'LinkedIn'],
         'instagram' => ['url' => $brand['social']['instagram'] ?? null, 'label' => 'Instagram'],
         'youtube' => ['url' => $brand['social']['youtube'] ?? null, 'label' => 'YouTube'],
+        'facebook' => ['url' => $brand['social']['facebook'] ?? null, 'label' => 'Facebook'],
         'x' => ['url' => $brand['social']['x'] ?? null, 'label' => 'X'],
     ], fn (array $social) => filled($social['url']));
 @endphp

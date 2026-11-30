@@ -21,7 +21,8 @@ return [
     'social' => [
         'linkedin' => env('MAIL_BRAND_LINKEDIN_URL', 'https://www.linkedin.com/showcase/truckbill/'),
         'instagram' => env('MAIL_BRAND_INSTAGRAM_URL', 'https://www.instagram.com/truckbill.in'),
-        'youtube' => env('MAIL_BRAND_YOUTUBE_URL'),
+        'youtube' => env('MAIL_BRAND_YOUTUBE_URL', 'https://www.youtube.com/@TruckBill'),
+        'facebook' => env('MAIL_BRAND_FACEBOOK_URL', 'https://www.facebook.com/TruckBillIndia/'),
         'x' => env('MAIL_BRAND_X_URL'),
     ],
 
