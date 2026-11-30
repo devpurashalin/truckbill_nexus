@@ -30,7 +30,7 @@ test('legacy scenario: net payable with positive and negative fixed adjustments'
     expect($net)->toBe('19059.25');
 });
 
-test('legacy scenario: outstanding excludes pending voucher reservation', function () {
+test('approved scenario: outstanding immediately deducts active pending vouchers as well as paid vouchers', function () {
     $calc = app(LorryHireCalculationService::class);
 
     /** @var Collection<int, TransporterVoucher> $vouchers */
@@ -40,10 +40,11 @@ test('legacy scenario: outstanding excludes pending voucher reservation', functi
     ]);
 
     $outstanding = $calc->outstandingAmount('50000.00', $vouchers, new Collection);
-    $remaining = bcsub($outstanding, $calc->reservedVoucherAmount($vouchers), 2);
 
-    expect($outstanding)->toBe('8264.00')
-        ->and($remaining)->toBe('7264.00');
+    expect($calc->activeVoucherAmount($vouchers))->toBe('42736.00')
+        ->and($calc->paidVoucherAmount($vouchers))->toBe('41736.00')
+        ->and($calc->reservedVoucherAmount($vouchers))->toBe('1000.00')
+        ->and($outstanding)->toBe('7264.00');
 });
 
 test('LEG-BRO-00068 legacy verify passes for consistent amounts', function () {

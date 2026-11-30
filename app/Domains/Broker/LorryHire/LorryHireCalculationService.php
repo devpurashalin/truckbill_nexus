@@ -441,6 +441,7 @@ final class LorryHireCalculationService
      *     outstanding_amount: numeric-string,
      *     balance_due: numeric-string,
      *     negative_adjusted_amount: numeric-string,
+     *     active_voucher_amount: numeric-string,
      *     reserved_voucher_amount: numeric-string,
      *     remaining_payable: numeric-string,
      *     paid_voucher_amount: numeric-string,

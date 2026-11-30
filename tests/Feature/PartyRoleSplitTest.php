@@ -1,5 +1,13 @@
 <?php
 
+use App\Domains\Broker\Enums\VoucherPaymentMode;
+use App\Domains\Broker\Enums\VoucherPaymentType;
+use App\Domains\Broker\LorryHire\LorryHireService;
+use App\Domains\Broker\Voucher\TransporterBookBalanceService;
+use App\Domains\Broker\Voucher\TransporterVoucherService;
+use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyService;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
@@ -13,6 +21,7 @@ use App\Models\Vehicle;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
+use Database\Seeders\TdsReferenceRulesSeeder;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
@@ -167,4 +176,167 @@ test('forward migration classifies roles from recorded evidence only and reports
 
     $migration->up();
     expect($rolesOf($bothEvidence))->toBe(['transporter', 'truck_owner']);
+
+    $migration->down();
+    expect($rolesOf($ownerEvidence))->toBe(['transporter'])
+        ->and($rolesOf($bothEvidence))->toBe(['transporter'])
+        ->and($rolesOf($agencyEvidence))->toBe(['transporter'])
+        ->and($rolesOf($noEvidence))->toBe(['transporter'])
+        ->and(PartyRole::query()->where('party_id', $bothEvidence->id)->where('role', 'transporter')->firstOrFail()->role_attributes)
+        ->toEqual(['pan' => 'AABCP1234P', 'pan_status' => 'active', 'declaration' => true])
+        ->and(Vehicle::query()->where('owner_party_id', $ownerEvidence->id)->exists())->toBeTrue();
+});
+
+test('downstream Lorry Hire, TDS, Book Balance and Voucher work identically for Truck Owner and Transporter payees', function () {
+    require_once __DIR__.'/../Support/BrokerLorryHireHelpers.php';
+    (new TdsReferenceRulesSeeder)->run();
+
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    brokerGrantLorryHirePermissions();
+    brokerGrantVoucherPermissions();
+
+    $ownerOnly = app(PartyService::class)->create($ctx['owner'], $ctx['company'], null, [
+        'name' => 'Owner Only Payee',
+        'contact_number' => '9811100011',
+        'pan' => 'OWNER1234A',
+        'state' => 'MH',
+        'city' => 'Pune',
+        'is_gst_applicable' => false,
+        'bank_name' => 'HDFC',
+        'bank_account_number' => '111122223333',
+        'bank_ifsc' => 'HDFC0000123',
+    ], [[
+        'role' => PartyRoleType::TruckOwner->value,
+        'attributes' => ['pan' => 'OWNER1234A', 'pan_status' => 'inactive', 'declaration' => false, 'goods_vehicles_count' => 2],
+    ]], 'Owner only');
+
+    $agencyOnly = app(PartyService::class)->create($ctx['owner'], $ctx['company'], null, [
+        'name' => 'Agency Only Payee',
+        'contact_number' => '9811100022',
+        'pan' => 'AGNCY1234B',
+        'state' => 'MH',
+        'city' => 'Mumbai',
+        'is_gst_applicable' => false,
+        'bank_name' => 'ICICI',
+        'bank_account_number' => '444455556666',
+        'bank_ifsc' => 'ICIC0000123',
+    ], [[
+        'role' => PartyRoleType::Transporter->value,
+        'attributes' => ['pan' => 'AGNCY1234B', 'pan_status' => 'inactive', 'declaration' => false, 'goods_vehicles_count' => 2],
+    ]], 'Agency only');
+
+    $vehicle = Vehicle::query()->create([
+        'company_id' => $ctx['company']->id,
+        'registration_number' => validVehicleRegistration('st1'),
+        'is_active' => true,
+        'ownership' => VehicleOwnership::Market->value,
+        'owner_party_id' => $ownerOnly->id,
+    ]);
+
+    $consignor = app(PartyService::class)->create($ctx['owner'], $ctx['company'], null, [
+        'name' => 'Stage1 Consignor', 'contact_number' => '9811100033', 'state' => 'MH', 'city' => 'Mumbai', 'is_gst_applicable' => false,
+    ], [['role' => PartyRoleType::Consignor->value]], 'c1');
+    $consignee = app(PartyService::class)->create($ctx['owner'], $ctx['company'], null, [
+        'name' => 'Stage1 Consignee', 'contact_number' => '9811100044', 'state' => 'MH', 'city' => 'Pune', 'is_gst_applicable' => false,
+    ], [['role' => PartyRoleType::Consignee->value]], 'c2');
+    $customer = app(PartyService::class)->create($ctx['owner'], $ctx['company'], null, [
+        'name' => 'Stage1 Customer', 'contact_number' => '9811100055', 'state' => 'MH', 'city' => 'Mumbai', 'is_gst_applicable' => false,
+    ], [['role' => PartyRoleType::Customer->value]], 'c3');
+
+    $lrOwner = app(LorryReceiptService::class)->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'workflow_context' => LrWorkflowContext::Broker->value,
+        'vehicle_id' => $vehicle->id,
+        'lr_date' => now()->toDateString(),
+        'from_text' => 'Mumbai',
+        'to_text' => 'Pune',
+        'consignor_party_id' => $consignor->id,
+        'consignee_party_id' => $consignee->id,
+        'billing_customer_party_id' => $customer->id,
+        'intended_payee_type' => 'owner',
+        'intended_payee_party_id' => $ownerOnly->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Owner goods',
+            'package_count' => 5,
+            'actual_weight' => 100,
+            'charged_weight' => 100,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 5000,
+        ]],
+    ]);
+
+    $lrAgency = app(LorryReceiptService::class)->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'workflow_context' => LrWorkflowContext::Broker->value,
+        'vehicle_id' => $vehicle->id,
+        'lr_date' => now()->toDateString(),
+        'from_text' => 'Mumbai',
+        'to_text' => 'Pune',
+        'consignor_party_id' => $consignor->id,
+        'consignee_party_id' => $consignee->id,
+        'billing_customer_party_id' => $customer->id,
+        'intended_payee_type' => 'agency',
+        'intended_payee_party_id' => $agencyOnly->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Agency goods',
+            'package_count' => 5,
+            'actual_weight' => 100,
+            'charged_weight' => 100,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 5000,
+        ]],
+    ]);
+
+    $hireService = app(LorryHireService::class);
+    $hireOwner = $hireService->createFromLorryReceipt($lrOwner, $ctx['member'], [
+        'hire_date' => now()->toDateString(),
+        'goods_lines' => brokerGoodsPayloadFromLr($lrOwner, [['rate' => 4000]]),
+    ]);
+    $hireAgency = $hireService->createFromLorryReceipt($lrAgency, $ctx['member'], [
+        'hire_date' => now()->toDateString(),
+        'goods_lines' => brokerGoodsPayloadFromLr($lrAgency, [['rate' => 4000]]),
+    ]);
+
+    expect($hireOwner->transporter_party_id)->toBe($ownerOnly->id)
+        ->and($hireAgency->transporter_party_id)->toBe($agencyOnly->id)
+        ->and((float) $hireOwner->tds_percent)->toBe((float) $hireAgency->tds_percent)
+        ->and((float) $hireOwner->tds_amount)->toBe((float) $hireAgency->tds_amount);
+
+    $bookService = app(TransporterBookBalanceService::class);
+    $bookService->recordTransaction($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'transporter_party_id' => $ownerOnly->id,
+        'transaction_type' => 'advance',
+        'payment_mode' => 'cash',
+        'entry_date' => now()->toDateString(),
+        'amount' => '500.00',
+        'remark' => 'Owner opening advance',
+    ]);
+    $bookService->recordTransaction($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'transporter_party_id' => $agencyOnly->id,
+        'transaction_type' => 'advance',
+        'payment_mode' => 'cash',
+        'entry_date' => now()->toDateString(),
+        'amount' => '500.00',
+        'remark' => 'Agency opening advance',
+    ]);
+
+    $voucherService = app(TransporterVoucherService::class);
+    $v1 = $voucherService->createForLorryHire($hireOwner, $ctx['member'], [
+        'amount' => '300.00',
+        'payment_type' => VoucherPaymentType::Advance->value,
+        'payment_mode' => VoucherPaymentMode::AdjustInAdvance->value,
+    ]);
+    $v2 = $voucherService->createForLorryHire($hireAgency, $ctx['member'], [
+        'amount' => '300.00',
+        'payment_type' => VoucherPaymentType::Advance->value,
+        'payment_mode' => VoucherPaymentMode::AdjustInAdvance->value,
+    ]);
+
+    expect($v1->amount)->toBe('300.00')
+        ->and($v2->amount)->toBe('300.00')
+        ->and($bookService->availableBalance($ctx['company'], $ctx['branch'], $ownerOnly->id))->toBe('200.00')
+        ->and($bookService->availableBalance($ctx['company'], $ctx['branch'], $agencyOnly->id))->toBe('200.00');
 });
