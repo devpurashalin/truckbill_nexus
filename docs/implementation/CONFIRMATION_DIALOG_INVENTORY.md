@@ -22,7 +22,7 @@ Layout types: **Fields** (flat label/value list), **Sections** (grouped fields),
 | Area                                                     | Dialog confirmations | Migrated | Pending |   Gaps |
 | -------------------------------------------------------- | -------------------: | -------: | ------: | -----: |
 | A. Broker Bilty / Linked Bilty / Payee / Lorry Hire      |                   13 |        3 |      10 |      0 |
-| B. Payments / Vouchers / Receipts / Invoices / Memo-POD  |                   10 |        0 |      10 |      4 |
+| B. Payments / Vouchers / Receipts / Invoices / Memo-POD  |                   11 |        1 |      10 |      4 |
 | C. OwnFleet                                              |                    6 |        0 |       6 |      0 |
 | D. Partload                                              |                    4 |        0 |       4 |      6 |
 | E. Accounting                                            |                    1 |        0 |       1 |      3 |
@@ -51,18 +51,19 @@ Layout types: **Fields** (flat label/value list), **Sections** (grouped fields),
 
 ## B. Payments / Vouchers / Receipts / Invoices / Delivery and Memo-POD
 
-| #   | File                                            | Component                | Operation                                                | Current layout   | Data shown                          | Status                   |
-| --- | ----------------------------------------------- | ------------------------ | -------------------------------------------------------- | ---------------- | ----------------------------------- | ------------------------ |
-| B1  | `components/broker/voucher-payment-dialog.tsx`  | `FormConfirmationDialog` | Record voucher payment (lorry-hires index / show)        | Fields           | Hire, amount, mode, account         | Pending — legacy adapter |
-| B2  | `components/broker/combined-payment-dialog.tsx` | `FormConfirmationDialog` | Record combined payment                                  | Table, xl        | Hires, allocated amounts, totals    | Pending — legacy adapter |
-| B3  | `pages/broker/linked-bilties/show.tsx`          | `FormConfirmationDialog` | Combined payment status transition                       | Changes          | Payment, current and next status    | Pending — legacy adapter |
-| B4  | `pages/broker/vouchers/edit.tsx`                | `FormConfirmationDialog` | Voucher edit                                             | Fields           | Voucher amount, mode, status        | Pending — legacy adapter |
-| B5  | `components/broker/book-balance-dialog.tsx`     | `FormConfirmationDialog` | Book balance transaction (parties, transporter balances) | Fields           | Party, amount, direction, balance   | Pending — legacy adapter |
-| B6  | `components/broker/memo-pod-dialog.tsx`         | `FormConfirmationDialog` | Assign Memo / POD (bulk)                                 | Table, xl        | Bilties, memo number, delivery date | Pending — legacy adapter |
-| B7  | `pages/broker/invoices/create.tsx`              | `FormConfirmationDialog` | Issue customer invoice                                   | Sections + table | Customer, Bilties, GST, total       | Pending — legacy adapter |
-| B8  | `pages/broker/invoices/custom-create.tsx`       | `FormConfirmationDialog` | Custom invoice create                                    | Sections + table | Customer, lines, GST, total         | Pending — legacy adapter |
-| B9  | `pages/broker/invoices/edit.tsx`                | `FormConfirmationDialog` | Invoice edit                                             | Changes          | Revised lines and totals            | Pending — legacy adapter |
-| B10 | `pages/broker/invoices/show.tsx`                | `FormConfirmationDialog` | Record customer receipt                                  | Fields           | Invoice, amount, mode, outstanding  | Pending — legacy adapter |
+| #   | File                                            | Component                | Operation                                                | Current layout   | Data shown                         | Status                   |
+| --- | ----------------------------------------------- | ------------------------ | -------------------------------------------------------- | ---------------- | ---------------------------------- | ------------------------ |
+| B1  | `components/broker/voucher-payment-dialog.tsx`  | `FormConfirmationDialog` | Record voucher payment (lorry-hires index / show)        | Fields           | Hire, amount, mode, account        | Pending — legacy adapter |
+| B2  | `components/broker/combined-payment-dialog.tsx` | `FormConfirmationDialog` | Record combined payment                                  | Table, xl        | Hires, allocated amounts, totals   | Pending — legacy adapter |
+| B3  | `pages/broker/linked-bilties/show.tsx`          | `FormConfirmationDialog` | Combined payment status transition                       | Changes          | Payment, current and next status   | Pending — legacy adapter |
+| B4  | `pages/broker/vouchers/edit.tsx`                | `FormConfirmationDialog` | Voucher edit                                             | Fields           | Voucher amount, mode, status       | Pending — legacy adapter |
+| B5  | `components/broker/book-balance-dialog.tsx`     | `FormConfirmationDialog` | Book balance transaction (parties, transporter balances) | Fields           | Party, amount, direction, balance  | Pending — legacy adapter |
+| B6  | `components/broker/memo-pod-dialog.tsx`         | `FormConfirmationDialog` | Assign Memo / POD (single / bulk; optional deliver)      | Table, xl        | Bilties, memo number, memo date    | Pending — legacy adapter |
+| B7  | `pages/broker/invoices/create.tsx`              | `FormConfirmationDialog` | Issue customer invoice                                   | Sections + table | Customer, Bilties, GST, total      | Pending — legacy adapter |
+| B8  | `pages/broker/invoices/custom-create.tsx`       | `FormConfirmationDialog` | Custom invoice create                                    | Sections + table | Customer, lines, GST, total        | Pending — legacy adapter |
+| B9  | `pages/broker/invoices/edit.tsx`                | `FormConfirmationDialog` | Invoice edit                                             | Changes          | Revised lines and totals           | Pending — legacy adapter |
+| B10 | `pages/broker/invoices/show.tsx`                | `FormConfirmationDialog` | Record customer receipt                                  | Fields           | Invoice, amount, mode, outstanding | Pending — legacy adapter |
+| B11 | `components/broker/mark-delivered-dialog.tsx`   | `ConfirmationDialog`     | Mark as Delivered (POD / Memo available?)                | Prompt, medium   | Bilty number, three choices        | Migrated                 |
 
 Gaps (no confirmation): `pages/broker/daily-payments/`, `pages/branch/trip-invoices/` (create, consolidate, edit charges, show), `components/broker/freight-adjustment-entry.tsx`, and the broker voucher index/show status actions.
 

@@ -660,6 +660,7 @@ test('LEG-BRO-00146 delivery-gated damage and shortage replace single active row
     $this->post(route('branch.broker.deliveries.memo'), [
         'lorry_receipt_ids' => [$hire->lorry_receipt_id],
         'memo_number' => 'MEMO-DMG-1',
+        'mark_delivered' => true,
         'shortage' => '50',
         'damage' => '40',
         'fixed_adjustments' => ['shortage' => '50', 'damage' => '40'],
@@ -1310,7 +1311,8 @@ test('LEG-BRO-00167 LEG-BRO-00168 LEG-BRO-00169 LEG-BRO-00170 bulk and single me
     ])->assertSessionHasErrors('lorry_receipt_ids');
     expect(BrokerDelivery::query()->whereIn('lorry_receipt_id', [$bulkHireA->lorry_receipt_id, $otherHire->lorry_receipt_id])->count())->toBe(0);
 
-    // LEG-BRO-00167 + LEG-BRO-00170: real multi-LR bulk memo assigns common memo & date to every selected Bilty
+    // LEG-BRO-00167 + LEG-BRO-00170: real multi-LR bulk memo assigns common memo & date to every selected Bilty.
+    // Rules §36 (PO delivery / memo independence): assignment alone keeps the Bilty In Progress.
     freightParityActAs($ctx, 'member');
     $this->post(route('branch.broker.deliveries.memo'), [
         'lorry_receipt_ids' => [$bulkHireA->lorry_receipt_id, $bulkHireB->lorry_receipt_id],
@@ -1318,12 +1320,13 @@ test('LEG-BRO-00167 LEG-BRO-00168 LEG-BRO-00169 LEG-BRO-00170 bulk and single me
         'memo_date' => '2026-10-02',
     ])->assertRedirect();
 
-    expect($bulkHireA->lorryReceipt->fresh(['delivery'])->delivery?->memo_number)->toBe('MEMO-BULK-201')
-        ->and($bulkHireA->lorryReceipt->fresh(['delivery'])->delivery?->delivery_date?->toDateString())->toBe('2026-10-02')
-        ->and($bulkHireA->lorryReceipt->fresh()->status)->toBe(LrStatus::Delivered)
-        ->and($bulkHireB->lorryReceipt->fresh(['delivery'])->delivery?->memo_number)->toBe('MEMO-BULK-201')
-        ->and($bulkHireB->lorryReceipt->fresh(['delivery'])->delivery?->delivery_date?->toDateString())->toBe('2026-10-02')
-        ->and($bulkHireB->lorryReceipt->fresh()->status)->toBe(LrStatus::Delivered);
+    foreach ([$bulkHireA, $bulkHireB] as $bulkHire) {
+        $receipt = $bulkHire->lorryReceipt->fresh(['delivery']);
+        expect($receipt->delivery?->memo_number)->toBe('MEMO-BULK-201')
+            ->and($receipt->delivery?->memo_date?->toDateString())->toBe('2026-10-02')
+            ->and($receipt->delivery?->delivery_date)->toBeNull()
+            ->and($receipt->status)->toBe(LrStatus::InProgress);
+    }
 
     // LEG-BRO-00168: omitting memo_date defaults to company current date
     $defaultHireA = freightParityHire($ctx, freightParityLr($ctx, customer: $sharedCustomer));
@@ -1334,8 +1337,8 @@ test('LEG-BRO-00167 LEG-BRO-00168 LEG-BRO-00169 LEG-BRO-00170 bulk and single me
         'memo_number' => 'MEMO-BULK-202',
     ])->assertRedirect();
 
-    expect($defaultHireA->lorryReceipt->fresh(['delivery'])->delivery?->delivery_date?->toDateString())->toBe('2026-10-07')
-        ->and($defaultHireB->lorryReceipt->fresh(['delivery'])->delivery?->delivery_date?->toDateString())->toBe('2026-10-07');
+    expect($defaultHireA->lorryReceipt->fresh(['delivery'])->delivery?->memo_date?->toDateString())->toBe('2026-10-07')
+        ->and($defaultHireB->lorryReceipt->fresh(['delivery'])->delivery?->memo_date?->toDateString())->toBe('2026-10-07');
 });
 
 /**

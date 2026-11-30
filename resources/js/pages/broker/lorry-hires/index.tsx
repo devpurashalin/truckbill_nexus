@@ -156,11 +156,11 @@ function voucherBlocker(rows: SelectedHire[], canBulk: boolean): string | null {
     return null;
 }
 
-/** Legacy memo rule: Bilties without a memo, all for one customer. */
+/** Memo rule: Bilties without a memo (in progress or delivered, not invoiced), all for one customer. */
 function memoBlocker(rows: SelectedHire[]): string | null {
     const [first] = rows;
     if (rows.some((row) => !row.memo_pending)) {
-        return 'Memo / POD: some selected Bilties already have a memo or are not awaiting delivery.';
+        return 'Memo / POD: some selected Bilties already have a memo or are invoiced.';
     }
     if (
         rows.some(

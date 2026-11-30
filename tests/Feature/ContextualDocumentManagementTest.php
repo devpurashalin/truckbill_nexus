@@ -286,6 +286,7 @@ test('supporting document does not mark broker POD received and POD uploads stay
     app(BrokerDeliveryService::class)->assignMemoPod($ctx['company'], $ctx['branch'], $ctx['member'], [
         'lorry_receipt_ids' => [$hire->lorry_receipt_id],
         'memo_number' => 'MEMO-SUPPORT-1',
+        'mark_delivered' => true,
     ]);
     $delivery = $hire->lorryReceipt->fresh()->delivery;
     expect($delivery)->not->toBeNull();

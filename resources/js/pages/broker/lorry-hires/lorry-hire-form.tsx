@@ -1293,6 +1293,7 @@ export default function LorryHireForm({
                     onOpenChange={setMemoDeliverOpen}
                     lorryReceiptIds={[operational_delivery.lorry_receipt_id]}
                     urls={memoUrls}
+                    markDelivered
                     onAssigned={() => {
                         setMemoDeliverOpen(false);
                         router.reload();

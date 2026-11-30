@@ -179,13 +179,9 @@ test.describe('Lorry Hire UI corrections and display formatting', () => {
         await expectModalOpensClosesReopens(
             page,
             () =>
-                page
-                    .getByRole('button', {
-                        name: 'Mark as Delivered (Memo / POD)',
-                    })
-                    .click(),
+                page.getByRole('button', { name: 'Assign Memo / POD' }).click(),
             'memo-pod-modal',
-            'mark-delivered',
+            'assign-memo-pod',
             'Review Memo / POD',
         );
         await expect(page.getByText(consignor).first()).toBeVisible();

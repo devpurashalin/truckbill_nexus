@@ -2,9 +2,10 @@
 
 namespace App\Domains\Broker\Presentation;
 
+use App\Domains\Broker\Delivery\BrokerDeliveryService;
 use App\Domains\Broker\Enums\LorryHireStatus;
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
-use App\Domains\Consignment\Enums\LrStatus;
+use App\Domains\Broker\LorryHire\LorryHireOperationalDelivery;
 use App\Models\LorryHire;
 use App\Models\LorryReceipt;
 use App\Support\Presentation\FreightAmountPresentation;
@@ -17,6 +18,7 @@ final class LorryHireRegisterPresenter
     public function __construct(
         private readonly FreightAmountPresentation $freightPresentation,
         private readonly LorryHireCalculationService $calculations,
+        private readonly BrokerDeliveryService $deliveries,
     ) {}
 
     /**
@@ -41,13 +43,12 @@ final class LorryHireRegisterPresenter
         $payable = $canCreateVoucher && $hasRemaining && ! $linkedOpen;
         $memoNumber = $receipt?->delivery?->memo_number;
         $memoPending = $canAssignMemo
-            && $hire->status !== LorryHireStatus::Cancelled
-            && $receipt?->status === LrStatus::InProgress
-            && $memoNumber === null;
+            && $receipt !== null
+            && $this->deliveries->memoAssignmentBlocker($receipt->setRelation('lorryHire', $hire)) === null;
 
         $rowTone = match (true) {
             $hire->status === LorryHireStatus::Cancelled => 'cancelled',
-            $memoNumber !== null => 'delivered',
+            LorryHireOperationalDelivery::isDelivered($hire) => 'delivered',
             default => 'pending',
         };
 

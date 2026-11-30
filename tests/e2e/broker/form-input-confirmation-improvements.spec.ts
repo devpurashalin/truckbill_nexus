@@ -145,8 +145,14 @@ test.describe('Form input and global confirmation improvements', () => {
             .evaluateAll((cells) =>
                 cells.map((cell) => getComputedStyle(cell).textAlign),
             );
-        expect(headerAlign.slice(0, 3)).toEqual(['start', 'start', 'start']);
-        expect(headerAlign[3]).toBe('end');
+        expect(headerAlign).toEqual([
+            'start',
+            'start',
+            'end',
+            'end',
+            'end',
+            'end',
+        ]);
 
         const upload = dialog.getByTestId('memo-common-pod-upload');
         await expect(upload.locator('label')).toBeVisible();

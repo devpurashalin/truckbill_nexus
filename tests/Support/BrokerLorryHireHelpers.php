@@ -81,6 +81,7 @@ if (! function_exists('brokerDeliverLr')) {
             $delivery->assignMemoPod($ctx['company'], $ctx['branch'], $ctx['member'], [
                 'lorry_receipt_ids' => [$lr->id],
                 'memo_number' => $memoNumber,
+                'mark_delivered' => true,
             ]);
         } else {
             $delivery->recordDelivery($lr->fresh(), $ctx['member'], [

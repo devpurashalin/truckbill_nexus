@@ -18,6 +18,7 @@ use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Broker\Presentation\LorryHireRegisterPresenter;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\Support\FreightRateTypeCatalog;
 use App\Domains\Rbac\PermissionAuthorizer;
@@ -404,9 +405,14 @@ class LorryHireController extends Controller
             $company,
             $branch,
         );
+        $lorryReceipt = $lorryHire->lorryReceipt;
         $canMarkDelivered = $canAssignMemo
-            && $lorryHire->status !== LorryHireStatus::Cancelled
-            && ! LorryHireOperationalDelivery::isDelivered($lorryHire);
+            && $lorryReceipt !== null
+            && $this->deliveries->deliveryBlocker($lorryReceipt) === null;
+        $canAssignMemoToBilty = $canAssignMemo
+            && $lorryReceipt !== null
+            && $this->deliveries->memoAssignmentBlocker($lorryReceipt) === null;
+        $deliveryPermissions = $this->adjustmentDeliveryPermissions($actor, $company, $branch);
         $openLinkedGroup = $this->linkedGroups->openGroupForHire($lorryHire);
         $linkedGroupSummary = $openLinkedGroup !== null
             ? $this->linkedGroupSummaryPayload($openLinkedGroup, $maySeeFreight)
@@ -437,14 +443,17 @@ class LorryHireController extends Controller
             'fixed_adjustments' => $this->adjustments->snapshotFixedAdjustments($lorryHire),
             'delivery' => array_merge($deliveryPanel, [
                 'can_mark_delivered' => $canMarkDelivered,
+                'can_assign_memo' => $canAssignMemoToBilty,
                 'lorry_receipt_id' => $lorryHire->lorry_receipt_id,
             ]),
             'linkedGroup' => $linkedGroupSummary,
             'revisions' => $this->revisionHistoryPayload($lorryHire, $maySeeFreight),
             'permissions' => array_merge(
                 $this->lorryHirePermissions($actor, $company, $branch, $maySeeFreight),
-                $this->adjustmentDeliveryPermissions($actor, $company, $branch),
+                $deliveryPermissions,
                 [
+                    'can_correct_memo' => $deliveryPermissions['can_correct_memo']
+                        && $lorryReceipt?->status !== LrStatus::Invoiced,
                     'can_edit' => $canEdit,
                     'can_pay' => $openLinkedGroup === null
                         && $canCreateVoucher
@@ -608,7 +617,9 @@ class LorryHireController extends Controller
     /**
      * @return array{
      *     status: string|null,
+     *     is_delivered: bool,
      *     memo_number: string|null,
+     *     memo_date: string|null,
      *     pod_number: string|null,
      *     delivery_date: string|null,
      *     lr_delivered_at: string|null,
@@ -622,7 +633,9 @@ class LorryHireController extends Controller
 
         return [
             'status' => $delivery?->status?->value,
+            'is_delivered' => LorryHireOperationalDelivery::isDelivered($hire),
             'memo_number' => $delivery?->memo_number,
+            'memo_date' => $delivery?->memo_date?->format('d-m-Y'),
             'pod_number' => $delivery?->pod_number,
             'delivery_date' => $delivery?->delivery_date?->format('d-m-Y'),
             'lr_delivered_at' => $lr?->delivered_at?->format('d-m-Y'),
@@ -631,7 +644,7 @@ class LorryHireController extends Controller
     }
 
     /**
-     * @return array{can_create_adjustment: bool, can_view_adjustment: bool, can_manage_delivery: bool}
+     * @return array{can_create_adjustment: bool, can_view_adjustment: bool, can_manage_delivery: bool, can_correct_memo: bool}
      */
     private function adjustmentDeliveryPermissions(User $actor, Company $company, Branch $branch): array
     {
@@ -895,7 +908,7 @@ class LorryHireController extends Controller
             ],
             'memo' => [
                 'memo_number' => $delivery->memo_number,
-                'memo_date' => $delivery->delivery_date?->format('d-m-Y'),
+                'memo_date' => ($delivery->memo_date ?? $delivery->delivery_date)?->format('d-m-Y'),
                 'pod_number' => $delivery->pod_number,
                 'lr_number' => $lr->lr_number,
                 'lr_date' => $lr->lr_date?->format('d-m-Y'),

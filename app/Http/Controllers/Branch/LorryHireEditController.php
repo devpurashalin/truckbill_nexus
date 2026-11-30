@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Branch;
 
 use App\Domains\Accounting\Exceptions\AccountingDomainException;
 use App\Domains\Broker\Adjustment\BrokerAdjustmentService;
-use App\Domains\Broker\Enums\LorryHireStatus;
+use App\Domains\Broker\Delivery\BrokerDeliveryService;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
@@ -45,6 +45,7 @@ class LorryHireEditController extends Controller
         private readonly LorryHireCalculationService $calculations,
         private readonly BrokerAdjustmentService $adjustments,
         private readonly FreightAmountPresentation $freightPresentation,
+        private readonly BrokerDeliveryService $deliveries,
     ) {}
 
     public function edit(Request $request, LorryHire $lorryHire, Company $company, Branch $branch): Response
@@ -61,8 +62,8 @@ class LorryHireEditController extends Controller
             $company,
             $branch,
         )
-            && $lorryHire->status !== LorryHireStatus::Cancelled
-            && ! LorryHireOperationalDelivery::isDelivered($lorryHire);
+            && $this->deliveries->deliveryBlocker($lorryReceipt) === null
+            && $this->deliveries->memoAssignmentBlocker($lorryReceipt) === null;
         $hireRowIds = $lorryHire->goodsLines->pluck('lr_goods_row_id')->all();
         $formProps = $this->lorryHireFormProps($lorryReceipt);
         $formProps['goodsRows'] = array_values(array_filter(

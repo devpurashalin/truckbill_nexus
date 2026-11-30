@@ -7,6 +7,7 @@ import {
     createBrokerLrViaUi,
     createLorryHireFromLr,
     loginAndEnterBrokerBranch,
+    markDeliveredFromHire,
     openBrokerInvoicePrintPreview,
     recordBrokerInvoicePayments,
     recordVoucherPaymentFromHire,
@@ -41,8 +42,8 @@ test.describe('Broker complete workflow', () => {
         await assertTransporterBookBalanceHasActivity(page);
 
         await assignMemoPodFromRegister(page, hire.hireNumber, memoNumber);
+        await markDeliveredFromHire(page, hire.hirePath);
 
-        await page.goto(hire.hirePath);
         await addBrokerLorryHireAdjustment(page, '500');
 
         const invoiceNumber = await createBrokerCustomerInvoice(

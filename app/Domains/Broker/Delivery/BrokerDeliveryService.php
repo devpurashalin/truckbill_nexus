@@ -37,9 +37,12 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Broker delivery memo/POD and LR delivery recording (PRD §13).
+ * Delivery status and Memo / POD assignment are independent states on one delivery record per Bilty.
  */
 final class BrokerDeliveryService
 {
+    private const AUDITED_DELIVERY_FIELDS = ['memo_number', 'memo_date', 'status', 'delivery_date'];
+
     public function __construct(
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
@@ -105,7 +108,8 @@ final class BrokerDeliveryService
     }
 
     /**
-     * Bilties a Memo / POD modal may open: same billing customer, In Progress with an active hire, no memo yet.
+     * Bilties a Memo / POD modal may open: one billing customer, an active hire, not invoiced and no memo yet.
+     * Delivery status is not a condition — a memo may be assigned before or after delivery.
      *
      * @param  list<string>  $lorryReceiptIds
      * @return Collection<int, LorryReceipt>
@@ -118,14 +122,16 @@ final class BrokerDeliveryService
     }
 
     /**
-     * Legacy "Memo / POD": one customer-facing reference shared by the selected Bilties; assigning it delivers them.
+     * One customer-facing Memo / POD reference shared by the selected Bilties. Assignment alone never changes the
+     * delivery status; with `mark_delivered` every Bilty is delivered (on the memo date) and assigned atomically.
      * Document uploads are optional evidence and never decide the delivery status.
      *
      * @param  array{
      *     lorry_receipt_ids: list<string>,
      *     memo_number: string,
      *     memo_date?: string|null,
-     *     pod_document?: UploadedFile|null
+     *     pod_document?: UploadedFile|null,
+     *     mark_delivered?: bool
      * }  $payload
      * @return Collection<int, BrokerDelivery>
      */
@@ -140,27 +146,27 @@ final class BrokerDeliveryService
             throw ValidationException::withMessages(['memo_number' => 'Enter the Memo / POD number.']);
         }
 
-        $timezone = $company->timezone ?: 'Asia/Kolkata';
-        $today = CarbonImmutable::now($timezone)->startOfDay();
-        $memoDate = filled($payload['memo_date'] ?? null)
-            ? CarbonImmutable::parse((string) $payload['memo_date'], $timezone)->startOfDay()
-            : $today;
-        if ($memoDate->greaterThan($today)) {
-            throw ValidationException::withMessages(['memo_date' => 'The memo date cannot be in the future.']);
-        }
+        $memoDate = $this->notFutureDate($company, $payload['memo_date'] ?? null, 'memo_date', 'The memo date cannot be in the future.');
+        $markDelivered = (bool) ($payload['mark_delivered'] ?? false);
 
         /** @var UploadedFile|null $podDocument */
         $podDocument = $payload['pod_document'] ?? null;
 
-        return $this->auditedTransaction->run(function () use ($company, $branch, $actor, $payload, $memoNumber, $memoDate, $podDocument): Collection {
-            return $this->withTenant($company, $branch, function () use ($company, $branch, $actor, $payload, $memoNumber, $memoDate, $podDocument): Collection {
+        return $this->auditedTransaction->run(function () use ($company, $branch, $actor, $payload, $memoNumber, $memoDate, $markDelivered, $podDocument): Collection {
+            return $this->withTenant($company, $branch, function () use ($company, $branch, $actor, $payload, $memoNumber, $memoDate, $markDelivered, $podDocument): Collection {
                 $receipts = $this->resolveMemoCandidates($company, $branch, $payload['lorry_receipt_ids'], lock: true);
+                if ($markDelivered) {
+                    $receipts->each(fn (LorryReceipt $receipt) => $this->assertEligibleForDelivery($receipt));
+                }
                 $this->assertMemoNumberAvailable($company, $memoNumber, (string) $receipts->first()?->billing_customer_party_id);
 
                 $sharedStoredFile = null;
 
-                return $receipts->map(function (LorryReceipt $receipt) use ($company, $branch, $actor, $memoNumber, $memoDate, $podDocument, &$sharedStoredFile): BrokerDelivery {
-                    $delivery = $this->deliverWithMemo($company, $branch, $actor, $receipt, $memoNumber, $memoDate);
+                return $receipts->map(function (LorryReceipt $receipt) use ($company, $branch, $actor, $memoNumber, $memoDate, $markDelivered, $podDocument, &$sharedStoredFile): BrokerDelivery {
+                    if ($markDelivered) {
+                        $this->deliverReceipt($company, $branch, $actor, $receipt, $memoDate, null);
+                    }
+                    $delivery = $this->applyMemo($company, $branch, $actor, $receipt, $memoNumber, $memoDate);
 
                     if ($podDocument !== null) {
                         if ($sharedStoredFile === null) {
@@ -198,6 +204,46 @@ final class BrokerDeliveryService
     }
 
     /**
+     * Why the Bilty cannot take a Memo / POD now, or null when it can.
+     */
+    public function memoAssignmentBlocker(LorryReceipt $receipt): ?string
+    {
+        $receipt->loadMissing(['lorryHire', 'delivery']);
+        $bilty = 'Bilty '.$receipt->lr_number;
+
+        return match (true) {
+            $receipt->workflow_context !== LrWorkflowContext::Broker => 'Only Broker Bilties can take a Memo / POD.',
+            $receipt->status === LrStatus::Invoiced => $bilty.' is invoiced; its Memo / POD cannot change.',
+            $receipt->status === LrStatus::Cancelled => $bilty.' is cancelled.',
+            ! in_array($receipt->status, [LrStatus::InProgress, LrStatus::Delivered], true) => $bilty.' must be In Progress or Delivered.',
+            ! $this->hasActiveHire($receipt) => $bilty.' needs an active Lorry Hire.',
+            filled($receipt->delivery?->memo_number) => $bilty.' already has Memo / POD '.$receipt->delivery->memo_number.'.',
+            default => null,
+        };
+    }
+
+    /**
+     * Why the Bilty cannot be marked Delivered now, or null when it can.
+     */
+    public function deliveryBlocker(LorryReceipt $receipt): ?string
+    {
+        $receipt->loadMissing(['lorryHire', 'delivery']);
+        $alreadyDelivered = $receipt->status === LrStatus::Delivered
+            || $receipt->delivered_at !== null
+            || $receipt->delivery?->status === BrokerDeliveryStatus::Delivered;
+
+        return match (true) {
+            $receipt->workflow_context !== LrWorkflowContext::Broker => 'Only Broker LRs are eligible for delivery.',
+            $alreadyDelivered => 'Lorry Receipt is already delivered.',
+            $receipt->status === LrStatus::Invoiced => 'Invoiced LRs cannot be re-delivered.',
+            $receipt->status === LrStatus::Cancelled => 'Cancelled LRs cannot be delivered.',
+            $receipt->status !== LrStatus::InProgress => 'Lorry Receipt must be In Progress (with Lorry Hire) before delivery.',
+            ! $this->hasActiveHire($receipt) => 'Lorry Hire is required to record delivery.',
+            default => null,
+        };
+    }
+
+    /**
      * @param  list<string>  $lorryReceiptIds
      * @return Collection<int, LorryReceipt>
      */
@@ -213,7 +259,7 @@ final class BrokerDeliveryService
             ->where('branch_id', $branch->id)
             ->whereIn('id', $ids)
             ->whereNull('deleted_at')
-            ->with(['lorryHire.adjustments', 'delivery', 'billingCustomer', 'vehicle'])
+            ->with(['lorryHire.adjustments', 'delivery', 'billingCustomer', 'vehicle', 'goodsRows'])
             ->orderBy('lr_date');
         if ($lock) {
             $query->lockForUpdate();
@@ -227,12 +273,9 @@ final class BrokerDeliveryService
         $this->assertSameBillingCustomer($receipts);
 
         foreach ($receipts as $receipt) {
-            $this->assertEligibleForDelivery($receipt);
-            if ($receipt->lorryHire === null || $receipt->lorryHire->status === LorryHireStatus::Cancelled) {
-                throw new BrokerConflictException('Bilty '.$receipt->lr_number.' needs an active Lorry Hire.');
-            }
-            if (filled($receipt->delivery?->memo_number)) {
-                throw new BrokerConflictException('Bilty '.$receipt->lr_number.' already has Memo / POD '.$receipt->delivery->memo_number.'.');
+            $blocker = $this->memoAssignmentBlocker($receipt);
+            if ($blocker !== null) {
+                throw new BrokerConflictException($blocker);
             }
         }
 
@@ -260,7 +303,10 @@ final class BrokerDeliveryService
         }
     }
 
-    private function deliverWithMemo(
+    /**
+     * Sets the memo on the Bilty's single delivery record; delivery status and date stay as they are.
+     */
+    private function applyMemo(
         Company $company,
         Branch $branch,
         User $actor,
@@ -268,42 +314,105 @@ final class BrokerDeliveryService
         string $memoNumber,
         CarbonImmutable $memoDate,
     ): BrokerDelivery {
-        $delivery = $receipt->delivery ?? new BrokerDelivery([
-            'id' => (string) Str::uuid(),
-            'company_id' => $company->id,
-            'branch_id' => $branch->id,
-            'lorry_receipt_id' => $receipt->id,
-            'created_by_user_id' => $actor->id,
-        ]);
-        $before = $delivery->exists ? $delivery->only(['memo_number', 'status', 'delivery_date']) : null;
+        $delivery = $receipt->delivery ?? $this->newDelivery($company, $branch, $actor, $receipt);
+        $before = $delivery->exists ? $delivery->only(self::AUDITED_DELIVERY_FIELDS) : null;
+        $delivered = $delivery->status === BrokerDeliveryStatus::Delivered || $receipt->status === LrStatus::Delivered;
 
         $delivery->forceFill([
             'lorry_hire_id' => $receipt->lorryHire?->id,
             'memo_number' => $memoNumber,
-            'status' => BrokerDeliveryStatus::Delivered->value,
-            'delivery_date' => $memoDate,
-        ])->save();
-
-        $receipt->forceFill([
-            'status' => LrStatus::Delivered,
-            'delivered_at' => $memoDate->setTimezone('UTC'),
+            'memo_date' => $memoDate,
+            'status' => $delivered ? BrokerDeliveryStatus::Delivered->value : BrokerDeliveryStatus::MemoAssigned->value,
         ])->save();
 
         $this->audit->write(
             $before === null ? AuditAction::Created : AuditAction::Updated,
             BrokerDelivery::class,
             $delivery->id,
-            remark: 'Memo / POD '.$memoNumber.' delivered LR '.$receipt->lr_number,
+            remark: 'Assign Memo / POD '.$memoNumber.' to LR '.$receipt->lr_number,
             before: $before,
-            after: $delivery->only(['memo_number', 'status', 'delivery_date']),
+            after: $delivery->only(self::AUDITED_DELIVERY_FIELDS),
         );
+
+        $receipt->setRelation('delivery', $delivery);
 
         return $delivery;
     }
 
     /**
+     * Marks the Bilty Delivered on its single delivery record, keeping any memo already assigned.
+     */
+    private function deliverReceipt(
+        Company $company,
+        Branch $branch,
+        User $actor,
+        LorryReceipt $receipt,
+        CarbonImmutable $deliveryDate,
+        ?string $remarks,
+    ): BrokerDelivery {
+        $delivery = $receipt->delivery ?? $this->newDelivery($company, $branch, $actor, $receipt);
+        $before = $delivery->exists ? $delivery->only(self::AUDITED_DELIVERY_FIELDS) : null;
+
+        $delivery->forceFill([
+            'lorry_hire_id' => $receipt->lorryHire?->id,
+            'status' => BrokerDeliveryStatus::Delivered->value,
+            'delivery_date' => $deliveryDate,
+            'remarks' => $remarks ?? $delivery->remarks,
+        ])->save();
+
+        $lrBefore = [
+            'status' => $receipt->status->value,
+            'delivered_at' => $receipt->delivered_at?->toIso8601String(),
+        ];
+
+        $receipt->forceFill([
+            'status' => LrStatus::Delivered,
+            'delivered_at' => $deliveryDate->setTimezone('UTC'),
+        ])->save();
+
+        $this->audit->write(
+            AuditAction::Updated,
+            LorryReceipt::class,
+            $receipt->id,
+            remark: 'Record Broker LR delivery',
+            before: $lrBefore,
+            after: [
+                'status' => LrStatus::Delivered->value,
+                'delivered_at' => $receipt->delivered_at?->toIso8601String(),
+            ],
+        );
+
+        $this->audit->write(
+            $before === null ? AuditAction::Created : AuditAction::Updated,
+            BrokerDelivery::class,
+            $delivery->id,
+            remark: 'Record delivery for LR '.$receipt->lr_number,
+            before: $before,
+            after: $delivery->only(self::AUDITED_DELIVERY_FIELDS),
+        );
+
+        $receipt->setRelation('delivery', $delivery);
+
+        return $delivery;
+    }
+
+    private function newDelivery(Company $company, Branch $branch, User $actor, LorryReceipt $receipt): BrokerDelivery
+    {
+        return new BrokerDelivery([
+            'id' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'branch_id' => $branch->id,
+            'lorry_receipt_id' => $receipt->id,
+            'created_by_user_id' => $actor->id,
+        ]);
+    }
+
+    /**
+     * Marks a Bilty Delivered without a Memo / POD (it can be assigned later). The Bilty row is locked and its
+     * eligibility re-checked inside the transaction, so a repeated or concurrent request cannot deliver twice.
+     *
      * @param  array{
-     *     delivery_date: string,
+     *     delivery_date?: string|null,
      *     remarks?: string|null
      * }  $payload
      */
@@ -319,80 +428,44 @@ final class BrokerDeliveryService
         $this->assertBelongsToBranch($lorryReceipt, $company, $branch);
         $this->assertCanManage($actor, $company, $branch);
         $this->assertBrokerEntitled($company);
-        $this->assertEligibleForDelivery($lorryReceipt);
 
-        $deliveryDate = CarbonImmutable::parse($payload['delivery_date'])->startOfDay();
-
+        $deliveryDate = $this->notFutureDate($company, $payload['delivery_date'] ?? null, 'delivery_date', 'The delivery date cannot be in the future.');
         $remarks = filled($payload['remarks'] ?? null) ? trim((string) $payload['remarks']) : null;
 
         return $this->auditedTransaction->run(function () use ($company, $branch, $actor, $lorryReceipt, $deliveryDate, $remarks): BrokerDelivery {
             return $this->withTenant($company, $branch, function () use ($company, $branch, $actor, $lorryReceipt, $deliveryDate, $remarks): BrokerDelivery {
-                $hire = $lorryReceipt->lorryHire;
-                if ($hire === null || $hire->status === LorryHireStatus::Cancelled) {
-                    throw new BrokerConflictException('Lorry Hire is required to record delivery.');
-                }
-
-                $delivery = BrokerDelivery::query()
+                $receipt = LorryReceipt::query()
                     ->where('company_id', $company->id)
-                    ->where('lorry_receipt_id', $lorryReceipt->id)
-                    ->whereNull('deleted_at')
-                    ->first();
+                    ->where('branch_id', $branch->id)
+                    ->whereKey($lorryReceipt->id)
+                    ->with(['lorryHire', 'delivery'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                $this->assertEligibleForDelivery($receipt);
 
-                if ($delivery === null) {
-                    $delivery = BrokerDelivery::query()->create([
-                        'id' => (string) Str::uuid(),
-                        'company_id' => $company->id,
-                        'branch_id' => $branch->id,
-                        'lorry_receipt_id' => $lorryReceipt->id,
-                        'lorry_hire_id' => $hire->id,
-                        'status' => BrokerDeliveryStatus::Delivered->value,
-                        'delivery_date' => $deliveryDate,
-                        'remarks' => $remarks,
-                        'created_by_user_id' => $actor->id,
-                    ]);
-                } else {
-                    $delivery->forceFill([
-                        'status' => BrokerDeliveryStatus::Delivered->value,
-                        'delivery_date' => $deliveryDate,
-                        'remarks' => $remarks ?? $delivery->remarks,
-                        'lorry_hire_id' => $hire->id,
-                    ])->save();
-                }
-
-                $lrBefore = [
-                    'status' => $lorryReceipt->status->value,
-                    'delivered_at' => $lorryReceipt->delivered_at?->toIso8601String(),
-                ];
-
-                $lorryReceipt->forceFill([
-                    'status' => LrStatus::Delivered,
-                    'delivered_at' => $deliveryDate->setTimezone('UTC'),
-                ])->save();
-
-                $this->audit->write(
-                    AuditAction::Updated,
-                    LorryReceipt::class,
-                    $lorryReceipt->id,
-                    remark: 'Record Broker LR delivery',
-                    before: $lrBefore,
-                    after: [
-                        'status' => LrStatus::Delivered->value,
-                        'delivered_at' => $lorryReceipt->delivered_at?->toIso8601String(),
-                    ],
-                );
-
-                $this->audit->write(
-                    AuditAction::Updated,
-                    BrokerDelivery::class,
-                    $delivery->id,
-                    remark: 'Record delivery for LR '.$lorryReceipt->lr_number,
-                    before: null,
-                    after: $delivery->fresh()?->toArray(),
-                );
-
-                return $delivery->fresh() ?? $delivery;
+                return $this->deliverReceipt($company, $branch, $actor, $receipt, $deliveryDate, $remarks);
             });
         });
+    }
+
+    /**
+     * A company-timezone calendar date that defaults to today and may not be in the future.
+     */
+    private function notFutureDate(Company $company, ?string $value, string $field, string $futureMessage): CarbonImmutable
+    {
+        $timezone = $company->timezone ?: 'Asia/Kolkata';
+        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $date = filled($value) ? CarbonImmutable::parse($value, $timezone)->startOfDay() : $today;
+        if ($date->greaterThan($today)) {
+            throw ValidationException::withMessages([$field => $futureMessage]);
+        }
+
+        return $date;
+    }
+
+    private function hasActiveHire(LorryReceipt $receipt): bool
+    {
+        return $receipt->lorryHire !== null && $receipt->lorryHire->status !== LorryHireStatus::Cancelled;
     }
 
     public function attachPodDocument(
@@ -448,29 +521,14 @@ final class BrokerDeliveryService
 
     private function assertEligibleForDelivery(LorryReceipt $receipt): void
     {
-        if ($receipt->workflow_context !== LrWorkflowContext::Broker) {
-            throw new BrokerConflictException('Only Broker LRs are eligible for delivery.');
-        }
-
-        if ($receipt->status === LrStatus::Delivered || $receipt->delivered_at !== null) {
-            throw new BrokerConflictException('Lorry Receipt is already delivered.');
-        }
-
-        if ($receipt->status === LrStatus::Invoiced) {
-            throw new BrokerConflictException('Invoiced LRs cannot be re-delivered.');
-        }
-
-        if ($receipt->status === LrStatus::Cancelled) {
-            throw new BrokerConflictException('Cancelled LRs cannot be delivered.');
-        }
-
-        if ($receipt->status !== LrStatus::InProgress) {
-            throw new BrokerConflictException('Lorry Receipt must be In Progress (with Lorry Hire) before delivery.');
+        $blocker = $this->deliveryBlocker($receipt);
+        if ($blocker !== null) {
+            throw new BrokerConflictException($blocker);
         }
     }
 
     /**
-     * Correct Memo / POD number after delivery without reversing delivery or creating a new POD operation.
+     * Correct an assigned Memo / POD number without changing delivery or creating a new POD operation.
      *
      * @param  array{memo_number: string, remark: string}  $payload
      */
@@ -506,7 +564,7 @@ final class BrokerDeliveryService
 
                 $delivery = $receipt->delivery;
                 if ($delivery === null || ! filled($delivery->memo_number)) {
-                    throw new BrokerConflictException('Memo / POD can only be corrected after delivery has been recorded.');
+                    throw new BrokerConflictException('No Memo / POD is assigned to this Bilty yet.');
                 }
 
                 if ($delivery->memo_number === $memoNumber) {

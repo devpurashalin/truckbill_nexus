@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
 /**
  * @property BrokerDeliveryStatus $status
  * @property Carbon|null $delivery_date
+ * @property Carbon|null $memo_date
  */
 class BrokerDelivery extends Model
 {
@@ -23,13 +24,14 @@ class BrokerDelivery extends Model
 
     protected $fillable = [
         'id', 'company_id', 'branch_id', 'lorry_receipt_id', 'lorry_hire_id',
-        'memo_number', 'pod_number', 'delivery_date', 'status', 'remarks', 'created_by_user_id',
+        'memo_number', 'memo_date', 'pod_number', 'delivery_date', 'status', 'remarks', 'created_by_user_id',
     ];
 
     protected function casts(): array
     {
         return [
             'delivery_date' => 'date',
+            'memo_date' => 'date',
             'status' => BrokerDeliveryStatus::class,
         ];
     }

@@ -53,6 +53,7 @@ test('memo bulk assign for same billing customer succeeds', function () {
         'lorry_receipt_ids' => [$hireA->lorry_receipt_id, $hireB->lorry_receipt_id],
         'memo_number' => 'MEMO-9001',
         'memo_date' => now()->subDay()->toDateString(),
+        'mark_delivered' => true,
     ]);
 
     foreach ([$hireA, $hireB] as $hire) {
@@ -137,7 +138,7 @@ test('memo date of today in the company timezone is accepted late in the evening
         'memo_date' => '2026-11-27',
     ]);
 
-    expect($hire->lorryReceipt->fresh('delivery')->delivery?->delivery_date?->toDateString())->toBe('2026-11-27');
+    expect($hire->lorryReceipt->fresh('delivery')->delivery?->memo_date?->toDateString())->toBe('2026-11-27');
 });
 
 test('memo bulk assign rejects different billing customers', function () {

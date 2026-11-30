@@ -395,7 +395,9 @@ export async function createLorryHireFromLr(
         .catch(() => false);
     if (hireDialogVisible) {
         await hireDialog
-            .getByRole('button', { name: 'Create Lorry Hire' })
+            .getByRole('button', {
+                name: /^(Create Lorry Hire|Confirm & Create)$/,
+            })
             .click();
     } else {
         await confirmFormDialog(page);
@@ -464,7 +466,7 @@ export async function assertTransporterBookBalanceHasActivity(
     });
 }
 
-/** Assigns a Memo / POD (with a POD file) from the Good Hires register; legacy marks the Bilty delivered. */
+/** Assigns a Memo / POD (with a POD file) from the Good Hires register; delivery status does not change (Rules §36). */
 export async function assignMemoPodFromRegister(
     page: Page,
     hireNumber: string,
@@ -497,6 +499,29 @@ export async function assignMemoPodFromRegister(
         page.getByText(`Memo / POD ${memoNumber} assigned`).first(),
     ).toBeVisible({ timeout: 20_000 });
     await expect(checkbox).toHaveCount(0);
+}
+
+/** Lorry Hire View → Mark as Delivered → "No — Mark as Delivered" (Memo / POD stays optional). */
+export async function markDeliveredFromHire(
+    page: Page,
+    hirePath: string,
+): Promise<void> {
+    await page.goto(hirePath);
+    await page
+        .getByRole('button', { name: 'Mark as Delivered', exact: true })
+        .click();
+    const prompt = page.getByRole('dialog', { name: 'Mark as Delivered' });
+    await expect(prompt).toBeVisible({ timeout: 15_000 });
+    await prompt
+        .getByRole('button', { name: 'No — Mark as Delivered' })
+        .click();
+
+    await expect(page.getByText(/marked as delivered/).first()).toBeVisible({
+        timeout: 20_000,
+    });
+    await expect(
+        page.getByRole('button', { name: 'Mark as Delivered' }),
+    ).toHaveCount(0);
 }
 
 export async function addBrokerLorryHireAdjustment(

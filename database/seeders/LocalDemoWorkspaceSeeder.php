@@ -754,6 +754,20 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 $consigneeParty,
                 $catalogues,
             );
+            $this->ensureBrokerDeliveryStateFixtures(
+                $lorryReceipts,
+                app(LorryHireService::class),
+                app(BrokerAdjustmentService::class),
+                app(BrokerDeliveryService::class),
+                $parties,
+                $company,
+                $head,
+                $owner,
+                $customerParty,
+                $consignorParty,
+                $consigneeParty,
+                $catalogues,
+            );
             $this->ensurePartloadOperationalFixtures(
                 $lorryReceipts,
                 app(PartloadChallanService::class),
@@ -3042,6 +3056,92 @@ class LocalDemoWorkspaceSeeder extends Seeder
         }
 
         return $lines;
+    }
+
+    /**
+     * Delivery and Memo / POD are independent (Rules §36): one Bilty Delivered without a memo
+     * (with a shortage, for the Selected Bilties totals) and one In Progress with a memo.
+     *
+     * @param  array{truck: OwnerCatalogueItem, goods: OwnerCatalogueItem, package: OwnerCatalogueItem}  $catalogues
+     */
+    private function ensureBrokerDeliveryStateFixtures(
+        LorryReceiptService $lorryReceipts,
+        LorryHireService $lorryHires,
+        BrokerAdjustmentService $adjustments,
+        BrokerDeliveryService $deliveries,
+        PartyService $parties,
+        Company $company,
+        Branch $branch,
+        User $owner,
+        Party $billingCustomer,
+        Party $consignor,
+        Party $consignee,
+        array $catalogues,
+    ): void {
+        foreach (['delivered-no-memo', 'memo-in-progress'] as $state) {
+            $marker = 'demo-broker:'.$company->id.':'.$state;
+            $lr = LorryReceipt::query()
+                ->where('company_id', $company->id)
+                ->where('branch_id', $branch->id)
+                ->where('external_gr_number', $marker)
+                ->whereNull('deleted_at')
+                ->first();
+
+            if ($lr !== null) {
+                continue;
+            }
+
+            ['transporter' => $transporter, 'vehicle' => $vehicle] = $this->ensureBrokerAgencyPayee($parties, $owner, $company, $branch);
+            $lr = $lorryReceipts->create($company, $branch, $owner, [
+                'workflow_context' => LrWorkflowContext::Broker->value,
+                'vehicle_id' => $vehicle->id,
+                'billing_customer_party_id' => $billingCustomer->id,
+                'intended_payee_type' => 'agency',
+                'intended_payee_party_id' => $transporter->id,
+                'number_mode' => 'auto',
+                'lr_date' => CarbonImmutable::now()->subDays(2)->toDateString(),
+                'from_text' => 'Demo Broker delivery origin',
+                'external_gr_number' => $marker,
+                'to_text' => 'Demo Broker delivery destination',
+                'consignor_party_id' => $consignor->id,
+                'consignee_party_id' => $consignee->id,
+                'goods' => [[
+                    'goods_type_id' => $catalogues['goods']->id,
+                    'package_type_id' => $catalogues['package']->id,
+                    'goods_description' => 'Broker delivery state cartons',
+                    'package_count' => 40,
+                    'actual_weight' => 6000,
+                    'charged_weight' => 6000,
+                    'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                    'freight_rate' => 1250,
+                ]],
+            ]);
+
+            $hire = $lorryHires->createFromLorryReceipt($lr, $owner, [
+                'hire_date' => CarbonImmutable::now()->subDays(2)->toDateString(),
+                'remarks' => 'Demo delivery state hire ('.$state.')',
+                'goods_lines' => $this->brokerGoodsLinesFromLorryReceipt($lr),
+            ]);
+
+            if ($state === 'delivered-no-memo') {
+                $adjustments->createShortage($hire, $owner, [
+                    'quantity' => '2',
+                    'rate' => '300',
+                    'reason' => 'Demo shortage cartons',
+                ]);
+                $deliveries->recordDelivery($lr->fresh(), $owner, [
+                    'delivery_date' => CarbonImmutable::now()->subDay()->toDateString(),
+                ]);
+
+                continue;
+            }
+
+            $deliveries->assignMemoPod($company, $branch, $owner, [
+                'lorry_receipt_ids' => [$lr->id],
+                'memo_number' => 'DEMO-MEMO-OPEN-'.substr($lr->id, 0, 8),
+                'memo_date' => CarbonImmutable::now()->toDateString(),
+            ]);
+        }
     }
 
     /**

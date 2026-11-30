@@ -13,19 +13,28 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDateSmart } from '@/lib/dates';
-import { formatAmount } from '@/lib/display-format';
-import { formatInr } from '@/lib/money';
+import { formatAmount, formatRate } from '@/lib/display-format';
+
+type MemoReceipt = {
+    id: string;
+    lr_number: string;
+    vehicle_registration: string | null;
+    freight_rate: string | null;
+    bilty_amount: string | null;
+    shortage: string | null;
+    damage: string | null;
+};
 
 type MemoContext = {
     customer_name: string | null;
     today: string;
-    receipts: Array<{
-        id: string;
-        lr_number: string;
-        lr_date: string | null;
-        vehicle_registration: string | null;
-        freight_total: string | null;
-    }>;
+    can_view_freight: boolean;
+    receipts: MemoReceipt[];
+    totals: {
+        bilty_amount: string | null;
+        shortage: string | null;
+        damage: string | null;
+    };
 };
 
 type MemoForm = {
@@ -33,6 +42,7 @@ type MemoForm = {
     memo_number: string;
     memo_date: string;
     pod_document: File | null;
+    mark_delivered: boolean;
 };
 
 export type MemoPodUrls = { memo_context: string; memo_store: string };
@@ -43,15 +53,21 @@ type Props = {
     lorryReceiptIds: string[];
     urls: MemoPodUrls;
     onAssigned?: (lorryReceiptIds: string[]) => void;
+    /** Mark as Delivered → Yes: deliver and assign in one server transaction. */
+    markDelivered?: boolean;
 };
 
-/** Legacy "Memo / POD": one memo reference for Bilties of one customer; assigning it marks them Delivered. */
+/**
+ * Memo / POD ID Assignment: one memo reference for Bilties of one customer.
+ * Assignment alone never changes delivery status; with `markDelivered` the Bilty is delivered on the memo date.
+ */
 export function MemoPodDialog({
     open,
     onOpenChange,
     lorryReceiptIds,
     urls,
     onAssigned,
+    markDelivered = false,
 }: Props) {
     const [context, setContext] = useState<MemoContext | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
@@ -63,6 +79,7 @@ export function MemoPodDialog({
         memo_number: '',
         memo_date: '',
         pod_document: null,
+        mark_delivered: markDelivered,
     });
 
     const idsKey = lorryReceiptIds.join(',');
@@ -92,6 +109,7 @@ export function MemoPodDialog({
                     memo_number: '',
                     memo_date: payload.today,
                     pod_document: null,
+                    mark_delivered: markDelivered,
                 });
             },
             onError: (errors) => {
@@ -134,6 +152,7 @@ export function MemoPodDialog({
     }, [open, context]);
 
     const receipts = context?.receipts ?? [];
+    const showFreight = context?.can_view_freight ?? false;
     const isBulk = receipts.length > 1;
     const dialogTitle = isBulk
         ? `Bulk Memo / POD ID Assignment — ${receipts.length} Bilties`
@@ -151,12 +170,7 @@ export function MemoPodDialog({
         (attempted || (key === 'memo_date' && futureDate)
             ? clientErrors[key]
             : undefined);
-    const podDocumentError = (form.errors as Record<string, string | undefined>)
-        .pod_document;
-    const totalFreight = receipts.reduce(
-        (sum, row) => sum + Number(row.freight_total ?? 0),
-        0,
-    );
+    const serverErrors = form.errors as Record<string, string | undefined>;
 
     const submit = () => {
         form.post(urls.memo_store, {
@@ -172,6 +186,29 @@ export function MemoPodDialog({
         });
     };
 
+    const tableHeaders = showFreight
+        ? [
+              'Bilty Number',
+              'Truck Number',
+              'Freight Rate',
+              'Bilty Amount',
+              'Shortage',
+              'Damage',
+          ]
+        : ['Bilty Number', 'Truck Number'];
+    const tableRows = receipts.map((row) => [
+        row.lr_number,
+        row.vehicle_registration ?? '—',
+        ...(showFreight
+            ? [
+                  formatRate(row.freight_rate),
+                  formatAmount(row.bilty_amount),
+                  formatAmount(row.shortage),
+                  formatAmount(row.damage),
+              ]
+            : []),
+    ]);
+
     return (
         <>
             <Dialog
@@ -183,7 +220,7 @@ export function MemoPodDialog({
                 }}
             >
                 <DialogContent
-                    className="fb-pay-dialog gap-0 overflow-hidden border border-slate-200 p-0 sm:max-w-4xl"
+                    className="fb-pay-dialog gap-0 overflow-hidden border border-slate-200 p-0 sm:max-w-5xl"
                     data-testid="memo-pod-modal"
                     onOpenAutoFocus={(event) => {
                         if (context !== null) {
@@ -201,14 +238,17 @@ export function MemoPodDialog({
                     {loadError ? (
                         <p
                             role="alert"
-                            className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                            className="m-4 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive"
                         >
                             {loadError}
                         </p>
                     ) : null}
 
                     {!context && !loadError ? (
-                        <p className="py-6 text-center text-sm text-slate-500">
+                        <p
+                            className="py-6 text-center text-sm text-slate-500"
+                            role="status"
+                        >
                             Loading Bilties…
                         </p>
                     ) : null}
@@ -225,15 +265,28 @@ export function MemoPodDialog({
                                 }
                             }}
                         >
-                            <p className="text-sm">
-                                <span className="text-slate-500">
-                                    Customer:
-                                </span>{' '}
-                                <strong>{context.customer_name ?? '—'}</strong>
-                            </p>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm">
+                                <p>
+                                    <span className="text-slate-500">
+                                        Customer:
+                                    </span>{' '}
+                                    <strong>
+                                        {context.customer_name ?? '—'}
+                                    </strong>
+                                </p>
+                                {markDelivered ? (
+                                    <p
+                                        className="text-xs font-medium text-emerald-700"
+                                        data-testid="memo-pod-mark-delivered-note"
+                                    >
+                                        The Bilty is marked Delivered on the
+                                        Memo Date when you confirm.
+                                    </p>
+                                ) : null}
+                            </div>
 
                             <div
-                                className="grid gap-4 sm:grid-cols-2"
+                                className="grid items-start gap-3 sm:grid-cols-[minmax(0,1.1fr)_minmax(0,0.8fr)_minmax(0,1.6fr)]"
                                 data-testid="memo-panel-header-fields"
                             >
                                 <div className="space-y-1">
@@ -287,100 +340,25 @@ export function MemoPodDialog({
                                         message={errorFor('memo_date')}
                                     />
                                 </div>
+                                <PodDocumentField
+                                    file={form.data.pod_document}
+                                    error={serverErrors.pod_document}
+                                    shared={isBulk}
+                                    onChange={(file) => {
+                                        form.setData('pod_document', file);
+                                        form.clearErrors('pod_document');
+                                    }}
+                                />
                             </div>
 
-                            <div className="fb-pay-panel fb-pay-panel--alloc overflow-hidden">
-                                <div className="fb-pay-panel__head">
-                                    Selected Bilties
-                                </div>
-                                <div className="fb-pay-panel__body--flush overflow-x-auto">
-                                    <table className="fb-pay-table mb-0 w-full">
-                                        <thead>
-                                            <tr>
-                                                <th
-                                                    scope="col"
-                                                    className="px-3 py-2 text-start"
-                                                >
-                                                    LR No
-                                                </th>
-                                                <th
-                                                    scope="col"
-                                                    className="px-3 py-2 text-start"
-                                                >
-                                                    Date
-                                                </th>
-                                                <th
-                                                    scope="col"
-                                                    className="px-3 py-2 text-start"
-                                                >
-                                                    Truck
-                                                </th>
-                                                <th
-                                                    scope="col"
-                                                    className="px-3 py-2 text-end"
-                                                >
-                                                    Freight
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {receipts.map((row) => (
-                                                <tr
-                                                    key={row.id}
-                                                    className="border-t border-slate-100 align-top"
-                                                >
-                                                    <td className="px-3 py-2 font-medium">
-                                                        {row.lr_number}
-                                                    </td>
-                                                    <td className="px-3 py-2">
-                                                        {row.lr_date ?? '—'}
-                                                    </td>
-                                                    <td className="px-3 py-2">
-                                                        {row.vehicle_registration ??
-                                                            '—'}
-                                                    </td>
-                                                    <td className="px-3 py-2 text-end tabular-nums">
-                                                        {formatAmount(
-                                                            row.freight_total,
-                                                        )}
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                        <tfoot>
-                                            <tr className="border-t border-slate-200 bg-slate-50 font-semibold">
-                                                <td
-                                                    className="px-3 py-2 text-end"
-                                                    colSpan={3}
-                                                >
-                                                    Total Freight
-                                                </td>
-                                                <td className="px-3 py-2 text-end tabular-nums">
-                                                    {formatInr(totalFreight)}
-                                                </td>
-                                            </tr>
-                                        </tfoot>
-                                    </table>
-                                </div>
-                            </div>
-
-                            <PodDocumentField
-                                file={form.data.pod_document}
-                                error={podDocumentError}
-                                onChange={(file) => {
-                                    form.setData('pod_document', file);
-                                    form.clearErrors('pod_document');
-                                }}
+                            <SelectedBiltiesTable
+                                receipts={receipts}
+                                totals={context.totals}
+                                showFreight={showFreight}
                             />
+
                             <FieldError
-                                message={
-                                    (
-                                        form.errors as Record<
-                                            string,
-                                            string | undefined
-                                        >
-                                    ).lorry_receipt_ids
-                                }
+                                message={serverErrors.lorry_receipt_ids}
                             />
                         </form>
                     ) : null}
@@ -420,13 +398,23 @@ export function MemoPodDialog({
                     size="extraWide"
                     mode="create"
                     title={
-                        isBulk
-                            ? `Assign this Memo / POD to ${receipts.length} Bilties?`
-                            : 'Assign this Memo / POD?'
+                        markDelivered
+                            ? 'Mark as Delivered and assign this Memo / POD?'
+                            : isBulk
+                              ? `Assign this Memo / POD to ${receipts.length} Bilties?`
+                              : 'Assign this Memo / POD?'
                     }
-                    description="The selected Bilties will be marked Delivered and grouped under this memo for invoicing."
+                    description={
+                        markDelivered
+                            ? 'The Bilty is marked Delivered on the Memo Date and the Memo / POD is assigned in one step.'
+                            : 'Delivery status does not change. The Memo / POD groups these Bilties for invoicing.'
+                    }
                     processing={form.processing}
-                    confirmLabel="Assign Memo / POD"
+                    confirmLabel={
+                        markDelivered
+                            ? 'Mark Delivered & Assign'
+                            : 'Assign Memo / POD'
+                    }
                     onConfirm={submit}
                     sections={[
                         {
@@ -457,27 +445,143 @@ export function MemoPodDialog({
                         {
                             title: 'Bilties',
                             layout: 'full',
-                            table: {
-                                headers: ['LR No', 'Date', 'Truck', 'Freight'],
-                                rows: receipts.map((row) => [
-                                    row.lr_number,
-                                    row.lr_date ?? '—',
-                                    row.vehicle_registration ?? '—',
-                                    formatAmount(row.freight_total),
-                                ]),
-                            },
-                            fields: [
-                                {
-                                    label: 'Total Freight',
-                                    value: formatInr(totalFreight),
-                                    emphasis: 'total',
-                                },
-                            ],
+                            table: { headers: tableHeaders, rows: tableRows },
+                            fields: showFreight
+                                ? [
+                                      {
+                                          label: 'Total Bilty Amount',
+                                          value: formatAmount(
+                                              context.totals.bilty_amount,
+                                          ),
+                                          emphasis: 'total',
+                                      },
+                                  ]
+                                : [],
                         },
                     ]}
                 />
             ) : null}
         </>
+    );
+}
+
+/** Read-only Bilty facts; Shortage and Damage are edited only on Lorry Hire Edit. */
+function SelectedBiltiesTable({
+    receipts,
+    totals,
+    showFreight,
+}: {
+    receipts: MemoReceipt[];
+    totals: MemoContext['totals'];
+    showFreight: boolean;
+}) {
+    const amountCell = 'px-3 py-1.5 text-end tabular-nums whitespace-nowrap';
+
+    return (
+        <div className="fb-pay-panel fb-pay-panel--alloc overflow-hidden">
+            <div className="fb-pay-panel__head">Selected Bilties</div>
+            <div
+                className="fb-pay-panel__body--flush max-h-[min(36vh,18rem)] overflow-auto"
+                data-testid="memo-pod-selected-bilties"
+            >
+                <table className="fb-pay-table mb-0 w-full">
+                    <thead className="sticky top-0 z-10 bg-white">
+                        <tr>
+                            <th scope="col" className="px-3 py-2 text-start">
+                                Bilty Number
+                            </th>
+                            <th scope="col" className="px-3 py-2 text-start">
+                                Truck Number
+                            </th>
+                            {showFreight ? (
+                                <>
+                                    <th
+                                        scope="col"
+                                        className="px-3 py-2 text-end"
+                                    >
+                                        Freight Rate
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        className="px-3 py-2 text-end"
+                                    >
+                                        Bilty Amount
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        className="px-3 py-2 text-end"
+                                    >
+                                        Shortage
+                                    </th>
+                                    <th
+                                        scope="col"
+                                        className="px-3 py-2 text-end"
+                                    >
+                                        Damage
+                                    </th>
+                                </>
+                            ) : null}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {receipts.map((row) => (
+                            <tr
+                                key={row.id}
+                                className="border-t border-slate-100"
+                            >
+                                <td className="px-3 py-1.5 font-medium">
+                                    {row.lr_number}
+                                </td>
+                                <td className="px-3 py-1.5">
+                                    {row.vehicle_registration ?? '—'}
+                                </td>
+                                {showFreight ? (
+                                    <>
+                                        <td className={amountCell}>
+                                            {formatRate(row.freight_rate)}
+                                        </td>
+                                        <td className={amountCell}>
+                                            {formatAmount(row.bilty_amount)}
+                                        </td>
+                                        <td className={amountCell}>
+                                            {formatAmount(row.shortage)}
+                                        </td>
+                                        <td className={amountCell}>
+                                            {formatAmount(row.damage)}
+                                        </td>
+                                    </>
+                                ) : null}
+                            </tr>
+                        ))}
+                    </tbody>
+                    {showFreight ? (
+                        <tfoot className="sticky bottom-0 bg-slate-50">
+                            <tr
+                                className="border-t border-slate-200 font-semibold"
+                                data-testid="memo-pod-totals"
+                            >
+                                <th
+                                    scope="row"
+                                    colSpan={3}
+                                    className="px-3 py-1.5 text-end"
+                                >
+                                    Total
+                                </th>
+                                <td className={amountCell}>
+                                    {formatAmount(totals.bilty_amount)}
+                                </td>
+                                <td className={amountCell}>
+                                    {formatAmount(totals.shortage)}
+                                </td>
+                                <td className={amountCell}>
+                                    {formatAmount(totals.damage)}
+                                </td>
+                            </tr>
+                        </tfoot>
+                    ) : null}
+                </table>
+            </div>
+        </div>
     );
 }
 
@@ -493,10 +597,12 @@ function fileSizeLabel(bytes: number): string {
 function PodDocumentField({
     file,
     error,
+    shared,
     onChange,
 }: {
     file: File | null;
     error?: string;
+    shared: boolean;
     onChange: (file: File | null) => void;
 }) {
     const inputRef = useRef<HTMLInputElement>(null);
@@ -509,11 +615,11 @@ function PodDocumentField({
     };
 
     return (
-        <div className="space-y-1.5" data-testid="memo-common-pod-upload">
+        <div className="min-w-0 space-y-1" data-testid="memo-common-pod-upload">
             <Label htmlFor="memo_pod_document" className="block">
                 POD Document{' '}
                 <span className="font-normal text-slate-500">
-                    (optional, shared by all selected Bilties)
+                    {shared ? '(optional, shared by all)' : '(optional)'}
                 </span>
             </Label>
             <Input
@@ -521,13 +627,14 @@ function PodDocumentField({
                 id="memo_pod_document"
                 type="file"
                 accept={POD_ACCEPT}
-                className={file ? 'sr-only' : 'max-w-md cursor-pointer'}
+                className={file ? 'sr-only' : 'cursor-pointer'}
                 aria-invalid={error ? true : undefined}
+                aria-describedby="memo_pod_document_hint"
                 onChange={(event) => onChange(event.target.files?.[0] ?? null)}
             />
             {file ? (
                 <div
-                    className="flex max-w-md items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                    className="flex h-9 min-w-0 items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2 text-sm"
                     data-testid="memo-pod-selected-file"
                 >
                     <FileText
@@ -563,9 +670,8 @@ function PodDocumentField({
                 </div>
             ) : null}
             <FieldError message={error} />
-            <p className="text-xs text-slate-500">
-                PDF or image, up to 2 MB. One upload applies to every selected
-                Bilty and does not change delivery status.
+            <p id="memo_pod_document_hint" className="text-xs text-slate-500">
+                PDF or image, up to 2 MB.
             </p>
         </div>
     );

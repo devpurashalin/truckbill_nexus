@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { AppIconAction } from '@/components/app-icon-action';
+import { MarkDeliveredDialog } from '@/components/broker/mark-delivered-dialog';
 import { MemoPodDialog } from '@/components/broker/memo-pod-dialog';
 import { VoucherPaymentDialog } from '@/components/broker/voucher-payment-dialog';
 import {
@@ -18,6 +19,7 @@ import {
     PackageCheck,
     Pencil,
     Printer,
+    ReceiptText,
     Wallet,
 } from 'lucide-react';
 import { DisplayDate } from '@/components/display-date';
@@ -194,12 +196,15 @@ type Props = {
     };
     delivery: {
         status: string | null;
+        is_delivered: boolean;
         memo_number: string | null;
+        memo_date: string | null;
         pod_number: string | null;
         delivery_date: string | null;
         lr_delivered_at: string | null;
         lr_status: string | null;
         can_mark_delivered?: boolean;
+        can_assign_memo?: boolean;
         lorry_receipt_id?: string | null;
     };
     permissions: {
@@ -251,7 +256,18 @@ export default function LorryHireShow({
     permissions,
     urls,
 }: Props) {
-    const [memoPodOpen, setMemoPodOpen] = useState(false);
+    const [markDeliveredOpen, setMarkDeliveredOpen] = useState(false);
+    /** `deliver`: Mark as Delivered → Yes (deliver + assign); `assign`: Memo / POD only. */
+    const [memoPodMode, setMemoPodMode] = useState<'assign' | 'deliver' | null>(
+        null,
+    );
+    const memoPodUrls =
+        delivery.lorry_receipt_id && urls.memo_context && urls.memo_store
+            ? { memo_context: urls.memo_context, memo_store: urls.memo_store }
+            : null;
+    const deliveryStatusLabel = delivery.is_delivered
+        ? 'Delivered'
+        : 'In Progress';
     const [paymentOpen, setPaymentOpen] = useState(
         () =>
             Boolean(permissions.can_pay) &&
@@ -469,6 +485,30 @@ export default function LorryHireShow({
                                                 size="sm"
                                             />
                                         ) : null}
+                                        {delivery.can_mark_delivered &&
+                                        memoPodUrls ? (
+                                            <AppIconAction
+                                                icon={PackageCheck}
+                                                label="Mark as Delivered"
+                                                onClick={() =>
+                                                    setMarkDeliveredOpen(true)
+                                                }
+                                                variant="primary"
+                                                size="sm"
+                                            />
+                                        ) : null}
+                                        {delivery.can_assign_memo &&
+                                        memoPodUrls ? (
+                                            <AppIconAction
+                                                icon={ReceiptText}
+                                                label="Assign Memo / POD"
+                                                onClick={() =>
+                                                    setMemoPodMode('assign')
+                                                }
+                                                variant="outline"
+                                                size="sm"
+                                            />
+                                        ) : null}
                                         {permissions.can_pay ? (
                                             <AppIconAction
                                                 icon={Wallet}
@@ -544,11 +584,7 @@ export default function LorryHireShow({
                                     />
                                     <FbInfoItem
                                         label="Delivery"
-                                        value={formatStatusLabel(
-                                            delivery.status ??
-                                                delivery.lr_status ??
-                                                'pending',
-                                        )}
+                                        value={deliveryStatusLabel}
                                     />
                                     <FbInfoItem
                                         label="Consignor"
@@ -902,7 +938,7 @@ export default function LorryHireShow({
                                         }}
                                     >
                                         <p className="text-sm text-muted-foreground">
-                                            Correct the Memo ID after delivery.
+                                            Correct the assigned Memo ID.
                                             Delivery status is unchanged.
                                         </p>
                                         <div className="grid gap-3 sm:grid-cols-2">
@@ -976,32 +1012,34 @@ export default function LorryHireShow({
                                         )}
                                     />
                                     <FbInfoItem
-                                        label="Delivered"
-                                        value={delivery.lr_delivered_at}
+                                        label="Delivery Status"
+                                        value={deliveryStatusLabel}
                                     />
                                     <FbInfoItem
-                                        label="Memo"
-                                        value={delivery.memo_number}
+                                        label="Delivery Date"
+                                        value={
+                                            delivery.delivery_date ??
+                                            delivery.lr_delivered_at
+                                        }
+                                    />
+                                    <FbInfoItem
+                                        label="Memo / POD"
+                                        value={
+                                            delivery.memo_number ??
+                                            'Not Assigned'
+                                        }
+                                    />
+                                    <FbInfoItem
+                                        label="Memo Date"
+                                        value={delivery.memo_date}
                                     />
                                     <FbInfoItem
                                         label="POD"
                                         value={delivery.pod_number}
                                     />
                                 </FbInfoGrid>
-                                {delivery.can_mark_delivered &&
-                                delivery.lorry_receipt_id &&
-                                urls.memo_context &&
-                                urls.memo_store ? (
-                                    <div className="flex flex-wrap gap-2 border-t border-slate-100 px-4 py-3">
-                                        <AppIconAction
-                                            icon={PackageCheck}
-                                            label="Mark as Delivered (Memo / POD)"
-                                            variant="primary"
-                                            size="sm"
-                                            onClick={() => setMemoPodOpen(true)}
-                                        />
-                                    </div>
-                                ) : permissions.can_manage_delivery ? (
+                                {delivery.can_mark_delivered ||
+                                delivery.can_assign_memo ? null : permissions.can_manage_delivery ? (
                                     <div className="border-t border-slate-100 px-4 py-3">
                                         <AppIconAction
                                             icon={ExternalLink}
@@ -1511,21 +1549,30 @@ export default function LorryHireShow({
                     />
                 ) : null}
 
-                {delivery.can_mark_delivered &&
-                delivery.lorry_receipt_id &&
-                urls.memo_context &&
-                urls.memo_store ? (
+                {delivery.can_mark_delivered && delivery.lorry_receipt_id ? (
+                    <MarkDeliveredDialog
+                        open={markDeliveredOpen}
+                        onOpenChange={setMarkDeliveredOpen}
+                        lorryReceiptId={delivery.lorry_receipt_id}
+                        lrNumber={lorryHire.lr_number}
+                        onAssignMemoPod={() => {
+                            setMarkDeliveredOpen(false);
+                            setMemoPodMode('deliver');
+                        }}
+                    />
+                ) : null}
+
+                {memoPodUrls && delivery.lorry_receipt_id ? (
                     <MemoPodDialog
-                        open={memoPodOpen}
-                        onOpenChange={setMemoPodOpen}
+                        open={memoPodMode !== null}
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                setMemoPodMode(null);
+                            }
+                        }}
                         lorryReceiptIds={[delivery.lorry_receipt_id]}
-                        urls={{
-                            memo_context: urls.memo_context,
-                            memo_store: urls.memo_store,
-                        }}
-                        onAssigned={() => {
-                            setMemoPodOpen(false);
-                        }}
+                        urls={memoPodUrls}
+                        markDelivered={memoPodMode === 'deliver'}
                     />
                 ) : null}
             </FbDetailPage>
