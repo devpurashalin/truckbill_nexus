@@ -753,12 +753,9 @@ class LorryHireController extends Controller
                 $this->calculations->customAmountsTotal($hire->customAmounts),
                 $maySeeFreight,
             ),
-            'tds_snapshot' => $hire->tdsSnapshot ? [
-                'applicable_rate' => number_format((float) $hire->tdsSnapshot->applicable_rate, 3, '.', ''),
-                'rule_code' => $hire->tdsSnapshot->rule_code,
-                'declaration_status' => (string) $hire->tdsSnapshot->declaration_status,
-                'explanation' => (string) $hire->tdsSnapshot->explanation,
-            ] : null,
+            'tds_declaration_submitted' => $hire->tdsSnapshot === null
+                ? null
+                : $hire->tdsSnapshot->declaration_status === 'valid',
             'vouchers' => $hire->vouchers
                 ->sortByDesc(fn (TransporterVoucher $voucher): array => [
                     $voucher->voucher_date?->toDateString() ?? '',

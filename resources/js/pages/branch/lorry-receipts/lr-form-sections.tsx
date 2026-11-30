@@ -1,5 +1,7 @@
 import { Package } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { financialToneClass } from '@/lib/financial-tone';
+import type { FinancialTone } from '@/lib/financial-tone';
 import { cn } from '@/lib/utils';
 
 type StepTone = 'receipt' | 'route' | 'goods' | 'optional';
@@ -418,7 +420,12 @@ export function LrfSummaryMetrics({
     items,
     className,
 }: {
-    items: Array<{ name: string; value: string; hero?: boolean }>;
+    items: Array<{
+        name: string;
+        value: string;
+        hero?: boolean;
+        tone?: FinancialTone;
+    }>;
     className?: string;
 }) {
     return (
@@ -433,7 +440,14 @@ export function LrfSummaryMetrics({
                 >
                     <div>
                         <span className="lrf-metric__name">{item.name}</span>
-                        <span className="lrf-metric__val">{item.value}</span>
+                        <span
+                            className={cn(
+                                'lrf-metric__val',
+                                item.tone && financialToneClass[item.tone],
+                            )}
+                        >
+                            {item.value}
+                        </span>
                     </div>
                 </div>
             ))}

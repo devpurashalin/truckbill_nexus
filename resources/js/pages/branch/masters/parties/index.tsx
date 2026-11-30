@@ -10,6 +10,7 @@ import {
 import { BookBalanceDialog } from '@/components/broker/book-balance-dialog';
 import { MasterAuditRemarkDialog } from '@/components/masters/master-audit-remark-dialog';
 import { TablePagination } from '@/components/table-pagination';
+import { PartyRoleBadges } from '@/components/masters/party-master/party-role-badges';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -294,17 +295,11 @@ export default function PartiesIndex({
                                                 ) : null}
                                             </td>
                                             <td>
-                                                <div className="flex max-w-[14rem] flex-wrap gap-1">
-                                                    {row.roles.map((role) => (
-                                                        <Badge
-                                                            key={role}
-                                                            variant="secondary"
-                                                            className="text-[0.7rem]"
-                                                        >
-                                                            {roleLabel(role)}
-                                                        </Badge>
-                                                    ))}
-                                                </div>
+                                                <PartyRoleBadges
+                                                    labels={row.roles.map(
+                                                        roleLabel,
+                                                    )}
+                                                />
                                             </td>
                                             <td className="text-slate-600">
                                                 {row.contact_number || '—'}

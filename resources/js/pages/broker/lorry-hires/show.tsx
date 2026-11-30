@@ -23,7 +23,10 @@ import {
 import { DisplayDate } from '@/components/display-date';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatKgAsMt2 } from '@/lib/decimal-format';
+import { financialToneClass, toneWhenNonZero } from '@/lib/financial-tone';
+import type { FinancialTone } from '@/lib/financial-tone';
 import { formatInr } from '@/lib/money';
+import { cn } from '@/lib/utils';
 import { useMemo, useRef, useState } from 'react';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type {
@@ -110,12 +113,7 @@ type Props = {
             amount: string | null;
         }>;
         custom_amounts_total?: string | null;
-        tds_snapshot: {
-            applicable_rate: string;
-            rule_code: string | null;
-            declaration_status: string;
-            explanation: string;
-        } | null;
+        tds_declaration_submitted: boolean | null;
         created_at: string | null;
         cancelled_at: string | null;
         cancellation_remark: string | null;
@@ -671,13 +669,6 @@ export default function LorryHireShow({
                                         ) : null}
                                     </div>
                                 ) : null}
-                                {lorryHire.tds_snapshot ? (
-                                    <div className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600">
-                                        TDS{' '}
-                                        {lorryHire.tds_snapshot.applicable_rate}
-                                        % · {lorryHire.tds_snapshot.explanation}
-                                    </div>
-                                ) : null}
                             </FbDetailCard>
 
                             {revisions.length > 0 ? (
@@ -1165,17 +1156,27 @@ export default function LorryHireShow({
                                             <PreviewField
                                                 label="Transporter freight"
                                                 value={lorryHire.freight_total}
+                                                tone="info"
                                             />
                                             <PreviewField
                                                 label="TDS"
                                                 value={lorryHire.tds_amount}
+                                                tone={toneWhenNonZero(
+                                                    lorryHire.tds_amount,
+                                                    'warning',
+                                                )}
                                             />
                                             <PreviewField
                                                 label="Net payable"
                                                 value={lorryHire.net_payable}
+                                                tone="emphasis"
                                             />
                                             <PreviewField
                                                 label="Paid voucher amount"
+                                                tone={toneWhenNonZero(
+                                                    cancelPreview.paid_voucher_amount,
+                                                    'positive',
+                                                )}
                                                 value={
                                                     cancelPreview.paid_voucher_amount ??
                                                     '0.00'
@@ -1314,14 +1315,43 @@ export default function LorryHireShow({
                                     {
                                         label: 'TR Freight',
                                         value: lorryHire.freight_total ?? '—',
+                                        tone: 'info',
                                     },
+                                    ...(lorryHire.tds_percent
+                                        ? [
+                                              {
+                                                  label: 'TDS Rate',
+                                                  value: `${lorryHire.tds_percent}%`,
+                                                  tone: 'warning' as const,
+                                              },
+                                          ]
+                                        : []),
                                     {
                                         label: 'TDS',
                                         value: lorryHire.tds_amount ?? '—',
+                                        tone: toneWhenNonZero(
+                                            lorryHire.tds_amount,
+                                            'warning',
+                                        ),
                                     },
+                                    ...(lorryHire.tds_declaration_submitted ===
+                                    null
+                                        ? []
+                                        : [
+                                              {
+                                                  label: 'TDS Declaration',
+                                                  value: lorryHire.tds_declaration_submitted
+                                                      ? 'Submitted'
+                                                      : 'Declaration Not Submitted',
+                                                  tone: lorryHire.tds_declaration_submitted
+                                                      ? undefined
+                                                      : ('warning' as const),
+                                              },
+                                          ]),
                                     {
                                         label: 'Net payable',
                                         value: lorryHire.net_payable ?? '—',
+                                        tone: 'emphasis',
                                     },
                                     {
                                         label: 'Balance Due',
@@ -1329,18 +1359,31 @@ export default function LorryHireShow({
                                             lorryHire.balance_due ??
                                             lorryHire.outstanding_amount ??
                                             '—',
+                                        tone: balanceDue
+                                            ? 'warning'
+                                            : cleared
+                                              ? 'positive'
+                                              : undefined,
                                     },
                                     {
                                         label: 'Negative Adjusted Amount',
                                         value:
                                             lorryHire.negative_adjusted_amount ??
                                             '0.00',
+                                        tone: toneWhenNonZero(
+                                            lorryHire.negative_adjusted_amount,
+                                            'negative',
+                                        ),
                                     },
                                     {
                                         label: 'Paid amount',
                                         value:
                                             lorryHire.paid_voucher_amount ??
                                             '—',
+                                        tone: toneWhenNonZero(
+                                            lorryHire.paid_voucher_amount,
+                                            'positive',
+                                        ),
                                     },
                                     {
                                         label: 'In Progress amount',
@@ -1353,6 +1396,10 @@ export default function LorryHireShow({
                                         value:
                                             lorryHire.reserved_voucher_amount ??
                                             '0.00',
+                                        tone: toneWhenNonZero(
+                                            lorryHire.reserved_voucher_amount,
+                                            'warning',
+                                        ),
                                     },
                                     {
                                         label: 'Available balance',
@@ -1366,6 +1413,7 @@ export default function LorryHireShow({
                                         value:
                                             lorryHire.customer_freight_total ??
                                             '—',
+                                        tone: 'info',
                                     },
                                 ]}
                             />
@@ -1444,14 +1492,18 @@ export default function LorryHireShow({
 function PreviewField({
     label,
     value,
+    tone,
 }: {
     label: string;
     value: string | null | undefined;
+    tone?: FinancialTone;
 }) {
     return (
         <div>
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="font-medium">{value ?? '—'}</dd>
+            <dd className={cn('font-medium', tone && financialToneClass[tone])}>
+                {value ?? '—'}
+            </dd>
         </div>
     );
 }

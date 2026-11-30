@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Support\Presentation;
 
+use App\Domains\Consignment\Enums\PartloadChargeType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Tax\Enums\PanStatus;
 use App\Models\Party;
@@ -22,10 +23,11 @@ final class PartyProfilePresentation
     private const PAYABLE_ROLES = ['transporter', 'driver', 'general_vendor', 'pump_vendor'];
 
     /**
-     * @param  bool  $mayViewFinancials  Financial visibility gate for the applicable TDS rate and bank details.
+     * @param  bool  $mayViewFinancials  Financial visibility gate for the applicable TDS rate, bank details and Partload charges.
+     * @param  bool  $showPartloadDefaultCharges  True only while the company holds an active Partload entitlement.
      * @return list<ProfileSection>
      */
-    public function sections(Party $party, bool $mayViewFinancials): array
+    public function sections(Party $party, bool $mayViewFinancials, bool $showPartloadDefaultCharges = false): array
     {
         $roles = $party->roles->filter(fn (PartyRole $role): bool => $role->deactivated_at === null);
         $transporter = $this->roleAttributes($roles->all(), PartyRoleType::Transporter);
@@ -73,6 +75,14 @@ final class PartyProfilePresentation
                 $this->item('Monthly Payment Base', $driver['monthly_payment_base'] ?? null),
                 $this->item('Emergency Contact', $driver['emergency_contact_name'] ?? null),
                 $this->item('Emergency Contact Mobile', $driver['emergency_contact_mobile'] ?? null),
+            ]);
+        }
+
+        if ($showPartloadDefaultCharges && $mayViewFinancials && in_array(PartyRoleType::Customer->value, $roleValues, true)) {
+            $sections[] = $this->section('partload_charges', 'Partload Default Charges', [
+                $this->item('Bilty Charge', $this->charge($party->default_bilty_charge, $party->default_bilty_charge_type)),
+                $this->item('Surcharge', $this->charge($party->default_surcharge, $party->default_surcharge_type)),
+                $this->item('Handling Charge', $this->charge($party->default_handling_charge, $party->default_handling_charge_type)),
             ]);
         }
 
@@ -146,6 +156,17 @@ final class PartyProfilePresentation
     private function percent(mixed $value): ?string
     {
         return is_numeric($value) ? rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.').'%' : null;
+    }
+
+    private function charge(mixed $amount, mixed $type): ?string
+    {
+        if (! is_string($amount) || ! is_numeric($amount)) {
+            return null;
+        }
+
+        return $type === PartloadChargeType::Percentage->value
+            ? $this->percent($amount)
+            : Money::inr($amount);
     }
 
     private function masked(mixed $value): ?string

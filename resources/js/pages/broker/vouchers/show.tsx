@@ -9,6 +9,7 @@ import {
     FbInfoGrid,
     FbInfoItem,
 } from '@/components/fb-detail';
+import { toneWhenNonZero } from '@/lib/financial-tone';
 import { ArrowLeft, Eye, FileText, Pencil } from 'lucide-react';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
@@ -403,22 +404,33 @@ export default function VoucherShow({
                                     {
                                         label: 'Voucher amount',
                                         value: voucher.amount ?? '—',
+                                        tone: 'emphasis',
                                     },
                                     {
                                         label: 'TR Freight',
                                         value: hire?.freight_total ?? '—',
+                                        tone: 'info',
                                     },
                                     {
                                         label: 'TDS',
                                         value: hire?.tds_amount ?? '—',
+                                        tone: toneWhenNonZero(
+                                            hire?.tds_amount,
+                                            'warning',
+                                        ),
                                     },
                                     {
                                         label: 'Net payable',
                                         value: hire?.net_payable ?? '—',
+                                        tone: 'emphasis',
                                     },
                                     {
                                         label: 'Outstanding',
                                         value: hire?.outstanding_amount ?? '—',
+                                        tone: toneWhenNonZero(
+                                            hire?.outstanding_amount,
+                                            'warning',
+                                        ),
                                     },
                                 ]}
                             />

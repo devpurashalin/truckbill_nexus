@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDate } from '@/lib/dates';
+import { toneWhenNonZero } from '@/lib/financial-tone';
 import { freightRateTypeLabel } from '@/lib/freight-rate-type-options';
 import {
     customAmountsTotal,
@@ -1103,6 +1104,7 @@ export default function LorryHireForm({
                                             {
                                                 name: 'TDS',
                                                 value: tdsAmountLabel,
+                                                tone: 'warning',
                                             },
                                             {
                                                 name: 'Balance',
@@ -1227,6 +1229,7 @@ export default function LorryHireForm({
                                                 value: formatInr(
                                                     financials.transporterFreight,
                                                 ),
+                                                tone: 'info',
                                             },
                                             ...(customTotal !== 0
                                                 ? [
@@ -1241,6 +1244,7 @@ export default function LorryHireForm({
                                             {
                                                 name: `Applicable TDS (${tdsPercentLabel})`,
                                                 value: tdsAmountLabel,
+                                                tone: 'warning',
                                             },
                                             ...(isEdit &&
                                             baselineAdjustmentsNet +
@@ -1268,12 +1272,20 @@ export default function LorryHireForm({
                                                           value: money(
                                                               hire.settled_amount,
                                                           ),
+                                                          tone: toneWhenNonZero(
+                                                              hire.settled_amount,
+                                                              'positive',
+                                                          ),
                                                       },
                                                       {
                                                           name: 'Negative Adjusted Amount',
                                                           value: money(
                                                               hire.negative_adjusted_amount ??
                                                                   '0.00',
+                                                          ),
+                                                          tone: toneWhenNonZero(
+                                                              hire.negative_adjusted_amount,
+                                                              'negative',
                                                           ),
                                                       },
                                                       {

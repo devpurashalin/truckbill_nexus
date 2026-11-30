@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { AppCardHeader } from '@/components/app-card-header';
+import { financialToneClass } from '@/lib/financial-tone';
+import type { FinancialTone } from '@/lib/financial-tone';
 import { cn } from '@/lib/utils';
 
 export function FbDetailPage({
@@ -106,6 +108,7 @@ export function FbInfoItem({
     sub,
     full,
     span2,
+    tone,
 }: {
     label: string;
     value: ReactNode;
@@ -113,6 +116,7 @@ export function FbInfoItem({
     sub?: ReactNode;
     full?: boolean;
     span2?: boolean;
+    tone?: FinancialTone;
 }) {
     return (
         <div
@@ -127,6 +131,7 @@ export function FbInfoItem({
                 className={cn(
                     'fb-info-grid__value',
                     accent && 'fb-info-grid__value--accent',
+                    tone && financialToneClass[tone],
                 )}
             >
                 {value ?? '—'}
@@ -187,7 +192,7 @@ export function FbFinancialSummary({
     trAmount: string;
     deductions: string;
     balance: string;
-    rows: Array<{ label: string; value: string }>;
+    rows: Array<{ label: string; value: string; tone?: FinancialTone }>;
 }) {
     const hirePct = 70;
     const deductionPct = 40;
@@ -264,7 +269,12 @@ export function FbFinancialSummary({
                             className="flex items-center justify-between gap-2 text-xs"
                         >
                             <span className="text-slate-500">{row.label}</span>
-                            <span className="font-semibold text-slate-800 tabular-nums">
+                            <span
+                                className={cn(
+                                    'font-semibold text-slate-800 tabular-nums',
+                                    row.tone && financialToneClass[row.tone],
+                                )}
+                            >
                                 {row.value}
                             </span>
                         </div>
@@ -313,21 +323,40 @@ export function FbLrFinancialSummary({
                     </div>
                 ) : null}
                 <div className="space-y-1.5">
-                    {[
-                        { label: 'Customer freight', value: customerFreight },
-                        {
-                            label: 'Additional charges',
-                            value: additionalCharges,
-                        },
-                        { label: 'Total billable', value: totalBillable },
-                        { label: 'Goods value', value: goodsValue },
-                    ].map((row) => (
+                    {(
+                        [
+                            {
+                                label: 'Customer freight',
+                                value: customerFreight,
+                                tone: 'info',
+                            },
+                            {
+                                label: 'Additional charges',
+                                value: additionalCharges,
+                            },
+                            {
+                                label: 'Total billable',
+                                value: totalBillable,
+                                tone: 'emphasis',
+                            },
+                            { label: 'Goods value', value: goodsValue },
+                        ] as Array<{
+                            label: string;
+                            value: string;
+                            tone?: FinancialTone;
+                        }>
+                    ).map((row) => (
                         <div
                             key={row.label}
                             className="flex items-center justify-between gap-2 text-xs"
                         >
                             <span className="text-slate-500">{row.label}</span>
-                            <span className="font-semibold text-slate-800 tabular-nums">
+                            <span
+                                className={cn(
+                                    'font-semibold text-slate-800 tabular-nums',
+                                    row.tone && financialToneClass[row.tone],
+                                )}
+                            >
                                 {row.value}
                             </span>
                         </div>

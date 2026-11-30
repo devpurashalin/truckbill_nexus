@@ -12,6 +12,7 @@ import {
     FbInfoGrid,
     FbInfoItem,
 } from '@/components/fb-detail';
+import { toneWhenNonZero } from '@/lib/financial-tone';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
@@ -446,10 +447,18 @@ export default function BrokerInvoiceShow({
                                 {
                                     label: 'Received',
                                     value: invoice.amount_received ?? '—',
+                                    tone: toneWhenNonZero(
+                                        invoice.amount_received,
+                                        'positive',
+                                    ),
                                 },
                                 {
                                     label: 'Customer TDS',
                                     value: invoice.customer_tds_amount ?? '—',
+                                    tone: toneWhenNonZero(
+                                        invoice.customer_tds_amount,
+                                        'warning',
+                                    ),
                                 },
                                 {
                                     label: 'Taxable',
@@ -458,6 +467,7 @@ export default function BrokerInvoiceShow({
                                 {
                                     label: 'GST',
                                     value: invoice.gst_amount ?? '—',
+                                    tone: 'info',
                                 },
                             ]}
                         />

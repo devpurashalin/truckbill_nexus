@@ -359,7 +359,7 @@ class PartyController extends Controller
             'company' => $this->companyPayload($company),
             'branch' => $this->branchPayload($branch),
             'permissions' => $permissions,
-            'canEditDefaultCharges' => $this->parties->canManageDefaultCharges($actor, $company, $branch),
+            'canEditDefaultCharges' => $this->parties->canManagePartloadDefaultCharges($actor, $company, $branch),
             'mode' => 'create',
             'party' => null,
             'dataVisibility' => $this->dataVisibilityPresentation($company),
@@ -594,7 +594,11 @@ class PartyController extends Controller
                     ->map(fn (PartyRole $role): string => PartyRoleType::from((string) $role->role)->label())
                     ->values()
                     ->all(),
-                'sections' => $this->profilePresentation->sections($party, $maySeeFreight),
+                'sections' => $this->profilePresentation->sections(
+                    $party,
+                    $maySeeFreight,
+                    showPartloadDefaultCharges: $this->parties->isPartloadEntitled($company),
+                ),
             ],
             'bookBalance' => $bookBalance,
             'documentDrawer' => $this->documentDrawerPayload(
@@ -636,7 +640,7 @@ class PartyController extends Controller
             'company' => $this->companyPayload($company),
             'branch' => $this->branchPayload($branch),
             'permissions' => $permissions,
-            'canEditDefaultCharges' => $this->parties->canManageDefaultCharges($actor, $company, $branch),
+            'canEditDefaultCharges' => $this->parties->canManagePartloadDefaultCharges($actor, $company, $branch),
             'mode' => 'edit',
             'party' => $this->partyDetailPayload($party),
             'roleOptions' => $this->partyRoleOptions($company),

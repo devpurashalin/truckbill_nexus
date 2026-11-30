@@ -356,7 +356,9 @@ export default function PartyForm({
                                 <input type="hidden" name="pan" value={pan} />
                             ) : null}
 
-                            {canEditDefaultCharges && !driverMasterContext ? (
+                            {canEditDefaultCharges &&
+                            !driverMasterContext &&
+                            selectedRoles.includes('customer') ? (
                                 <AppFormCard>
                                     <AppFormSection
                                         title="Partload Default Charges"

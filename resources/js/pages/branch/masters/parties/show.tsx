@@ -14,6 +14,7 @@ import {
     DocumentSectionList,
     type DocumentDrawerProps,
 } from '@/components/masters/document-drawer';
+import { PartyRoleBadges } from '@/components/masters/party-master/party-role-badges';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDisplayDate } from '@/lib/dates';
@@ -112,18 +113,7 @@ export default function PartyShow({
                 <FbDetailCard
                     title={<span data-testid="party-name">{party.name}</span>}
                     badges={<Badge variant="outline">Active</Badge>}
-                    meta={
-                        <span
-                            className="flex flex-wrap gap-1"
-                            aria-label="Roles"
-                        >
-                            {party.roles.map((role) => (
-                                <Badge key={role} variant="secondary">
-                                    {role}
-                                </Badge>
-                            ))}
-                        </span>
-                    }
+                    meta={<PartyRoleBadges labels={party.roles} />}
                     actions={
                         <>
                             <AppIconAction

@@ -159,11 +159,14 @@ export function PartyMasterFormFields({
                         }
                     />
                     {rolesLocked ? (
-                        <div className="flex flex-wrap gap-2">
+                        <div
+                            className="flex flex-wrap gap-1.5 lg:flex-nowrap"
+                            data-testid="party-role-options"
+                        >
                             {selectedRoles.map((role) => (
                                 <span
                                     key={role}
-                                    className="rounded-lg border border-primary bg-accent px-3 py-2 text-sm font-medium text-accent-foreground"
+                                    className="shrink-0 rounded-md border border-primary bg-accent px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-accent-foreground"
                                 >
                                     {partyRoleDisplayLabel(
                                         role,
@@ -184,9 +187,10 @@ export function PartyMasterFormFields({
                         </div>
                     ) : (
                         <div
-                            className="flex w-full min-w-0 flex-wrap gap-2"
+                            className="flex w-full min-w-0 flex-wrap gap-1.5 lg:flex-nowrap"
                             role="group"
                             aria-label="Party roles"
+                            data-testid="party-role-options"
                         >
                             {roleOptions.map((option) => {
                                 const checked = selectedRoles.includes(
@@ -203,7 +207,7 @@ export function PartyMasterFormFields({
                                             onToggleRole?.(option.value)
                                         }
                                         className={cn(
-                                            'min-w-[9rem] flex-1 rounded-lg border px-3 py-2.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:max-w-none sm:flex-[1_1_10rem]',
+                                            'shrink-0 rounded-md border px-2.5 py-1.5 text-left text-sm whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                                             checked
                                                 ? 'border-primary bg-accent text-accent-foreground shadow-xs'
                                                 : 'border-border bg-background hover:border-primary/40',

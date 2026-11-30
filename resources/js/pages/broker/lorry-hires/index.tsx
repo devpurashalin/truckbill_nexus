@@ -22,6 +22,7 @@ import {
 import { useCrossPageSelection } from '@/hooks/use-cross-page-selection';
 import { DisplayDate } from '@/components/display-date';
 import { formatRate2, formatWeightMt2 } from '@/lib/decimal-format';
+import { financialToneClass } from '@/lib/financial-tone';
 
 type HireRow = {
     id: string;
@@ -464,21 +465,39 @@ export default function LorryHiresIndex({
                                 <>
                                     <span>
                                         Freight:{' '}
-                                        <strong>
+                                        <strong
+                                            className={financialToneClass.info}
+                                        >
                                             ₹{summary.freight_total}
                                         </strong>
                                     </span>
                                     <span>
                                         TDS:{' '}
-                                        <strong>₹{summary.tds_amount}</strong>
+                                        <strong
+                                            className={
+                                                financialToneClass.warning
+                                            }
+                                        >
+                                            ₹{summary.tds_amount}
+                                        </strong>
                                     </span>
                                     <span>
                                         Net Payable:{' '}
-                                        <strong>₹{summary.net_payable}</strong>
+                                        <strong
+                                            className={
+                                                financialToneClass.emphasis
+                                            }
+                                        >
+                                            ₹{summary.net_payable}
+                                        </strong>
                                     </span>
                                     <span>
                                         Balance Due:{' '}
-                                        <strong>
+                                        <strong
+                                            className={
+                                                financialToneClass.warning
+                                            }
+                                        >
                                             ₹{summary.remaining_payable}
                                         </strong>
                                     </span>

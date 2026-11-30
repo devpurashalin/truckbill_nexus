@@ -162,7 +162,10 @@ export function initialTransporter(
         tds_percentage: attrString(attrs, 'tds_percentage'),
         tds_override: attrBool(attrs, 'tds_override', false),
         tds_adjustment_remark: attrString(attrs, 'tds_adjustment_remark'),
-        goods_vehicles_count: attrString(attrs, 'goods_vehicles_count'),
+        goods_vehicles_count:
+            attrs === undefined
+                ? '0'
+                : attrString(attrs, 'goods_vehicles_count'),
     };
 }
 

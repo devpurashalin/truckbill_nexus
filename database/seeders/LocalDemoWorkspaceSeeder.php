@@ -387,6 +387,15 @@ class LocalDemoWorkspaceSeeder extends Seeder
             [PartyRoleType::Customer->value],
             $companyName === self::COMPANY_A_NAME ? 'Mumbai' : 'Ahmedabad',
         );
+        if ($companyName === self::COMPANY_A_NAME && $customerParty->default_bilty_charge === null) {
+            // Partload-entitled demo customer showcases the conditional Partload Default Charges section.
+            $customerParty->forceFill([
+                'default_bilty_charge' => '50.00',
+                'default_bilty_charge_type' => 'fixed',
+                'default_surcharge' => '2.50',
+                'default_surcharge_type' => 'percentage',
+            ])->save();
+        }
 
         // Shared Data companies store masters with null branch_id so every
         // authorized branch can use them; Branch-wise Restricted keeps head scope.

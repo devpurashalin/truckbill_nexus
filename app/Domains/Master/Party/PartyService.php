@@ -11,8 +11,10 @@ use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\Exceptions\PartyDomainException;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
+use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Domains\Subscription\Enums\SubscriptionLifecycleStatus;
+use App\Domains\Subscription\Enums\SubscriptionModule;
 use App\Domains\Tax\Exceptions\TaxDomainException;
 use App\Domains\Tax\TransporterTdsCalculationResult;
 use App\Domains\Tax\TransporterTdsCalculationService;
@@ -97,6 +99,7 @@ final class PartyService
         private readonly TransporterTdsCalculationService $transporterTds = new TransporterTdsCalculationService,
         private readonly PartyRoleDependencyGuard $roleDependencies = new PartyRoleDependencyGuard,
         private readonly PartySearch $search = new PartySearch,
+        private readonly CoreModuleEntitlementResolver $entitlements = new CoreModuleEntitlementResolver,
     ) {}
 
     /**
@@ -134,7 +137,13 @@ final class PartyService
         }
 
         $attributes = $this->withResolvedGeography($attributes);
-        $attributes = $this->sanitizeDefaultChargeAttributes($actor, $company, $authBranch, $attributes);
+        $attributes = $this->sanitizeDefaultChargeAttributes(
+            $actor,
+            $company,
+            $authBranch,
+            $attributes,
+            $this->submittedRoleValues($roles),
+        );
         $normalizedRoles = $this->normalizeRolePayloads($roles, $attributes);
         $this->roleAttributes->validatePartyAttributes(
             $attributes,
@@ -202,6 +211,7 @@ final class PartyService
             $company,
             $targetBranch ?? $this->resolveActorBranch($actor, $company),
             $attributes,
+            $roles === null ? $this->activeRoleValues($party) : $this->submittedRoleValues($roles),
             isUpdate: true,
         );
 
@@ -215,7 +225,7 @@ final class PartyService
             if ($roles === []) {
                 throw ValidationException::withMessages(['roles' => 'At least one party role is required.']);
             }
-            $normalizedRoles = $this->normalizeRolePayloads($roles, $mergedPartyAttributes);
+            $normalizedRoles = $this->normalizeRolePayloads($roles, $mergedPartyAttributes, $this->activeRoleValues($party));
             $submittedRoles = array_column($normalizedRoles, 'role');
             $this->roleAttributes->validatePartyAttributes($mergedPartyAttributes, $submittedRoles);
             $this->roleDependencies->assertRemovable(
@@ -650,11 +660,14 @@ final class PartyService
     }
 
     /**
+     * A newly added Transporter role starts with zero goods vehicles; existing roles keep their stored count.
+     *
      * @param  list<array{role?: string, attributes?: array<string, mixed>}>  $roles
      * @param  array<string, mixed>  $partyAttributes
+     * @param  list<string>  $existingRoleValues
      * @return list<array{role: string, attributes: array<string, mixed>}>
      */
-    private function normalizeRolePayloads(array $roles, array $partyAttributes): array
+    private function normalizeRolePayloads(array $roles, array $partyAttributes, array $existingRoleValues = []): array
     {
         $seen = [];
         $normalized = [];
@@ -671,9 +684,17 @@ final class PartyService
             $seen[$role] = true;
 
             $roleType = PartyRoleType::from($role);
+            $submittedAttributes = $rolePayload['attributes'] ?? [];
+            if (
+                $roleType === PartyRoleType::Transporter
+                && ! in_array($role, $existingRoleValues, true)
+                && ! filled($submittedAttributes['goods_vehicles_count'] ?? null)
+            ) {
+                $submittedAttributes['goods_vehicles_count'] = 0;
+            }
             $attributes = $this->roleAttributes->validateAndNormalize(
                 $roleType,
-                $rolePayload['attributes'] ?? [],
+                $submittedAttributes,
                 $partyAttributes,
             );
             $attributes = $this->applyTransporterTdsRates($roleType, $attributes, $partyAttributes);
@@ -749,6 +770,15 @@ final class PartyService
         }
 
         return $fields;
+    }
+
+    /**
+     * @param  list<array{role?: mixed, attributes?: array<string, mixed>}>  $roles
+     * @return list<string>
+     */
+    private function submittedRoleValues(array $roles): array
+    {
+        return array_values(array_filter(array_column($roles, 'role'), is_string(...)));
     }
 
     /**
@@ -959,6 +989,20 @@ final class PartyService
         return $needsGstRoles !== [];
     }
 
+    /**
+     * Partload Default Charges apply only while the company holds an active Partload entitlement.
+     */
+    public function canManagePartloadDefaultCharges(User $actor, Company $company, ?Branch $branch): bool
+    {
+        return $this->isPartloadEntitled($company)
+            && $this->canManageDefaultCharges($actor, $company, $branch);
+    }
+
+    public function isPartloadEntitled(Company $company): bool
+    {
+        return $this->entitlements->isEntitled($company, SubscriptionModule::Partload);
+    }
+
     public function canManageDefaultCharges(User $actor, Company $company, ?Branch $branch): bool
     {
         if ($this->access->isCompanyOwner($actor, $company)) {
@@ -991,10 +1035,12 @@ final class PartyService
     }
 
     /**
-     * Only Company Owners and Customer Admins may configure Partload party default charges.
-     * Non-admin users silently retain null on create or existing stored values on update.
+     * Only Company Owners and Customer Admins may configure Partload party default charges, and only for
+     * Customer-role parties of a Partload-entitled company. Otherwise the submitted values are ignored:
+     * null on create, existing stored values retained on update.
      *
      * @param  array<string, mixed>  $attributes
+     * @param  list<string>  $roleValues
      * @return array<string, mixed>
      */
     private function sanitizeDefaultChargeAttributes(
@@ -1002,6 +1048,7 @@ final class PartyService
         Company $company,
         ?Branch $branch,
         array $attributes,
+        array $roleValues,
         bool $isUpdate = false,
     ): array {
         $aliasMap = [
@@ -1019,7 +1066,10 @@ final class PartyService
             unset($attributes[$alias]);
         }
 
-        if (! $this->canManageDefaultCharges($actor, $company, $branch)) {
+        if (
+            ! in_array(PartyRoleType::Customer->value, $roleValues, true)
+            || ! $this->canManagePartloadDefaultCharges($actor, $company, $branch)
+        ) {
             foreach (self::CHARGE_DEFAULT_FIELDS as $field) {
                 if ($isUpdate) {
                     unset($attributes[$field]);
