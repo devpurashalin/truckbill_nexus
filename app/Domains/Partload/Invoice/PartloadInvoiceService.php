@@ -163,6 +163,40 @@ final class PartloadInvoiceService
     }
 
     /**
+     * Invoice line amounts for a Bilty: a Due Delivery Receipt bills its final amount;
+     * otherwise the booking freight plus additional charges is billed.
+     *
+     * @return array{freight: numeric-string, charges: numeric-string, line_total: numeric-string, from_delivery_receipt: bool}
+     */
+    public function billableAmounts(LorryReceipt $lr): array
+    {
+        /** @var PartloadDeliveryReceipt|null $dr */
+        $dr = $lr->partloadDeliveryReceipt;
+
+        if ($dr !== null && $dr->payment_mode === PartloadDeliveryPaymentMode::Due) {
+            $freight = number_format((float) $dr->freight, 2, '.', '');
+            $lineTotal = number_format((float) $dr->final_amount, 2, '.', '');
+
+            return [
+                'freight' => $freight,
+                'charges' => bcsub($lineTotal, $freight, 2),
+                'line_total' => $lineTotal,
+                'from_delivery_receipt' => true,
+            ];
+        }
+
+        $freight = number_format((float) $lr->freight_total, 2, '.', '');
+        $charges = number_format((float) $lr->additional_charges_total, 2, '.', '');
+
+        return [
+            'freight' => $freight,
+            'charges' => $charges,
+            'line_total' => bcadd($freight, $charges, 2),
+            'from_delivery_receipt' => false,
+        ];
+    }
+
+    /**
      * @param  array{
      *     lorry_receipt_ids: list<string>,
      *     invoice_date?: string|null,
@@ -240,27 +274,16 @@ final class PartloadInvoiceService
                         ]);
                     }
 
-                    /** @var PartloadDeliveryReceipt|null $dr */
-                    $dr = $lr->partloadDeliveryReceipt;
-                    if ($dr !== null && $dr->payment_mode === PartloadDeliveryPaymentMode::Due) {
-                        $freight = number_format((float) $dr->freight, 2, '.', '');
-                        $charges = bcsub(number_format((float) $dr->final_amount, 2, '.', ''), $freight, 2);
-                        $lineTotal = number_format((float) $dr->final_amount, 2, '.', '');
-                    } else {
-                        $freight = number_format((float) $lr->freight_total, 2, '.', '');
-                        $charges = number_format((float) $lr->additional_charges_total, 2, '.', '');
-                        $lineTotal = bcadd($freight, $charges, 2);
-                    }
-
-                    $taxableTotal = bcadd($taxableTotal, $lineTotal, 2);
+                    $amounts = $this->billableAmounts($lr);
+                    $taxableTotal = bcadd($taxableTotal, $amounts['line_total'], 2);
 
                     $lines[] = [
                         'lorry_receipt_id' => $lr->id,
-                        'partload_delivery_receipt_id' => $dr?->id,
+                        'partload_delivery_receipt_id' => $lr->partloadDeliveryReceipt?->id,
                         'description' => "LR {$lr->lr_number}",
-                        'freight_amount' => $freight,
-                        'charges_amount' => $charges,
-                        'line_total' => $lineTotal,
+                        'freight_amount' => $amounts['freight'],
+                        'charges_amount' => $amounts['charges'],
+                        'line_total' => $amounts['line_total'],
                         'position' => $idx + 1,
                     ];
                 }

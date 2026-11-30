@@ -1,5 +1,11 @@
+import type { FormComponentRef } from '@inertiajs/core';
 import { Form, Head } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import {
+    AccountingPostingConfirmationDialog,
+    formTextReader,
+    type AccountingPostingReview,
+} from '@/components/accounting/accounting-confirmation-dialogs';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import InputError from '@/components/input-error';
@@ -21,6 +27,8 @@ type Props = {
     ledgers: LedgerOption[];
     urls: { store: string };
 };
+
+const FORM_ID = 'accounting-opening-balance-form';
 
 function emptyLine(): LineDraft {
     return {
@@ -48,7 +56,6 @@ export default function AccountingOpeningBalanceCreate({
             debit,
             credit,
             difference: Math.abs(debit - credit),
-            balanced: debit > 0 && Math.abs(debit - credit) < 0.005,
         };
     }, [lines]);
 
@@ -60,6 +67,51 @@ export default function AccountingOpeningBalanceCreate({
         );
     };
 
+    const formRef = useRef<FormComponentRef>(null);
+    const submitAllowed = useRef(false);
+    const [review, setReview] = useState<AccountingPostingReview | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+
+    const openReview = () => {
+        const formElement = document.getElementById(
+            FORM_ID,
+        ) as HTMLFormElement | null;
+        if (!formElement || !formElement.reportValidity()) {
+            return;
+        }
+        const field = formTextReader(formElement);
+        setConfirmErrors([]);
+        setReview({
+            title: 'Confirm Opening Balances',
+            voucherType: 'opening',
+            voucherTypeLabel: 'Opening Balance Voucher',
+            dateLabel: 'As of Date',
+            date: field('as_of_date') || null,
+            narration: null,
+            details: [
+                {
+                    label: 'Cutover Key',
+                    value: field('cutover_key') || 'default',
+                },
+            ],
+            entries: lines.map((line) => ({
+                ledger:
+                    ledgers.find((ledger) => ledger.id === line.gl_ledger_id)
+                        ?.name ?? '—',
+                narration: line.narration || 'Opening balance',
+                debit: Number(line.debit_amount || 0),
+                credit: Number(line.credit_amount || 0),
+            })),
+            consequences: [
+                'An Opening Balance voucher is posted as of the date above.',
+                'Posting again with the same cutover key does not duplicate the balances.',
+            ],
+        });
+        setConfirmOpen(true);
+    };
+
     return (
         <>
             <Head title="Opening Balances" />
@@ -69,9 +121,31 @@ export default function AccountingOpeningBalanceCreate({
                     toolbar={<AccountingBackAction />}
                 >
                     <Form
+                        ref={formRef}
+                        id={FORM_ID}
                         action={urls.store}
                         method="post"
                         className="space-y-4 p-4"
+                        options={{ preserveScroll: true }}
+                        onBefore={() => {
+                            if (submitAllowed.current) {
+                                return true;
+                            }
+                            openReview();
+
+                            return false;
+                        }}
+                        onStart={() => setSubmitting(true)}
+                        onFinish={() => {
+                            submitAllowed.current = false;
+                            setSubmitting(false);
+                        }}
+                        onSuccess={() => setConfirmOpen(false)}
+                        onError={(errors) =>
+                            setConfirmErrors([
+                                ...new Set(Object.values(errors)),
+                            ])
+                        }
                     >
                         {({ errors, processing }) => (
                             <>
@@ -281,19 +355,34 @@ export default function AccountingOpeningBalanceCreate({
                                 ) : null}
 
                                 <Button
-                                    type="submit"
-                                    disabled={processing || !totals.balanced}
+                                    type="button"
+                                    disabled={
+                                        processing ||
+                                        totals.debit + totals.credit === 0
+                                    }
+                                    onClick={openReview}
                                     className="bg-[#2FB36F] text-white hover:bg-[#279960]"
                                 >
-                                    {processing
-                                        ? 'Posting…'
-                                        : 'Post opening balances'}
+                                    Review Opening Balances
                                 </Button>
                             </>
                         )}
                     </Form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <AccountingPostingConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={review}
+                processing={submitting}
+                errors={confirmErrors}
+                onConfirm={() => {
+                    submitAllowed.current = true;
+                    setConfirmErrors([]);
+                    formRef.current?.submit();
+                }}
+            />
         </>
     );
 }

@@ -1,6 +1,12 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useState } from 'react';
+import {
+    AccountingCatchUpDialog,
+    AccountingPostingConfirmationDialog,
+    type AccountingPostingReview,
+    type CatchUpReview,
+} from '@/components/accounting/accounting-confirmation-dialogs';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import InputError from '@/components/input-error';
@@ -132,18 +138,79 @@ export default function AccountingActivation({ activation, urls }: Props) {
         }
     };
 
-    const submitConfirm = (e: FormEvent) => {
+    const [cutoverReview, setCutoverReview] =
+        useState<AccountingPostingReview | null>(null);
+    const [cutoverOpen, setCutoverOpen] = useState(false);
+    const [catchUpReview, setCatchUpReview] = useState<CatchUpReview | null>(
+        null,
+    );
+    const [catchUpOpen, setCatchUpOpen] = useState(false);
+
+    const openCutoverReview = (e: FormEvent) => {
         e.preventDefault();
+        confirmForm.clearErrors();
+        setCutoverReview({
+            title: 'Confirm Accounting Cutover',
+            voucherType: 'opening',
+            voucherTypeLabel: 'Opening Balance Cutover',
+            dateLabel: 'Cutover Date',
+            date: cutoverDate || null,
+            narration: null,
+            entries: lines.map((line) => ({
+                ledger: ledgerMap.get(line.gl_ledger_id) ?? '—',
+                narration: line.narration || null,
+                debit: Number(line.debit_amount || 0),
+                credit: Number(line.credit_amount || 0),
+            })),
+            allowZeroAmount: true,
+            consequences: [
+                lines.length > 0
+                    ? 'An Opening Balance voucher is posted as of the cutover date.'
+                    : 'A zero-balance cutover is recorded; no opening voucher is posted.',
+                'Operational transactions after the cutover date post to accounting automatically.',
+                'Once posted, the opening cutover voucher cannot be posted again.',
+                ...(dryRun?.double_recognition_risk
+                    ? [
+                          `${dryRun.prior_voucher_count ?? 0} prior-period posted voucher(s) already exist on or before the cutover date; check for double recognition.`,
+                      ]
+                    : []),
+            ],
+        });
+        setCutoverOpen(true);
+    };
+
+    const submitConfirm = () => {
         confirmForm.transform(() => ({
             cutover_date: cutoverDate,
             lines,
         }));
-        confirmForm.post(urls.confirm, { preserveScroll: true });
+        confirmForm.post(urls.confirm, {
+            preserveScroll: true,
+            onSuccess: () => setCutoverOpen(false),
+        });
     };
 
-    const submitCatchUp = (e: FormEvent) => {
+    const openCatchUpReview = (e: FormEvent) => {
         e.preventDefault();
-        catchUpForm.post(urls.catch_up, { preserveScroll: true });
+        catchUpForm.clearErrors();
+        const { from_date: fromDate, to_date: toDate } = catchUpForm.data;
+        const preview = activation.catchup_preview;
+        setCatchUpReview({
+            fromDate,
+            toDate,
+            breakdown:
+                fromDate === preview.from_date && toDate === preview.to_date
+                    ? preview.breakdown
+                    : null,
+        });
+        setCatchUpOpen(true);
+    };
+
+    const submitCatchUp = () => {
+        catchUpForm.post(urls.catch_up, {
+            preserveScroll: true,
+            onSuccess: () => setCatchUpOpen(false),
+        });
     };
 
     const addLine = () => {
@@ -270,7 +337,10 @@ export default function AccountingActivation({ activation, urls }: Props) {
                         </div>
                     </div>
 
-                    <form onSubmit={submitConfirm} className="space-y-4 p-4">
+                    <form
+                        onSubmit={openCutoverReview}
+                        className="space-y-4 p-4"
+                    >
                         <div className="flex flex-wrap items-end justify-between gap-3">
                             <div className="max-w-xs space-y-1.5">
                                 <Label htmlFor="cutover_date" required>
@@ -491,14 +561,12 @@ export default function AccountingActivation({ activation, urls }: Props) {
                         >
                             {activation.state.opening_voucher_id
                                 ? 'Opening Cutover Already Confirmed'
-                                : confirmForm.processing
-                                  ? 'Confirming…'
-                                  : 'Confirm Accounting Cutover'}
+                                : 'Review Accounting Cutover'}
                         </Button>
                     </form>
 
                     <form
-                        onSubmit={submitCatchUp}
+                        onSubmit={openCatchUpReview}
                         className="grid gap-3 border-t p-4 md:grid-cols-3"
                     >
                         <h3 className="text-sm font-semibold md:col-span-3">
@@ -547,14 +615,29 @@ export default function AccountingActivation({ activation, urls }: Props) {
                                     !activation.entitlement_active
                                 }
                             >
-                                {catchUpForm.processing
-                                    ? 'Posting Catch-up…'
-                                    : 'Run Idempotent Catch-up'}
+                                Review Catch-up
                             </Button>
                         </div>
                     </form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <AccountingPostingConfirmationDialog
+                open={cutoverOpen}
+                onOpenChange={setCutoverOpen}
+                review={cutoverReview}
+                processing={confirmForm.processing}
+                errors={[...new Set(Object.values(confirmForm.errors))]}
+                onConfirm={submitConfirm}
+            />
+            <AccountingCatchUpDialog
+                open={catchUpOpen}
+                onOpenChange={setCatchUpOpen}
+                review={catchUpReview}
+                processing={catchUpForm.processing}
+                errors={[...new Set(Object.values(catchUpForm.errors))]}
+                onConfirm={submitCatchUp}
+            />
         </>
     );
 }

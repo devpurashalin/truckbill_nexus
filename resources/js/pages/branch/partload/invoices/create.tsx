@@ -3,6 +3,10 @@ import type { FormEvent } from 'react';
 import { useMemo, useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import InputError from '@/components/input-error';
+import {
+    PartloadInvoiceConfirmationDialog,
+    type PartloadInvoiceCreateReview,
+} from '@/components/partload/partload-invoice-dialogs';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -17,6 +21,10 @@ type EligibleLr = {
     billing_customer_party_id: string | null;
     billing_customer_name: string | null;
     freight_payment_term: string | null;
+    freight_payment_term_label: string | null;
+    billing_source_label: string;
+    freight_amount: string | null;
+    charges_amount: string | null;
     freight_total: string | null;
 };
 
@@ -36,6 +44,10 @@ export default function PartloadInvoicesCreate({
     urls,
 }: Props) {
     const [customerFilter, setCustomerFilter] = useState('');
+    const [review, setReview] = useState<PartloadInvoiceCreateReview | null>(
+        null,
+    );
+    const [confirmOpen, setConfirmOpen] = useState(false);
     const form = useForm<{
         lorry_receipt_ids: string[];
         invoice_date: string;
@@ -86,9 +98,36 @@ export default function PartloadInvoicesCreate({
         );
     };
 
-    const submit = (event: FormEvent) => {
+    const openReview = (event: FormEvent) => {
         event.preventDefault();
-        form.post(urls.store);
+        if (selectedRows.length === 0 || mixedCustomer) {
+            return;
+        }
+        form.clearErrors();
+        setReview({
+            invoiceDate: form.data.invoice_date,
+            customer: selectedRows[0]?.billing_customer_name ?? null,
+            canViewFreight: permissions.can_view_freight,
+            bilties: selectedRows.map((row) => ({
+                id: row.id,
+                lrNumber: row.lr_number,
+                lrDate: row.lr_date,
+                route: `${row.from_station_name ?? '—'} → ${row.to_station_name ?? '—'}`,
+                termLabel: row.freight_payment_term_label,
+                sourceLabel: row.billing_source_label,
+                freight: row.freight_amount,
+                charges: row.charges_amount,
+                lineTotal: row.freight_total,
+            })),
+        });
+        setConfirmOpen(true);
+    };
+
+    const submit = () => {
+        form.post(urls.store, {
+            preserveScroll: true,
+            onSuccess: () => setConfirmOpen(false),
+        });
     };
 
     return (
@@ -108,7 +147,7 @@ export default function PartloadInvoicesCreate({
                         </div>
                     }
                 >
-                    <form onSubmit={submit} className="space-y-4 p-4">
+                    <form onSubmit={openReview} className="space-y-4 p-4">
                         <div className="grid gap-4 md:grid-cols-3">
                             <div className="space-y-1.5">
                                 <Label htmlFor="invoice_date" required>
@@ -236,8 +275,8 @@ export default function PartloadInvoicesCreate({
                                                     {row.billing_customer_name ??
                                                         '—'}
                                                 </td>
-                                                <td className="uppercase">
-                                                    {row.freight_payment_term ??
+                                                <td>
+                                                    {row.freight_payment_term_label ??
                                                         '—'}
                                                 </td>
                                                 <td>
@@ -267,14 +306,21 @@ export default function PartloadInvoicesCreate({
                                 }
                                 className="bg-[#2FB36F] text-white hover:bg-[#279960]"
                             >
-                                {form.processing
-                                    ? 'Issuing…'
-                                    : 'Issue Partload Invoice'}
+                                Review Partload Invoice
                             </Button>
                         </div>
                     </form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <PartloadInvoiceConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={review}
+                processing={form.processing}
+                errors={[...new Set(Object.values(form.errors))]}
+                onConfirm={submit}
+            />
         </>
     );
 }

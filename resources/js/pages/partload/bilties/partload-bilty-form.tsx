@@ -1,6 +1,8 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import type { ChangeReview } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
 import {
     QuickCreateCatalogueSheet,
@@ -11,19 +13,15 @@ import {
     type QuickCreatedStation,
 } from '@/components/masters/quick-create-station-sheet';
 import {
+    PartloadBiltyConfirmationDialog,
+    type PartloadBiltyConfirmationReview,
+} from '@/components/partload/partload-bilty-confirmation-dialog';
+import {
     SearchablePartySelect,
     type PartyOption,
 } from '@/components/searchable-party-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -36,9 +34,11 @@ import {
     type BiltyGoodsFieldSource,
     type BiltyGoodsRow,
 } from '@/lib/bilty-goods';
+import { formatDisplayDate } from '@/lib/dates';
 import {
     formatAmount,
     formatQuantity,
+    formatRate,
     formatWeightMt,
 } from '@/lib/display-format';
 import {
@@ -172,6 +172,41 @@ const NAMED_CHARGE_DESCRIPTIONS = {
     risk_dd_charge: 'Risk / Door Delivery',
     cartage: 'Cartage',
 } as const;
+
+const ADVANCE_MODE_LABEL: Record<string, string> = {
+    cash: 'Cash',
+    bank: 'Bank',
+};
+
+type BiltyComparable = Record<string, string>;
+
+const BILTY_COMPARISON_FIELDS: { key: string; label: string }[] = [
+    { key: 'lrDate', label: 'Bilty Date' },
+    { key: 'paymentTerm', label: 'Payment Term' },
+    { key: 'fromStation', label: 'From Station' },
+    { key: 'toStation', label: 'To Station' },
+    { key: 'consignor', label: 'Consignor' },
+    { key: 'consignee', label: 'Consignee' },
+    { key: 'billingCustomer', label: 'Billing Customer' },
+    { key: 'gstLiability', label: 'GST Liability' },
+    { key: 'grNumber', label: 'GR No.' },
+    { key: 'clientInvoiceNumber', label: 'Client Invoice No.' },
+    { key: 'declaredValue', label: 'Declared Value' },
+    { key: 'referenceBy', label: 'Reference By' },
+    { key: 'ewayBills', label: 'E-Way Bills' },
+    { key: 'charges', label: 'Additional Charges' },
+    { key: 'advance', label: 'Less Advance Received' },
+    { key: 'freight', label: 'Freight' },
+    { key: 'gstAmount', label: 'GST Amount' },
+    { key: 'totalAmount', label: 'Total Amount' },
+];
+
+const BILTY_FINANCIAL_KEYS = new Set([
+    'Freight',
+    'GST Amount',
+    'Total Amount',
+    'Less Advance Received',
+]);
 
 const fieldClass =
     'flex h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm';
@@ -374,6 +409,9 @@ export default function PartloadBiltyForm({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [submitting, setSubmitting] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [biltyReview, setBiltyReview] =
+        useState<PartloadBiltyConfirmationReview | null>(null);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
     const [ackDeclaredBelowTotal, setAckDeclaredBelowTotal] = useState(false);
 
     const [stationSheetTarget, setStationSheetTarget] = useState<
@@ -619,17 +657,6 @@ export default function PartloadBiltyForm({
         return next;
     };
 
-    const handleOpenConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
-        const clientErrors = validateClient();
-        setErrors(clientErrors);
-        if (Object.keys(clientErrors).length > 0) {
-            return;
-        }
-        setAckDeclaredBelowTotal(false);
-        setConfirmOpen(true);
-    };
-
     const submitPayload = (saveAndPrint: boolean) => {
         const target = mode === 'create' ? urls.store! : urls.update!;
         const payload = {
@@ -679,9 +706,10 @@ export default function PartloadBiltyForm({
         const options = {
             onStart: () => setSubmitting(true),
             onFinish: () => setSubmitting(false),
+            onSuccess: () => setConfirmOpen(false),
             onError: (serverErrors: Record<string, string>) => {
                 setErrors(serverErrors);
-                setConfirmOpen(false);
+                setConfirmErrors([...new Set(Object.values(serverErrors))]);
             },
         };
 
@@ -707,6 +735,168 @@ export default function PartloadBiltyForm({
             billingCustomerId,
         )?.name ??
         '—';
+
+    const goodsTypeName = (row: BiltyGoodsRow): string =>
+        goodsTypes.find((type) => type.id === row.goods_type_id)?.name ??
+        (row.goods_description || 'Goods');
+    const paymentTermLabel =
+        paymentTermOptions.find((term) => term.value === paymentTerm)?.label ??
+        paymentTerm;
+    const advanceModeLabel = ADVANCE_MODE_LABEL[advancePaymentMode] ?? '';
+
+    const comparableValues = (): BiltyComparable => {
+        const amount = (value: number | string | null) =>
+            mayViewFreight ? formatAmount(value) : '';
+        const values: BiltyComparable = {
+            lrDate: formatDisplayDate(lrDate),
+            paymentTerm: paymentTermLabel,
+            fromStation: fromStationName,
+            toStation: toStationName,
+            consignor: consignorParty?.name ?? '',
+            consignee: consigneeParty?.name ?? '',
+            billingCustomer: billingPartyName,
+            gstLiability: gstLiabilityBy,
+            grNumber: externalGrNumber.trim(),
+            clientInvoiceNumber: clientInvoiceNumber.trim(),
+            declaredValue: goodsValue.trim() ? formatAmount(goodsValue) : '',
+            referenceBy: referenceBy.trim(),
+            ewayBills: ewayBills
+                .map((ewb) => ewb.ewb_number.trim())
+                .filter(Boolean)
+                .join(', '),
+            charges: buildAdditionalChargesPayload()
+                .map(
+                    (charge) =>
+                        `${charge.description} ${amount(charge.amount)}`,
+                )
+                .join(', '),
+            advance:
+                summary.advance > 0
+                    ? `${amount(summary.advance)} ${advanceModeLabel}`.trim()
+                    : '',
+            freight: amount(summary.totalFreight),
+            gstAmount: amount(summary.gstAmount),
+            totalAmount: amount(summary.totalAmount),
+        };
+        goods.forEach((row, index) => {
+            const rate = mayViewFreight
+                ? ` @ ${formatRate(row.freight_rate)} = ${amount(computeFreightPreview(row))}`
+                : '';
+            values[`goods${index}`] =
+                `${goodsTypeName(row)} · ${formatQuantity(row.package_count)} units · ${formatWeightMt(row.charged_weight)} · ${freightRateTypeLabel(row.freight_rate_type)}${rate}`;
+        });
+
+        return values;
+    };
+    const [originalComparable] = useState(comparableValues);
+
+    const editChanges = (): ChangeReview[] => {
+        const current = comparableValues();
+        const goodsCount = Math.max(goods.length, bilty?.goods.length ?? 0);
+        const goodsFields = Array.from({ length: goodsCount }, (_, index) => ({
+            key: `goods${index}`,
+            label: `Goods Line ${index + 1}`,
+        }));
+
+        return diffScalarFields(originalComparable, current, [
+            ...BILTY_COMPARISON_FIELDS,
+            ...goodsFields,
+        ]).map((change) =>
+            BILTY_FINANCIAL_KEYS.has(change.label)
+                ? { ...change, bold: true, group: 'Charges' }
+                : change,
+        );
+    };
+
+    const buildReview = (): PartloadBiltyConfirmationReview => {
+        const total = mayViewFreight ? summary.totalAmount : null;
+        if (mode === 'edit') {
+            return {
+                mode: 'edit',
+                biltyNumber: bilty?.lr_number ?? '',
+                biltyDate: lrDate,
+                paymentTerm,
+                billingCustomer: billingPartyName,
+                from: fromStationName,
+                to: toStationName,
+                total,
+                changes: editChanges(),
+            };
+        }
+        const declared = parseNumeric(goodsValue);
+
+        return {
+            mode: 'create',
+            biltyNumber:
+                numberMode === 'manual' && lrNumber.trim() !== ''
+                    ? lrNumber.trim()
+                    : 'Auto-generated on save',
+            biltyDate: lrDate,
+            paymentTerm,
+            billingCustomer: billingPartyName,
+            referenceBy: referenceBy.trim(),
+            consignor: consignorParty?.name ?? '—',
+            consignee: consigneeParty?.name ?? '—',
+            from: fromStationName,
+            to: toStationName,
+            grNumber: externalGrNumber.trim(),
+            clientInvoiceNumber: clientInvoiceNumber.trim(),
+            declaredValue: declared !== null && declared > 0 ? declared : null,
+            ewayBillCount: ewayBills.filter(
+                (ewb) => ewb.ewb_number.trim() !== '',
+            ).length,
+            goods: goods.map((row) => ({
+                goods: goodsTypeName(row),
+                packageType:
+                    packageTypes.find((type) => type.id === row.package_type_id)
+                        ?.name ?? '',
+                description: row.goods_type_id ? row.goods_description : '',
+                units: row.package_count,
+                actualWeightMt: row.actual_weight,
+                chargedWeightMt: row.charged_weight,
+                rateType: freightRateTypeLabel(row.freight_rate_type),
+                rate: mayViewFreight ? row.freight_rate : null,
+                freight: mayViewFreight ? computeFreightPreview(row) : null,
+            })),
+            totals: {
+                units: summary.totalPackages,
+                actualMt: summary.totalActualMt,
+                chargedMt: summary.totalChargedMt,
+            },
+            charges: mayViewFreight
+                ? {
+                      freight: summary.totalFreight,
+                      charges: buildAdditionalChargesPayload().map(
+                          (charge) => ({
+                              label: charge.description,
+                              amount: Number(charge.amount),
+                          }),
+                      ),
+                      additionalTotal: summary.extraTotal,
+                      gstRatePercent: summary.gstRate,
+                      gstAmount: summary.gstAmount,
+                      gstLiability: gstLiabilityBy,
+                      gstAddedToTotal: gstLiabilityBy === 'Transporter',
+                      advance: summary.advance,
+                      advanceMode: advanceModeLabel,
+                      total: summary.totalAmount,
+                  }
+                : null,
+        };
+    };
+
+    const handleOpenConfirm = (event: React.FormEvent) => {
+        event.preventDefault();
+        const clientErrors = validateClient();
+        setErrors(clientErrors);
+        if (Object.keys(clientErrors).length > 0) {
+            return;
+        }
+        setAckDeclaredBelowTotal(false);
+        setConfirmErrors([]);
+        setBiltyReview(buildReview());
+        setConfirmOpen(true);
+    };
 
     return (
         <>
@@ -2026,196 +2216,25 @@ export default function PartloadBiltyForm({
                 </form>
             </LrfPage>
 
-            {/* Confirmation Modal */}
-            <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-                <DialogContent className="max-w-2xl">
-                    <DialogHeader>
-                        <DialogTitle>Confirm Partload Bilty</DialogTitle>
-                        <DialogDescription>
-                            Review the Partload Bilty summary before saving.
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    {declaredBelowTotal ? (
-                        <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-                            <p className="font-medium">
-                                Declared value ({formatAmount(declaredNum)}) is
-                                less than Total Amount (
-                                {formatAmount(summary.totalAmount)}).
-                            </p>
-                            <label className="mt-2 flex items-center gap-2 text-xs">
-                                <input
-                                    type="checkbox"
-                                    checked={ackDeclaredBelowTotal}
-                                    onChange={(e) =>
-                                        setAckDeclaredBelowTotal(
-                                            e.target.checked,
-                                        )
-                                    }
-                                />
-                                I confirm the declared value is correct even
-                                though it is below the total amount.
-                            </label>
-                        </div>
-                    ) : null}
-
-                    <div className="grid gap-2 text-sm sm:grid-cols-2">
-                        <div>
-                            <span className="text-muted-foreground">
-                                Route:{' '}
-                            </span>
-                            <strong>
-                                {fromStationName} → {toStationName}
-                            </strong>
-                        </div>
-                        <div>
-                            <span className="text-muted-foreground">
-                                Payment:{' '}
-                            </span>
-                            <strong>
-                                {paymentTermOptions.find(
-                                    (t) => t.value === paymentTerm,
-                                )?.label ?? paymentTerm}
-                            </strong>
-                        </div>
-                        <div>
-                            <span className="text-muted-foreground">
-                                Consignor:{' '}
-                            </span>
-                            <strong>{consignorParty?.name ?? '—'}</strong>
-                        </div>
-                        <div>
-                            <span className="text-muted-foreground">
-                                Consignee:{' '}
-                            </span>
-                            <strong>{consigneeParty?.name ?? '—'}</strong>
-                        </div>
-                        <div className="sm:col-span-2">
-                            <span className="text-muted-foreground">
-                                Billing Customer:{' '}
-                            </span>
-                            <strong>{billingPartyName}</strong>
-                        </div>
-                    </div>
-
-                    <div className="rounded border p-2 text-xs">
-                        <table className="w-full text-left">
-                            <thead className="border-b text-muted-foreground">
-                                <tr>
-                                    <th className="py-1">Goods</th>
-                                    <th className="py-1 text-right">Units</th>
-                                    <th className="py-1 text-right">
-                                        Charged (MT)
-                                    </th>
-                                    <th className="py-1">Rate Type</th>
-                                    <th className="py-1 text-right">Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {goods.map((row, idx) => (
-                                    <tr key={idx}>
-                                        <td className="py-1">
-                                            {goodsTypes.find(
-                                                (g) =>
-                                                    g.id === row.goods_type_id,
-                                            )?.name ??
-                                                (row.goods_description ||
-                                                    'Goods')}
-                                        </td>
-                                        <td className="py-1 text-right">
-                                            {formatQuantity(row.package_count)}
-                                        </td>
-                                        <td className="py-1 text-right">
-                                            {formatWeightMt(row.charged_weight)}
-                                        </td>
-                                        <td className="py-1">
-                                            {freightRateTypeLabel(
-                                                row.freight_rate_type,
-                                            )}
-                                        </td>
-                                        <td className="py-1 text-right">
-                                            {mayViewFreight
-                                                ? formatAmount(
-                                                      computeFreightPreview(
-                                                          row,
-                                                      ) ?? 0,
-                                                  )
-                                                : '—'}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <div className="grid grid-cols-4 gap-2 rounded border bg-muted/30 p-3 text-xs">
-                        <div>
-                            <div className="text-muted-foreground">Units</div>
-                            <div className="font-semibold">
-                                {summary.totalPackages}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-muted-foreground">
-                                Charged Wt
-                            </div>
-                            <div className="font-semibold">
-                                {formatWeightMt(summary.totalChargedMt)}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-muted-foreground">Freight</div>
-                            <div className="font-semibold">
-                                {mayViewFreight
-                                    ? formatAmount(summary.totalFreight)
-                                    : '—'}
-                            </div>
-                        </div>
-                        <div>
-                            <div className="text-muted-foreground">
-                                Total Amount
-                            </div>
-                            <div className="font-bold text-[#2FB36F]">
-                                {mayViewFreight
-                                    ? formatAmount(summary.totalAmount)
-                                    : '—'}
-                            </div>
-                        </div>
-                    </div>
-
-                    <DialogFooter className="gap-2">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setConfirmOpen(false)}
-                        >
-                            Back
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={
-                                submitting ||
-                                (declaredBelowTotal && !ackDeclaredBelowTotal)
-                            }
-                            onClick={() => submitPayload(true)}
-                        >
-                            Save & Print
-                        </Button>
-                        <Button
-                            type="button"
-                            className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                            disabled={
-                                submitting ||
-                                (declaredBelowTotal && !ackDeclaredBelowTotal)
-                            }
-                            onClick={() => submitPayload(false)}
-                        >
-                            Yes, Save Bilty
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <PartloadBiltyConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={biltyReview}
+                declaredValueWarning={
+                    declaredBelowTotal
+                        ? `Declared value (${formatAmount(declaredNum)}) is less than the Total Amount (${formatAmount(summary.totalAmount)}).`
+                        : null
+                }
+                acknowledged={ackDeclaredBelowTotal}
+                onAcknowledgedChange={setAckDeclaredBelowTotal}
+                processing={submitting}
+                errors={confirmErrors}
+                onConfirm={() => submitPayload(false)}
+                secondaryAction={{
+                    label: 'Save & Print',
+                    onClick: () => submitPayload(true),
+                }}
+            />
 
             {/* Quick Create Sheets */}
             {urls.stations_store ? (

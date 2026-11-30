@@ -1,8 +1,15 @@
-import { Form, Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import {
+    PartloadChallanCancelDialog,
+    PartloadChallanDispatchDialog,
+    PartloadInwardFromChallanDialog,
+    type ChallanBiltyReview,
+    type ChallanHeaderReview,
+} from '@/components/partload/partload-challan-dialogs';
+import { freightTermLabel } from '@/components/partload/partload-freight-term';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
     formatAmount,
     formatKgAsMt,
@@ -24,12 +31,18 @@ type Props = {
         ownership_mode: string;
         from_station_name: string | null;
         to_station_name: string | null;
+        to_account_party_name: string | null;
         vehicle_registration: string | null;
         driver_name: string | null;
         truck_freight: string;
         labour_charge: string;
         kat: string;
         home_delivery_charge: string;
+        cash_received: string;
+        cash_payment: string;
+        crossing_freight: string;
+        cartage_dalali_pf: string;
+        gst_amount: string;
         to_pay_amount: string;
         paid_amount: string;
         total_packages: string;
@@ -37,15 +50,18 @@ type Props = {
         total_amount: string;
         remark: string | null;
         inward_id: string | null;
+        to_station_id: string | null;
         lines: Array<{
             id: string;
             lr_number: string | null;
             billing_customer_name: string | null;
+            to_station_id: string | null;
             to_station_name: string | null;
             packages: string;
             weight_kg: string;
             freight_amount: string;
             freight_payment_term: string | null;
+            freight_payment_term_label: string | null;
         }>;
     };
     urls: {
@@ -64,7 +80,49 @@ export default function PartloadChallanShow({
     challan,
     urls,
 }: Props) {
-    const cancelForm = useForm({ cancellation_remark: '' });
+    const [openDialog, setOpenDialog] = useState<
+        'dispatch' | 'cancel' | 'inward' | null
+    >(null);
+    const [processing, setProcessing] = useState(false);
+    const [dialogErrors, setDialogErrors] = useState<string[]>([]);
+
+    const header: ChallanHeaderReview = {
+        challanNumber: challan.challan_number,
+        challanDate: challan.challan_date,
+        from: challan.from_station_name ?? '',
+        to: challan.to_station_name ?? '',
+        vehicle: challan.vehicle_registration ?? '—',
+        driver: challan.driver_name ?? '—',
+    };
+    const bilties: ChallanBiltyReview[] = challan.lines.map((line) => ({
+        id: line.id,
+        biltyNumber: line.lr_number ?? '—',
+        customer: line.billing_customer_name,
+        to: line.to_station_name,
+        packages: line.packages,
+        weightKg: line.weight_kg,
+        freight: line.freight_amount,
+        term: line.freight_payment_term,
+    }));
+    const amount = (value: string) => Number(value || 0);
+
+    const show = (dialog: 'dispatch' | 'cancel' | 'inward') => {
+        setDialogErrors([]);
+        setOpenDialog(dialog);
+    };
+    const closeDialog = (open: boolean) => {
+        if (!open) {
+            setOpenDialog(null);
+        }
+    };
+    const visitOptions = {
+        preserveScroll: true,
+        onStart: () => setProcessing(true),
+        onFinish: () => setProcessing(false),
+        onSuccess: () => setOpenDialog(null),
+        onError: (errors: Record<string, string>) =>
+            setDialogErrors([...new Set(Object.values(errors))]),
+    };
 
     return (
         <>
@@ -92,7 +150,7 @@ export default function PartloadChallanShow({
                                     type="button"
                                     size="sm"
                                     className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                                    onClick={() => router.post(urls.dispatch!)}
+                                    onClick={() => show('dispatch')}
                                 >
                                     Dispatch
                                 </Button>
@@ -107,20 +165,14 @@ export default function PartloadChallanShow({
                             ) : null}
                             {permissions.can_create_inward &&
                             urls.create_inward ? (
-                                <Form action={urls.create_inward} method="post">
-                                    <input
-                                        type="hidden"
-                                        name="partload_challan_id"
-                                        value={challan.id}
-                                    />
-                                    <Button
-                                        type="submit"
-                                        size="sm"
-                                        variant="secondary"
-                                    >
-                                        Create Inward
-                                    </Button>
-                                </Form>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="secondary"
+                                    onClick={() => show('inward')}
+                                >
+                                    Create Inward
+                                </Button>
                             ) : null}
                         </div>
                     }
@@ -232,7 +284,10 @@ export default function PartloadChallanShow({
                                             {formatAmount(line.freight_amount)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.freight_payment_term ?? '—'}
+                                            {line.freight_payment_term_label ??
+                                                freightTermLabel(
+                                                    line.freight_payment_term,
+                                                )}
                                         </td>
                                     </tr>
                                 ))}
@@ -241,43 +296,98 @@ export default function PartloadChallanShow({
                     </div>
 
                     {permissions.can_cancel && urls.cancel ? (
-                        <form
-                            className="space-y-2 border-t p-4"
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                cancelForm.post(urls.cancel!);
-                            }}
-                        >
-                            <Label htmlFor="cancellation_remark" required>
-                                Cancel remark
-                            </Label>
-                            <Input
-                                id="cancellation_remark"
-                                value={cancelForm.data.cancellation_remark}
-                                onChange={(event) =>
-                                    cancelForm.setData(
-                                        'cancellation_remark',
-                                        event.target.value,
-                                    )
-                                }
-                            />
-                            {cancelForm.errors.cancellation_remark ? (
-                                <p className="text-sm text-destructive">
-                                    {cancelForm.errors.cancellation_remark}
-                                </p>
-                            ) : null}
+                        <div className="border-t p-4">
                             <Button
-                                type="submit"
+                                type="button"
                                 variant="destructive"
                                 size="sm"
-                                disabled={cancelForm.processing}
+                                onClick={() => show('cancel')}
                             >
                                 Cancel Challan
                             </Button>
-                        </form>
+                        </div>
                     ) : null}
                 </AppIndexListCard>
             </AppIndexPage>
+
+            {urls.dispatch ? (
+                <PartloadChallanDispatchDialog
+                    open={openDialog === 'dispatch'}
+                    onOpenChange={closeDialog}
+                    processing={processing}
+                    errors={dialogErrors}
+                    header={header}
+                    bilties={bilties}
+                    settlement={{
+                        toPay: amount(challan.to_pay_amount),
+                        paid: amount(challan.paid_amount),
+                        crossingFreight: amount(challan.crossing_freight),
+                        truckFreight: amount(challan.truck_freight),
+                        labourCharge: amount(challan.labour_charge),
+                        kat: amount(challan.kat),
+                        homeDeliveryCharge: amount(
+                            challan.home_delivery_charge,
+                        ),
+                        otherCharge: null,
+                        cashPaid: amount(challan.cash_payment),
+                        cashReceived: amount(challan.cash_received),
+                        cartageDalaliPf: amount(challan.cartage_dalali_pf),
+                        gstAmount: amount(challan.gst_amount),
+                        netTotal: amount(challan.total_amount),
+                        settlementParty: challan.to_account_party_name,
+                    }}
+                    onConfirm={() =>
+                        router.post(urls.dispatch!, {}, visitOptions)
+                    }
+                />
+            ) : null}
+
+            {urls.cancel ? (
+                <PartloadChallanCancelDialog
+                    open={openDialog === 'cancel'}
+                    onOpenChange={closeDialog}
+                    processing={processing}
+                    errors={dialogErrors}
+                    header={header}
+                    statusLabel={challan.status_label}
+                    isDispatched={challan.status === 'dispatched'}
+                    biltyCount={challan.lines.length}
+                    toPay={challan.to_pay_amount}
+                    total={challan.total_amount}
+                    onConfirm={(remark) =>
+                        router.post(
+                            urls.cancel!,
+                            { cancellation_remark: remark },
+                            visitOptions,
+                        )
+                    }
+                />
+            ) : null}
+
+            {urls.create_inward ? (
+                <PartloadInwardFromChallanDialog
+                    open={openDialog === 'inward'}
+                    onOpenChange={closeDialog}
+                    processing={processing}
+                    errors={dialogErrors}
+                    header={header}
+                    lines={bilties.map((bilty, index) => ({
+                        ...bilty,
+                        disposition:
+                            challan.lines[index].to_station_id ===
+                            challan.to_station_id
+                                ? 'delivery'
+                                : 'forward',
+                    }))}
+                    onConfirm={() =>
+                        router.post(
+                            urls.create_inward!,
+                            { partload_challan_id: challan.id },
+                            visitOptions,
+                        )
+                    }
+                />
+            ) : null}
         </>
     );
 }

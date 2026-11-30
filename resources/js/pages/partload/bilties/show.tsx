@@ -7,17 +7,9 @@ import {
     DocumentSectionList,
     type DocumentDrawerProps,
 } from '@/components/masters/document-drawer';
+import { PartloadBiltyActionDialog } from '@/components/partload/partload-bilty-action-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { formatDisplayDate } from '@/lib/dates';
 import { formatAmount, formatKgAsMt, formatRate } from '@/lib/display-format';
 
@@ -115,7 +107,8 @@ export default function PartloadBiltyShow({
     documentDrawer = null,
 }: Props) {
     const [cancelOpen, setCancelOpen] = useState(false);
-    const [cancelRemark, setCancelRemark] = useState('');
+    const [cancelProcessing, setCancelProcessing] = useState(false);
+    const [cancelErrors, setCancelErrors] = useState<string[]>([]);
     const [docsOpen, setDocsOpen] = useState(false);
 
     const freight = Number(bilty.freight_total ?? 0);
@@ -159,7 +152,10 @@ export default function PartloadBiltyShow({
                                     type="button"
                                     size="sm"
                                     variant="destructive"
-                                    onClick={() => setCancelOpen(true)}
+                                    onClick={() => {
+                                        setCancelErrors([]);
+                                        setCancelOpen(true);
+                                    }}
                                 >
                                     Cancel
                                 </Button>
@@ -540,42 +536,59 @@ export default function PartloadBiltyShow({
                 />
             ) : null}
 
-            <Dialog open={cancelOpen} onOpenChange={setCancelOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            Cancel Bilty {bilty.lr_number}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Provide a cancellation remark.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Input
-                        value={cancelRemark}
-                        onChange={(e) => setCancelRemark(e.target.value)}
-                        placeholder="Cancellation reason"
-                    />
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setCancelOpen(false)}
-                        >
-                            Close
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            disabled={cancelRemark.trim() === ''}
-                            onClick={() =>
-                                router.post(urls.cancel!, {
-                                    remark: cancelRemark.trim(),
-                                })
-                            }
-                        >
-                            Confirm Cancel
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <PartloadBiltyActionDialog
+                action="cancel"
+                target={
+                    cancelOpen
+                        ? {
+                              biltyNumber: bilty.lr_number,
+                              biltyDate: bilty.lr_date,
+                              statusLabel: bilty.status_label,
+                              paymentTermLabel:
+                                  bilty.freight_payment_term_label,
+                              from: bilty.from_station_name,
+                              to: bilty.to_station_name,
+                              consignor: bilty.consignor_name,
+                              consignee: bilty.consignee_name,
+                              billingCustomer: bilty.billing_customer_name,
+                              units: bilty.goods.reduce(
+                                  (sum, row) =>
+                                      sum + Number(row.package_count ?? 0),
+                                  0,
+                              ),
+                              chargedWeightKg: String(
+                                  bilty.goods.reduce(
+                                      (sum, row) =>
+                                          sum + Number(row.charged_weight ?? 0),
+                                      0,
+                                  ),
+                              ),
+                              netAmount: permissions.can_view_freight
+                                  ? netAmount
+                                  : null,
+                          }
+                        : null
+                }
+                onOpenChange={setCancelOpen}
+                processing={cancelProcessing}
+                errors={cancelErrors}
+                onConfirm={(remark) =>
+                    router.post(
+                        urls.cancel!,
+                        { remark },
+                        {
+                            preserveScroll: true,
+                            onStart: () => setCancelProcessing(true),
+                            onFinish: () => setCancelProcessing(false),
+                            onSuccess: () => setCancelOpen(false),
+                            onError: (errors) =>
+                                setCancelErrors([
+                                    ...new Set(Object.values(errors)),
+                                ]),
+                        },
+                    )
+                }
+            />
         </>
     );
 }

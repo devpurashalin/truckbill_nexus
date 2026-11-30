@@ -1,10 +1,18 @@
+import type { FormComponentRef } from '@inertiajs/core';
 import { Form, Head, Link, router } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import type { ChangeReview } from '@/components/form-confirmation/types';
 import {
     QuickCreateStationSheet,
     type QuickCreatedStation,
 } from '@/components/masters/quick-create-station-sheet';
+import {
+    PartloadChallanConfirmationDialog,
+    type PartloadChallanFormReview,
+} from '@/components/partload/partload-challan-dialogs';
+import { freightTermLabel } from '@/components/partload/partload-freight-term';
 import { SearchablePartySelect } from '@/components/searchable-party-select';
 import {
     SearchableVehicleSelect,
@@ -13,7 +21,8 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatAmount } from '@/lib/display-format';
+import { formatDisplayDate } from '@/lib/dates';
+import { formatAmount, formatKgAsMt } from '@/lib/display-format';
 
 type StationOption = {
     id: string;
@@ -37,8 +46,11 @@ type Eligible = {
     billing_customer_name: string | null;
     from_station_name: string | null;
     to_station_name: string | null;
+    packages: string;
+    weight_kg: string;
     freight_total: string;
     freight_payment_term: string | null;
+    freight_payment_term_label: string | null;
 };
 
 export type ChallanDetailForEdit = {
@@ -99,6 +111,65 @@ function numVal(raw: string): number {
     return Number.isFinite(parsed) ? parsed : 0;
 }
 
+const FORM_ID = 'partload-challan-form';
+
+const CHALLAN_COMPARISON_FIELDS: { key: string; label: string }[] = [
+    { key: 'challanDate', label: 'Challan Date' },
+    { key: 'fromStation', label: 'From Station' },
+    { key: 'toStation', label: 'To Station' },
+    { key: 'vehicle', label: 'Vehicle' },
+    { key: 'driver', label: 'Driver' },
+    { key: 'toAccount', label: 'To Account (Settlement)' },
+    { key: 'truckFreight', label: 'Truck Freight' },
+    { key: 'labourCharge', label: 'Labour' },
+    { key: 'kat', label: 'Kat' },
+    { key: 'homeDeliveryCharge', label: 'Home Delivery' },
+    { key: 'crossingFreight', label: 'Crossing Freight' },
+    { key: 'cartageDalaliPf', label: 'Cartage / Dalali / PF' },
+    { key: 'gstAmount', label: 'GST Amount' },
+    { key: 'cashPayment', label: 'Cash Payment' },
+    { key: 'cashReceived', label: 'Cash Received' },
+    { key: 'remark', label: 'Remark' },
+    { key: 'toPay', label: 'To Pay Freight' },
+    { key: 'netTotal', label: 'Challan TOTAL' },
+];
+
+const CHALLAN_TOTAL_LABELS = new Set(['To Pay Freight', 'Challan TOTAL']);
+
+function biltyChanges(
+    originalIds: string[],
+    currentIds: string[],
+    rows: Eligible[],
+): ChangeReview[] {
+    const describe = (id: string) => {
+        const row = rows.find((candidate) => candidate.id === id);
+
+        return row
+            ? `${row.lr_number ?? '—'} · ${formatKgAsMt(row.weight_kg)} · ${formatAmount(row.freight_total)}`
+            : id;
+    };
+    const added = currentIds
+        .filter((id) => !originalIds.includes(id))
+        .map((id): ChangeReview => ({
+            label: 'Bilty',
+            previous: '—',
+            next: describe(id),
+            changeType: 'added',
+            group: 'Loaded Bilties',
+        }));
+    const removed = originalIds
+        .filter((id) => !currentIds.includes(id))
+        .map((id): ChangeReview => ({
+            label: 'Bilty',
+            previous: describe(id),
+            next: '—',
+            changeType: 'removed',
+            group: 'Loaded Bilties',
+        }));
+
+    return [...added, ...removed];
+}
+
 export default function PartloadChallanForm({
     mode,
     challan,
@@ -155,6 +226,18 @@ export default function PartloadChallanForm({
         challan?.cash_payment ?? '0',
     );
     const [remark, setRemark] = useState(challan?.remark ?? '');
+    const [vehicleLabel, setVehicleLabel] = useState('');
+    const [driverLabel, setDriverLabel] = useState('');
+
+    const formRef = useRef<FormComponentRef>(null);
+    const submitAllowed = useRef(false);
+    const [review, setReview] = useState<PartloadChallanFormReview | null>(
+        null,
+    );
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [dispatchOnSave, setDispatchOnSave] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const [stationQuickCreateTarget, setStationQuickCreateTarget] = useState<
         'from' | 'to' | null
@@ -202,6 +285,117 @@ export default function PartloadChallanForm({
         selectedRows,
         truckFreight,
     ]);
+
+    const stationName = (id: string) =>
+        stations.find((station) => station.id === id)?.name ?? '';
+    const vehicleName = () =>
+        vehicleLabel ||
+        (vehicleOptions.find((vehicle) => vehicle.id === vehicleId)
+            ?.registration_number ??
+            '');
+    const driverName = () =>
+        driverLabel ||
+        (driverOptions.find((driver) => driver.id === driverPartyId)?.name ??
+            '');
+    const toAccountName = () =>
+        toAccountPartyOptions.find((party) => party.id === toAccountPartyId)
+            ?.name ?? '';
+
+    const comparableValues = (): Record<string, string> => ({
+        challanDate: formatDisplayDate(challanDate),
+        fromStation: stationName(fromStationId),
+        toStation: stationName(toStationId),
+        vehicle: vehicleName(),
+        driver: driverName(),
+        toAccount: toAccountName(),
+        truckFreight: formatAmount(truckFreight || 0),
+        labourCharge: formatAmount(labourCharge || 0),
+        kat: formatAmount(kat || 0),
+        homeDeliveryCharge: formatAmount(homeDeliveryCharge || 0),
+        crossingFreight: formatAmount(crossingFreight || 0),
+        cartageDalaliPf: formatAmount(cartageDalaliPf || 0),
+        gstAmount: formatAmount(gstAmount || 0),
+        cashPayment: formatAmount(cashPayment || 0),
+        cashReceived: formatAmount(cashReceived || 0),
+        remark: remark.trim(),
+        toPay: formatAmount(totalsPreview.toPay),
+        netTotal: formatAmount(totalsPreview.netTotal),
+    });
+    const [originalComparable] = useState(comparableValues);
+    const [originalSelected] = useState(selected);
+
+    const buildReview = (dispatch: boolean): PartloadChallanFormReview => ({
+        mode,
+        dispatch,
+        challanNumber:
+            mode === 'edit'
+                ? (challan?.challan_number ?? '')
+                : 'Auto-generated on save',
+        challanDate,
+        from: stationName(fromStationId),
+        to: stationName(toStationId),
+        vehicle: vehicleName(),
+        driver: driverName(),
+        remark: remark.trim(),
+        bilties: selectedRows.map((row) => ({
+            id: row.id,
+            biltyNumber: row.lr_number ?? '—',
+            customer: row.billing_customer_name,
+            to: row.to_station_name,
+            packages: row.packages,
+            weightKg: row.weight_kg,
+            freight: row.freight_total,
+            term: row.freight_payment_term,
+        })),
+        settlement: {
+            toPay: totalsPreview.toPay,
+            paid: totalsPreview.paid,
+            crossingFreight: numVal(crossingFreight),
+            truckFreight: numVal(truckFreight),
+            labourCharge: numVal(labourCharge),
+            kat: numVal(kat),
+            homeDeliveryCharge: numVal(homeDeliveryCharge),
+            otherCharge: null,
+            cashPaid: numVal(cashPayment),
+            cashReceived: numVal(cashReceived),
+            cartageDalaliPf: numVal(cartageDalaliPf),
+            gstAmount: numVal(gstAmount),
+            netTotal: totalsPreview.netTotal,
+            settlementParty: toAccountName() || null,
+        },
+        changes:
+            mode === 'edit'
+                ? [
+                      ...diffScalarFields(
+                          originalComparable,
+                          comparableValues(),
+                          CHALLAN_COMPARISON_FIELDS,
+                      ).map((change) =>
+                          CHALLAN_TOTAL_LABELS.has(change.label)
+                              ? { ...change, bold: true }
+                              : change,
+                      ),
+                      ...biltyChanges(
+                          originalSelected,
+                          selected,
+                          eligibleBilties,
+                      ),
+                  ]
+                : [],
+    });
+
+    const openReview = (dispatch: boolean) => {
+        const formElement = document.getElementById(
+            FORM_ID,
+        ) as HTMLFormElement | null;
+        if (formElement && !formElement.reportValidity()) {
+            return;
+        }
+        setDispatchOnSave(dispatch);
+        setConfirmErrors([]);
+        setReview(buildReview(dispatch));
+        setConfirmOpen(true);
+    };
 
     const reloadEligible = (fromId: string, toId: string) => {
         if (mode !== 'create') {
@@ -256,10 +450,31 @@ export default function PartloadChallanForm({
                     }
                 >
                     <Form
+                        ref={formRef}
+                        id={FORM_ID}
                         action={mode === 'create' ? urls.store! : urls.update!}
                         method={mode === 'create' ? 'post' : 'patch'}
                         className="space-y-4 p-4"
                         options={{ preserveScroll: true }}
+                        onBefore={() => {
+                            if (submitAllowed.current) {
+                                return true;
+                            }
+                            openReview(false);
+
+                            return false;
+                        }}
+                        onStart={() => setSubmitting(true)}
+                        onFinish={() => {
+                            submitAllowed.current = false;
+                            setSubmitting(false);
+                        }}
+                        onSuccess={() => setConfirmOpen(false)}
+                        onError={(errors) =>
+                            setConfirmErrors([
+                                ...new Set(Object.values(errors)),
+                            ])
+                        }
                     >
                         {({ errors, processing }) => (
                             <>
@@ -417,12 +632,20 @@ export default function PartloadChallanForm({
                                             value={vehicleId}
                                             onValueChange={(next, option) => {
                                                 setVehicleId(next);
+                                                setVehicleLabel(
+                                                    option?.registration_number ??
+                                                        '',
+                                                );
                                                 if (
                                                     option?.primary_driver_party_id &&
                                                     driverPartyId === ''
                                                 ) {
                                                     setDriverPartyId(
                                                         option.primary_driver_party_id,
+                                                    );
+                                                    setDriverLabel(
+                                                        option.primary_driver_name ??
+                                                            '',
                                                     );
                                                 }
                                             }}
@@ -468,6 +691,11 @@ export default function PartloadChallanForm({
                                             role="driver"
                                             value={driverPartyId}
                                             onValueChange={setDriverPartyId}
+                                            onPartyChange={(party) =>
+                                                setDriverLabel(
+                                                    party?.name ?? '',
+                                                )
+                                            }
                                             createStoreUrl={
                                                 canCreateMasters
                                                     ? urls.parties_store
@@ -771,8 +999,10 @@ export default function PartloadChallanForm({
                                                                     )}
                                                                 </td>
                                                                 <td className="px-3 py-2">
-                                                                    {row.freight_payment_term ??
-                                                                        '—'}
+                                                                    {row.freight_payment_term_label ??
+                                                                        freightTermLabel(
+                                                                            row.freight_payment_term,
+                                                                        )}
                                                                 </td>
                                                             </tr>
                                                         ),
@@ -783,29 +1013,36 @@ export default function PartloadChallanForm({
                                     </div>
                                 </div>
 
+                                {dispatchOnSave ? (
+                                    <input
+                                        type="hidden"
+                                        name="dispatch"
+                                        value="1"
+                                    />
+                                ) : null}
                                 <div className="flex flex-wrap gap-2">
                                     <Button
-                                        type="submit"
+                                        type="button"
                                         disabled={
                                             processing || selected.length === 0
                                         }
+                                        onClick={() => openReview(false)}
                                     >
                                         {mode === 'create'
-                                            ? 'Save Draft'
-                                            : 'Update Draft'}
+                                            ? 'Review & Save Draft'
+                                            : 'Review & Update Draft'}
                                     </Button>
                                     <Button
-                                        type="submit"
-                                        name="dispatch"
-                                        value="1"
+                                        type="button"
                                         variant="secondary"
                                         disabled={
                                             processing || selected.length === 0
                                         }
+                                        onClick={() => openReview(true)}
                                     >
                                         {mode === 'create'
-                                            ? 'Save & Dispatch'
-                                            : 'Update & Dispatch'}
+                                            ? 'Review & Dispatch'
+                                            : 'Review Update & Dispatch'}
                                     </Button>
                                 </div>
                             </>
@@ -813,6 +1050,19 @@ export default function PartloadChallanForm({
                     </Form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <PartloadChallanConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={review}
+                processing={submitting}
+                errors={confirmErrors}
+                onConfirm={() => {
+                    submitAllowed.current = true;
+                    setConfirmErrors([]);
+                    formRef.current?.submit();
+                }}
+            />
 
             {stationQuickCreateTarget && urls.stations_store ? (
                 <QuickCreateStationSheet

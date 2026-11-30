@@ -1,12 +1,10 @@
-import { Head, Link, useForm } from '@inertiajs/react';
-import type { FormEvent } from 'react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
+import { AccountingVoucherReversalDialog } from '@/components/accounting/accounting-confirmation-dialogs';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
-import InputError from '@/components/input-error';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { formatAmount } from '@/lib/display-format';
 
 type Props = {
@@ -44,13 +42,26 @@ export default function AccountingVoucherShow({
     permissions,
     urls,
 }: Props) {
-    const reverseForm = useForm({ reason: '' });
+    const [reverseOpen, setReverseOpen] = useState(false);
+    const [reversing, setReversing] = useState(false);
+    const [reverseErrors, setReverseErrors] = useState<string[]>([]);
 
-    const submitReverse = (e: FormEvent) => {
-        e.preventDefault();
-        if (urls.reverse) {
-            reverseForm.post(urls.reverse, { preserveScroll: true });
+    const submitReverse = (reason: string) => {
+        if (!urls.reverse) {
+            return;
         }
+        router.post(
+            urls.reverse,
+            { reason },
+            {
+                preserveScroll: true,
+                onStart: () => setReversing(true),
+                onFinish: () => setReversing(false),
+                onSuccess: () => setReverseOpen(false),
+                onError: (errors) =>
+                    setReverseErrors([...new Set(Object.values(errors))]),
+            },
+        );
     };
 
     return (
@@ -165,43 +176,44 @@ export default function AccountingVoucherShow({
                     </div>
 
                     {permissions?.can_reverse && urls.reverse ? (
-                        <form
-                            onSubmit={submitReverse}
-                            className="space-y-2 border-t p-4"
-                        >
-                            <Label htmlFor="reverse_reason" required>
-                                Controlled Reversal Reason
-                            </Label>
-                            <div className="flex flex-wrap gap-2">
-                                <Input
-                                    id="reverse_reason"
-                                    className="max-w-md"
-                                    value={reverseForm.data.reason}
-                                    onChange={(e) =>
-                                        reverseForm.setData(
-                                            'reason',
-                                            e.target.value,
-                                        )
-                                    }
-                                    placeholder="Mandatory audit reason for reversal"
-                                    required
-                                />
-                                <Button
-                                    type="submit"
-                                    variant="destructive"
-                                    size="sm"
-                                    disabled={reverseForm.processing}
-                                >
-                                    {reverseForm.processing
-                                        ? 'Reversing…'
-                                        : 'Post Reversal Voucher'}
-                                </Button>
-                            </div>
-                            <InputError message={reverseForm.errors.reason} />
-                        </form>
+                        <div className="border-t p-4">
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => {
+                                    setReverseErrors([]);
+                                    setReverseOpen(true);
+                                }}
+                            >
+                                Reverse Voucher
+                            </Button>
+                        </div>
                     ) : null}
                 </AppIndexListCard>
             </AppIndexPage>
+
+            {permissions?.can_reverse && urls.reverse ? (
+                <AccountingVoucherReversalDialog
+                    open={reverseOpen}
+                    onOpenChange={setReverseOpen}
+                    processing={reversing}
+                    errors={reverseErrors}
+                    target={{
+                        voucherNumber: voucher.voucher_number,
+                        voucherTypeLabel: voucher.voucher_type_label,
+                        voucherDate: voucher.voucher_date,
+                        narration: voucher.narration,
+                        entries: voucher.lines.map((line) => ({
+                            ledger: line.ledger_name ?? '—',
+                            narration: line.narration,
+                            debit: Number(line.debit_amount),
+                            credit: Number(line.credit_amount),
+                        })),
+                    }}
+                    onConfirm={submitReverse}
+                />
+            ) : null}
         </>
     );
 }

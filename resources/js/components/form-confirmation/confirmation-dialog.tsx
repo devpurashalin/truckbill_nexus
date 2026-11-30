@@ -229,7 +229,10 @@ function ConfirmationDialogBody({
                                 Boolean(remarkError ?? reason.error) ||
                                 undefined
                             }
-                            onChange={(event) => setRemark(event.target.value)}
+                            onChange={(event) => {
+                                setRemark(event.target.value);
+                                setRemarkError(null);
+                            }}
                             {...autofocus}
                         />
                         <InputError

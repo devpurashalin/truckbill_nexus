@@ -18,7 +18,9 @@ use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\LorryReceipt;
 use App\Models\PartloadChallan;
+use App\Models\PartloadChallanLine;
 use App\Models\Station;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
@@ -129,16 +131,7 @@ class PartloadChallanController extends Controller
         $capabilities = app(CompanyCapabilityResolver::class);
 
         return Inertia::render('partload/challans/create', [
-            'eligibleBilties' => $eligible->map(fn ($lr): array => [
-                'id' => $lr->id,
-                'lr_number' => $lr->lr_number,
-                'lr_date' => $lr->lr_date?->toDateString(),
-                'billing_customer_name' => $lr->billingCustomer?->name,
-                'from_station_name' => $lr->fromStation?->name,
-                'to_station_name' => $lr->toStation?->name,
-                'freight_total' => (string) $lr->freight_total,
-                'freight_payment_term' => $lr->freight_payment_term->value,
-            ])->values()->all(),
+            'eligibleBilties' => $eligible->map(fn (LorryReceipt $lr): array => $this->eligibleBiltyRow($lr))->values()->all(),
             'stationOptions' => Station::query()
                 ->whereNull('deleted_at')
                 ->where('is_active', true)
@@ -246,22 +239,17 @@ class PartloadChallanController extends Controller
 
         $eligible = $this->challans->eligibleBilties($company, $branch);
         $currentBilties = $challan->lines->map(fn ($line) => $line->lorryReceipt)->filter();
+        $loadedLines = $challan->lines->keyBy('lorry_receipt_id');
         $mergedBilties = $currentBilties->concat($eligible)->unique('id')->values();
         $capabilities = app(CompanyCapabilityResolver::class);
 
         return Inertia::render('partload/challans/edit', [
             'challan' => $this->detailPayload($challan),
             'selectedBiltyIds' => $challan->lines->pluck('lorry_receipt_id')->values()->all(),
-            'eligibleBilties' => $mergedBilties->map(fn ($lr): array => [
-                'id' => $lr->id,
-                'lr_number' => $lr->lr_number,
-                'lr_date' => $lr->lr_date?->toDateString(),
-                'billing_customer_name' => $lr->billingCustomer?->name,
-                'from_station_name' => $lr->fromStation?->name,
-                'to_station_name' => $lr->toStation?->name,
-                'freight_total' => (string) $lr->freight_total,
-                'freight_payment_term' => $lr->freight_payment_term?->value,
-            ])->values()->all(),
+            'eligibleBilties' => $mergedBilties->map(fn (LorryReceipt $lr): array => $this->eligibleBiltyRow(
+                $lr,
+                $loadedLines->get($lr->id),
+            ))->values()->all(),
             'stationOptions' => Station::query()
                 ->whereNull('deleted_at')
                 ->where('is_active', true)
@@ -466,6 +454,32 @@ class PartloadChallanController extends Controller
     }
 
     /**
+     * Bilty offered for loading; a Bilty already on this Challan shows its loaded quantities.
+     *
+     * @return array<string, mixed>
+     */
+    private function eligibleBiltyRow(LorryReceipt $lr, ?PartloadChallanLine $loadedLine = null): array
+    {
+        $quantities = $loadedLine !== null
+            ? ['packages' => (string) $loadedLine->packages, 'weight_kg' => (string) $loadedLine->weight_kg]
+            : $this->challans->effectiveLoadingQuantities($lr);
+
+        return [
+            'id' => $lr->id,
+            'lr_number' => $lr->lr_number,
+            'lr_date' => $lr->lr_date?->toDateString(),
+            'billing_customer_name' => $lr->billingCustomer?->name,
+            'from_station_name' => $lr->fromStation?->name,
+            'to_station_name' => $lr->toStation?->name,
+            'packages' => $quantities['packages'],
+            'weight_kg' => $quantities['weight_kg'],
+            'freight_total' => (string) $lr->freight_total,
+            'freight_payment_term' => $lr->freight_payment_term?->value,
+            'freight_payment_term_label' => $lr->freight_payment_term?->label(),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function listRow(PartloadChallan $challan): array
@@ -510,6 +524,7 @@ class PartloadChallanController extends Controller
             'vehicle_id' => $challan->vehicle_id,
             'driver_party_id' => $challan->driver_party_id,
             'to_account_party_id' => $challan->to_account_party_id,
+            'to_account_party_name' => $challan->toAccountParty?->name,
             'from_station_name' => $challan->fromStation?->name,
             'to_station_name' => $challan->toStation?->name,
             'vehicle_registration' => $challan->vehicle?->registration_number,
@@ -535,11 +550,13 @@ class PartloadChallanController extends Controller
                 'lr_number' => $line->lorryReceipt?->lr_number,
                 'billing_customer_name' => $line->lorryReceipt?->billingCustomer?->name,
                 'consignee_name' => $line->lorryReceipt?->consignee?->name,
+                'to_station_id' => $line->to_station_id,
                 'to_station_name' => $line->toStation?->name,
                 'packages' => (string) $line->packages,
                 'weight_kg' => (string) $line->weight_kg,
                 'freight_amount' => (string) $line->freight_amount,
                 'freight_payment_term' => $line->freight_payment_term?->value,
+                'freight_payment_term_label' => $line->freight_payment_term?->label(),
             ])->values()->all(),
             'inward_id' => $challan->inwardRegister?->id,
         ];

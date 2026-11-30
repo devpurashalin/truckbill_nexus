@@ -13,10 +13,9 @@ function todayIsoDate(): string {
 }
 
 async function confirmFormDialog(page: Page): Promise<void> {
-    const dialog = page.getByRole('dialog');
-    const confirm = dialog.getByRole('button', {
-        name: /Confirm (create|save|delete)|Save Bilty/i,
-    });
+    const confirm = page
+        .getByTestId('confirmation-dialog')
+        .getByTestId('confirmation-confirm');
     const visible = await confirm
         .waitFor({ state: 'visible', timeout: 5_000 })
         .then(() => true)
@@ -27,7 +26,7 @@ async function confirmFormDialog(page: Page): Promise<void> {
     await confirm.click();
 }
 
-async function selectOptionAt(
+export async function selectOptionAt(
     page: Page,
     selector: string,
     index: number,
@@ -64,10 +63,10 @@ export async function loginAndEnterPartloadBranch(page: Page): Promise<void> {
     await enterDemoAlphaBranch(page);
 }
 
-export async function createPartloadLrViaUi(
+export async function fillPartloadBiltyForm(
     page: Page,
     goodsDescription: string,
-): Promise<PartloadLrContext> {
+): Promise<void> {
     await page.goto('/partload/bilties/create');
     await expect(
         page.getByRole('heading', { name: /Add Partload Bilty/i }),
@@ -122,12 +121,26 @@ export async function createPartloadLrViaUi(
         .locator('input[name="goods[0][freight_rate]"]')
         .locator('visible=true')
         .fill('1500');
+}
 
+export async function createPartloadLrViaUi(
+    page: Page,
+    goodsDescription: string,
+): Promise<PartloadLrContext> {
+    await fillPartloadBiltyForm(page, goodsDescription);
     await page.getByRole('button', { name: /Review & Save Bilty/i }).click();
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByTestId('confirmation-dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await dialog.getByRole('button', { name: /Yes, Save Bilty/i }).click();
+    await dialog.getByRole('button', { name: 'Confirm & Create' }).click();
 
+    return readCreatedPartloadLr(page, goodsDescription);
+}
+
+/** Waits for the post-create redirect and reads the Bilty number from the show page. */
+export async function readCreatedPartloadLr(
+    page: Page,
+    goodsDescription: string,
+): Promise<PartloadLrContext> {
     await expect(page).toHaveURL(/\/partload\/bilties\/[0-9a-f-]+$/, {
         timeout: 30_000,
     });
@@ -152,10 +165,10 @@ export async function createPartloadLrViaUi(
     return { goodsDescription, lrNumber, lrPath };
 }
 
-export async function createAndDispatchPartloadChallan(
+export async function fillPartloadChallanForm(
     page: Page,
     lrNumbers: string[],
-): Promise<string> {
+): Promise<void> {
     // Load unfiltered eligible list first so Partload bookings are visible.
     await page.goto('/partload/challans/create');
     await expect(page.getByText(/Create Challan/i).first()).toBeVisible({
@@ -234,18 +247,27 @@ export async function createAndDispatchPartloadChallan(
     if ((await truckFreight.count()) > 0) {
         await truckFreight.first().fill('2500');
     }
+}
+
+export async function createAndDispatchPartloadChallan(
+    page: Page,
+    lrNumbers: string[],
+): Promise<string> {
+    await fillPartloadChallanForm(page, lrNumbers);
 
     const dispatchSave = page.getByRole('button', {
-        name: /Save & Dispatch/i,
+        name: /Review & Dispatch/i,
     });
     if ((await dispatchSave.count()) > 0 && (await dispatchSave.isEnabled())) {
         await dispatchSave.click();
     } else {
-        await page.getByRole('button', { name: /Save Draft/i }).click();
+        await page
+            .getByRole('button', { name: /Review & Save Draft/i })
+            .click();
     }
     await confirmFormDialog(page);
 
-    await expect(page).toHaveURL(/\/partload\/challans\/[^/]+$/, {
+    await expect(page).toHaveURL(/\/partload\/challans\/(?!create$)[^/]+$/, {
         timeout: 30_000,
     });
     const challanPath = page.url();
@@ -269,6 +291,9 @@ export async function createInwardFromChallan(
     challanPath: string,
 ): Promise<string> {
     await page.goto(challanPath);
+    await expect(
+        page.getByRole('link', { name: 'Register', exact: true }),
+    ).toBeVisible({ timeout: 20_000 });
     const inward = page.getByRole('button', {
         name: /Create Inward|Inward Register/i,
     });
@@ -351,7 +376,7 @@ export async function createDeliveryReceiptFromPending(
     }
 
     const save = page
-        .getByRole('button', { name: /Create|Save|Post/i })
+        .getByRole('button', { name: /Review Delivery Receipt/i })
         .first();
     await save.click();
     await confirmFormDialog(page);

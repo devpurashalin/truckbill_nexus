@@ -1,8 +1,14 @@
-import { Form, Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import type { ChallanHeaderReview } from '@/components/partload/partload-challan-dialogs';
+import {
+    PartloadMainChallanCancelDialog,
+    PartloadMainChallanDispatchDialog,
+    type MainChallanChallanReview,
+} from '@/components/partload/partload-main-challan-dialogs';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/display-format';
 
 type Props = {
@@ -15,6 +21,18 @@ type Props = {
         to_station_name: string | null;
         vehicle_registration: string | null;
         driver_name: string | null;
+        to_account_party_name: string | null;
+        truck_freight: string;
+        labour_charge: string;
+        kat: string;
+        home_delivery_charge: string;
+        other_charge: string;
+        cash_received: string;
+        cash_paid: string;
+        crossing_freight: string;
+        cartage_dalali_pf: string;
+        gst_amount: string;
+        paid_amount: string;
         total_packages: string;
         total_weight_kg: string;
         to_pay_amount: string;
@@ -23,10 +41,16 @@ type Props = {
         lines: Array<{
             id: string;
             challan_number: string | null;
+            challan_date: string | null;
             challan_status: string | null;
+            challan_status_label: string | null;
             from_station_name: string | null;
             to_station_name: string | null;
             vehicle_registration: string | null;
+            total_packages: string;
+            total_weight_kg: string;
+            to_pay_amount: string;
+            paid_amount: string;
             urls: { show: string | null };
         }>;
     };
@@ -44,6 +68,54 @@ export default function PartloadMainChallanShow({
     mainChallan,
     urls,
 }: Props) {
+    const [openDialog, setOpenDialog] = useState<'dispatch' | 'cancel' | null>(
+        null,
+    );
+    const [processing, setProcessing] = useState(false);
+    const [dialogErrors, setDialogErrors] = useState<string[]>([]);
+
+    const header: ChallanHeaderReview = {
+        challanNumber: mainChallan.main_challan_number,
+        challanDate: mainChallan.main_challan_date,
+        from: mainChallan.from_station_name ?? '',
+        to: mainChallan.to_station_name ?? '',
+        vehicle: mainChallan.vehicle_registration ?? '—',
+        driver: mainChallan.driver_name ?? '—',
+    };
+    const challans: MainChallanChallanReview[] = mainChallan.lines.map(
+        (line) => ({
+            id: line.id,
+            challanNumber: line.challan_number ?? '—',
+            challanDate: line.challan_date,
+            from: line.from_station_name,
+            to: line.to_station_name,
+            vehicle: line.vehicle_registration,
+            packages: line.total_packages,
+            weightKg: line.total_weight_kg,
+            toPay: line.to_pay_amount,
+            paid: line.paid_amount,
+        }),
+    );
+    const amount = (value: string) => Number(value || 0);
+
+    const show = (dialog: 'dispatch' | 'cancel') => {
+        setDialogErrors([]);
+        setOpenDialog(dialog);
+    };
+    const closeDialog = (open: boolean) => {
+        if (!open) {
+            setOpenDialog(null);
+        }
+    };
+    const visitOptions = {
+        preserveScroll: true,
+        onStart: () => setProcessing(true),
+        onFinish: () => setProcessing(false),
+        onSuccess: () => setOpenDialog(null),
+        onError: (errors: Record<string, string>) =>
+            setDialogErrors([...new Set(Object.values(errors))]),
+    };
+
     return (
         <>
             <Head title={`Main Challan ${mainChallan.main_challan_number}`} />
@@ -69,7 +141,7 @@ export default function PartloadMainChallanShow({
                                 <Button
                                     type="button"
                                     size="sm"
-                                    onClick={() => router.post(urls.dispatch!)}
+                                    onClick={() => show('dispatch')}
                                 >
                                     Dispatch
                                 </Button>
@@ -81,7 +153,9 @@ export default function PartloadMainChallanShow({
                         <div>
                             <div className="text-muted-foreground">Date</div>
                             <div className="font-medium">
-                                {mainChallan.main_challan_date}
+                                {formatDisplayDate(
+                                    mainChallan.main_challan_date,
+                                )}
                             </div>
                         </div>
                         <div>
@@ -161,7 +235,7 @@ export default function PartloadMainChallanShow({
                                             {line.vehicle_registration}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.challan_status}
+                                            {line.challan_status_label ?? '—'}
                                         </td>
                                     </tr>
                                 ))}
@@ -170,39 +244,70 @@ export default function PartloadMainChallanShow({
                     </div>
 
                     {urls.cancel && permissions.can_cancel ? (
-                        <Form
-                            action={urls.cancel}
-                            method="post"
-                            className="space-y-3 border-t p-4"
-                        >
-                            {({ processing }) => (
-                                <>
-                                    <div className="space-y-1">
-                                        <Label
-                                            htmlFor="cancellation_remark"
-                                            required
-                                        >
-                                            Cancel Remark
-                                        </Label>
-                                        <Input
-                                            id="cancellation_remark"
-                                            name="cancellation_remark"
-                                            required
-                                        />
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        variant="destructive"
-                                        disabled={processing}
-                                    >
-                                        Cancel Main Challan
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
+                        <div className="border-t p-4">
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                onClick={() => show('cancel')}
+                            >
+                                Cancel Main Challan
+                            </Button>
+                        </div>
                     ) : null}
                 </AppIndexListCard>
             </AppIndexPage>
+
+            {urls.dispatch ? (
+                <PartloadMainChallanDispatchDialog
+                    open={openDialog === 'dispatch'}
+                    onOpenChange={closeDialog}
+                    processing={processing}
+                    errors={dialogErrors}
+                    header={header}
+                    challans={challans}
+                    settlement={{
+                        toPay: amount(mainChallan.to_pay_amount),
+                        paid: amount(mainChallan.paid_amount),
+                        crossingFreight: amount(mainChallan.crossing_freight),
+                        truckFreight: amount(mainChallan.truck_freight),
+                        labourCharge: amount(mainChallan.labour_charge),
+                        kat: amount(mainChallan.kat),
+                        homeDeliveryCharge: amount(
+                            mainChallan.home_delivery_charge,
+                        ),
+                        otherCharge: amount(mainChallan.other_charge),
+                        cashPaid: amount(mainChallan.cash_paid),
+                        cashReceived: amount(mainChallan.cash_received),
+                        cartageDalaliPf: amount(mainChallan.cartage_dalali_pf),
+                        gstAmount: amount(mainChallan.gst_amount),
+                        netTotal: amount(mainChallan.total_amount),
+                        settlementParty: mainChallan.to_account_party_name,
+                    }}
+                    onConfirm={() =>
+                        router.post(urls.dispatch!, {}, visitOptions)
+                    }
+                />
+            ) : null}
+
+            {urls.cancel ? (
+                <PartloadMainChallanCancelDialog
+                    open={openDialog === 'cancel'}
+                    onOpenChange={closeDialog}
+                    processing={processing}
+                    errors={dialogErrors}
+                    header={header}
+                    statusLabel={mainChallan.status_label}
+                    challanCount={mainChallan.lines.length}
+                    total={mainChallan.total_amount}
+                    onConfirm={(remark) =>
+                        router.post(
+                            urls.cancel!,
+                            { cancellation_remark: remark },
+                            visitOptions,
+                        )
+                    }
+                />
+            ) : null}
         </>
     );
 }

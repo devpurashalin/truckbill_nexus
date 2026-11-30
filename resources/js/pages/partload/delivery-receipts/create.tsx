@@ -1,10 +1,16 @@
+import type { FormComponentRef } from '@inertiajs/core';
 import { Form, Head, Link } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import {
     QuickCreateBankCashSheet,
     type QuickCreatedBankCashAccount,
 } from '@/components/masters/quick-create-bank-cash-sheet';
+import { computeDeliveryCharges } from '@/components/partload/partload-delivery-charges';
+import {
+    PartloadDeliveryReceiptConfirmationDialog,
+    type DeliveryReceiptReview,
+} from '@/components/partload/partload-delivery-receipt-dialogs';
 import {
     SearchableCombobox,
     type ComboboxOption,
@@ -88,6 +94,16 @@ export default function PartloadDeliveryReceiptCreate({
     const [gstOn, setGstOn] = useState('total_charge');
     const [gstPayBy, setGstPayBy] = useState('Consignee');
     const [lessAmount, setLessAmount] = useState('0');
+    const [drDate, setDrDate] = useState('');
+    const [haste, setHaste] = useState('');
+    const [dueFromName, setDueFromName] = useState('');
+
+    const formRef = useRef<FormComponentRef>(null);
+    const submitAllowed = useRef(false);
+    const [review, setReview] = useState<DeliveryReceiptReview | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const [paymentMode, setPaymentMode] = useState(
         paymentModeOptions[0]?.value ?? 'due',
@@ -115,27 +131,65 @@ export default function PartloadDeliveryReceiptCreate({
         [bankCashAccounts],
     );
 
-    const gross =
-        Number(freight || 0) +
-        Number(handlingCharge || 0) +
-        Number(deliveryCharge || 0) +
-        Number(stationeryCharge || 0) +
-        Number(demurrage || 0) +
-        Number(cartageCharge || 0) +
-        Number(otherCharge || 0);
-    const otherSum = gross - Number(freight || 0);
-    const taxableBase =
-        gstOn === 'freight_only'
-            ? Number(freight || 0)
-            : gstOn === 'other_charges'
-              ? otherSum
-              : gross;
-    const isExempt =
-        gstPayBy.toLowerCase() === 'exempted' ||
-        (gst_exemption_limit > 0 && gross <= gst_exemption_limit) ||
-        gst_rate <= 0;
-    const estimatedGst = isExempt ? 0 : (taxableBase * gst_rate) / 100;
-    const estimatedFinal = gross + estimatedGst - Number(lessAmount || 0);
+    const charges = {
+        freight: Number(freight || 0),
+        handling: Number(handlingCharge || 0),
+        delivery: Number(deliveryCharge || 0),
+        stationery: Number(stationeryCharge || 0),
+        demurrage: Number(demurrage || 0),
+        cartage: Number(cartageCharge || 0),
+        other: Number(otherCharge || 0),
+        less: Number(lessAmount || 0),
+        gstOn,
+        gstPayBy,
+    };
+    const computed = computeDeliveryCharges(
+        charges,
+        gst_rate,
+        gst_exemption_limit,
+    );
+
+    const openReview = () => {
+        const formElement = document.getElementById(
+            'partload-delivery-receipt-form',
+        ) as HTMLFormElement | null;
+        if (formElement && !formElement.reportValidity()) {
+            return;
+        }
+        const source = gr_sources.find(
+            (candidate) => candidate.lorry_receipt_id === selectedLrId,
+        );
+        setConfirmErrors([]);
+        setReview({
+            mode: 'create',
+            drDate: drDate || new Date(),
+            haste: haste.trim(),
+            biltyNumber: lorryReceipt?.lr_number ?? source?.lr_number ?? '—',
+            consignee:
+                lorryReceipt?.consignee_name ?? source?.consignee_name ?? null,
+            customer: lorryReceipt?.billing_customer_name ?? null,
+            collection: {
+                mode: paymentMode,
+                modeLabel:
+                    paymentModeOptions.find(
+                        (option) => option.value === paymentMode,
+                    )?.label ?? paymentMode,
+                counterparty: needsDueFrom
+                    ? dueFromName ||
+                      (dueFromParties.find(
+                          (party) => party.id === dueFromPartyId,
+                      )?.name ??
+                          null)
+                    : (bankCashAccounts.find(
+                          (account) => account.id === bankCashAccountId,
+                      )?.name ?? null),
+            },
+            charges,
+            computed,
+            gstRatePercent: gst_rate,
+        });
+        setConfirmOpen(true);
+    };
 
     const handleGrSelect = async (key: string) => {
         if (!key) {
@@ -209,9 +263,31 @@ export default function PartloadDeliveryReceiptCreate({
                     ) : null}
 
                     <Form
+                        ref={formRef}
+                        id="partload-delivery-receipt-form"
                         action={urls.store}
                         method="post"
                         className="space-y-4 p-4"
+                        options={{ preserveScroll: true }}
+                        onBefore={() => {
+                            if (submitAllowed.current) {
+                                return true;
+                            }
+                            openReview();
+
+                            return false;
+                        }}
+                        onStart={() => setSubmitting(true)}
+                        onFinish={() => {
+                            submitAllowed.current = false;
+                            setSubmitting(false);
+                        }}
+                        onSuccess={() => setConfirmOpen(false)}
+                        onError={(errors) =>
+                            setConfirmErrors([
+                                ...new Set(Object.values(errors)),
+                            ])
+                        }
                     >
                         {({ errors, processing }) => (
                             <>
@@ -265,11 +341,22 @@ export default function PartloadDeliveryReceiptCreate({
                                             id="dr_date"
                                             name="dr_date"
                                             type="date"
+                                            value={drDate}
+                                            onChange={(e) =>
+                                                setDrDate(e.target.value)
+                                            }
                                         />
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor="haste">Haste</Label>
-                                        <Input id="haste" name="haste" />
+                                        <Input
+                                            id="haste"
+                                            name="haste"
+                                            value={haste}
+                                            onChange={(e) =>
+                                                setHaste(e.target.value)
+                                            }
+                                        />
                                     </div>
                                     <div className="space-y-1">
                                         <Label htmlFor="payment_mode" required>
@@ -501,6 +588,11 @@ export default function PartloadDeliveryReceiptCreate({
                                                 onValueChange={
                                                     setDueFromPartyId
                                                 }
+                                                onPartyChange={(party) =>
+                                                    setDueFromName(
+                                                        party?.name ?? '',
+                                                    )
+                                                }
                                                 required
                                                 createStoreUrl={
                                                     permissions?.can_create_party
@@ -551,11 +643,11 @@ export default function PartloadDeliveryReceiptCreate({
                                 <div className="rounded border bg-muted/30 px-3 py-2 text-sm">
                                     Estimated GST ({formatPercent(gst_rate)}):{' '}
                                     <strong>
-                                        {formatAmount(estimatedGst)}
+                                        {formatAmount(computed.gstAmount)}
                                     </strong>{' '}
                                     · Final Total:{' '}
                                     <strong>
-                                        {formatAmount(estimatedFinal)}
+                                        {formatAmount(computed.finalAmount)}
                                     </strong>
                                 </div>
 
@@ -564,14 +656,31 @@ export default function PartloadDeliveryReceiptCreate({
                                         {errors.lorry_receipt_id}
                                     </p>
                                 ) : null}
-                                <Button type="submit" disabled={processing}>
-                                    Post Delivery Receipt
+                                <Button
+                                    type="button"
+                                    disabled={processing}
+                                    onClick={openReview}
+                                >
+                                    Review Delivery Receipt
                                 </Button>
                             </>
                         )}
                     </Form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <PartloadDeliveryReceiptConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={review}
+                processing={submitting}
+                errors={confirmErrors}
+                onConfirm={() => {
+                    submitAllowed.current = true;
+                    setConfirmErrors([]);
+                    formRef.current?.submit();
+                }}
+            />
 
             {bankCashQuickCreateOpen && urls.bank_cash_store ? (
                 <QuickCreateBankCashSheet

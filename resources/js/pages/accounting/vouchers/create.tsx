@@ -1,5 +1,11 @@
+import type { FormComponentRef } from '@inertiajs/core';
 import { Form, Head } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import {
+    AccountingPostingConfirmationDialog,
+    formTextReader,
+    type AccountingPostingReview,
+} from '@/components/accounting/accounting-confirmation-dialogs';
 import { QuickCreateLedgerSheet } from '@/components/accounting/quick-create-ledger-sheet';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
@@ -18,6 +24,8 @@ type Line = {
     credit_amount: string;
     narration: string;
 };
+
+const FORM_ID = 'accounting-voucher-form';
 
 type Props = {
     voucherTypeOptions: Array<{ value: string; label: string }>;
@@ -119,6 +127,64 @@ export default function AccountingVoucherCreate({
         });
     };
 
+    const formRef = useRef<FormComponentRef>(null);
+    const submitAllowed = useRef(false);
+    const [review, setReview] = useState<AccountingPostingReview | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+
+    const openReview = () => {
+        const formElement = document.getElementById(
+            FORM_ID,
+        ) as HTMLFormElement | null;
+        if (!formElement || !formElement.reportValidity()) {
+            return;
+        }
+        const field = formTextReader(formElement);
+        const ledgerName = (id: string) =>
+            ledgers.find((ledger) => ledger.id === id)?.name ?? '—';
+        setConfirmErrors([]);
+        setReview({
+            title: 'Confirm Accounting Voucher',
+            voucherType,
+            voucherTypeLabel:
+                voucherTypeOptions.find(
+                    (option) => option.value === voucherType,
+                )?.label ?? 'Voucher',
+            dateLabel: 'Accounting Date',
+            date: field('voucher_date'),
+            narration: field('narration'),
+            details:
+                voucherType === 'payment' && field('challan_serial_no')
+                    ? [
+                          {
+                              label: 'Tax Challan',
+                              value: [
+                                  field('challan_bsr_code'),
+                                  field('challan_serial_no'),
+                                  field('challan_head'),
+                              ]
+                                  .filter(Boolean)
+                                  .join(' · '),
+                          },
+                      ]
+                    : [],
+            entries: lines.map((line) => ({
+                ledger: ledgerName(line.gl_ledger_id),
+                narration: line.narration.trim() || null,
+                debit: Number(line.debit_amount || 0),
+                credit: Number(line.credit_amount || 0),
+            })),
+            hasCircularLedger,
+            consequences: [
+                'The voucher is posted immediately and numbered in the Day Book.',
+                'Corrections after posting require a controlled reversal.',
+            ],
+        });
+        setConfirmOpen(true);
+    };
+
     const openQuickCreate = (lineIndex: number) => {
         setQuickCreateLineIndex(lineIndex);
         setQuickCreateOpen(true);
@@ -138,9 +204,31 @@ export default function AccountingVoucherCreate({
                     }
                 >
                     <Form
+                        ref={formRef}
+                        id={FORM_ID}
                         action={urls.store}
                         method="post"
                         className="space-y-4 p-4"
+                        options={{ preserveScroll: true }}
+                        onBefore={() => {
+                            if (submitAllowed.current) {
+                                return true;
+                            }
+                            openReview();
+
+                            return false;
+                        }}
+                        onStart={() => setSubmitting(true)}
+                        onFinish={() => {
+                            submitAllowed.current = false;
+                            setSubmitting(false);
+                        }}
+                        onSuccess={() => setConfirmOpen(false)}
+                        onError={(errors) =>
+                            setConfirmErrors([
+                                ...new Set(Object.values(errors)),
+                            ])
+                        }
                     >
                         {({ errors, processing }) => (
                             <>
@@ -564,16 +652,33 @@ export default function AccountingVoucherCreate({
                                 </div>
 
                                 <Button
-                                    type="submit"
-                                    disabled={processing || !balanced}
+                                    type="button"
+                                    disabled={
+                                        processing ||
+                                        totalDebit + totalCredit === 0
+                                    }
+                                    onClick={openReview}
                                 >
-                                    Post Voucher
+                                    Review Voucher
                                 </Button>
                             </>
                         )}
                     </Form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <AccountingPostingConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={review}
+                processing={submitting}
+                errors={confirmErrors}
+                onConfirm={() => {
+                    submitAllowed.current = true;
+                    setConfirmErrors([]);
+                    formRef.current?.submit();
+                }}
+            />
 
             <QuickCreateLedgerSheet
                 open={quickCreateOpen}

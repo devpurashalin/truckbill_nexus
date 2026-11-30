@@ -1,8 +1,8 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
+import { useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import { PartloadDeliveryReceiptDeleteDialog } from '@/components/partload/partload-delivery-receipt-dialogs';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { formatAmount, formatQuantity } from '@/lib/display-format';
 
 type Props = {
@@ -65,6 +65,22 @@ export default function PartloadDeliveryReceiptShow({
     deliveryReceipt,
     urls,
 }: Props) {
+    const [deleteOpen, setDeleteOpen] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteErrors, setDeleteErrors] = useState<string[]>([]);
+
+    const submitDelete = (remark: string) => {
+        router.delete(urls.destroy, {
+            data: { delete_remark: remark },
+            preserveScroll: true,
+            onStart: () => setDeleting(true),
+            onFinish: () => setDeleting(false),
+            onSuccess: () => setDeleteOpen(false),
+            onError: (errors) =>
+                setDeleteErrors([...new Set(Object.values(errors))]),
+        });
+    };
+
     return (
         <>
             <Head title={`Delivery Receipt ${deliveryReceipt.dr_number}`} />
@@ -216,43 +232,45 @@ export default function PartloadDeliveryReceiptShow({
                     ) : null}
 
                     {permissions.can_delete ? (
-                        <Form
-                            action={urls.destroy}
-                            method="delete"
-                            className="flex flex-wrap items-end gap-3 border-t p-4"
-                        >
-                            {({ errors, processing }) => (
-                                <>
-                                    <div className="min-w-64 flex-1 space-y-1">
-                                        <Label htmlFor="delete_remark" required>
-                                            Delete Remark
-                                        </Label>
-                                        <Input
-                                            id="delete_remark"
-                                            name="delete_remark"
-                                            required
-                                            placeholder="Reason for deleting Delivery Receipt"
-                                        />
-                                        {errors.delete_remark ? (
-                                            <p className="text-xs text-destructive">
-                                                {errors.delete_remark}
-                                            </p>
-                                        ) : null}
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        variant="destructive"
-                                        size="sm"
-                                        disabled={processing}
-                                    >
-                                        Delete Delivery Receipt
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
+                        <div className="border-t p-4">
+                            <Button
+                                type="button"
+                                variant="destructive"
+                                size="sm"
+                                onClick={() => {
+                                    setDeleteErrors([]);
+                                    setDeleteOpen(true);
+                                }}
+                            >
+                                Delete Delivery Receipt
+                            </Button>
+                        </div>
                     ) : null}
                 </AppIndexListCard>
             </AppIndexPage>
+
+            {permissions.can_delete ? (
+                <PartloadDeliveryReceiptDeleteDialog
+                    open={deleteOpen}
+                    onOpenChange={setDeleteOpen}
+                    processing={deleting}
+                    errors={deleteErrors}
+                    target={{
+                        drNumber: deliveryReceipt.dr_number,
+                        drDate: deliveryReceipt.dr_date,
+                        biltyNumber: deliveryReceipt.lr?.lr_number ?? null,
+                        consignee:
+                            deliveryReceipt.consignee_name ??
+                            deliveryReceipt.lr?.consignee_name ??
+                            null,
+                        paymentModeLabel: deliveryReceipt.payment_mode_label,
+                        finalAmount: deliveryReceipt.final_amount,
+                        hasAccountingVoucher:
+                            deliveryReceipt.accounting_voucher !== null,
+                    }}
+                    onConfirm={submitDelete}
+                />
+            ) : null}
         </>
     );
 }

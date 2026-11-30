@@ -7,16 +7,13 @@ import {
     AppIndexListCard,
     AppIndexPage,
 } from '@/components/app-index-page';
+import {
+    PartloadBiltyActionDialog,
+    type PartloadBiltyAction,
+    type PartloadBiltyActionTarget,
+} from '@/components/partload/partload-bilty-action-dialog';
 import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDate } from '@/lib/dates';
@@ -84,6 +81,23 @@ type Props = {
     };
 };
 
+function actionTargetFor(row: BiltyRow): PartloadBiltyActionTarget {
+    return {
+        biltyNumber: row.lr_number,
+        biltyDate: row.lr_date,
+        statusLabel: row.status_label,
+        paymentTermLabel: row.freight_payment_term_label,
+        from: row.from_station_name,
+        to: row.to_station_name,
+        consignor: row.consignor_name,
+        consignee: row.consignee_name,
+        billingCustomer: row.billing_customer_name,
+        units: row.package_count_total,
+        chargedWeightKg: row.charged_weight_total,
+        netAmount: row.net_amount,
+    };
+}
+
 export default function PartloadBiltiesIndex({
     filters,
     filterOptions,
@@ -92,40 +106,36 @@ export default function PartloadBiltiesIndex({
     bilties,
     urls,
 }: Props) {
-    const [cancelTarget, setCancelTarget] = useState<BiltyRow | null>(null);
-    const [cancelRemark, setCancelRemark] = useState('');
-    const [deleteTarget, setDeleteTarget] = useState<BiltyRow | null>(null);
-    const [deleteRemark, setDeleteRemark] = useState('');
+    const [actionTarget, setActionTarget] = useState<{
+        action: PartloadBiltyAction;
+        row: BiltyRow;
+    } | null>(null);
+    const [actionProcessing, setActionProcessing] = useState(false);
+    const [actionErrors, setActionErrors] = useState<string[]>([]);
 
-    const submitCancel = () => {
-        if (!cancelTarget?.cancel_url || cancelRemark.trim() === '') {
-            return;
-        }
-        router.post(
-            cancelTarget.cancel_url,
-            { remark: cancelRemark.trim() },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setCancelTarget(null);
-                    setCancelRemark('');
-                },
-            },
-        );
+    const openAction = (action: PartloadBiltyAction, row: BiltyRow) => {
+        setActionErrors([]);
+        setActionTarget({ action, row });
     };
 
-    const submitDelete = () => {
-        if (!deleteTarget?.destroy_url || deleteRemark.trim().length < 3) {
+    const submitAction = (remark: string) => {
+        if (!actionTarget) {
             return;
         }
-        router.delete(deleteTarget.destroy_url, {
-            data: { remark: deleteRemark.trim() },
+        const { action, row } = actionTarget;
+        const options = {
             preserveScroll: true,
-            onSuccess: () => {
-                setDeleteTarget(null);
-                setDeleteRemark('');
-            },
-        });
+            onStart: () => setActionProcessing(true),
+            onFinish: () => setActionProcessing(false),
+            onSuccess: () => setActionTarget(null),
+            onError: (errors: Record<string, string>) =>
+                setActionErrors([...new Set(Object.values(errors))]),
+        };
+        if (action === 'cancel' && row.cancel_url) {
+            router.post(row.cancel_url, { remark }, options);
+        } else if (action === 'delete' && row.destroy_url) {
+            router.delete(row.destroy_url, { ...options, data: { remark } });
+        }
     };
 
     return (
@@ -433,7 +443,8 @@ export default function PartloadBiltiesIndex({
                                                             label="Cancel Bilty"
                                                             icon={Ban}
                                                             onClick={() =>
-                                                                setCancelTarget(
+                                                                openAction(
+                                                                    'cancel',
                                                                     row,
                                                                 )
                                                             }
@@ -445,7 +456,8 @@ export default function PartloadBiltiesIndex({
                                                             icon={Trash2}
                                                             variant="destructive"
                                                             onClick={() =>
-                                                                setDeleteTarget(
+                                                                openAction(
+                                                                    'delete',
                                                                     row,
                                                                 )
                                                             }
@@ -479,86 +491,18 @@ export default function PartloadBiltiesIndex({
                 </AppIndexListCard>
             </AppIndexPage>
 
-            <Dialog
-                open={cancelTarget !== null}
+            <PartloadBiltyActionDialog
+                action={actionTarget?.action ?? 'cancel'}
+                target={actionTarget ? actionTargetFor(actionTarget.row) : null}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setCancelTarget(null);
+                        setActionTarget(null);
                     }
                 }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            Cancel Bilty {cancelTarget?.lr_number}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Enter a cancellation remark. Cancelled Bilties
-                            cannot be loaded onto Challans.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Input
-                        value={cancelRemark}
-                        onChange={(e) => setCancelRemark(e.target.value)}
-                        placeholder="Cancellation reason"
-                    />
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setCancelTarget(null)}
-                        >
-                            Close
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={submitCancel}
-                            disabled={cancelRemark.trim() === ''}
-                        >
-                            Confirm Cancel
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            <Dialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleteTarget(null);
-                    }
-                }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            Delete Bilty {deleteTarget?.lr_number}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Provide a deletion reason (at least 3 characters).
-                        </DialogDescription>
-                    </DialogHeader>
-                    <Input
-                        value={deleteRemark}
-                        onChange={(e) => setDeleteRemark(e.target.value)}
-                        placeholder="Deletion reason"
-                    />
-                    <DialogFooter>
-                        <Button
-                            variant="outline"
-                            onClick={() => setDeleteTarget(null)}
-                        >
-                            Close
-                        </Button>
-                        <Button
-                            variant="destructive"
-                            onClick={submitDelete}
-                            disabled={deleteRemark.trim().length < 3}
-                        >
-                            Delete Bilty
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                processing={actionProcessing}
+                errors={actionErrors}
+                onConfirm={submitAction}
+            />
         </>
     );
 }

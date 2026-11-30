@@ -1,7 +1,13 @@
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import InputError from '@/components/input-error';
+import {
+    PartloadInvoiceCancelDialog,
+    PartloadInvoiceReceiptDialog,
+    type PartloadInvoiceReceiptReview,
+} from '@/components/partload/partload-invoice-dialogs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -58,6 +64,13 @@ type Props = {
     };
 };
 
+const PAYMENT_MODES = [
+    { value: 'bank', label: 'Bank' },
+    { value: 'cash', label: 'Cash' },
+    { value: 'upi', label: 'UPI' },
+    { value: 'cheque', label: 'Cheque' },
+];
+
 export default function PartloadInvoiceShow({
     invoice,
     bankCashAccounts,
@@ -75,20 +88,51 @@ export default function PartloadInvoiceShow({
         remark: '',
     });
 
-    const cancelForm = useForm({
-        cancellation_remark: '',
-    });
+    const [receiptReview, setReceiptReview] =
+        useState<PartloadInvoiceReceiptReview | null>(null);
+    const [receiptOpen, setReceiptOpen] = useState(false);
+    const [cancelOpen, setCancelOpen] = useState(false);
+    const [cancelling, setCancelling] = useState(false);
+    const [cancelErrors, setCancelErrors] = useState<string[]>([]);
 
     const money = (value: string | null) =>
         permissions.can_view_freight && value !== null
             ? formatAmount(value)
             : '—';
 
-    const submitPayment = (e: FormEvent) => {
+    const openReceiptReview = (e: FormEvent) => {
         e.preventDefault();
+        paymentForm.clearErrors();
+        setReceiptReview({
+            invoiceNumber: invoice.invoice_number,
+            customer: invoice.billing_customer_name,
+            receiptDate: paymentForm.data.payment_date,
+            modeLabel:
+                PAYMENT_MODES.find(
+                    (mode) => mode.value === paymentForm.data.payment_mode,
+                )?.label ?? paymentForm.data.payment_mode,
+            accountName:
+                bankCashAccounts.find(
+                    (account) =>
+                        account.id === paymentForm.data.bank_cash_account_id,
+                )?.name ?? null,
+            reference: paymentForm.data.reference.trim(),
+            received: Number(paymentForm.data.amount_received || 0),
+            tds: Number(paymentForm.data.tds_amount || 0),
+            deduction: Number(paymentForm.data.deduction_amount || 0),
+            balanceDue:
+                permissions.can_view_freight && invoice.balance_due !== null
+                    ? Number(invoice.balance_due)
+                    : null,
+        });
+        setReceiptOpen(true);
+    };
+
+    const submitPayment = () => {
         paymentForm.post(urls.record_payment, {
             preserveScroll: true,
-            onSuccess: () =>
+            onSuccess: () => {
+                setReceiptOpen(false);
                 paymentForm.setData({
                     ...paymentForm.data,
                     amount_received: '',
@@ -96,13 +140,24 @@ export default function PartloadInvoiceShow({
                     deduction_amount: '0',
                     reference: '',
                     remark: '',
-                }),
+                });
+            },
         });
     };
 
-    const submitCancel = (e: FormEvent) => {
-        e.preventDefault();
-        cancelForm.post(urls.cancel, { preserveScroll: true });
+    const submitCancel = (remark: string) => {
+        router.post(
+            urls.cancel,
+            { cancellation_remark: remark },
+            {
+                preserveScroll: true,
+                onStart: () => setCancelling(true),
+                onFinish: () => setCancelling(false),
+                onSuccess: () => setCancelOpen(false),
+                onError: (errors) =>
+                    setCancelErrors([...new Set(Object.values(errors))]),
+            },
+        );
     };
 
     return (
@@ -270,7 +325,7 @@ export default function PartloadInvoiceShow({
 
                     {permissions.can_record_payment ? (
                         <form
-                            onSubmit={submitPayment}
+                            onSubmit={openReceiptReview}
                             className="grid gap-3 border-t p-4 md:grid-cols-3"
                         >
                             <h3 className="text-sm font-semibold md:col-span-3">
@@ -390,10 +445,14 @@ export default function PartloadInvoiceShow({
                                     }
                                     className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                                 >
-                                    <option value="bank">Bank</option>
-                                    <option value="cash">Cash</option>
-                                    <option value="upi">UPI</option>
-                                    <option value="cheque">Cheque</option>
+                                    {PAYMENT_MODES.map((mode) => (
+                                        <option
+                                            key={mode.value}
+                                            value={mode.value}
+                                        >
+                                            {mode.label}
+                                        </option>
+                                    ))}
                                 </select>
                             </div>
                             <div className="space-y-1.5">
@@ -428,48 +487,60 @@ export default function PartloadInvoiceShow({
                                     disabled={paymentForm.processing}
                                     className="bg-[#2FB36F] text-white hover:bg-[#279960]"
                                 >
-                                    {paymentForm.processing
-                                        ? 'Saving…'
-                                        : 'Record Receipt'}
+                                    Review Receipt
                                 </Button>
                             </div>
                         </form>
                     ) : null}
 
                     {permissions.can_cancel ? (
-                        <form
-                            onSubmit={submitCancel}
-                            className="space-y-2 border-t p-4"
-                        >
-                            <Label htmlFor="cancellation_remark" required>
-                                Cancellation Remark
-                            </Label>
-                            <Input
-                                id="cancellation_remark"
-                                value={cancelForm.data.cancellation_remark}
-                                onChange={(e) =>
-                                    cancelForm.setData(
-                                        'cancellation_remark',
-                                        e.target.value,
-                                    )
-                                }
-                                required
-                            />
-                            <InputError
-                                message={cancelForm.errors.cancellation_remark}
-                            />
+                        <div className="border-t p-4">
                             <Button
-                                type="submit"
+                                type="button"
                                 variant="destructive"
                                 size="sm"
-                                disabled={cancelForm.processing}
+                                onClick={() => {
+                                    setCancelErrors([]);
+                                    setCancelOpen(true);
+                                }}
                             >
                                 Cancel Invoice
                             </Button>
-                        </form>
+                        </div>
                     ) : null}
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <PartloadInvoiceReceiptDialog
+                open={receiptOpen}
+                onOpenChange={setReceiptOpen}
+                review={receiptReview}
+                processing={paymentForm.processing}
+                errors={[...new Set(Object.values(paymentForm.errors))]}
+                onConfirm={submitPayment}
+            />
+
+            {permissions.can_cancel ? (
+                <PartloadInvoiceCancelDialog
+                    open={cancelOpen}
+                    onOpenChange={setCancelOpen}
+                    processing={cancelling}
+                    errors={cancelErrors}
+                    target={{
+                        invoiceNumber: invoice.invoice_number,
+                        invoiceDate: invoice.invoice_date,
+                        customer: invoice.billing_customer_name,
+                        statusLabel: 'Issued',
+                        bilties: invoice.lines
+                            .map((line) => line.lr_number)
+                            .filter((lrNumber) => lrNumber !== null),
+                        invoiceTotal: permissions.can_view_freight
+                            ? invoice.invoice_total
+                            : null,
+                    }}
+                    onConfirm={submitCancel}
+                />
+            ) : null}
         </>
     );
 }

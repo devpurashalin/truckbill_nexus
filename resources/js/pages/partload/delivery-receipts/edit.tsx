@@ -1,11 +1,23 @@
+import type { FormComponentRef } from '@inertiajs/core';
 import { Form, Head, Link } from '@inertiajs/react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import {
+    computeDeliveryCharges,
+    GST_ON_LABEL,
+} from '@/components/partload/partload-delivery-charges';
+import {
+    PartloadDeliveryReceiptConfirmationDialog,
+    type DeliveryReceiptReview,
+} from '@/components/partload/partload-delivery-receipt-dialogs';
 import { SearchableCombobox } from '@/components/searchable-combobox';
 import { SearchablePartySelect } from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDisplayDate } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     deliveryReceipt: {
@@ -26,21 +38,71 @@ type Props = {
         gst_on: string;
         gst_pay_by: string;
         less_amount: string;
+        final_amount: string;
         remark: string | null;
+        consignee_name: string | null;
+        lr: { lr_number: string | null } | null;
     };
+    gst_rate?: number;
+    gst_exemption_limit?: number;
     paymentModeOptions: Array<{ value: string; label: string }>;
     bankCashAccounts: Array<{ id: string; name: string }>;
     dueFromParties: Array<{ id: string; name: string }>;
     urls: { index: string; show: string; update: string };
 };
 
+const FORM_ID = 'partload-delivery-receipt-edit-form';
+
+type ChargeKey =
+    | 'freight'
+    | 'handling_charge'
+    | 'delivery_charge'
+    | 'stationery_charge'
+    | 'demurrage'
+    | 'cartage_charge'
+    | 'other_charge'
+    | 'less_amount';
+
+const CHARGE_FIELDS: { key: ChargeKey; label: string; required?: boolean }[] = [
+    { key: 'freight', label: 'Freight', required: true },
+    { key: 'handling_charge', label: 'Handling' },
+    { key: 'delivery_charge', label: 'Delivery' },
+    { key: 'stationery_charge', label: 'Stationery' },
+    { key: 'demurrage', label: 'Demurrage' },
+    { key: 'cartage_charge', label: 'Cartage' },
+    { key: 'other_charge', label: 'Other Charge' },
+];
+
+const COMPARISON_FIELDS: { key: string; label: string }[] = [
+    { key: 'drDate', label: 'DR Date' },
+    { key: 'haste', label: 'Haste' },
+    { key: 'paymentMode', label: 'Payment Mode' },
+    { key: 'collectionParty', label: 'Cash / Bank or Due From' },
+    ...CHARGE_FIELDS.map(({ key, label }) => ({ key, label })),
+    { key: 'gstOn', label: 'GST On' },
+    { key: 'gstPayBy', label: 'GST Pay By' },
+    { key: 'less_amount', label: 'Less Amount' },
+    { key: 'gstAmount', label: 'GST Amount' },
+    { key: 'finalAmount', label: 'Final Amount' },
+    { key: 'remark', label: 'Remark' },
+];
+
+const TOTAL_LABELS = new Set(['Final Amount']);
+
+const SELECT_CLASS =
+    'h-9 w-full rounded-md border border-input bg-background px-2 text-sm';
+
 export default function PartloadDeliveryReceiptEdit({
     deliveryReceipt,
+    gst_rate = 0,
+    gst_exemption_limit = 0,
     paymentModeOptions,
     bankCashAccounts,
     dueFromParties,
     urls,
 }: Props) {
+    const [drDate, setDrDate] = useState(deliveryReceipt.dr_date ?? '');
+    const [haste, setHaste] = useState(deliveryReceipt.haste ?? '');
     const [paymentMode, setPaymentMode] = useState(
         deliveryReceipt.payment_mode,
     );
@@ -50,9 +112,114 @@ export default function PartloadDeliveryReceiptEdit({
     const [dueFromPartyId, setDueFromPartyId] = useState(
         deliveryReceipt.payment_due_from_party_id ?? '',
     );
+    const [amounts, setAmounts] = useState<Record<ChargeKey, string>>({
+        freight: deliveryReceipt.freight,
+        handling_charge: deliveryReceipt.handling_charge,
+        delivery_charge: deliveryReceipt.delivery_charge,
+        stationery_charge: deliveryReceipt.stationery_charge,
+        demurrage: deliveryReceipt.demurrage,
+        cartage_charge: deliveryReceipt.cartage_charge,
+        other_charge: deliveryReceipt.other_charge,
+        less_amount: deliveryReceipt.less_amount,
+    });
+    const [gstOn, setGstOn] = useState(deliveryReceipt.gst_on);
+    const [gstPayBy, setGstPayBy] = useState(deliveryReceipt.gst_pay_by);
+    const [remark, setRemark] = useState(deliveryReceipt.remark ?? '');
+    const [editRemark, setEditRemark] = useState('');
+
+    const formRef = useRef<FormComponentRef>(null);
+    const submitAllowed = useRef(false);
+    const [review, setReview] = useState<DeliveryReceiptReview | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const needsBankCash = paymentMode === 'cash' || paymentMode === 'bank';
     const needsDueFrom = paymentMode === 'due';
+
+    const amount = (key: ChargeKey) => Number(amounts[key] || 0);
+    const computed = computeDeliveryCharges(
+        {
+            freight: amount('freight'),
+            handling: amount('handling_charge'),
+            delivery: amount('delivery_charge'),
+            stationery: amount('stationery_charge'),
+            demurrage: amount('demurrage'),
+            cartage: amount('cartage_charge'),
+            other: amount('other_charge'),
+            less: amount('less_amount'),
+            gstOn,
+            gstPayBy,
+        },
+        gst_rate,
+        gst_exemption_limit,
+    );
+
+    const paymentModeLabel =
+        paymentModeOptions.find((option) => option.value === paymentMode)
+            ?.label ?? paymentMode;
+    const collectionParty = needsDueFrom
+        ? (dueFromParties.find((party) => party.id === dueFromPartyId)?.name ??
+          null)
+        : needsBankCash
+          ? (bankCashAccounts.find(
+                (account) => account.id === bankCashAccountId,
+            )?.name ?? null)
+          : null;
+
+    const comparableValues = (): Record<string, string> => ({
+        drDate: formatDisplayDate(drDate),
+        haste: haste.trim(),
+        paymentMode: paymentModeLabel,
+        collectionParty: collectionParty ?? '',
+        ...Object.fromEntries(
+            (Object.keys(amounts) as ChargeKey[]).map((key) => [
+                key,
+                formatAmount(amount(key)),
+            ]),
+        ),
+        gstOn: GST_ON_LABEL[gstOn] ?? gstOn,
+        gstPayBy,
+        gstAmount: formatAmount(computed.gstAmount),
+        finalAmount: formatAmount(computed.finalAmount),
+        remark: remark.trim(),
+    });
+    const [originalComparable] = useState(comparableValues);
+
+    const openReview = () => {
+        const formElement = document.getElementById(
+            FORM_ID,
+        ) as HTMLFormElement | null;
+        if (formElement && !formElement.reportValidity()) {
+            return;
+        }
+        setConfirmErrors([]);
+        setReview({
+            mode: 'edit',
+            drNumber: deliveryReceipt.dr_number,
+            drDate,
+            biltyNumber: deliveryReceipt.lr?.lr_number ?? '—',
+            consignee: deliveryReceipt.consignee_name,
+            collection: {
+                mode: paymentMode,
+                modeLabel: paymentModeLabel,
+                counterparty: collectionParty,
+            },
+            computed,
+            previousFinalAmount: Number(deliveryReceipt.final_amount),
+            changes: diffScalarFields(
+                originalComparable,
+                comparableValues(),
+                COMPARISON_FIELDS,
+            ).map((change) =>
+                TOTAL_LABELS.has(change.label)
+                    ? { ...change, bold: true }
+                    : change,
+            ),
+            editRemark: editRemark.trim(),
+        });
+        setConfirmOpen(true);
+    };
 
     return (
         <>
@@ -67,9 +234,31 @@ export default function PartloadDeliveryReceiptEdit({
                     }
                 >
                     <Form
+                        ref={formRef}
+                        id={FORM_ID}
                         action={urls.update}
                         method="put"
                         className="space-y-4 p-4"
+                        options={{ preserveScroll: true }}
+                        onBefore={() => {
+                            if (submitAllowed.current) {
+                                return true;
+                            }
+                            openReview();
+
+                            return false;
+                        }}
+                        onStart={() => setSubmitting(true)}
+                        onFinish={() => {
+                            submitAllowed.current = false;
+                            setSubmitting(false);
+                        }}
+                        onSuccess={() => setConfirmOpen(false)}
+                        onError={(errors) =>
+                            setConfirmErrors([
+                                ...new Set(Object.values(errors)),
+                            ])
+                        }
                     >
                         {({ errors, processing }) => (
                             <>
@@ -82,8 +271,9 @@ export default function PartloadDeliveryReceiptEdit({
                                             id="dr_date"
                                             name="dr_date"
                                             type="date"
-                                            defaultValue={
-                                                deliveryReceipt.dr_date ?? ''
+                                            value={drDate}
+                                            onChange={(e) =>
+                                                setDrDate(e.target.value)
                                             }
                                             required
                                         />
@@ -93,8 +283,9 @@ export default function PartloadDeliveryReceiptEdit({
                                         <Input
                                             id="haste"
                                             name="haste"
-                                            defaultValue={
-                                                deliveryReceipt.haste ?? ''
+                                            value={haste}
+                                            onChange={(e) =>
+                                                setHaste(e.target.value)
                                             }
                                         />
                                     </div>
@@ -109,7 +300,7 @@ export default function PartloadDeliveryReceiptEdit({
                                             onChange={(e) =>
                                                 setPaymentMode(e.target.value)
                                             }
-                                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                            className={SELECT_CLASS}
                                         >
                                             {paymentModeOptions.map((o) => (
                                                 <option
@@ -121,124 +312,56 @@ export default function PartloadDeliveryReceiptEdit({
                                             ))}
                                         </select>
                                     </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="freight" required>
-                                            Freight
-                                        </Label>
-                                        <Input
-                                            id="freight"
-                                            name="freight"
-                                            type="number"
-                                            step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.freight
-                                            }
-                                            required
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="handling_charge">
-                                            Handling
-                                        </Label>
-                                        <Input
-                                            id="handling_charge"
-                                            name="handling_charge"
-                                            type="number"
-                                            step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.handling_charge
-                                            }
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="delivery_charge">
-                                            Delivery
-                                        </Label>
-                                        <Input
-                                            id="delivery_charge"
-                                            name="delivery_charge"
-                                            type="number"
-                                            step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.delivery_charge
-                                            }
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="stationery_charge">
-                                            Stationery
-                                        </Label>
-                                        <Input
-                                            id="stationery_charge"
-                                            name="stationery_charge"
-                                            type="number"
-                                            step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.stationery_charge
-                                            }
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="demurrage">
-                                            Demurrage
-                                        </Label>
-                                        <Input
-                                            id="demurrage"
-                                            name="demurrage"
-                                            type="number"
-                                            step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.demurrage
-                                            }
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="cartage_charge">
-                                            Cartage
-                                        </Label>
-                                        <Input
-                                            id="cartage_charge"
-                                            name="cartage_charge"
-                                            type="number"
-                                            step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.cartage_charge
-                                            }
-                                        />
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="other_charge">
-                                            Other Charge
-                                        </Label>
-                                        <Input
-                                            id="other_charge"
-                                            name="other_charge"
-                                            type="number"
-                                            step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.other_charge
-                                            }
-                                        />
-                                    </div>
+                                    {CHARGE_FIELDS.map((field) => (
+                                        <div
+                                            key={field.key}
+                                            className="space-y-1"
+                                        >
+                                            <Label
+                                                htmlFor={field.key}
+                                                required={field.required}
+                                            >
+                                                {field.label}
+                                            </Label>
+                                            <Input
+                                                id={field.key}
+                                                name={field.key}
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                value={amounts[field.key]}
+                                                onChange={(e) =>
+                                                    setAmounts((current) => ({
+                                                        ...current,
+                                                        [field.key]:
+                                                            e.target.value,
+                                                    }))
+                                                }
+                                                required={field.required}
+                                            />
+                                        </div>
+                                    ))}
                                     <div className="space-y-1">
                                         <Label htmlFor="gst_on">GST On</Label>
                                         <select
                                             id="gst_on"
                                             name="gst_on"
-                                            defaultValue={
-                                                deliveryReceipt.gst_on
+                                            value={gstOn}
+                                            onChange={(e) =>
+                                                setGstOn(e.target.value)
                                             }
-                                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                            className={SELECT_CLASS}
                                         >
-                                            <option value="total_charge">
-                                                Total Charge
-                                            </option>
-                                            <option value="freight_only">
-                                                Freight Only
-                                            </option>
-                                            <option value="other_charges">
-                                                Other Charges
-                                            </option>
+                                            {Object.entries(GST_ON_LABEL).map(
+                                                ([value, label]) => (
+                                                    <option
+                                                        key={value}
+                                                        value={value}
+                                                    >
+                                                        {label}
+                                                    </option>
+                                                ),
+                                            )}
                                         </select>
                                     </div>
                                     <div className="space-y-1">
@@ -248,21 +371,25 @@ export default function PartloadDeliveryReceiptEdit({
                                         <select
                                             id="gst_pay_by"
                                             name="gst_pay_by"
-                                            defaultValue={
-                                                deliveryReceipt.gst_pay_by
+                                            value={gstPayBy}
+                                            onChange={(e) =>
+                                                setGstPayBy(e.target.value)
                                             }
-                                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                            className={SELECT_CLASS}
                                         >
-                                            <option value="Consignee">
-                                                Consignee
-                                            </option>
-                                            <option value="Consignor">
-                                                Consignor
-                                            </option>
-                                            <option value="GTA">GTA</option>
-                                            <option value="Exempted">
-                                                Exempted
-                                            </option>
+                                            {[
+                                                'Consignee',
+                                                'Consignor',
+                                                'GTA',
+                                                'Exempted',
+                                            ].map((value) => (
+                                                <option
+                                                    key={value}
+                                                    value={value}
+                                                >
+                                                    {value}
+                                                </option>
+                                            ))}
                                         </select>
                                     </div>
                                     <div className="space-y-1">
@@ -274,8 +401,13 @@ export default function PartloadDeliveryReceiptEdit({
                                             name="less_amount"
                                             type="number"
                                             step="0.01"
-                                            defaultValue={
-                                                deliveryReceipt.less_amount
+                                            min="0"
+                                            value={amounts.less_amount}
+                                            onChange={(e) =>
+                                                setAmounts((current) => ({
+                                                    ...current,
+                                                    less_amount: e.target.value,
+                                                }))
                                             }
                                         />
                                     </div>
@@ -332,8 +464,9 @@ export default function PartloadDeliveryReceiptEdit({
                                         <Input
                                             id="remark"
                                             name="remark"
-                                            defaultValue={
-                                                deliveryReceipt.remark ?? ''
+                                            value={remark}
+                                            onChange={(e) =>
+                                                setRemark(e.target.value)
                                             }
                                         />
                                     </div>
@@ -345,6 +478,11 @@ export default function PartloadDeliveryReceiptEdit({
                                             id="edit_remark"
                                             name="edit_remark"
                                             required
+                                            maxLength={2000}
+                                            value={editRemark}
+                                            onChange={(e) =>
+                                                setEditRemark(e.target.value)
+                                            }
                                             placeholder="Reason for editing Delivery Receipt"
                                         />
                                         {errors.edit_remark ? (
@@ -355,20 +493,45 @@ export default function PartloadDeliveryReceiptEdit({
                                     </div>
                                 </div>
 
+                                <p className="text-sm text-muted-foreground">
+                                    GST: {formatAmount(computed.gstAmount)} ·
+                                    Final Amount:{' '}
+                                    <strong>
+                                        {formatAmount(computed.finalAmount)}
+                                    </strong>
+                                </p>
+
                                 {errors.financial_year_id ? (
                                     <p className="text-sm text-destructive">
                                         {errors.financial_year_id}
                                     </p>
                                 ) : null}
 
-                                <Button type="submit" disabled={processing}>
-                                    Save Delivery Receipt
+                                <Button
+                                    type="button"
+                                    disabled={processing}
+                                    onClick={openReview}
+                                >
+                                    Review Delivery Receipt Update
                                 </Button>
                             </>
                         )}
                     </Form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <PartloadDeliveryReceiptConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={review}
+                processing={submitting}
+                errors={confirmErrors}
+                onConfirm={() => {
+                    submitAllowed.current = true;
+                    setConfirmErrors([]);
+                    formRef.current?.submit();
+                }}
+            />
         </>
     );
 }

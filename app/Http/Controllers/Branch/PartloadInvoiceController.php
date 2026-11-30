@@ -90,6 +90,7 @@ class PartloadInvoiceController extends Controller
         $eligible = $this->invoices->listEligibleLorryReceipts($company, $branch)->map(function ($lr) use ($maySeeFreight): array {
             $dr = $lr->partloadDeliveryReceipt;
             $customer = ($dr !== null ? $dr->dueFromParty : null) ?? $lr->billingCustomer;
+            $amounts = $this->invoices->billableAmounts($lr);
 
             return [
                 'id' => $lr->id,
@@ -100,10 +101,11 @@ class PartloadInvoiceController extends Controller
                 'billing_customer_party_id' => ($customer !== null ? $customer->id : null) ?? $lr->billing_customer_party_id,
                 'billing_customer_name' => $customer?->name,
                 'freight_payment_term' => $lr->freight_payment_term?->value,
-                'freight_total' => $this->freightPresentation->presentAmount(
-                    $dr !== null ? $dr->final_amount : $lr->freight_total,
-                    $maySeeFreight,
-                ),
+                'freight_payment_term_label' => $lr->freight_payment_term?->label(),
+                'billing_source_label' => $amounts['from_delivery_receipt'] ? 'Due Delivery Receipt' : 'Booking (TBB)',
+                'freight_amount' => $this->freightPresentation->presentAmount($amounts['freight'], $maySeeFreight),
+                'charges_amount' => $this->freightPresentation->presentAmount($amounts['charges'], $maySeeFreight),
+                'freight_total' => $this->freightPresentation->presentAmount($amounts['line_total'], $maySeeFreight),
             ];
         })->values()->all();
 

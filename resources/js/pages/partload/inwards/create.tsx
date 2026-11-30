@@ -2,6 +2,10 @@ import { Head, Link, router } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import {
+    PartloadInwardConfirmationDialog,
+    type PartloadInwardReview,
+} from '@/components/partload/partload-inward-confirmation-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -67,6 +71,9 @@ export default function PartloadInwardsCreate({
     );
     const [remark, setRemark] = useState('');
     const [submitting, setSubmitting] = useState(false);
+    const [review, setReview] = useState<PartloadInwardReview | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const activeChallan = useMemo(
         () => eligibleChallans.find((c) => c.id === challanId) ?? null,
@@ -103,36 +110,80 @@ export default function PartloadInwardsCreate({
         }));
     };
 
-    const submit = (event: FormEvent) => {
+    const lineState = (line: ChallanLine): LineFormState =>
+        lineStates[line.lorry_receipt_id] ?? {
+            lorry_receipt_id: line.lorry_receipt_id,
+            disposition: line.default_disposition,
+            packages: line.packages,
+            weight_kg: line.weight_kg,
+            is_damaged: false,
+            remark: '',
+        };
+
+    const openReview = (event: FormEvent) => {
         event.preventDefault();
         if (!activeChallan) {
             return;
         }
-        setSubmitting(true);
+        setConfirmErrors([]);
+        setReview({
+            challanNumber: activeChallan.challan_number,
+            inwardDate,
+            from: activeChallan.from_station_name ?? '—',
+            to: activeChallan.to_station_name ?? '—',
+            vehicle: activeChallan.vehicle_registration ?? '—',
+            driver: activeChallan.driver_name ?? '—',
+            remark: remark.trim(),
+            lines: activeChallan.lines.map((line) => {
+                const state = lineState(line);
+
+                return {
+                    id: line.lorry_receipt_id,
+                    biltyNumber: line.lr_number ?? '—',
+                    consignee: line.consignee_name,
+                    to: line.to_station_name,
+                    dispatchedPackages: Number(line.packages) || 0,
+                    dispatchedWeightKg: Number(line.weight_kg) || 0,
+                    receivedPackages: Number(state.packages) || 0,
+                    receivedWeightKg: Number(state.weight_kg) || 0,
+                    damaged: state.is_damaged,
+                    disposition: state.disposition,
+                    note: state.remark.trim(),
+                };
+            }),
+        });
+        setConfirmOpen(true);
+    };
+
+    const submit = () => {
+        if (!activeChallan) {
+            return;
+        }
         router.post(
             urls.store,
             {
                 partload_challan_id: activeChallan.id,
                 inward_date: inwardDate || undefined,
                 remark: remark || undefined,
-                lines: activeChallan.lines.map((line) => ({
-                    lorry_receipt_id: line.lorry_receipt_id,
-                    disposition:
-                        lineStates[line.lorry_receipt_id]?.disposition ??
-                        line.default_disposition,
-                    packages:
-                        lineStates[line.lorry_receipt_id]?.packages ??
-                        line.packages,
-                    weight_kg:
-                        lineStates[line.lorry_receipt_id]?.weight_kg ??
-                        line.weight_kg,
-                    is_damaged:
-                        lineStates[line.lorry_receipt_id]?.is_damaged ?? false,
-                    remark: lineStates[line.lorry_receipt_id]?.remark ?? '',
-                })),
+                lines: activeChallan.lines.map((line) => {
+                    const state = lineState(line);
+
+                    return {
+                        lorry_receipt_id: line.lorry_receipt_id,
+                        disposition: state.disposition,
+                        packages: state.packages,
+                        weight_kg: state.weight_kg,
+                        is_damaged: state.is_damaged,
+                        remark: state.remark,
+                    };
+                }),
             },
             {
+                onStart: () => setSubmitting(true),
                 onFinish: () => setSubmitting(false),
+                onSuccess: () => setConfirmOpen(false),
+                onError: (errors) =>
+                    setConfirmErrors([...new Set(Object.values(errors))]),
             },
         );
     };
@@ -154,7 +205,7 @@ export default function PartloadInwardsCreate({
                         </div>
                     }
                 >
-                    <form onSubmit={submit} className="space-y-4 p-4">
+                    <form onSubmit={openReview} className="space-y-4 p-4">
                         {eligibleChallans.length === 0 ? (
                             <p className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
                                 No Dispatched Challans are awaiting Inward.
@@ -479,9 +530,7 @@ export default function PartloadInwardsCreate({
                                                 disabled={submitting}
                                                 className="bg-[#2FB36F] text-white hover:bg-[#279960]"
                                             >
-                                                {submitting
-                                                    ? 'Saving Inward…'
-                                                    : 'Complete Inward Entry'}
+                                                Review Inward Entry
                                             </Button>
                                         </div>
                                     </>
@@ -491,6 +540,15 @@ export default function PartloadInwardsCreate({
                     </form>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <PartloadInwardConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                review={review}
+                processing={submitting}
+                errors={confirmErrors}
+                onConfirm={submit}
+            />
         </>
     );
 }
