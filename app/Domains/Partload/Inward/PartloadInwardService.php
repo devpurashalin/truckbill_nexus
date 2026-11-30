@@ -28,6 +28,8 @@ use App\Support\Audit\AuditWriter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -45,6 +47,102 @@ final class PartloadInwardService
         private readonly SubscriptionEntitlementGate $entitlementGate = new SubscriptionEntitlementGate,
         private readonly DocumentNumberAllocator $numbers = new DocumentNumberAllocator,
     ) {}
+
+    /**
+     * @return LengthAwarePaginator<int, PartloadInwardRegister>
+     */
+    public function search(
+        Company $company,
+        Branch $branch,
+        ?string $search = null,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?string $fromStationId = null,
+        ?string $vehicleId = null,
+        int $perPage = 15,
+    ): LengthAwarePaginator {
+        $this->ensureTenantMatches($company, $branch);
+
+        return $this->withTenant($company, $branch, function () use (
+            $company,
+            $branch,
+            $search,
+            $fromDate,
+            $toDate,
+            $fromStationId,
+            $vehicleId,
+            $perPage,
+        ): LengthAwarePaginator {
+            $query = PartloadInwardRegister::query()
+                ->where('company_id', $company->id)
+                ->where('branch_id', $branch->id)
+                ->whereNull('deleted_at')
+                ->with(['challan', 'fromStation', 'toStation', 'vehicle', 'driver', 'lines'])
+                ->orderByDesc('inward_date')
+                ->orderByDesc('created_at');
+
+            $term = trim((string) $search);
+            if ($term !== '') {
+                $like = '%'.addcslashes($term, '%_\\').'%';
+                $query->where(function ($inner) use ($like): void {
+                    $inner->where('inward_number', 'like', $like)
+                        ->orWhereHas('challan', fn ($c) => $c->where('challan_number', 'like', $like))
+                        ->orWhereHas('vehicle', fn ($v) => $v->where('registration_number', 'like', $like))
+                        ->orWhereHas('driver', fn ($d) => $d->where('name', 'like', $like));
+                });
+            }
+
+            if (filled($fromDate)) {
+                $query->whereDate('inward_date', '>=', (string) $fromDate);
+            }
+            if (filled($toDate)) {
+                $query->whereDate('inward_date', '<=', (string) $toDate);
+            }
+            if (filled($fromStationId)) {
+                $query->where('from_station_id', $fromStationId);
+            }
+            if (filled($vehicleId)) {
+                $query->where('vehicle_id', $vehicleId);
+            }
+
+            return $query->paginate($perPage)->withQueryString();
+        });
+    }
+
+    /**
+     * Dispatched Challans ready to be received into an Inward Register.
+     *
+     * @return Collection<int, PartloadChallan>
+     */
+    public function eligibleChallansForInward(Company $company, Branch $branch): Collection
+    {
+        $this->ensureTenantMatches($company, $branch);
+
+        return $this->withTenant($company, $branch, function () use ($company, $branch): Collection {
+            return PartloadChallan::query()
+                ->where('company_id', $company->id)
+                ->where('branch_id', $branch->id)
+                ->where('status', PartloadChallanStatus::Dispatched->value)
+                ->whereNull('deleted_at')
+                ->whereDoesntHave('inwardRegister', fn ($q) => $q->whereNull('deleted_at'))
+                ->with([
+                    'fromStation',
+                    'toStation',
+                    'vehicle',
+                    'driver',
+                    'lines' => fn ($q) => $q->whereNull('deleted_at')->with([
+                        'toStation',
+                        'lorryReceipt.consignor',
+                        'lorryReceipt.consignee',
+                        'lorryReceipt.toStation',
+                    ]),
+                ])
+                ->orderByDesc('dispatched_at')
+                ->orderByDesc('challan_date')
+                ->limit(100)
+                ->get();
+        });
+    }
 
     public function findForBranch(Company $company, Branch $branch, string $inwardId): PartloadInwardRegister
     {

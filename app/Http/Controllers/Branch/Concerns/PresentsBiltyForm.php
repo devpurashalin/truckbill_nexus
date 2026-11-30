@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Branch\Concerns;
 
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Consignment\BiltyPrintConfig;
+use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Support\FreightRateTypeCatalog;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
@@ -12,13 +14,20 @@ use App\Domains\Master\Vehicle\VehicleOptionQuery;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
+use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\LorryReceipt;
+use App\Models\LrAdditionalCharge;
+use App\Models\LrEwayBill;
+use App\Models\LrGoodsRow;
 use App\Models\OwnerCatalogueItem;
 use App\Models\OwnerTyreLayout;
 use App\Models\Station;
 use App\Models\User;
+use App\Support\Presentation\FreightAmountPresentation;
+use Illuminate\Validation\Rule;
 
 /**
  * Master options and quick-create URLs shared by the single Bilty form and the Linked Bilty form.
@@ -67,7 +76,8 @@ trait PresentsBiltyForm
             'drivers' => $capabilities->allowsRead($company, CompanyCapabilities::MASTERS_PARTIES_DRIVER_ROLE)
                 ? $partyOptions->forRoles($company, $branch, PartyRoleType::Driver, 300)
                 : [],
-            'bankCashAccounts' => $capabilities->allowsRead($company, CompanyCapabilities::OWNFLEET_TRIPS)
+            'bankCashAccounts' => ($capabilities->allowsRead($company, CompanyCapabilities::OWNFLEET_TRIPS)
+                || $capabilities->allowsRead($company, CompanyCapabilities::PARTLOAD_LR))
                 ? BankCashAccount::query()
                     ->where('company_id', $company->id)
                     ->where(function ($query) use ($branch): void {
@@ -190,6 +200,220 @@ trait PresentsBiltyForm
                 ? route('branch.truck-types.store', absolute: false)
                 : null,
             'tyreLayoutsStoreUrl' => $allowsOwn ? route('branch.tyre-layouts.store', absolute: false) : null,
+        ];
+    }
+
+    /**
+     * Common goods / e-way bill / charges / shipment validation rules shared by FTL and Partload Bilty controllers.
+     *
+     * @return array<string, mixed>
+     */
+    protected function biltyCorePayloadRules(bool $forUpdate = false): array
+    {
+        $rules = [
+            'billing_customer_party_id' => ['required', 'uuid'],
+            'lr_date' => ['nullable', 'date'],
+            'from_station_id' => ['nullable', 'uuid'],
+            'to_station_id' => ['nullable', 'uuid'],
+            'consignor_party_id' => ['nullable', 'uuid'],
+            'consignee_party_id' => ['nullable', 'uuid'],
+            'goods_value' => ['nullable', 'numeric', 'min:0'],
+            'external_gr_number' => ['nullable', 'string', 'max:100'],
+            'client_invoice_number' => ['nullable', 'string', 'max:100'],
+            'reference_by' => ['nullable', 'string', 'max:255'],
+            'reference_by_party_id' => ['nullable', 'uuid'],
+            'goods' => ['required', 'array', 'min:1'],
+            'goods.*.goods_type_id' => ['nullable', 'uuid'],
+            'goods.*.package_type_id' => ['nullable', 'uuid'],
+            'goods.*.goods_description' => ['nullable', 'string', 'max:255'],
+            'goods.*.package_count' => ['nullable', 'required_if:goods.*.freight_rate_type,'.FreightRateType::PerPackageUnit->value, 'integer', 'min:1'],
+            'goods.*.actual_weight' => ['required', 'numeric', 'gt:0'],
+            'goods.*.charged_weight' => ['required', 'numeric', 'gt:0'],
+            'goods.*.freight_rate_type' => ['required', Rule::enum(FreightRateType::class)],
+            'goods.*.rate_semantics' => ['nullable', 'string', Rule::in(['weight_kg', 'weight_mt'])],
+            'goods.*.freight_rate' => ['required', 'numeric', 'gt:0'],
+            'goods.*.goods_value' => ['nullable', 'numeric', 'min:0'],
+            'eway_bills' => ['nullable', 'array'],
+            'eway_bills.*.ewb_number' => ['required', 'string', 'max:64'],
+            'eway_bills.*.ewb_date' => ['nullable', 'date'],
+            'eway_bills.*.valid_until' => ['required', 'date'],
+            'additional_charges' => ['nullable', 'array'],
+            'additional_charges.*.description' => ['required', 'string', 'max:255'],
+            'additional_charges.*.amount' => ['required', 'numeric', 'gt:0'],
+        ];
+
+        if (! $forUpdate) {
+            $rules['number_mode'] = ['nullable', Rule::in(['auto', 'manual'])];
+            $rules['lr_number'] = ['nullable', 'string', 'max:64'];
+        }
+
+        return $rules;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function biltyValidationMessages(): array
+    {
+        return [
+            'goods.*.package_count.required_if' => 'Enter the No. of Units — it is required when the Rate Type is Per Unit.',
+            'goods.*.package_count.integer' => 'No. of Units must be a whole number.',
+            'goods.*.package_count.min' => 'No. of Units must be at least 1.',
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $tripPlanning
+     * @return array<string, mixed>
+     */
+    protected function serializeBiltyDetail(
+        LorryReceipt $lr,
+        FreightAmountPresentation $freightPresentation,
+        bool $maySeeFreight,
+        ?array $tripPlanning = null,
+    ): array {
+        return [
+            'id' => $lr->id,
+            'lr_number' => $lr->lr_number,
+            'lr_date' => $lr->lr_date?->toDateString(),
+            'workflow_context' => $lr->workflow_context->value,
+            'status' => $lr->status->value,
+            'status_label' => $lr->status->label(),
+            'from_text' => $lr->from_text,
+            'to_text' => $lr->to_text,
+            'from_station_id' => $lr->from_station_id,
+            'to_station_id' => $lr->to_station_id,
+            'from_station_name' => $lr->fromStation?->name,
+            'to_station_name' => $lr->toStation?->name,
+            'consignor_party_id' => $lr->consignor_party_id,
+            'consignee_party_id' => $lr->consignee_party_id,
+            'vehicle_id' => $lr->vehicle_id,
+            'driver_party_id' => $lr->driver_party_id,
+            'driver_name' => $lr->driver?->name,
+            'intended_payee_type' => $lr->intended_payee_type,
+            'intended_payee_party_id' => $lr->intended_payee_party_id,
+            'intended_payee_party_name' => $lr->intendedPayee?->name,
+            'intended_payee_contact_number' => $lr->intendedPayee?->contact_number,
+            'billing_customer_party_id' => $lr->billing_customer_party_id,
+            'billing_customer_name' => $lr->billingCustomer?->name,
+            'consignor_name' => $lr->consignor?->name,
+            'consignor_city' => $lr->consignor?->city,
+            'consignor_state' => $lr->consignor?->state,
+            'consignor_contact_number' => $lr->consignor?->contact_number,
+            'consignor_gstin' => $lr->consignor?->gstin,
+            'consignee_name' => $lr->consignee?->name,
+            'consignee_city' => $lr->consignee?->city,
+            'consignee_state' => $lr->consignee?->state,
+            'consignee_contact_number' => $lr->consignee?->contact_number,
+            'consignee_gstin' => $lr->consignee?->gstin,
+            'vehicle_registration' => $lr->vehicle?->registration_number,
+            'trip_planning' => $tripPlanning,
+            'goods_value' => $lr->goods_value,
+            'external_gr_number' => $lr->external_gr_number,
+            'client_invoice_number' => $lr->client_invoice_number,
+            'reference_by' => $lr->reference_by,
+            'reference_by_party_id' => $lr->reference_by_party_id,
+            'reference_by_party_name' => $lr->referenceByParty?->name,
+            'freight_total' => $freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
+            'additional_charges_total' => $freightPresentation->presentAmount($lr->additional_charges_total, $maySeeFreight),
+            'freight_payment_term' => $lr->freight_payment_term?->value,
+            'freight_payment_term_label' => $lr->freight_payment_term?->label(),
+            'gst_liability_by' => $lr->gst_liability_by,
+            'less_advance_received' => $freightPresentation->presentAmount($lr->less_advance_received, $maySeeFreight),
+            'advance_payment_mode' => $lr->advance_payment_mode,
+            'delivered_at' => $lr->delivered_at?->toIso8601String(),
+            'cancelled_at' => $lr->cancelled_at?->toIso8601String(),
+            'cancellation_remark' => $lr->cancellation_remark,
+            'goods' => $lr->goodsRows->map(function (LrGoodsRow $row) use ($freightPresentation, $maySeeFreight): array {
+                $description = $row->goods_description;
+                $typeName = $row->goodsType?->name;
+
+                return [
+                    'id' => $row->id,
+                    'position' => $row->position,
+                    'goods_type_id' => $row->goods_type_id,
+                    'package_type_id' => $row->package_type_id,
+                    'goods_type_name' => $typeName,
+                    'package_type_name' => $row->packageType?->name,
+                    'goods_description' => $description,
+                    'goods_label' => filled($description)
+                        ? (string) $description
+                        : ($typeName ?? 'Goods'),
+                    'package_count' => $row->package_count,
+                    'actual_weight' => $row->actual_weight,
+                    'charged_weight' => $row->charged_weight,
+                    'freight_rate_type' => $row->freight_rate_type->value,
+                    'rate_semantics' => $row->rate_semantics->value,
+                    'freight_rate' => $freightPresentation->presentRate($row->freight_rate, $maySeeFreight),
+                    'freight_amount' => $freightPresentation->presentAmount($row->freight_amount, $maySeeFreight),
+                    'goods_value' => $row->goods_value,
+                ];
+            })->values()->all(),
+            'eway_bills' => $lr->ewayBills->map(function (LrEwayBill $bill): array {
+                return [
+                    'id' => $bill->id,
+                    'ewb_number' => $bill->ewb_number,
+                    'ewb_date' => $bill->ewb_date?->toDateString(),
+                    'valid_until' => $bill->valid_until?->toDateString(),
+                    'valid_until_formatted' => $bill->valid_until?->format('d-M-Y'),
+                ];
+            })->values()->all(),
+            'additional_charges' => $lr->additionalCharges->map(function (LrAdditionalCharge $charge) use ($freightPresentation, $maySeeFreight): array {
+                return [
+                    'id' => $charge->id,
+                    'description' => $charge->description,
+                    'amount' => $freightPresentation->presentAmount($charge->amount, $maySeeFreight),
+                ];
+            })->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function biltyPrintShellData(
+        LorryReceipt $lr,
+        Company $company,
+        Branch $branch,
+        bool $maySeeFreight,
+    ): array {
+        $effectiveGst = app(EffectiveGstConfigurationResolver::class)->resolve($company, $branch);
+        $gstRatePercent = (float) ($effectiveGst->gstRateSnapshot['rate_percent'] ?? 0);
+        $exemptionLimit = (float) $effectiveGst->gstExemptionLimit;
+        $subtotalAmount = (float) $lr->freight_total + (float) $lr->additional_charges_total;
+        $gstSummary = BiltyPrintConfig::calculatePrintGstSummary(
+            subtotalAmount: $subtotalAmount,
+            gstRatePercent: $gstRatePercent,
+            exemptionLimit: $exemptionLimit,
+            gstLiabilityBy: $lr->gst_liability_by,
+        );
+        $printConfig = BiltyPrintConfig::normalizeConfig($branch->bilty_print_config);
+        $copies = BiltyPrintConfig::copiesToPrint($printConfig, $lr->freight_payment_term);
+
+        return [
+            'company' => [
+                'id' => $company->id,
+                'name' => $company->name,
+                'gstin' => $company->gstin,
+                'registered_address' => $company->registered_address,
+                'mobile' => $company->mobile,
+                'logo_url' => $company->logo_file_id !== null
+                    ? route('branch.company.logo', absolute: false)
+                    : null,
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('branch.company.signature', absolute: false)
+                    : null,
+            ],
+            'branch' => [
+                'id' => $branch->id,
+                'name' => $branch->name,
+                'address' => $branch->address,
+                'gstin' => $effectiveGst->gstin ?? $branch->gstin,
+                'contact_number' => $branch->contact_number,
+            ],
+            'biltyPrintConfig' => $printConfig,
+            'copies' => $copies,
+            'gstSummary' => $maySeeFreight ? $gstSummary : null,
         ];
     }
 }

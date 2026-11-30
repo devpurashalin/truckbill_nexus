@@ -475,7 +475,7 @@ class PartloadDeliveryReceiptController extends Controller
                 'to_station_name' => $lr->toStation?->name,
                 'goods_name' => $goodsName,
                 'packages' => $packages,
-                'show_url' => route('branch.lorry-receipts.show', $lr, absolute: false),
+                'show_url' => route('branch.partload.bilties.show', $lr, absolute: false),
             ],
             'accounting_voucher' => $voucher,
         ];

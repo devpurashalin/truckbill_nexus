@@ -68,8 +68,10 @@ export async function createPartloadLrViaUi(
     page: Page,
     goodsDescription: string,
 ): Promise<PartloadLrContext> {
-    await page.goto('/lorry-receipts/create?context=partload');
-    await expect(page.getByText(/Partload/i).first()).toBeVisible({
+    await page.goto('/partload/bilties/create');
+    await expect(
+        page.getByRole('heading', { name: /Add Partload Bilty/i }),
+    ).toBeVisible({
         timeout: 20_000,
     });
 
@@ -79,9 +81,9 @@ export async function createPartloadLrViaUi(
     }
 
     for (const selector of [
-        '#billing_customer_party_id',
         '#consignor_party_id',
         '#consignee_party_id',
+        '#billing_customer_party_id',
     ]) {
         if ((await page.locator(selector).count()) > 0) {
             await selectOptionAt(page, selector, 0);
@@ -121,28 +123,31 @@ export async function createPartloadLrViaUi(
         .locator('visible=true')
         .fill('1500');
 
-    await page.getByRole('button', { name: 'Save Bilty' }).click();
-    await confirmFormDialog(page);
+    await page.getByRole('button', { name: /Review & Save Bilty/i }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await dialog.getByRole('button', { name: /Yes, Save Bilty/i }).click();
 
-    await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/, {
+    await expect(page).toHaveURL(/\/partload\/bilties\/[0-9a-f-]+$/, {
         timeout: 30_000,
     });
     await expect(page.getByText(/Partload/i).first()).toBeVisible({
         timeout: 15_000,
     });
     const lrPath = page.url();
-    const heading = await page.getByRole('heading', { level: 1 }).innerText();
-    const lrMatch = heading.match(/^(?:LR|Bilty)\s+(.+)$/i);
+    const lrId = lrPath.split('/').pop() ?? '';
+    const titleMatch = (await page.title()).match(
+        /Partload Bilty\s+([^\s|–-]+)/i,
+    );
     const bodyMatch = await page
-        .getByText(/LR[-\s]?\w[\w-]*/i)
+        .getByText(/Partload Bilty\s+[^\s]+/i)
         .first()
         .textContent()
         .catch(() => null);
     const lrNumber =
-        lrMatch?.[1]?.trim() ??
-        bodyMatch?.match(/LR[-\s]?\w[\w-]*/i)?.[0] ??
-        lrPath.split('/').pop() ??
-        null;
+        titleMatch?.[1] ??
+        bodyMatch?.replace(/Partload Bilty\s+/i, '').trim() ??
+        (lrId || null);
 
     return { goodsDescription, lrNumber, lrPath };
 }
@@ -277,15 +282,28 @@ export async function createInwardFromChallan(
 
 export async function createDeliveryReceiptFromPending(
     page: Page,
-    lrNumber: string | null,
+    lrIdentifier: string | null,
 ): Promise<void> {
     await page.goto('/partload/pending-delivery');
     await expect(page.getByText(/Pending Delivery/i).first()).toBeVisible({
         timeout: 20_000,
     });
 
-    const row = lrNumber
-        ? page.locator('tr').filter({ hasText: lrNumber }).first()
+    const isUuid =
+        lrIdentifier !== null &&
+        /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(lrIdentifier);
+    const row = lrIdentifier
+        ? isUuid
+            ? page
+                  .locator('table tbody tr')
+                  .filter({
+                      has: page.locator(`a[href*="${lrIdentifier}"]`),
+                  })
+                  .first()
+            : page
+                  .locator('table tbody tr')
+                  .filter({ hasText: lrIdentifier })
+                  .first()
         : page.locator('table tbody tr').first();
     await expect(row).toBeVisible({ timeout: 20_000 });
     await row

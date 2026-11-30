@@ -40,7 +40,7 @@ type Props = {
             vehicle_registration: string | null;
             challan_count: number;
             total_amount: string;
-            urls: { show: string };
+            urls: { show: string; edit?: string | null; print?: string | null };
         }>;
         meta: {
             current_page: number;
@@ -218,6 +218,9 @@ export default function PartloadMainChallansIndex({
                                     <th className="px-3 py-2 font-medium">
                                         Total
                                     </th>
+                                    <th className="px-3 py-2 text-right font-medium">
+                                        Actions
+                                    </th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -253,13 +256,54 @@ export default function PartloadMainChallansIndex({
                                         <td className="px-3 py-2">
                                             {formatAmount(row.total_amount)}
                                         </td>
+                                        <td className="px-3 py-2 text-right">
+                                            <div className="flex justify-end gap-1.5">
+                                                <Button
+                                                    asChild
+                                                    variant="outline"
+                                                    size="sm"
+                                                >
+                                                    <Link href={row.urls.show}>
+                                                        View
+                                                    </Link>
+                                                </Button>
+                                                {row.urls.edit ? (
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                    >
+                                                        <Link
+                                                            href={row.urls.edit}
+                                                        >
+                                                            Edit
+                                                        </Link>
+                                                    </Button>
+                                                ) : null}
+                                                {row.urls.print ? (
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                    >
+                                                        <Link
+                                                            href={
+                                                                row.urls.print
+                                                            }
+                                                        >
+                                                            Print
+                                                        </Link>
+                                                    </Button>
+                                                ) : null}
+                                            </div>
+                                        </td>
                                     </tr>
                                 ))}
                                 {mainChallans.data.length === 0 ? (
                                     <tr>
                                         <td
                                             className="px-3 py-6 text-muted-foreground"
-                                            colSpan={7}
+                                            colSpan={8}
                                         >
                                             No Main Challans found.
                                         </td>

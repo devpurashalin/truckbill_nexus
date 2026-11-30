@@ -5,9 +5,7 @@ namespace App\Http\Controllers\Branch;
 use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Company\CompanyAccessService;
-use App\Domains\Consignment\BiltyPrintConfig;
 use App\Domains\Consignment\Dependency\CompositeLrDependencyGuard;
-use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\Exceptions\LorryReceiptAuthorizationException;
@@ -26,13 +24,11 @@ use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Domains\OwnFleet\Trip\Exceptions\TripAuthorizationException;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
 use App\Domains\OwnFleet\Trip\TripService;
-use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
-use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsBiltyForm;
 use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
@@ -41,9 +37,6 @@ use App\Models\Branch;
 use App\Models\Company;
 use App\Models\DriverAdvanceEntry;
 use App\Models\LorryReceipt;
-use App\Models\LrAdditionalCharge;
-use App\Models\LrEwayBill;
-use App\Models\LrGoodsRow;
 use App\Models\Trip;
 use App\Models\TripInvoice;
 use App\Models\User;
@@ -80,23 +73,24 @@ class LorryReceiptController extends Controller
         private readonly LinkedBiltyGroupService $linkedBilties = new LinkedBiltyGroupService,
     ) {}
 
-    public function index(Request $request, Company $company, Branch $branch): Response
+    public function index(Request $request, Company $company, Branch $branch): Response|RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_VIEW);
 
         $ownership = $request->string('ownership')->toString() ?: null;
         $workflowContext = $request->string('workflow_context')->toString() ?: null;
+
+        if ($workflowContext === LrWorkflowContext::Partload->value
+            || (! $this->capabilities()->allowsRead($company, CompanyCapabilities::LR_UNIFIED)
+                && $this->capabilities()->allowsRead($company, CompanyCapabilities::PARTLOAD_LR))) {
+            return redirect()->route('branch.partload.bilties.index');
+        }
+
         $fromDate = $request->string('from_date')->toString() ?: null;
         $toDate = $request->string('to_date')->toString() ?: null;
         $consignorPartyId = $request->string('consignor_party_id')->toString() ?: null;
         $consigneePartyId = $request->string('consignee_party_id')->toString() ?: null;
-
-        if ($workflowContext === LrWorkflowContext::Partload->value
-            && ! $request->hasAny(['from_date', 'to_date', 'q', 'search', 'status', 'ownership', 'consignor_party_id', 'consignee_party_id', 'all_dates'])) {
-            $fromDate = now()->startOfMonth()->toDateString();
-            $toDate = now()->endOfMonth()->toDateString();
-        }
 
         $page = $this->lorryReceipts->search(
             company: $company,
@@ -110,6 +104,7 @@ class LorryReceiptController extends Controller
             toDate: $toDate,
             consignorPartyId: $consignorPartyId,
             consigneePartyId: $consigneePartyId,
+            workflowContexts: [LrWorkflowContext::Broker->value, LrWorkflowContext::OwnFleet->value],
         );
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
@@ -173,6 +168,12 @@ class LorryReceiptController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_CREATE);
 
         $origin = $this->requestOrigin($request);
+        if ($this->contextResolver->parseOrigin($origin) === LrWorkflowContext::Partload
+            || (! $this->contextResolver->hasTruckWorkflow($company)
+                && $this->contextResolver->hasPartloadWorkflow($company))) {
+            return redirect()->route('branch.partload.bilties.create');
+        }
+
         $resolution = $this->contextResolver->resolveForCreate($company, $actor, $branch, $origin);
 
         if ($resolution['status'] === 'blocked') {
@@ -184,18 +185,13 @@ class LorryReceiptController extends Controller
             ]);
         }
 
-        $formMode = $resolution['form_mode'];
-        $context = $resolution['context'];
-
         return Inertia::render('branch/lorry-receipts/create', [
             'mode' => 'create',
-            'formMode' => $formMode,
-            'workflowContext' => $context?->value,
-            'contextLabel' => $formMode === LrWorkflowContextResolver::FORM_PARTLOAD
-                ? 'Partload'
-                : 'Lorry Receipt',
+            'formMode' => LrWorkflowContextResolver::FORM_TRUCK,
+            'workflowContext' => null,
+            'contextLabel' => 'Lorry Receipt',
             'lorryReceipt' => null,
-            'formOptions' => $this->formOptions($company, $branch, $actor, $formMode),
+            'formOptions' => $this->formOptions($company, $branch, $actor, LrWorkflowContextResolver::FORM_TRUCK),
             'permissions' => $this->lrPermissions(
                 $actor,
                 $company,
@@ -216,14 +212,22 @@ class LorryReceiptController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_CREATE);
 
         $formMode = strtolower(trim((string) $request->input('form_mode', '')));
+        $requestedContext = strtolower(trim((string) $request->input('workflow_context', '')));
         $origin = $this->requestOrigin($request);
-        if ($formMode === LrWorkflowContextResolver::FORM_PARTLOAD) {
-            $origin = LrWorkflowContext::Partload->value;
-        } elseif ($formMode === LrWorkflowContextResolver::FORM_TRUCK) {
-            $origin = null;
+        if ($formMode === LrWorkflowContextResolver::FORM_PARTLOAD
+            || $requestedContext === LrWorkflowContext::Partload->value
+            || $this->contextResolver->parseOrigin($origin) === LrWorkflowContext::Partload) {
+            throw ValidationException::withMessages([
+                'form_mode' => 'Partload Bilties must be created from Partload Bilty.',
+            ]);
         }
 
-        $resolution = $this->contextResolver->resolveForCreate($company, $actor, $branch, $origin);
+        $resolution = $this->contextResolver->resolveForCreate(
+            $company,
+            $actor,
+            $branch,
+            $formMode === LrWorkflowContextResolver::FORM_TRUCK ? null : $origin,
+        );
 
         if ($resolution['status'] !== 'ready') {
             throw ValidationException::withMessages([
@@ -232,49 +236,28 @@ class LorryReceiptController extends Controller
         }
 
         $payload = $this->validatedPayload($request);
-
-        if ($resolution['form_mode'] === LrWorkflowContextResolver::FORM_PARTLOAD) {
-            if (! empty($payload['vehicle_id'])) {
-                throw ValidationException::withMessages([
-                    'vehicle_id' => 'Vehicle is not used for Partload LRs.',
-                ]);
-            }
-
-            if (
-                array_key_exists('workflow_context', $payload)
-                && (string) $payload['workflow_context'] !== LrWorkflowContext::Partload->value
-            ) {
-                throw ValidationException::withMessages([
-                    'workflow_context' => 'Forged workflow context was rejected.',
-                ]);
-            }
-
-            $payload['workflow_context'] = LrWorkflowContext::Partload->value;
-            $payload['vehicle_id'] = null;
-        } else {
-            $vehicleId = (string) ($payload['vehicle_id'] ?? '');
-            if ($vehicleId === '') {
-                throw ValidationException::withMessages([
-                    'vehicle_id' => 'Vehicle is required.',
-                ]);
-            }
-
-            $classified = $this->vehicleClassification->resolveFromVehicleId($company, $branch, $vehicleId);
-            $resolvedContext = $classified['context'];
-
-            if (
-                array_key_exists('workflow_context', $payload)
-                && filled($payload['workflow_context'])
-                && (string) $payload['workflow_context'] !== $resolvedContext->value
-            ) {
-                throw ValidationException::withMessages([
-                    'workflow_context' => 'Forged workflow context was rejected. Classification follows vehicle ownership.',
-                ]);
-            }
-
-            $payload['workflow_context'] = $resolvedContext->value;
-            $payload['vehicle_id'] = $classified['vehicle']->id;
+        $vehicleId = (string) ($payload['vehicle_id'] ?? '');
+        if ($vehicleId === '') {
+            throw ValidationException::withMessages([
+                'vehicle_id' => 'Vehicle is required.',
+            ]);
         }
+
+        $classified = $this->vehicleClassification->resolveFromVehicleId($company, $branch, $vehicleId);
+        $resolvedContext = $classified['context'];
+
+        if (
+            array_key_exists('workflow_context', $payload)
+            && filled($payload['workflow_context'])
+            && (string) $payload['workflow_context'] !== $resolvedContext->value
+        ) {
+            throw ValidationException::withMessages([
+                'workflow_context' => 'Forged workflow context was rejected. Classification follows vehicle ownership.',
+            ]);
+        }
+
+        $payload['workflow_context'] = $resolvedContext->value;
+        $payload['vehicle_id'] = $classified['vehicle']->id;
 
         $isOwnFleet = $payload['workflow_context'] === LrWorkflowContext::OwnFleet->value;
 
@@ -385,11 +368,15 @@ class LorryReceiptController extends Controller
             ->with('success', 'Bilty status updated to '.$statusLabel.'.');
     }
 
-    public function show(Request $request, LorryReceipt $lorryReceipt, Company $company, Branch $branch): Response
+    public function show(Request $request, LorryReceipt $lorryReceipt, Company $company, Branch $branch): Response|RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_VIEW);
         $this->assertLr($lorryReceipt, $company, $branch);
+
+        if ($lorryReceipt->workflow_context === LrWorkflowContext::Partload) {
+            return redirect()->route('branch.partload.bilties.show', [$lorryReceipt]);
+        }
 
         $lorryReceipt->load([
             'goodsRows.goodsType',
@@ -461,6 +448,11 @@ class LorryReceiptController extends Controller
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_EDIT);
         $this->assertLr($lorryReceipt, $company, $branch);
+
+        if ($lorryReceipt->workflow_context === LrWorkflowContext::Partload) {
+            return redirect()->route('branch.partload.bilties.edit', [$lorryReceipt]);
+        }
+
         $this->assertWorkflowContextMutable($company, $lorryReceipt->workflow_context);
 
         if ($lorryReceipt->status !== LrStatus::Pending) {
@@ -474,6 +466,7 @@ class LorryReceiptController extends Controller
 
         $lorryReceipt->load([
             'goodsRows.goodsType',
+            'goodsRows.packageType',
             'ewayBills',
             'additionalCharges',
             'driver',
@@ -484,10 +477,7 @@ class LorryReceiptController extends Controller
         $linkedTrip?->loadMissing(['driver', 'primaryDriver', 'substituteDriver', 'pickups.station', 'drops.station']);
         $lorryReceipt->setRelation('trip', $linkedTrip);
         $context = $lorryReceipt->workflow_context;
-
-        $formMode = $context === LrWorkflowContext::Partload
-            ? LrWorkflowContextResolver::FORM_PARTLOAD
-            : LrWorkflowContextResolver::FORM_TRUCK;
+        $formMode = LrWorkflowContextResolver::FORM_TRUCK;
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
 
@@ -513,6 +503,7 @@ class LorryReceiptController extends Controller
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_EDIT);
         $this->assertLr($lorryReceipt, $company, $branch);
+        $this->assertFtlLr($lorryReceipt);
         $this->assertWorkflowContextMutable($company, $lorryReceipt->workflow_context);
 
         $payload = $this->validatedPayload($request, forUpdate: true);
@@ -543,6 +534,7 @@ class LorryReceiptController extends Controller
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_DELETE);
         $this->assertLr($lorryReceipt, $company, $branch);
+        $this->assertFtlLr($lorryReceipt);
 
         $validated = $request->validate([
             'remark' => ['required', 'string', 'min:3', 'max:500'],
@@ -566,6 +558,7 @@ class LorryReceiptController extends Controller
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_CANCEL);
         $this->assertLr($lorryReceipt, $company, $branch);
+        $this->assertFtlLr($lorryReceipt);
 
         $validated = $request->validate([
             'remark' => ['required', 'string', 'max:2000'],
@@ -586,11 +579,15 @@ class LorryReceiptController extends Controller
             ->with('success', 'Lorry Receipt cancelled.');
     }
 
-    public function print(Request $request, LorryReceipt $lorryReceipt, Company $company, Branch $branch): Response
+    public function print(Request $request, LorryReceipt $lorryReceipt, Company $company, Branch $branch): Response|RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_VIEW);
         $this->assertLr($lorryReceipt, $company, $branch);
+
+        if ($lorryReceipt->workflow_context === LrWorkflowContext::Partload) {
+            return redirect()->route('branch.partload.bilties.print', [$lorryReceipt]);
+        }
 
         $lorryReceipt->load([
             'goodsRows.goodsType',
@@ -609,44 +606,11 @@ class LorryReceiptController extends Controller
         ]);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
-        $effectiveGst = app(EffectiveGstConfigurationResolver::class)->resolve($company, $branch);
-        $gstRatePercent = (float) ($effectiveGst->gstRateSnapshot['rate_percent'] ?? 0);
-        $exemptionLimit = (float) $effectiveGst->gstExemptionLimit;
-        $subtotalAmount = (float) $lorryReceipt->freight_total + (float) $lorryReceipt->additional_charges_total;
-        $gstSummary = BiltyPrintConfig::calculatePrintGstSummary(
-            subtotalAmount: $subtotalAmount,
-            gstRatePercent: $gstRatePercent,
-            exemptionLimit: $exemptionLimit,
-            gstLiabilityBy: $lorryReceipt->gst_liability_by,
-        );
-        $printConfig = BiltyPrintConfig::normalizeConfig($branch->bilty_print_config);
-        $copies = BiltyPrintConfig::copiesToPrint($printConfig, $lorryReceipt->freight_payment_term);
+        $shell = $this->biltyPrintShellData($lorryReceipt, $company, $branch, $maySeeFreight);
 
         return Inertia::render('branch/lorry-receipts/print', [
-            'company' => [
-                'id' => $company->id,
-                'name' => $company->name,
-                'gstin' => $company->gstin,
-                'registered_address' => $company->registered_address,
-                'mobile' => $company->mobile,
-                'logo_url' => $company->logo_file_id !== null
-                    ? route('branch.company.logo', absolute: false)
-                    : null,
-                'signature_url' => $company->signature_file_id !== null
-                    ? route('branch.company.signature', absolute: false)
-                    : null,
-            ],
-            'branch' => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'address' => $branch->address,
-                'gstin' => $effectiveGst->gstin ?? $branch->gstin,
-                'contact_number' => $branch->contact_number,
-            ],
+            ...$shell,
             'lorryReceipt' => $this->detailPayload($lorryReceipt, $maySeeFreight),
-            'biltyPrintConfig' => $printConfig,
-            'copies' => $copies,
-            'gstSummary' => $maySeeFreight ? $gstSummary : null,
             'urls' => [
                 'show' => route('branch.lorry-receipts.show', [$lorryReceipt], absolute: false),
             ],
@@ -681,6 +645,13 @@ class LorryReceiptController extends Controller
     {
         if ($lorryReceipt->company_id !== $company->id || $lorryReceipt->branch_id !== $branch->id) {
             abort(404);
+        }
+    }
+
+    private function assertFtlLr(LorryReceipt $lorryReceipt): void
+    {
+        if ($lorryReceipt->workflow_context === LrWorkflowContext::Partload) {
+            abort(404, 'Partload Bilties are managed under /partload/bilties.');
         }
     }
 
@@ -724,8 +695,8 @@ class LorryReceiptController extends Controller
     private function validatedPayload(Request $request, bool $forUpdate = false): array
     {
         $rules = [
-            'form_mode' => ['nullable', Rule::in([LrWorkflowContextResolver::FORM_TRUCK, LrWorkflowContextResolver::FORM_PARTLOAD])],
-            'workflow_context' => ['nullable', Rule::enum(LrWorkflowContext::class)],
+            'form_mode' => ['nullable', Rule::in([LrWorkflowContextResolver::FORM_TRUCK])],
+            'workflow_context' => ['nullable', Rule::in([LrWorkflowContext::Broker->value, LrWorkflowContext::OwnFleet->value])],
             'vehicle_id' => ['nullable', 'uuid'],
             'driver_party_id' => ['nullable', 'uuid'],
             'use_substitute_driver' => ['sometimes', 'boolean'],
@@ -754,57 +725,17 @@ class LorryReceiptController extends Controller
             'multi_point_drops.*.consignee_party_id' => ['nullable', 'uuid'],
             'intended_payee_type' => ['nullable', Rule::in(['owner', 'agency'])],
             'intended_payee_party_id' => ['nullable', 'uuid'],
-            'billing_customer_party_id' => ['required', 'uuid'],
-            'lr_date' => ['nullable', 'date'],
             'from_text' => ['nullable', 'string', 'max:255'],
             'to_text' => ['nullable', 'string', 'max:255'],
-            'from_station_id' => ['nullable', 'uuid'],
-            'to_station_id' => ['nullable', 'uuid'],
-            'consignor_party_id' => ['nullable', 'uuid'],
-            'consignee_party_id' => ['nullable', 'uuid'],
-            'goods_value' => ['nullable', 'numeric', 'min:0'],
-            'external_gr_number' => ['nullable', 'string', 'max:100'],
-            'client_invoice_number' => ['nullable', 'string', 'max:100'],
-            'reference_by' => ['nullable', 'string', 'max:255'],
-            'reference_by_party_id' => ['nullable', 'uuid'],
-            'goods' => ['required', 'array', 'min:1'],
-            'goods.*.goods_type_id' => ['nullable', 'uuid'],
-            'goods.*.package_type_id' => ['nullable', 'uuid'],
-            'goods.*.goods_description' => ['nullable', 'string', 'max:255'],
-            'goods.*.package_count' => ['nullable', 'required_if:goods.*.freight_rate_type,'.FreightRateType::PerPackageUnit->value, 'integer', 'min:1'],
-            'goods.*.actual_weight' => ['required', 'numeric', 'gt:0'],
-            'goods.*.charged_weight' => ['required', 'numeric', 'gt:0'],
-            // Historical rows may still carry per_kg / per_mt; UI options expose only the four new types.
-            'goods.*.freight_rate_type' => ['required', Rule::enum(FreightRateType::class)],
-            'goods.*.rate_semantics' => ['nullable', 'string', Rule::in(['weight_kg', 'weight_mt'])],
-            'goods.*.freight_rate' => ['required', 'numeric', 'gt:0'],
-            'goods.*.goods_value' => ['nullable', 'numeric', 'min:0'],
-            'eway_bills' => ['nullable', 'array'],
-            'eway_bills.*.ewb_number' => ['required', 'string', 'max:64'],
-            'eway_bills.*.ewb_date' => ['nullable', 'date'],
-            'eway_bills.*.valid_until' => ['required', 'date'],
-            'additional_charges' => ['nullable', 'array'],
-            'additional_charges.*.description' => ['required', 'string', 'max:255'],
-            'additional_charges.*.amount' => ['required', 'numeric', 'gt:0'],
-            'freight_payment_term' => ['nullable', Rule::enum(PartloadFreightPaymentTerm::class)],
-            'gst_liability_by' => ['nullable', 'string', 'max:32'],
-            'less_advance_received' => ['nullable', 'numeric', 'min:0'],
-            'advance_payment_mode' => ['nullable', 'string', 'max:16'],
+            ...$this->biltyCorePayloadRules($forUpdate),
         ];
 
         if (! $forUpdate) {
-            // Optional for internal callers; public UI omits number_mode — service infers from lr_number.
-            $rules['number_mode'] = ['nullable', Rule::in(['auto', 'manual'])];
-            $rules['lr_number'] = ['nullable', 'string', 'max:64'];
             $rules['context'] = ['nullable', 'string', 'max:32'];
             $rules['origin'] = ['nullable', 'string', 'max:32'];
         }
 
-        return $request->validate($rules, [
-            'goods.*.package_count.required_if' => 'Enter the No. of Units — it is required when the Rate Type is Per Unit.',
-            'goods.*.package_count.integer' => 'No. of Units must be a whole number.',
-            'goods.*.package_count.min' => 'No. of Units must be at least 1.',
-        ]);
+        return $request->validate($rules, $this->biltyValidationMessages());
     }
 
     /**
@@ -812,9 +743,7 @@ class LorryReceiptController extends Controller
      */
     private function formOptions(Company $company, Branch $branch, User $actor, string $formMode): array
     {
-        if ($formMode !== LrWorkflowContextResolver::FORM_TRUCK) {
-            return $this->biltyFormOptions($company, $branch, null);
-        }
+        unset($formMode);
 
         $ownershipFilter = [];
         foreach ($this->contextResolver->availableContexts($company, $actor, $branch) as $context) {
@@ -879,15 +808,10 @@ class LorryReceiptController extends Controller
             ];
         }
 
-        $params = [];
-        if ($resolution['form_mode'] === LrWorkflowContextResolver::FORM_PARTLOAD) {
-            $params['context'] = 'partload';
-        }
-
         return [
             'mode' => 'direct',
             'label' => 'Create LR',
-            'url' => route('branch.lorry-receipts.create', $params, absolute: false),
+            'url' => route('branch.lorry-receipts.create', absolute: false),
         ];
     }
 
@@ -900,6 +824,9 @@ class LorryReceiptController extends Controller
         $options = [];
         foreach ($historical as $module) {
             $context = $this->moduleEntitlements->toWorkflowContext($module);
+            if ($context === LrWorkflowContext::Partload) {
+                continue;
+            }
             $options[] = [
                 'value' => $context->value,
                 'label' => $this->contextResolver->labelFor($context),
@@ -1090,93 +1017,11 @@ class LorryReceiptController extends Controller
      */
     private function detailPayload(LorryReceipt $lr, bool $maySeeFreight): array
     {
-        return [
-            'id' => $lr->id,
-            'lr_number' => $lr->lr_number,
-            'lr_date' => $lr->lr_date?->toDateString(),
-            'workflow_context' => $lr->workflow_context->value,
-            'status' => $lr->status->value,
-            'status_label' => $lr->status->label(),
-            'from_text' => $lr->from_text,
-            'to_text' => $lr->to_text,
-            'from_station_id' => $lr->from_station_id,
-            'to_station_id' => $lr->to_station_id,
-            'from_station_name' => $lr->fromStation?->name,
-            'to_station_name' => $lr->toStation?->name,
-            'consignor_party_id' => $lr->consignor_party_id,
-            'consignee_party_id' => $lr->consignee_party_id,
-            'vehicle_id' => $lr->vehicle_id,
-            'driver_party_id' => $lr->driver_party_id,
-            'driver_name' => $lr->driver?->name,
-            'intended_payee_type' => $lr->intended_payee_type,
-            'intended_payee_party_id' => $lr->intended_payee_party_id,
-            'intended_payee_party_name' => $lr->intendedPayee?->name,
-            'intended_payee_contact_number' => $lr->intendedPayee?->contact_number,
-            'billing_customer_party_id' => $lr->billing_customer_party_id,
-            'billing_customer_name' => $lr->billingCustomer?->name,
-            'consignor_name' => $lr->consignor?->name,
-            'consignee_name' => $lr->consignee?->name,
-            'vehicle_registration' => $lr->vehicle?->registration_number,
-            'trip_planning' => $lr->relationLoaded('trip') && $lr->trip !== null
-                ? $this->tripSummaryPayload($lr->trip, $maySeeFreight)
-                : null,
-            'goods_value' => $lr->goods_value,
-            'external_gr_number' => $lr->external_gr_number,
-            'client_invoice_number' => $lr->client_invoice_number,
-            'reference_by' => $lr->reference_by,
-            'reference_by_party_id' => $lr->reference_by_party_id,
-            'reference_by_party_name' => $lr->referenceByParty?->name,
-            'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
-            'additional_charges_total' => $this->freightPresentation->presentAmount($lr->additional_charges_total, $maySeeFreight),
-            'freight_payment_term' => $lr->freight_payment_term?->value,
-            'freight_payment_term_label' => $lr->freight_payment_term?->label(),
-            'gst_liability_by' => $lr->gst_liability_by,
-            'less_advance_received' => $this->freightPresentation->presentAmount($lr->less_advance_received, $maySeeFreight),
-            'advance_payment_mode' => $lr->advance_payment_mode,
-            'delivered_at' => $lr->delivered_at?->toIso8601String(),
-            'cancelled_at' => $lr->cancelled_at?->toIso8601String(),
-            'cancellation_remark' => $lr->cancellation_remark,
-            'goods' => $lr->goodsRows->map(function (LrGoodsRow $row) use ($maySeeFreight): array {
-                $description = $row->goods_description;
-                $typeName = $row->goodsType?->name;
+        $tripPlanning = $lr->relationLoaded('trip') && $lr->trip !== null
+            ? $this->tripSummaryPayload($lr->trip, $maySeeFreight)
+            : null;
 
-                return [
-                    'id' => $row->id,
-                    'position' => $row->position,
-                    'goods_type_id' => $row->goods_type_id,
-                    'package_type_id' => $row->package_type_id,
-                    'goods_type_name' => $typeName,
-                    'goods_description' => $description,
-                    'goods_label' => filled($description)
-                        ? (string) $description
-                        : ($typeName ?? 'Goods'),
-                    'package_count' => $row->package_count,
-                    'actual_weight' => $row->actual_weight,
-                    'charged_weight' => $row->charged_weight,
-                    'freight_rate_type' => $row->freight_rate_type->value,
-                    'rate_semantics' => $row->rate_semantics->value,
-                    'freight_rate' => $this->freightPresentation->presentRate($row->freight_rate, $maySeeFreight),
-                    'freight_amount' => $this->freightPresentation->presentAmount($row->freight_amount, $maySeeFreight),
-                    'goods_value' => $row->goods_value,
-                ];
-            })->values()->all(),
-            'eway_bills' => $lr->ewayBills->map(function (LrEwayBill $bill): array {
-                return [
-                    'id' => $bill->id,
-                    'ewb_number' => $bill->ewb_number,
-                    'ewb_date' => $bill->ewb_date?->toDateString(),
-                    'valid_until' => $bill->valid_until?->toDateString(),
-                    'valid_until_formatted' => $bill->valid_until?->format('d-M-Y'),
-                ];
-            })->values()->all(),
-            'additional_charges' => $lr->additionalCharges->map(function (LrAdditionalCharge $charge) use ($maySeeFreight): array {
-                return [
-                    'id' => $charge->id,
-                    'description' => $charge->description,
-                    'amount' => $this->freightPresentation->presentAmount($charge->amount, $maySeeFreight),
-                ];
-            })->values()->all(),
-        ];
+        return $this->serializeBiltyDetail($lr, $this->freightPresentation, $maySeeFreight, $tripPlanning);
     }
 
     /**

@@ -293,7 +293,7 @@ final class AccountingReconciliationService
             ],
             LorryReceipt::class, 'partload_paid_lr' => [
                 'Partload Paid Bilty',
-                route('branch.lorry-receipts.show', [$link->source_id], absolute: false),
+                route('branch.partload.bilties.show', [$link->source_id], absolute: false),
             ],
             TripExpense::class, 'trip_expense' => ['OwnFleet Trip Expense', null],
             VendorExpensePayment::class, 'vendor_expense_payment' => ['OwnFleet Vendor Payment', null],

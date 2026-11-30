@@ -133,12 +133,10 @@ test.describe('Portal UX visual certification', () => {
 
         await page.setViewportSize({ width: 1280, height: 720 });
 
-        const partloadResponse = await page.goto(
-            '/lorry-receipts/create?context=partload',
-        );
+        const partloadResponse = await page.goto('/partload/bilties/create');
         if (partloadResponse && partloadResponse.status() < 400) {
             await expect(
-                page.getByRole('heading', { name: /Create Partload Bilty/i }),
+                page.getByRole('heading', { name: /Add Partload Bilty/i }),
             ).toBeVisible({ timeout: 20_000 });
             await expect(
                 page.getByText('Workflow', { exact: true }),

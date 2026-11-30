@@ -334,14 +334,24 @@ test('broker purchase activates immediately without invoice approval and restore
         'city_id' => $geo['city_id'],
         'pan' => 'AAACT2222B',
         'is_gst_applicable' => false,
-        'roles' => [[
-            'role' => PartyRoleType::Transporter->value,
-            'attributes' => [
-                'pan_status' => 'active',
-                'declaration' => true,
-                'goods_vehicles_count' => 2,
+        'roles' => [
+            [
+                'role' => PartyRoleType::TruckOwner->value,
+                'attributes' => [
+                    'pan_status' => 'active',
+                    'declaration' => true,
+                    'goods_vehicles_count' => 2,
+                ],
             ],
-        ]],
+            [
+                'role' => PartyRoleType::Transporter->value,
+                'attributes' => [
+                    'pan_status' => 'active',
+                    'declaration' => true,
+                    'goods_vehicles_count' => 2,
+                ],
+            ],
+        ],
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     $customer = Party::query()->where('company_id', $company->id)->where('name', 'Broker Billing Customer')->firstOrFail();
@@ -658,9 +668,12 @@ test('subscription combination matrix enforces exact navigation and route access
 
         foreach ([$owner, $ctx['member']] as $actor) {
             $nav = $resolver->navigationForUser($actor, $ctx['company'], $ctx['branch'], $authorizer);
+            $hasFtl = $spec['broker'] || $spec['ownfleet'];
 
-            expect($nav['bilty_register'])->toBeTrue("{$label}: bilty_register")
-                ->and($nav['create_bilty'])->toBe($spec['mutate'], "{$label}: create_bilty")
+            expect($nav['bilty_register'])->toBe($hasFtl, "{$label}: bilty_register")
+                ->and($nav['create_bilty'])->toBe($hasFtl && $spec['mutate'], "{$label}: create_bilty")
+                ->and($nav['partload_bilties'])->toBe($spec['partload'], "{$label}: partload_bilties")
+                ->and($nav['partload_create_bilty'])->toBe($spec['partload'] && $spec['mutate'], "{$label}: partload_create_bilty")
                 ->and($nav['enquiries'])->toBeTrue("{$label}: enquiries")
                 ->and($nav['customer_invoices'])->toBeTrue("{$label}: customer_invoices")
                 ->and($nav['customer_payments'])->toBeTrue("{$label}: customer_payments")
@@ -678,7 +691,12 @@ test('subscription combination matrix enforces exact navigation and route access
         matrixLoginAs($owner);
         enterBranchWorkspace($ctx['company'], $ctx['branch'])->assertRedirect();
 
-        $this->get(route('branch.lorry-receipts.index'))->assertOk();
+        if ($spec['broker'] || $spec['ownfleet']) {
+            $this->get(route('branch.lorry-receipts.index'))->assertOk();
+        } else {
+            $this->get(route('branch.lorry-receipts.index'))->assertStatus(403);
+            $this->get(route('branch.partload.bilties.index'))->assertOk();
+        }
         $spec['broker']
             ? $this->get(route('branch.broker.lorry-hires.index'))->assertOk()
             : $this->get(route('branch.broker.lorry-hires.index'))->assertStatus(403);

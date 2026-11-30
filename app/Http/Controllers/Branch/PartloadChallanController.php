@@ -158,6 +158,11 @@ class PartloadChallanController extends Controller
                 ownerships: $capabilities->allowedVehicleOwnerships($company, forMutation: false),
             ),
             'driverOptions' => $this->partyOptions->forRoles($company, $branch, PartyRoleType::Driver),
+            'toAccountPartyOptions' => $this->partyOptions->forRoles($company, $branch, [
+                PartyRoleType::Transporter,
+                PartyRoleType::Customer,
+                PartyRoleType::GeneralVendor,
+            ]),
             'permissions' => array_merge($this->permissions($actor, $company, $branch), [
                 'can_create_masters' => $this->masterPermissions(
                     $actor,
@@ -229,6 +234,127 @@ class PartloadChallanController extends Controller
             ->with('success', 'Challan '.$challan->challan_number.' created.');
     }
 
+    public function edit(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_CHALLAN_CREATE);
+
+        $challan = $this->challans->findForBranch($company, $branch, $partloadChallan->id);
+        if ($challan->status !== PartloadChallanStatus::Draft) {
+            abort(422, 'Only Draft Challans can be edited.');
+        }
+
+        $eligible = $this->challans->eligibleBilties($company, $branch);
+        $currentBilties = $challan->lines->map(fn ($line) => $line->lorryReceipt)->filter();
+        $mergedBilties = $currentBilties->concat($eligible)->unique('id')->values();
+        $capabilities = app(CompanyCapabilityResolver::class);
+
+        return Inertia::render('partload/challans/edit', [
+            'challan' => $this->detailPayload($challan),
+            'selectedBiltyIds' => $challan->lines->pluck('lorry_receipt_id')->values()->all(),
+            'eligibleBilties' => $mergedBilties->map(fn ($lr): array => [
+                'id' => $lr->id,
+                'lr_number' => $lr->lr_number,
+                'lr_date' => $lr->lr_date?->toDateString(),
+                'billing_customer_name' => $lr->billingCustomer?->name,
+                'from_station_name' => $lr->fromStation?->name,
+                'to_station_name' => $lr->toStation?->name,
+                'freight_total' => (string) $lr->freight_total,
+                'freight_payment_term' => $lr->freight_payment_term?->value,
+            ])->values()->all(),
+            'stationOptions' => Station::query()
+                ->whereNull('deleted_at')
+                ->where('is_active', true)
+                ->where('owner_user_id', $company->owner_user_id)
+                ->orderBy('name')
+                ->limit(200)
+                ->get(['id', 'name', 'city', 'state'])
+                ->map(fn (Station $station): array => [
+                    'id' => $station->id,
+                    'name' => $station->name,
+                    'city' => $station->city,
+                    'state' => $station->state,
+                ])->values()->all(),
+            'vehicleOptions' => $this->vehicleOptions->forBranch(
+                $company,
+                $branch,
+                ownerships: $capabilities->allowedVehicleOwnerships($company, forMutation: false),
+            ),
+            'driverOptions' => $this->partyOptions->forRoles($company, $branch, PartyRoleType::Driver),
+            'toAccountPartyOptions' => $this->partyOptions->forRoles($company, $branch, [
+                PartyRoleType::Transporter,
+                PartyRoleType::Customer,
+                PartyRoleType::GeneralVendor,
+            ]),
+            'permissions' => array_merge($this->permissions($actor, $company, $branch), [
+                'can_create_masters' => $this->masterPermissions(
+                    $actor,
+                    $company,
+                    $branch,
+                    $this->access,
+                    $this->authorizer,
+                )['can_create'],
+                'can_quick_create_stations' => (int) $actor->id === (int) $company->owner_user_id,
+                'allowed_vehicle_ownerships' => array_map(
+                    static fn ($ownership): string => $ownership->value,
+                    $capabilities->allowedVehicleOwnerships($company, forMutation: true),
+                ),
+            ]),
+            'urls' => [
+                'update' => route('branch.partload.challans.update', $challan, absolute: false),
+                'show' => route('branch.partload.challans.show', $challan, absolute: false),
+                'index' => route('branch.partload.challans.index', absolute: false),
+                'stations_store' => route('branch.stations.store', absolute: false),
+                'vehicles_store' => route('branch.vehicles.store', absolute: false),
+                'vehicles_options' => route('branch.vehicles.options', absolute: false),
+                'parties_store' => route('branch.parties.store', absolute: false),
+                'parties_options' => route('branch.parties.options', absolute: false),
+            ],
+        ]);
+    }
+
+    public function update(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): RedirectResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $challan = $this->challans->findForBranch($company, $branch, $partloadChallan->id);
+
+        $validated = $request->validate([
+            'challan_date' => ['nullable', 'date'],
+            'from_station_id' => ['required', 'uuid'],
+            'to_station_id' => ['required', 'uuid', 'different:from_station_id'],
+            'vehicle_id' => ['required', 'uuid'],
+            'driver_party_id' => ['nullable', 'uuid'],
+            'lorry_receipt_ids' => ['required', 'array', 'min:1'],
+            'lorry_receipt_ids.*' => ['uuid'],
+            'truck_freight' => ['nullable', 'numeric', 'min:0'],
+            'labour_charge' => ['nullable', 'numeric', 'min:0'],
+            'kat' => ['nullable', 'numeric', 'min:0'],
+            'home_delivery_charge' => ['nullable', 'numeric', 'min:0'],
+            'cash_received' => ['nullable', 'numeric', 'min:0'],
+            'cash_payment' => ['nullable', 'numeric', 'min:0'],
+            'crossing_freight' => ['nullable', 'numeric', 'min:0'],
+            'cartage_dalali_pf' => ['nullable', 'numeric', 'min:0'],
+            'gst_amount' => ['nullable', 'numeric', 'min:0'],
+            'to_account_party_id' => ['nullable', 'uuid'],
+            'remark' => ['nullable', 'string', 'max:2000'],
+            'dispatch' => ['sometimes', 'boolean'],
+        ]);
+
+        try {
+            $updated = $this->challans->update($challan, $actor, $validated);
+        } catch (PartloadAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (PartloadConflictException $e) {
+            throw ValidationException::withMessages(['lorry_receipt_ids' => $e->getMessage()]);
+        } catch (PartloadDomainException $e) {
+            throw ValidationException::withMessages(['challan' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('branch.partload.challans.show', $updated)
+            ->with('success', 'Challan '.$updated->challan_number.' updated.');
+    }
+
     public function show(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
@@ -241,6 +367,9 @@ class PartloadChallanController extends Controller
             'challan' => $this->detailPayload($challan),
             'urls' => [
                 'index' => route('branch.partload.challans.index', absolute: false),
+                'edit' => $challan->status === PartloadChallanStatus::Draft
+                    ? route('branch.partload.challans.edit', $challan, absolute: false)
+                    : null,
                 'print' => route('branch.partload.challans.print', $challan, absolute: false),
                 'dispatch' => $challan->status === PartloadChallanStatus::Draft
                     && blank($challan->partload_main_challan_id)
@@ -251,6 +380,9 @@ class PartloadChallanController extends Controller
                     : null,
                 'create_inward' => $challan->status === PartloadChallanStatus::Dispatched
                     ? route('branch.partload.inwards.store', absolute: false)
+                    : null,
+                'create_inward_form' => $challan->status === PartloadChallanStatus::Dispatched
+                    ? route('branch.partload.inwards.create', ['challan_id' => $challan->id], absolute: false)
                     : null,
             ],
         ]);
@@ -353,6 +485,10 @@ class PartloadChallanController extends Controller
             'total_amount' => (string) $challan->total_amount,
             'urls' => [
                 'show' => route('branch.partload.challans.show', $challan, absolute: false),
+                'edit' => $challan->status === PartloadChallanStatus::Draft
+                    ? route('branch.partload.challans.edit', $challan, absolute: false)
+                    : null,
+                'print' => route('branch.partload.challans.print', $challan, absolute: false),
             ],
         ];
     }
@@ -369,6 +505,11 @@ class PartloadChallanController extends Controller
             'status' => $challan->status->value,
             'status_label' => $challan->status->label(),
             'ownership_mode' => $challan->ownership_mode->value,
+            'from_station_id' => $challan->from_station_id,
+            'to_station_id' => $challan->to_station_id,
+            'vehicle_id' => $challan->vehicle_id,
+            'driver_party_id' => $challan->driver_party_id,
+            'to_account_party_id' => $challan->to_account_party_id,
             'from_station_name' => $challan->fromStation?->name,
             'to_station_name' => $challan->toStation?->name,
             'vehicle_registration' => $challan->vehicle?->registration_number,
@@ -379,6 +520,9 @@ class PartloadChallanController extends Controller
             'home_delivery_charge' => (string) $challan->home_delivery_charge,
             'cash_received' => (string) $challan->cash_received,
             'cash_payment' => (string) $challan->cash_payment,
+            'crossing_freight' => (string) $challan->crossing_freight,
+            'cartage_dalali_pf' => (string) $challan->cartage_dalali_pf,
+            'gst_amount' => (string) $challan->gst_amount,
             'to_pay_amount' => (string) $challan->to_pay_amount,
             'paid_amount' => (string) $challan->paid_amount,
             'total_packages' => (string) $challan->total_packages,
@@ -402,7 +546,7 @@ class PartloadChallanController extends Controller
     }
 
     /**
-     * @return array{can_view: bool, can_create: bool, can_dispatch: bool, can_cancel: bool, can_create_inward: bool}
+     * @return array{can_view: bool, can_create: bool, can_edit: bool, can_dispatch: bool, can_cancel: bool, can_create_inward: bool}
      */
     private function permissions(User $actor, Company $company, Branch $branch): array
     {
@@ -411,6 +555,7 @@ class PartloadChallanController extends Controller
         return [
             'can_view' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_CHALLAN_VIEW, $company, $branch),
             'can_create' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_CHALLAN_CREATE, $company, $branch),
+            'can_edit' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_CHALLAN_CREATE, $company, $branch),
             'can_dispatch' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_CHALLAN_DISPATCH, $company, $branch),
             'can_cancel' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_CHALLAN_CANCEL, $company, $branch),
             'can_create_inward' => $isOwner || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_INWARD_CREATE, $company, $branch),

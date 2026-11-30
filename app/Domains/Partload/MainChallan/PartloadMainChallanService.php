@@ -147,6 +147,220 @@ final class PartloadMainChallanService
     }
 
     /**
+     * Update a Draft Partload Main Challan (route, vehicle, driver, charges, child Challans).
+     *
+     * @param  array{
+     *     main_challan_date?: string|null,
+     *     from_station_id: string,
+     *     to_station_id: string,
+     *     vehicle_id: string,
+     *     driver_party_id?: string|null,
+     *     partload_challan_ids: list<string>,
+     *     truck_freight?: numeric-string|float|int|null,
+     *     labour_charge?: numeric-string|float|int|null,
+     *     kat?: numeric-string|float|int|null,
+     *     home_delivery_charge?: numeric-string|float|int|null,
+     *     other_charge?: numeric-string|float|int|null,
+     *     cash_received?: numeric-string|float|int|null,
+     *     cash_paid?: numeric-string|float|int|null,
+     *     crossing_freight?: numeric-string|float|int|null,
+     *     cartage_dalali_pf?: numeric-string|float|int|null,
+     *     gst_amount?: numeric-string|float|int|null,
+     *     to_account_party_id?: string|null,
+     *     remark?: string|null,
+     *     dispatch?: bool,
+     * }  $payload
+     */
+    public function update(PartloadMainChallan $main, User $actor, array $payload): PartloadMainChallan
+    {
+        $company = Company::query()->findOrFail($main->company_id);
+        $branch = Branch::query()->findOrFail($main->branch_id);
+        $this->assertCanCreate($actor, $company, $branch);
+        $this->assertPartloadEntitled($company);
+        $this->ensureTenantMatches($company, $branch);
+
+        $fromStation = $this->requireStation((string) $payload['from_station_id']);
+        $toStation = $this->requireStation((string) $payload['to_station_id']);
+        if ($fromStation->id === $toStation->id) {
+            throw ValidationException::withMessages([
+                'to_station_id' => 'From and To stations must differ.',
+            ]);
+        }
+
+        $vehicle = $this->requireVehicle($company, (string) $payload['vehicle_id']);
+        $driverId = filled($payload['driver_party_id'] ?? null)
+            ? (string) $payload['driver_party_id']
+            : (string) ($vehicle->primary_driver_party_id ?? '');
+        if ($driverId === '') {
+            throw ValidationException::withMessages([
+                'driver_party_id' => 'Driver is required for Main Challan.',
+            ]);
+        }
+        $driverId = $this->requireDriver($company, $driverId);
+
+        $challanIds = array_values(array_unique(array_filter(
+            $payload['partload_challan_ids'],
+            static fn (string $id): bool => $id !== '',
+        )));
+        if ($challanIds === []) {
+            throw ValidationException::withMessages([
+                'partload_challan_ids' => 'Select at least one Draft Challan.',
+            ]);
+        }
+
+        $dispatch = (bool) ($payload['dispatch'] ?? false);
+
+        return $this->auditedTransaction->run(function () use (
+            $main,
+            $company,
+            $branch,
+            $actor,
+            $payload,
+            $fromStation,
+            $toStation,
+            $vehicle,
+            $driverId,
+            $challanIds,
+            $dispatch,
+        ): PartloadMainChallan {
+            return $this->withTenant($company, $branch, function () use (
+                $main,
+                $company,
+                $branch,
+                $actor,
+                $payload,
+                $fromStation,
+                $toStation,
+                $vehicle,
+                $driverId,
+                $challanIds,
+                $dispatch,
+            ): PartloadMainChallan {
+                $locked = PartloadMainChallan::query()
+                    ->whereKey($main->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if ($locked->status !== PartloadMainChallanStatus::Draft) {
+                    throw new PartloadConflictException('Only Draft Main Challans can be edited.');
+                }
+
+                $before = [
+                    'total_amount' => (string) $locked->total_amount,
+                    'challan_count' => $locked->lines()->whereNull('deleted_at')->count(),
+                ];
+
+                $toAccountPartyId = filled($payload['to_account_party_id'] ?? null)
+                    ? (string) $payload['to_account_party_id']
+                    : null;
+
+                if ($toAccountPartyId !== null) {
+                    $partyExists = Party::query()
+                        ->where('company_id', $company->id)
+                        ->whereKey($toAccountPartyId)
+                        ->whereNull('deleted_at')
+                        ->where(function ($q) use ($branch): void {
+                            $q->whereNull('branch_id')->orWhere('branch_id', $branch->id);
+                        })
+                        ->exists();
+
+                    if (! $partyExists) {
+                        throw ValidationException::withMessages([
+                            'to_account_party_id' => 'Settlement account party is not available in this branch.',
+                        ]);
+                    }
+                }
+
+                // Release previously attached Draft Challans before locking the new selection.
+                PartloadChallan::query()
+                    ->where('partload_main_challan_id', $locked->id)
+                    ->update(['partload_main_challan_id' => null]);
+
+                PartloadMainChallanLine::query()
+                    ->where('partload_main_challan_id', $locked->id)
+                    ->whereNull('deleted_at')
+                    ->update(['deleted_at' => now()]);
+
+                $challans = $this->lockEligibleChallans($company, $branch, $challanIds, $toAccountPartyId);
+                $aggregates = $this->aggregateChallans($challans);
+                $amounts = $this->normalizeAmounts($payload);
+                $totalAmount = PartloadChallanTotals::computeTotal([
+                    ...$amounts,
+                    'cash_payment' => $amounts['cash_paid'],
+                    'to_pay_amount' => $aggregates['to_pay_amount'],
+                ]);
+                $totalAmount = bcsub(
+                    $totalAmount,
+                    number_format((float) $amounts['other_charge'], 2, '.', ''),
+                    2,
+                );
+
+                $locked->forceFill([
+                    'main_challan_date' => filled($payload['main_challan_date'] ?? null)
+                        ? CarbonImmutable::parse((string) $payload['main_challan_date'])->toDateString()
+                        : $locked->main_challan_date?->toDateString(),
+                    'from_station_id' => $fromStation->id,
+                    'to_station_id' => $toStation->id,
+                    'vehicle_id' => $vehicle->id,
+                    'driver_party_id' => $driverId,
+                    'ownership_mode' => $vehicle->ownership instanceof VehicleOwnership
+                        ? $vehicle->ownership
+                        : VehicleOwnership::from((string) $vehicle->ownership),
+                    'truck_freight' => $amounts['truck_freight'],
+                    'labour_charge' => $amounts['labour_charge'],
+                    'kat' => $amounts['kat'],
+                    'home_delivery_charge' => $amounts['home_delivery_charge'],
+                    'other_charge' => $amounts['other_charge'],
+                    'cash_received' => $amounts['cash_received'],
+                    'cash_paid' => $amounts['cash_paid'],
+                    'total_packages' => $aggregates['total_packages'],
+                    'total_weight_kg' => $aggregates['total_weight_kg'],
+                    'to_pay_amount' => $aggregates['to_pay_amount'],
+                    'paid_amount' => $aggregates['paid_amount'],
+                    'crossing_freight' => $amounts['crossing_freight'],
+                    'cartage_dalali_pf' => $amounts['cartage_dalali_pf'],
+                    'gst_amount' => $amounts['gst_amount'],
+                    'total_amount' => $totalAmount,
+                    'to_account_party_id' => $toAccountPartyId,
+                    'remark' => filled($payload['remark'] ?? null) ? trim((string) $payload['remark']) : null,
+                ])->save();
+
+                foreach ($challans->values() as $index => $challan) {
+                    PartloadMainChallanLine::query()->create([
+                        'id' => (string) Str::uuid(),
+                        'company_id' => $company->id,
+                        'partload_main_challan_id' => $locked->id,
+                        'partload_challan_id' => $challan->id,
+                        'position' => $index + 1,
+                    ]);
+
+                    $challan->forceFill([
+                        'partload_main_challan_id' => $locked->id,
+                    ])->save();
+                }
+
+                $this->audit->write(
+                    AuditAction::Updated,
+                    PartloadMainChallan::class,
+                    $locked->id,
+                    remark: 'Partload Main Challan updated',
+                    before: $before,
+                    after: [
+                        'total_amount' => $locked->total_amount,
+                        'challan_count' => $challans->count(),
+                    ],
+                );
+
+                if ($dispatch) {
+                    return $this->dispatchWithinTenant($locked->fresh(['lines.challan']) ?? $locked, $actor);
+                }
+
+                return $locked->fresh(['fromStation', 'toStation', 'vehicle', 'driver', 'lines.challan']) ?? $locked;
+            });
+        });
+    }
+
+    /**
      * @return Collection<int, PartloadChallan>
      */
     public function eligibleChallans(Company $company, Branch $branch): Collection

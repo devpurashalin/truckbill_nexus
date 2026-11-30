@@ -3,16 +3,21 @@
 namespace App\Http\Controllers\Branch;
 
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Master\Vehicle\VehicleOptionQuery;
 use App\Domains\Partload\Exceptions\PartloadAuthorizationException;
 use App\Domains\Partload\Exceptions\PartloadConflictException;
 use App\Domains\Partload\Inward\PartloadInwardService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
+use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\PartloadChallan;
 use App\Models\PartloadInwardRegister;
+use App\Models\Station;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -27,7 +32,132 @@ class PartloadInwardController extends Controller
         private readonly CompanyAccessService $access,
         private readonly PartloadInwardService $inwards,
         private readonly PermissionAuthorizer $authorizer,
+        private readonly VehicleOptionQuery $vehicleOptions = new VehicleOptionQuery,
     ) {}
+
+    public function index(Request $request, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_INWARD_VIEW);
+
+        $search = $request->string('search')->toString() ?: null;
+        $fromDate = $request->string('from_date')->toString() ?: null;
+        $toDate = $request->string('to_date')->toString() ?: null;
+        $fromStationId = $request->string('from_station_id')->toString() ?: null;
+        $vehicleId = $request->string('vehicle_id')->toString() ?: null;
+
+        if (! $request->hasAny(['from_date', 'to_date', 'search', 'from_station_id', 'vehicle_id', 'all_dates'])) {
+            $fromDate = now()->startOfMonth()->toDateString();
+            $toDate = now()->endOfMonth()->toDateString();
+        }
+
+        $page = $this->inwards->search(
+            company: $company,
+            branch: $branch,
+            search: $search,
+            fromDate: $fromDate,
+            toDate: $toDate,
+            fromStationId: $fromStationId,
+            vehicleId: $vehicleId,
+        );
+
+        $capabilities = app(CompanyCapabilityResolver::class);
+
+        return Inertia::render('partload/inwards/index', [
+            'filters' => [
+                'search' => $search ?? '',
+                'from_date' => $fromDate ?? '',
+                'to_date' => $toDate ?? '',
+                'from_station_id' => $fromStationId ?? '',
+                'vehicle_id' => $vehicleId ?? '',
+            ],
+            'filterOptions' => [
+                'stations' => Station::query()
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->where('owner_user_id', $company->owner_user_id)
+                    ->orderBy('name')
+                    ->limit(200)
+                    ->get(['id', 'name'])
+                    ->map(fn (Station $s): array => ['id' => $s->id, 'name' => $s->name])
+                    ->values()->all(),
+                'vehicles' => $this->vehicleOptions->forBranch(
+                    $company,
+                    $branch,
+                    ownerships: $capabilities->allowedVehicleOwnerships($company, forMutation: false),
+                ),
+            ],
+            'inwards' => [
+                'data' => collect($page->items())->map(fn (PartloadInwardRegister $inward): array => [
+                    'id' => $inward->id,
+                    'inward_number' => $inward->inward_number,
+                    'inward_date' => $inward->inward_date?->toDateString(),
+                    'challan_number' => $inward->challan?->challan_number,
+                    'from_station_name' => $inward->fromStation?->name,
+                    'to_station_name' => $inward->toStation?->name,
+                    'vehicle_registration' => $inward->vehicle->registration_number ?? $inward->challan?->vehicle?->registration_number,
+                    'driver_name' => $inward->driver->name ?? $inward->challan?->driver?->name,
+                    'line_count' => $inward->lines->count(),
+                    'urls' => [
+                        'show' => route('branch.partload.inwards.show', $inward, absolute: false),
+                    ],
+                ])->values()->all(),
+                'meta' => [
+                    'current_page' => $page->currentPage(),
+                    'last_page' => $page->lastPage(),
+                    'total' => $page->total(),
+                    'per_page' => $page->perPage(),
+                ],
+            ],
+            'permissions' => [
+                'can_create' => (int) $actor->id === (int) $company->owner_user_id
+                    || $this->authorizer->allowsCustomer($actor, PermissionCodes::PARTLOAD_INWARD_CREATE, $company, $branch),
+            ],
+            'urls' => [
+                'index' => route('branch.partload.inwards.index', absolute: false),
+                'create' => route('branch.partload.inwards.create', absolute: false),
+            ],
+        ]);
+    }
+
+    public function create(Request $request, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::PARTLOAD_INWARD_CREATE);
+
+        $preselectedChallanId = $request->string('challan_id')->toString() ?: null;
+        $eligibleChallans = $this->inwards->eligibleChallansForInward($company, $branch);
+
+        return Inertia::render('partload/inwards/create', [
+            'preselectedChallanId' => $preselectedChallanId,
+            'eligibleChallans' => $eligibleChallans->map(fn (PartloadChallan $challan): array => [
+                'id' => $challan->id,
+                'challan_number' => $challan->challan_number,
+                'challan_date' => $challan->challan_date?->toDateString(),
+                'from_station_name' => $challan->fromStation?->name,
+                'to_station_id' => $challan->to_station_id,
+                'to_station_name' => $challan->toStation?->name,
+                'vehicle_registration' => $challan->vehicle?->registration_number,
+                'driver_name' => $challan->driver?->name,
+                'lines' => $challan->lines->map(fn ($line): array => [
+                    'lorry_receipt_id' => $line->lorry_receipt_id,
+                    'lr_number' => $line->lorryReceipt?->lr_number,
+                    'consignor_name' => $line->lorryReceipt?->consignor?->name,
+                    'consignee_name' => $line->lorryReceipt?->consignee?->name,
+                    'to_station_id' => $line->to_station_id,
+                    'to_station_name' => $line->toStation->name ?? $line->lorryReceipt?->toStation?->name,
+                    'packages' => (string) $line->packages,
+                    'weight_kg' => (string) $line->weight_kg,
+                    'default_disposition' => $line->to_station_id === $challan->to_station_id ? 'delivery' : 'forward',
+                ])->values()->all(),
+            ])->values()->all(),
+            'urls' => [
+                'index' => route('branch.partload.inwards.index', absolute: false),
+                'store' => route('branch.partload.inwards.store', absolute: false),
+                'in_transit' => route('branch.partload.in-transit.index', absolute: false),
+            ],
+        ]);
+    }
 
     public function store(Request $request, Company $company, Branch $branch): RedirectResponse
     {
@@ -102,10 +232,23 @@ class PartloadInwardController extends Controller
                 ])->values()->all(),
             ],
             'urls' => [
+                'index' => route('branch.partload.inwards.index', absolute: false),
+                'create' => route('branch.partload.inwards.create', absolute: false),
                 'challan' => $inward->challan
                     ? route('branch.partload.challans.show', $inward->challan, absolute: false)
                     : null,
             ],
         ]);
+    }
+
+    private function assertPermission(User $actor, Company $company, Branch $branch, string $code): void
+    {
+        if ((int) $actor->id === (int) $company->owner_user_id) {
+            return;
+        }
+
+        if (! $this->authorizer->allowsCustomer($actor, $code, $company, $branch)) {
+            abort(403, 'Not authorized for Partload Inward Registers.');
+        }
     }
 }

@@ -216,8 +216,11 @@ final class CompanyCapabilityResolver
                 'mutate' => $mutationsAllowed && ($hasBroker || $hasPartload),
             ],
 
-            // Shared / Core / Accounting
-            CompanyCapabilities::LR_UNIFIED => ['read' => $hasAnyCoreRead, 'mutate' => $mutationsAllowed && $hasAnyCore],
+            // Shared / Core / Accounting (Unified FTL Bilty belongs strictly to Broker & OwnFleet; Partload uses dedicated routes)
+            CompanyCapabilities::LR_UNIFIED => [
+                'read' => $hasBrokerRead || $hasOwnFleetRead,
+                'mutate' => $mutationsAllowed && ($hasBroker || $hasOwnFleet),
+            ],
             CompanyCapabilities::CUSTOMER_INVOICES => [
                 'read' => $hasBrokerRead || $hasOwnFleetRead || $hasPartloadRead,
                 'mutate' => $mutationsAllowed && ($hasBroker || $hasOwnFleet || $hasPartload),
@@ -402,7 +405,15 @@ final class CompanyCapabilityResolver
             // Operations sidebar
             'bilty_register' => $capRead(CompanyCapabilities::LR_UNIFIED) && $perm(PermissionCodes::LR_VIEW),
             'create_bilty' => $capMutate(CompanyCapabilities::LR_UNIFIED) && $perm(PermissionCodes::LR_CREATE),
-            'partload_bilty_shortcut' => $canPartload && $capMutate(CompanyCapabilities::PARTLOAD_LR) && $perm(PermissionCodes::LR_CREATE),
+            'partload_bilty_shortcut' => false,
+            'partload_bilties' => $canPartload && $perm(PermissionCodes::LR_VIEW),
+            'partload_create_bilty' => $canPartload && $capMutate(CompanyCapabilities::PARTLOAD_LR) && $perm(PermissionCodes::LR_CREATE),
+            'partload_inwards' => $canPartload && $perm(PermissionCodes::PARTLOAD_INWARD_VIEW),
+            'partload_reports' => $canPartload && (
+                $perm(PermissionCodes::LR_VIEW)
+                || $perm(PermissionCodes::PARTLOAD_CHALLAN_VIEW)
+                || $perm(PermissionCodes::PARTLOAD_DR_VIEW)
+            ),
             'broker_lorry_hires' => $capRead(CompanyCapabilities::BROKER_LORRY_HIRE) && $perm(PermissionCodes::BROKER_LORRY_HIRE_VIEW),
             'broker_vouchers' => $capRead(CompanyCapabilities::BROKER_VOUCHERS) && $perm(PermissionCodes::BROKER_VOUCHER_VIEW),
             'broker_daily_payments' => $capRead(CompanyCapabilities::BROKER_DAILY_PAYMENTS) && $perm(PermissionCodes::BROKER_VOUCHER_VIEW),

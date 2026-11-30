@@ -27,6 +27,7 @@ type InTransitRow = {
     total_weight_mt: string;
     total_amount: string;
     show_url: string;
+    create_inward_url?: string;
 };
 
 type Props = {
@@ -236,15 +237,34 @@ export default function PartloadInTransitIndex({
                                                 {formatInr(row.total_amount)}
                                             </td>
                                             <td className="px-3 py-2 text-right">
-                                                <Button
-                                                    asChild
-                                                    variant="outline"
-                                                    size="sm"
-                                                >
-                                                    <Link href={row.show_url}>
-                                                        Open
-                                                    </Link>
-                                                </Button>
+                                                <div className="flex justify-end gap-1.5">
+                                                    {row.create_inward_url ? (
+                                                        <Button
+                                                            asChild
+                                                            size="sm"
+                                                            className="bg-[#2FB36F] text-white hover:bg-[#279960]"
+                                                        >
+                                                            <Link
+                                                                href={
+                                                                    row.create_inward_url
+                                                                }
+                                                            >
+                                                                Create Inward
+                                                            </Link>
+                                                        </Button>
+                                                    ) : null}
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                    >
+                                                        <Link
+                                                            href={row.show_url}
+                                                        >
+                                                            Open
+                                                        </Link>
+                                                    </Button>
+                                                </div>
                                             </td>
                                         </tr>
                                     ))

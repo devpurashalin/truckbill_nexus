@@ -78,6 +78,7 @@ final class PartloadInTransitService
                 'total_weight_mt' => bcdiv((string) $challan->total_weight_kg, '1000', 3),
                 'total_amount' => (string) $challan->total_amount,
                 'show_url' => route('branch.partload.challans.show', $challan, absolute: false),
+                'create_inward_url' => route('branch.partload.inwards.create', ['challan_id' => $challan->id], absolute: false),
             ])->values()->all();
 
             $packages = '0';

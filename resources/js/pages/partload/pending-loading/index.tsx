@@ -47,6 +47,7 @@ type Props = {
     stationOptions: Array<{ id: string; name: string }>;
     urls: {
         index: string;
+        create_bilty?: string;
         create_challan: string;
         create_challan_filtered: string;
         loading_report?: string;
@@ -82,6 +83,13 @@ export default function PartloadPendingLoadingIndex({
                                     Booking Register
                                 </Link>
                             </Button>
+                            {urls.create_bilty ? (
+                                <Button asChild variant="outline">
+                                    <Link href={urls.create_bilty}>
+                                        New Partload Bilty
+                                    </Link>
+                                </Button>
+                            ) : null}
                             {permissions.can_create_challan ? (
                                 <Button
                                     asChild

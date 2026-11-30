@@ -267,11 +267,11 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(nav?.partload_bilty_shortcut
+        ...(nav?.partload_bilties
             ? [
                   {
-                      title: 'Partload Bilty',
-                      href: '/lorry-receipts/create?context=partload',
+                      title: 'Partload Bilties',
+                      href: '/partload/bilties',
                       icon: Receipt,
                   },
               ]
@@ -294,12 +294,39 @@ export function AppSidebar() {
                   },
               ]
             : []),
+        ...(nav?.partload_challans
+            ? [
+                  {
+                      title: 'Partload Challans',
+                      href: '/partload/challans',
+                      icon: Truck,
+                  },
+              ]
+            : []),
+        ...(nav?.partload_main_challans
+            ? [
+                  {
+                      title: 'Main Challans',
+                      href: '/partload/main-challans',
+                      icon: Truck,
+                  },
+              ]
+            : []),
         ...(nav?.partload_in_transit
             ? [
                   {
                       title: 'In Transit',
                       href: '/partload/in-transit',
                       icon: Truck,
+                  },
+              ]
+            : []),
+        ...(nav?.partload_inwards
+            ? [
+                  {
+                      title: 'Inward Register',
+                      href: '/partload/inwards',
+                      icon: ClipboardList,
                   },
               ]
             : []),
@@ -321,30 +348,21 @@ export function AppSidebar() {
                   },
               ]
             : []),
-        ...(nav?.partload_challans
-            ? [
-                  {
-                      title: 'Partload Challans',
-                      href: '/partload/challans',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_main_challans
-            ? [
-                  {
-                      title: 'Main Challans',
-                      href: '/partload/main-challans',
-                      icon: Truck,
-                  },
-              ]
-            : []),
         ...(nav?.partload_invoices
             ? [
                   {
                       title: 'Partload Invoices',
                       href: '/partload/invoices',
                       icon: Receipt,
+                  },
+              ]
+            : []),
+        ...(nav?.partload_reports
+            ? [
+                  {
+                      title: 'Partload Reports',
+                      href: '/partload/reports',
+                      icon: FileSearch,
                   },
               ]
             : []),

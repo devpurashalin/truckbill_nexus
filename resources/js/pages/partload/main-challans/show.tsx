@@ -32,6 +32,7 @@ type Props = {
     };
     urls: {
         index: string;
+        edit?: string | null;
         print?: string | null;
         dispatch: string | null;
         cancel: string | null;
@@ -54,6 +55,11 @@ export default function PartloadMainChallanShow({
                             <Button asChild variant="outline" size="sm">
                                 <Link href={urls.index}>Register</Link>
                             </Button>
+                            {urls.edit ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.edit}>Edit Draft</Link>
+                                </Button>
+                            ) : null}
                             {urls.print ? (
                                 <Button asChild variant="outline" size="sm">
                                     <Link href={urls.print}>Print</Link>

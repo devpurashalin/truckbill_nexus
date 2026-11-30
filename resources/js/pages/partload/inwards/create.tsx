@@ -1,0 +1,496 @@
+import { Head, Link, router } from '@inertiajs/react';
+import type { FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { formatKgAsMt, formatQuantity } from '@/lib/display-format';
+
+type ChallanLine = {
+    lorry_receipt_id: string;
+    lr_number: string | null;
+    consignor_name: string | null;
+    consignee_name: string | null;
+    to_station_id: string | null;
+    to_station_name: string | null;
+    packages: string;
+    weight_kg: string;
+    default_disposition: 'delivery' | 'forward';
+};
+
+type EligibleChallan = {
+    id: string;
+    challan_number: string;
+    challan_date: string | null;
+    from_station_name: string | null;
+    to_station_id: string | null;
+    to_station_name: string | null;
+    vehicle_registration: string | null;
+    driver_name: string | null;
+    lines: ChallanLine[];
+};
+
+type Props = {
+    preselectedChallanId: string | null;
+    eligibleChallans: EligibleChallan[];
+    urls: {
+        index: string;
+        store: string;
+        in_transit: string;
+    };
+};
+
+type LineFormState = {
+    lorry_receipt_id: string;
+    disposition: 'delivery' | 'forward';
+    packages: string;
+    weight_kg: string;
+    is_damaged: boolean;
+    remark: string;
+};
+
+export default function PartloadInwardsCreate({
+    preselectedChallanId,
+    eligibleChallans,
+    urls,
+}: Props) {
+    const initialChallanId =
+        preselectedChallanId &&
+        eligibleChallans.some((c) => c.id === preselectedChallanId)
+            ? preselectedChallanId
+            : (eligibleChallans[0]?.id ?? '');
+
+    const [challanId, setChallanId] = useState(initialChallanId);
+    const [inwardDate, setInwardDate] = useState(
+        new Date().toISOString().slice(0, 10),
+    );
+    const [remark, setRemark] = useState('');
+    const [submitting, setSubmitting] = useState(false);
+
+    const activeChallan = useMemo(
+        () => eligibleChallans.find((c) => c.id === challanId) ?? null,
+        [challanId, eligibleChallans],
+    );
+
+    const [lineStates, setLineStates] = useState<Record<string, LineFormState>>(
+        {},
+    );
+
+    useEffect(() => {
+        if (!activeChallan) {
+            setLineStates({});
+            return;
+        }
+        const next: Record<string, LineFormState> = {};
+        for (const line of activeChallan.lines) {
+            next[line.lorry_receipt_id] = {
+                lorry_receipt_id: line.lorry_receipt_id,
+                disposition: line.default_disposition,
+                packages: String(Math.round(Number(line.packages) || 0)),
+                weight_kg: line.weight_kg,
+                is_damaged: false,
+                remark: '',
+            };
+        }
+        setLineStates(next);
+    }, [activeChallan]);
+
+    const updateLine = (lrId: string, patch: Partial<LineFormState>) => {
+        setLineStates((prev) => ({
+            ...prev,
+            [lrId]: { ...prev[lrId], ...patch },
+        }));
+    };
+
+    const submit = (event: FormEvent) => {
+        event.preventDefault();
+        if (!activeChallan) {
+            return;
+        }
+        setSubmitting(true);
+        router.post(
+            urls.store,
+            {
+                partload_challan_id: activeChallan.id,
+                inward_date: inwardDate || undefined,
+                remark: remark || undefined,
+                lines: activeChallan.lines.map((line) => ({
+                    lorry_receipt_id: line.lorry_receipt_id,
+                    disposition:
+                        lineStates[line.lorry_receipt_id]?.disposition ??
+                        line.default_disposition,
+                    packages:
+                        lineStates[line.lorry_receipt_id]?.packages ??
+                        line.packages,
+                    weight_kg:
+                        lineStates[line.lorry_receipt_id]?.weight_kg ??
+                        line.weight_kg,
+                    is_damaged:
+                        lineStates[line.lorry_receipt_id]?.is_damaged ?? false,
+                    remark: lineStates[line.lorry_receipt_id]?.remark ?? '',
+                })),
+            },
+            {
+                onFinish: () => setSubmitting(false),
+            },
+        );
+    };
+
+    return (
+        <>
+            <Head title="Create Inward Register" />
+            <AppIndexPage>
+                <AppIndexListCard
+                    title="Create Inward Register"
+                    toolbar={
+                        <div className="flex gap-2">
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={urls.in_transit}>In Transit</Link>
+                            </Button>
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={urls.index}>Inward Register</Link>
+                            </Button>
+                        </div>
+                    }
+                >
+                    <form onSubmit={submit} className="space-y-4 p-4">
+                        {eligibleChallans.length === 0 ? (
+                            <p className="rounded-md border bg-muted/20 p-4 text-sm text-muted-foreground">
+                                No Dispatched Challans are awaiting Inward.
+                            </p>
+                        ) : (
+                            <>
+                                <div className="grid gap-3 md:grid-cols-3">
+                                    <div className="space-y-1">
+                                        <Label
+                                            htmlFor="partload_challan_id"
+                                            required
+                                        >
+                                            Dispatched Challan
+                                        </Label>
+                                        <select
+                                            id="partload_challan_id"
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                            value={challanId}
+                                            onChange={(e) =>
+                                                setChallanId(e.target.value)
+                                            }
+                                            required
+                                        >
+                                            {eligibleChallans.map((c) => (
+                                                <option key={c.id} value={c.id}>
+                                                    {c.challan_number} (
+                                                    {c.from_station_name ?? '—'}{' '}
+                                                    → {c.to_station_name ?? '—'}
+                                                    )
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="inward_date">
+                                            Inward Date
+                                        </Label>
+                                        <Input
+                                            id="inward_date"
+                                            type="date"
+                                            value={inwardDate}
+                                            onChange={(e) =>
+                                                setInwardDate(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="remark">Remark</Label>
+                                        <Input
+                                            id="remark"
+                                            value={remark}
+                                            onChange={(e) =>
+                                                setRemark(e.target.value)
+                                            }
+                                            placeholder="Optional unloading note"
+                                        />
+                                    </div>
+                                </div>
+
+                                {activeChallan ? (
+                                    <>
+                                        <div className="grid gap-3 rounded-md border bg-muted/20 p-3 text-sm md:grid-cols-4">
+                                            <div>
+                                                <span className="text-muted-foreground">
+                                                    Route:{' '}
+                                                </span>
+                                                <span className="font-medium">
+                                                    {
+                                                        activeChallan.from_station_name
+                                                    }{' '}
+                                                    →{' '}
+                                                    {
+                                                        activeChallan.to_station_name
+                                                    }
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="text-muted-foreground">
+                                                    Vehicle:{' '}
+                                                </span>
+                                                <span className="font-medium">
+                                                    {activeChallan.vehicle_registration ??
+                                                        '—'}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="text-muted-foreground">
+                                                    Driver:{' '}
+                                                </span>
+                                                <span className="font-medium">
+                                                    {activeChallan.driver_name ??
+                                                        '—'}
+                                                </span>
+                                            </div>
+                                            <div>
+                                                <span className="text-muted-foreground">
+                                                    Bilties:{' '}
+                                                </span>
+                                                <span className="font-medium">
+                                                    {activeChallan.lines.length}
+                                                </span>
+                                            </div>
+                                        </div>
+
+                                        <div className="overflow-x-auto rounded-md border">
+                                            <table className="w-full min-w-[960px] text-left text-sm">
+                                                <thead className="border-b bg-muted/40 text-muted-foreground">
+                                                    <tr>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Bilty
+                                                        </th>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Parties
+                                                        </th>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Dispatched
+                                                        </th>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Received Pkgs
+                                                        </th>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Received Weight (kg)
+                                                        </th>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Damaged
+                                                        </th>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Disposition
+                                                        </th>
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Note
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {activeChallan.lines.map(
+                                                        (line) => {
+                                                            const st =
+                                                                lineStates[
+                                                                    line
+                                                                        .lorry_receipt_id
+                                                                ];
+                                                            return (
+                                                                <tr
+                                                                    key={
+                                                                        line.lorry_receipt_id
+                                                                    }
+                                                                    className="border-b last:border-0"
+                                                                >
+                                                                    <td className="px-3 py-2 font-medium">
+                                                                        {
+                                                                            line.lr_number
+                                                                        }
+                                                                        <div className="text-xs text-muted-foreground">
+                                                                            To{' '}
+                                                                            {line.to_station_name ??
+                                                                                '—'}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-3 py-2 text-xs">
+                                                                        <div>
+                                                                            {line.consignor_name ??
+                                                                                '—'}
+                                                                        </div>
+                                                                        <div className="text-muted-foreground">
+                                                                            →{' '}
+                                                                            {line.consignee_name ??
+                                                                                '—'}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-3 py-2 text-xs">
+                                                                        <div>
+                                                                            {formatQuantity(
+                                                                                line.packages,
+                                                                            )}{' '}
+                                                                            pkg
+                                                                        </div>
+                                                                        <div className="text-muted-foreground">
+                                                                            {formatKgAsMt(
+                                                                                line.weight_kg,
+                                                                            )}
+                                                                        </div>
+                                                                    </td>
+                                                                    <td className="px-3 py-2">
+                                                                        <Input
+                                                                            type="number"
+                                                                            step="1"
+                                                                            min="0"
+                                                                            className="h-8 w-24"
+                                                                            value={
+                                                                                st?.packages ??
+                                                                                ''
+                                                                            }
+                                                                            onChange={(
+                                                                                e,
+                                                                            ) =>
+                                                                                updateLine(
+                                                                                    line.lorry_receipt_id,
+                                                                                    {
+                                                                                        packages:
+                                                                                            e
+                                                                                                .target
+                                                                                                .value,
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    </td>
+                                                                    <td className="px-3 py-2">
+                                                                        <Input
+                                                                            type="number"
+                                                                            step="0.001"
+                                                                            min="0"
+                                                                            className="h-8 w-28"
+                                                                            value={
+                                                                                st?.weight_kg ??
+                                                                                ''
+                                                                            }
+                                                                            onChange={(
+                                                                                e,
+                                                                            ) =>
+                                                                                updateLine(
+                                                                                    line.lorry_receipt_id,
+                                                                                    {
+                                                                                        weight_kg:
+                                                                                            e
+                                                                                                .target
+                                                                                                .value,
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                        />
+                                                                    </td>
+                                                                    <td className="px-3 py-2">
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            checked={
+                                                                                st?.is_damaged ??
+                                                                                false
+                                                                            }
+                                                                            onChange={(
+                                                                                e,
+                                                                            ) =>
+                                                                                updateLine(
+                                                                                    line.lorry_receipt_id,
+                                                                                    {
+                                                                                        is_damaged:
+                                                                                            e
+                                                                                                .target
+                                                                                                .checked,
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                            aria-label={`Damaged ${line.lr_number}`}
+                                                                        />
+                                                                    </td>
+                                                                    <td className="px-3 py-2">
+                                                                        <select
+                                                                            className="h-8 rounded-md border border-input bg-background px-2 text-xs"
+                                                                            value={
+                                                                                st?.disposition ??
+                                                                                line.default_disposition
+                                                                            }
+                                                                            onChange={(
+                                                                                e,
+                                                                            ) =>
+                                                                                updateLine(
+                                                                                    line.lorry_receipt_id,
+                                                                                    {
+                                                                                        disposition:
+                                                                                            e
+                                                                                                .target
+                                                                                                .value as
+                                                                                                | 'delivery'
+                                                                                                | 'forward',
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            <option value="delivery">
+                                                                                Pending
+                                                                                Delivery
+                                                                            </option>
+                                                                            <option value="forward">
+                                                                                Forwarding
+                                                                            </option>
+                                                                        </select>
+                                                                    </td>
+                                                                    <td className="px-3 py-2">
+                                                                        <Input
+                                                                            className="h-8 w-36"
+                                                                            value={
+                                                                                st?.remark ??
+                                                                                ''
+                                                                            }
+                                                                            onChange={(
+                                                                                e,
+                                                                            ) =>
+                                                                                updateLine(
+                                                                                    line.lorry_receipt_id,
+                                                                                    {
+                                                                                        remark: e
+                                                                                            .target
+                                                                                            .value,
+                                                                                    },
+                                                                                )
+                                                                            }
+                                                                            placeholder="Line note"
+                                                                        />
+                                                                    </td>
+                                                                </tr>
+                                                            );
+                                                        },
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </div>
+
+                                        <div className="flex justify-end gap-2">
+                                            <Button
+                                                type="submit"
+                                                disabled={submitting}
+                                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
+                                            >
+                                                {submitting
+                                                    ? 'Saving Inward…'
+                                                    : 'Complete Inward Entry'}
+                                            </Button>
+                                        </div>
+                                    </>
+                                ) : null}
+                            </>
+                        )}
+                    </form>
+                </AppIndexListCard>
+            </AppIndexPage>
+        </>
+    );
+}

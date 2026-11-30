@@ -23,6 +23,7 @@ use App\Domains\Partload\Invoice\PartloadInvoiceService;
 use App\Domains\Partload\Inward\PartloadInwardService;
 use App\Domains\Partload\MainChallan\PartloadMainChallanService;
 use App\Domains\Rbac\PermissionCodes;
+use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Models\AccountingPostingLink;
 use App\Models\AccountingVoucher;
 use App\Models\BankCashAccount;
@@ -31,6 +32,7 @@ use App\Models\City;
 use App\Models\Company;
 use App\Models\CustomerWebSession;
 use App\Models\GstRate;
+use App\Models\LorryReceipt;
 use App\Models\PartloadDeliveryReceipt;
 use App\Models\Party;
 use App\Models\State;
@@ -287,10 +289,10 @@ test('LEG-PAR-01120 bilty print renders company logo and branch tax payload', fu
     $lr = partloadCreateBilty($ctx, PartloadFreightPaymentTerm::ToPay);
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('branch/lorry-receipts/print')
+            ->component('partload/bilties/print')
             ->where('company.name', $ctx['company']->name)
             ->where('company.logo_url', route('branch.company.logo', absolute: false))
             ->where('lorryReceipt.lr_number', $lr->lr_number)
@@ -316,7 +318,7 @@ test('LEG-PAR-01121 hidden amount copies show TBB instead of TO PAY stamp', func
     $lr = partloadCreateBilty($ctx, PartloadFreightPaymentTerm::ToPay);
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('copies.0.key', 'driver')
@@ -337,7 +339,7 @@ test('LEG-PAR-01122 tbb print with amounts hidden shows TBB label', function ():
     $lr = partloadCreateBilty($ctx, PartloadFreightPaymentTerm::ToBeBilled);
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('copies.0.show_amount', false)
@@ -357,7 +359,7 @@ test('LEG-PAR-01123 shown amount copies keep actual TO PAY stamp', function (): 
     $lr = partloadCreateBilty($ctx, PartloadFreightPaymentTerm::ToPay);
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('copies.0.show_amount', true)
@@ -377,7 +379,7 @@ test('LEG-PAR-01124 tbb print with amounts enabled shows amounts and TBB stamp',
     $lr = partloadCreateBilty($ctx, PartloadFreightPaymentTerm::ToBeBilled);
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('copies.0.show_amount', true)
@@ -396,7 +398,7 @@ test('LEG-PAR-01125 bilty print includes multiple eway bills with formatted expi
 
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->has('lorryReceipt.eway_bills', 2)
@@ -416,7 +418,7 @@ test('LEG-PAR-01126 bilty charge below party default is allowed on creation', fu
     $ctx['customer']->forceFill(['default_bilty_charge' => '50.00'])->save();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'additional_charges' => [['description' => 'Bilty Charge', 'amount' => 25]],
     ]))->assertSessionHasNoErrors()->assertRedirect();
 });
@@ -426,7 +428,7 @@ test('LEG-PAR-01127 bilty charge equal to party default is allowed on creation',
     $ctx['customer']->forceFill(['default_bilty_charge' => '50.00'])->save();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'additional_charges' => [['description' => 'Bilty Charge', 'amount' => 50]],
     ]))->assertSessionHasNoErrors()->assertRedirect();
 });
@@ -436,7 +438,7 @@ test('LEG-PAR-01128 bilty charge above party default is allowed on creation', fu
     $ctx['customer']->forceFill(['default_bilty_charge' => '50.00'])->save();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'additional_charges' => [['description' => 'Bilty Charge', 'amount' => 75]],
     ]))->assertSessionHasNoErrors()->assertRedirect();
 });
@@ -446,7 +448,7 @@ test('LEG-PAR-01129 zero bilty charge is allowed when party default is set', fun
     $ctx['customer']->forceFill(['default_bilty_charge' => '50.00'])->save();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'additional_charges' => [],
     ]))->assertSessionHasNoErrors()->assertRedirect();
 });
@@ -460,21 +462,21 @@ test('LEG-PAR-01132 and LEG-PAR-01133 bilty show enforces view permission and re
     $lr = partloadCreateBilty($ctx);
 
     parOpsActAsBranch($ctx, $ctx['member']);
-    $this->get(route('branch.lorry-receipts.show', $lr))
+    $this->get(route('branch.partload.bilties.show', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('branch/lorry-receipts/show')
-            ->where('lorryReceipt.id', $lr->id)
-            ->where('lorryReceipt.lr_number', $lr->lr_number)
-            ->where('lorryReceipt.consignor_name', $ctx['customer']->name)
-            ->where('lorryReceipt.from_station_name', $ctx['fromStation']->name)
-            ->where('lorryReceipt.to_station_name', $ctx['toStation']->name)
-            ->has('lorryReceipt.goods', 1)
+            ->component('partload/bilties/show')
+            ->where('bilty.id', $lr->id)
+            ->where('bilty.lr_number', $lr->lr_number)
+            ->where('bilty.consignor_name', $ctx['customer']->name)
+            ->where('bilty.from_station_name', $ctx['fromStation']->name)
+            ->where('bilty.to_station_name', $ctx['toStation']->name)
+            ->has('bilty.goods', 1)
         );
 
     $noPerm = parOpsNoPermMember($ctx);
     parOpsActAsBranch($ctx, $noPerm);
-    $this->get(route('branch.lorry-receipts.show', $lr))->assertForbidden();
+    $this->get(route('branch.partload.bilties.show', $lr))->assertForbidden();
 });
 
 test('LEG-PAR-01229 and LEG-PAR-01230 challan show enforces view permission and renders payload', function (): void {
@@ -664,8 +666,7 @@ test('LEG-PAR-01154 bilty index filters by search date range and parties', funct
     ]));
 
     parOpsActAsBranch($ctx, $ctx['member']);
-    $this->get(route('branch.lorry-receipts.index', [
-        'workflow_context' => 'partload',
+    $this->get(route('branch.partload.bilties.index', [
         'q' => 'BLT-100',
         'from_date' => now()->startOfMonth()->toDateString(),
         'to_date' => now()->endOfMonth()->toDateString(),
@@ -673,12 +674,12 @@ test('LEG-PAR-01154 bilty index filters by search date range and parties', funct
         'consignee_party_id' => $match->consignee_party_id,
     ]))->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('branch/lorry-receipts/index')
+            ->component('partload/bilties/index')
             ->where('filters.q', 'BLT-100')
             ->where('filters.consignor_party_id', $match->consignor_party_id)
             ->where('filters.consignee_party_id', $match->consignee_party_id)
-            ->has('lorryReceipts.data', 1)
-            ->where('lorryReceipts.data.0.id', $match->id)
+            ->has('bilties.data', 1)
+            ->where('bilties.data.0.id', $match->id)
         );
 });
 
@@ -694,14 +695,14 @@ test('LEG-PAR-01155 partload bilty index defaults to current month range', funct
     ]));
 
     parOpsActAsBranch($ctx, $ctx['member']);
-    $this->get(route('branch.lorry-receipts.index', ['workflow_context' => 'partload']))
+    $this->get(route('branch.partload.bilties.index'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('branch/lorry-receipts/index')
+            ->component('partload/bilties/index')
             ->where('filters.from_date', now()->startOfMonth()->toDateString())
             ->where('filters.to_date', now()->endOfMonth()->toDateString())
-            ->has('lorryReceipts.data', 1)
-            ->where('lorryReceipts.data.0.id', $match->id)
+            ->has('bilties.data', 1)
+            ->where('bilties.data.0.id', $match->id)
         );
 });
 
@@ -972,7 +973,7 @@ test('LEG-PAR-01226 bilty print omits gst when charge base does not exceed limit
     ]));
 
     parOpsActAsBranch($ctx, $ctx['member']);
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('gstSummary.exempted', true)
@@ -989,7 +990,7 @@ test('LEG-PAR-01227 bilty print includes gst when charge base exceeds limit', fu
     ]));
 
     parOpsActAsBranch($ctx, $ctx['member']);
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('gstSummary.exempted', false)
@@ -1008,7 +1009,7 @@ test('LEG-PAR-01228 bilty print zeroes gst when liability is exempted', function
     ]));
 
     parOpsActAsBranch($ctx, $ctx['member']);
-    $this->get(route('branch.lorry-receipts.print', $lr))
+    $this->get(route('branch.partload.bilties.print', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->where('gstSummary.exempted', true)
@@ -1209,10 +1210,10 @@ test('LEG-PAR-01238 bilty edit form exposes party charge defaults', function ():
     $lr = partloadCreateBilty($ctx);
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->get(route('branch.lorry-receipts.edit', $lr))
+    $this->get(route('branch.partload.bilties.edit', $lr))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('branch/lorry-receipts/edit')
+            ->component('partload/bilties/edit')
             ->where('formOptions.consignors.0.id', $ctx['customer']->id)
             ->where('formOptions.consignors.0.default_surcharge', '4.00')
             ->where('formOptions.consignors.0.default_surcharge_type', 'percentage')
@@ -1371,7 +1372,7 @@ test('LEG-PAR-01251 advance payment mode is required when advance is received', 
     $ctx = partloadWorkspace();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'less_advance_received' => 500,
         'advance_payment_mode' => '',
     ]))->assertSessionHasErrors(['advance_payment_mode']);
@@ -1381,7 +1382,7 @@ test('LEG-PAR-01252 advance payment mode cash is allowed', function (): void {
     $ctx = partloadWorkspace();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'less_advance_received' => 500,
         'advance_payment_mode' => 'cash',
     ]))->assertSessionHasNoErrors()->assertRedirect();
@@ -1391,7 +1392,7 @@ test('LEG-PAR-01253 advance payment mode bank is allowed', function (): void {
     $ctx = partloadWorkspace();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'less_advance_received' => 500,
         'advance_payment_mode' => 'bank',
     ]))->assertSessionHasNoErrors()->assertRedirect();
@@ -1401,7 +1402,7 @@ test('LEG-PAR-01254 advance payment mode is optional when advance is zero', func
     $ctx = partloadWorkspace();
     parOpsActAsBranch($ctx, $ctx['member']);
 
-    $this->post(route('branch.lorry-receipts.store'), parOpsBiltyPayload($ctx, [
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
         'less_advance_received' => 0,
         'advance_payment_mode' => '',
     ]))->assertSessionHasNoErrors()->assertRedirect();
@@ -1628,4 +1629,228 @@ test('LEG-PAR-01261 delivery receipt create page lists gr sources with consignee
             ->where('gr_sources.0.label', $lr->lr_number.' ('.$ctx['customer']->name.')')
             ->where('gst_rate', 12)
         );
+});
+
+// =========================================================================
+// Stage 6 Independent Partload Reconstruction (Bilty isolation, Draft edits,
+// Inward Register/Create, Invoice Print, Operational Reports + CSV export)
+// =========================================================================
+
+function parOpsRealBranchSession(array $ctx): void
+{
+    test()->withoutMiddleware(PreventRequestForgery::class);
+    test()->flushSession();
+    auth()->guard('web')->logout();
+    app('auth')->forgetGuards();
+    CustomerWebSession::query()->where('user_id', $ctx['member']->id)->delete();
+
+    $response = test()->post(route('login.store'), [
+        'email' => $ctx['member']->email,
+        'password' => 'member-secret',
+    ]);
+    $response->assertRedirect();
+    foreach ($response->headers->getCookies() as $cookie) {
+        test()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+    enterBranchWorkspace($ctx['company'], $ctx['branch'])->assertRedirect();
+}
+
+test('STAGE6-PARTLOAD-001 ftl lorry-receipts strictly isolate partload bilties', function (): void {
+    $ctx = partloadWorkspace();
+    tripGrant('customer.admin', PermissionCodes::LR_CANCEL);
+    tripGrant('customer.admin', PermissionCodes::LR_DELETE);
+    $lr = partloadCreateBilty($ctx);
+
+    parOpsRealBranchSession($ctx);
+
+    // Partload-only subscriber cannot open FTL unified LR routes at all (403).
+    $this->get(route('branch.lorry-receipts.index'))->assertForbidden();
+    $this->get(route('branch.lorry-receipts.show', $lr))->assertForbidden();
+
+    // Even when Broker is also subscribed, FTL routes redirect GETs and reject mutations on Partload records.
+    tripActivatePaidModules($ctx['owner'], $ctx['company'], ['partload', 'broker']);
+    CompanyCapabilityResolver::invalidate($ctx['company']);
+    parOpsRealBranchSession($ctx);
+
+    $this->get(route('branch.lorry-receipts.show', $lr))
+        ->assertRedirect(route('branch.partload.bilties.show', $lr));
+
+    $this->get(route('branch.lorry-receipts.edit', $lr))
+        ->assertRedirect(route('branch.partload.bilties.edit', $lr));
+
+    $this->get(route('branch.lorry-receipts.print', $lr))
+        ->assertRedirect(route('branch.partload.bilties.print', $lr));
+
+    $this->patch(route('branch.lorry-receipts.update', $lr), [])->assertNotFound();
+    $this->post(route('branch.lorry-receipts.cancel', $lr), ['remark' => 'no'])->assertNotFound();
+    $this->delete(route('branch.lorry-receipts.destroy', $lr), ['remark' => 'no'])->assertNotFound();
+});
+
+test('STAGE6-PARTLOAD-002 dedicated partload bilty supports create, update, cancel and delete', function (): void {
+    $ctx = partloadWorkspace();
+    tripGrant('customer.admin', PermissionCodes::LR_CANCEL);
+    tripGrant('customer.admin', PermissionCodes::LR_DELETE);
+    parOpsRealBranchSession($ctx);
+
+    $this->get(route('branch.partload.bilties.create'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('partload/bilties/create'));
+
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
+        'lr_number' => 'PL-STAGE6-01',
+    ]))->assertSessionHasNoErrors()->assertRedirect();
+
+    $lr = LorryReceipt::query()->where('lr_number', 'PL-STAGE6-01')->firstOrFail();
+    expect($lr->workflow_context)->toBe(LrWorkflowContext::Partload)
+        ->and($lr->vehicle_id)->toBeNull();
+
+    $this->patch(route('branch.partload.bilties.update', $lr), parOpsBiltyPayload($ctx, [
+        'client_invoice_number' => 'INV-9988',
+    ]))->assertSessionHasNoErrors()->assertRedirect(route('branch.partload.bilties.show', $lr));
+    expect($lr->fresh()->client_invoice_number)->toBe('INV-9988');
+
+    $this->post(route('branch.partload.bilties.cancel', $lr), [
+        'remark' => 'Customer cancelled booking',
+    ])->assertRedirect(route('branch.partload.bilties.show', $lr));
+    expect($lr->fresh()->status)->toBe(LrStatus::Cancelled);
+
+    $this->post(route('branch.partload.bilties.store'), parOpsBiltyPayload($ctx, [
+        'lr_number' => 'PL-STAGE6-DEL',
+    ]))->assertSessionHasNoErrors()->assertRedirect();
+    $deletable = LorryReceipt::query()->where('lr_number', 'PL-STAGE6-DEL')->firstOrFail();
+    $this->delete(route('branch.partload.bilties.destroy', $deletable), [
+        'remark' => 'Duplicate entry',
+    ])->assertRedirect(route('branch.partload.bilties.index'));
+    expect($deletable->fresh()?->deleted_at)->not->toBeNull();
+});
+
+test('STAGE6-PARTLOAD-003 draft challan and main challan support editing with line re-assignment', function (): void {
+    $ctx = partloadWorkspace();
+    $lr1 = partloadCreateBilty($ctx);
+    $lr2 = partloadCreateBilty($ctx);
+    $lr3 = partloadCreateBilty($ctx);
+
+    $challanSvc = app(PartloadChallanService::class);
+    $challan = $challanSvc->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'lorry_receipt_ids' => [$lr1->id],
+        'truck_freight' => 1000,
+    ]);
+    $challanB = $challanSvc->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'lorry_receipt_ids' => [$lr3->id],
+    ]);
+
+    $mainSvc = app(PartloadMainChallanService::class);
+    $main = $mainSvc->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'partload_challan_ids' => [$challan->id],
+    ]);
+
+    parOpsRealBranchSession($ctx);
+    $this->get(route('branch.partload.challans.edit', $challan))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('partload/challans/edit')
+            ->where('challan.id', $challan->id)
+        );
+
+    $this->patch(route('branch.partload.challans.update', $challan), [
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
+        'truck_freight' => 1500,
+        'crossing_freight' => 200,
+    ])->assertSessionHasNoErrors()->assertRedirect(route('branch.partload.challans.show', $challan));
+
+    $challan->refresh();
+    expect($challan->lines()->whereNull('deleted_at')->count())->toBe(2)
+        ->and((float) $challan->truck_freight)->toBe(1500.0);
+
+    $this->get(route('branch.partload.main-challans.edit', $main))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page->component('partload/main-challans/edit'));
+
+    $this->patch(route('branch.partload.main-challans.update', $main), [
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'partload_challan_ids' => [$challanB->id],
+        'other_charge' => 100,
+    ])->assertSessionHasNoErrors()->assertRedirect(route('branch.partload.main-challans.show', $main));
+
+    expect($challan->fresh()->partload_main_challan_id)->toBeNull()
+        ->and($challanB->fresh()->partload_main_challan_id)->toBe($main->id);
+});
+
+test('STAGE6-PARTLOAD-004 inward index/create, invoice print, and operational reports with csv export work', function (): void {
+    $ctx = partloadWorkspace();
+    $lr = partloadCreateBilty($ctx, PartloadFreightPaymentTerm::ToBeBilled);
+    $challan = app(PartloadChallanService::class)->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'lorry_receipt_ids' => [$lr->id],
+    ]);
+    app(PartloadChallanService::class)->dispatch($challan, $ctx['member']);
+
+    parOpsRealBranchSession($ctx);
+
+    $this->get(route('branch.partload.inwards.create', ['challan_id' => $challan->id]))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('partload/inwards/create')
+            ->where('preselectedChallanId', $challan->id)
+        );
+
+    $inward = app(PartloadInwardService::class)->createFromChallan($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'partload_challan_id' => $challan->id,
+        'lines' => [['lorry_receipt_id' => $lr->id, 'disposition' => PartloadInwardDisposition::Delivery->value]],
+    ]);
+
+    $this->get(route('branch.partload.inwards.index'))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('partload/inwards/index')
+            ->has('inwards.data', 1)
+            ->where('inwards.data.0.id', $inward->id)
+        );
+
+    $invoice = app(PartloadInvoiceService::class)->create($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'lorry_receipt_ids' => [$lr->id],
+        'invoice_date' => now()->toDateString(),
+    ]);
+
+    $this->get(route('branch.partload.invoices.print', $invoice))
+        ->assertOk()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('branch/partload/invoices/print')
+            ->where('invoice.invoice_number', $invoice->invoice_number)
+        );
+
+    foreach (['bilty_register', 'challan_register', 'customer_billing'] as $tab) {
+        $this->get(route('branch.partload.reports.index', ['report' => $tab]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('partload/reports/index')
+                ->where('report.report', $tab)
+            );
+    }
+
+    $csvResponse = $this->get(route('branch.partload.reports.export', ['report' => 'bilty_register']))
+        ->assertOk();
+    expect($csvResponse->headers->get('Content-Type'))->toContain('text/csv');
 });

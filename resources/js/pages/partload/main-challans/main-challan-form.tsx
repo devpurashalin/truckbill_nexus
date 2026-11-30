@@ -1,0 +1,839 @@
+import { Form, Head, Link } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
+import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
+import {
+    QuickCreateStationSheet,
+    type QuickCreatedStation,
+} from '@/components/masters/quick-create-station-sheet';
+import { SearchablePartySelect } from '@/components/searchable-party-select';
+import {
+    SearchableVehicleSelect,
+    type VehicleSelectOption,
+} from '@/components/searchable-vehicle-select';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { formatAmount, formatQuantity } from '@/lib/display-format';
+
+type StationOption = {
+    id: string;
+    name?: string | null;
+    city?: string | null;
+    state?: string | null;
+};
+
+type PartyOption = {
+    id: string;
+    name: string;
+    city?: string | null;
+    state?: string | null;
+    contact_number?: string | null;
+};
+
+type EligibleChallan = {
+    id: string;
+    challan_number: string;
+    challan_date: string | null;
+    from_station_name: string | null;
+    to_station_name: string | null;
+    vehicle_registration: string | null;
+    total_packages?: string;
+    total_weight_kg?: string;
+    to_pay_amount: string;
+    paid_amount?: string;
+    total_amount?: string;
+};
+
+export type MainChallanDetailForEdit = {
+    id: string;
+    main_challan_number: string;
+    main_challan_date: string | null;
+    from_station_id: string | null;
+    to_station_id: string | null;
+    vehicle_id: string | null;
+    driver_party_id: string | null;
+    to_account_party_id: string | null;
+    truck_freight: string;
+    labour_charge: string;
+    kat: string;
+    home_delivery_charge: string;
+    other_charge: string;
+    cash_received: string;
+    cash_paid: string;
+    crossing_freight: string;
+    cartage_dalali_pf: string;
+    gst_amount: string;
+    remark: string | null;
+};
+
+export type PartloadMainChallanFormProps = {
+    mode: 'create' | 'edit';
+    mainChallan?: MainChallanDetailForEdit;
+    selectedChallanIds?: string[];
+    eligibleChallans: EligibleChallan[];
+    stationOptions: StationOption[];
+    vehicleOptions: VehicleSelectOption[];
+    driverOptions: PartyOption[];
+    toAccountPartyOptions?: PartyOption[];
+    permissions?: {
+        can_create_masters?: boolean;
+        can_quick_create_stations?: boolean;
+        allowed_vehicle_ownerships?: string[];
+    };
+    urls: {
+        store?: string;
+        update?: string;
+        show?: string;
+        index: string;
+        stations_store?: string;
+        vehicles_store?: string;
+        vehicles_options?: string;
+        parties_store?: string;
+        parties_options?: string;
+    };
+};
+
+function numVal(raw: string | undefined): number {
+    const parsed = Number.parseFloat(raw ?? '0');
+    return Number.isFinite(parsed) ? parsed : 0;
+}
+
+export default function PartloadMainChallanForm({
+    mode,
+    mainChallan,
+    selectedChallanIds,
+    eligibleChallans,
+    stationOptions: initialStations,
+    vehicleOptions,
+    driverOptions,
+    toAccountPartyOptions = [],
+    permissions,
+    urls,
+}: PartloadMainChallanFormProps) {
+    const [selected, setSelected] = useState<string[]>(
+        selectedChallanIds ?? [],
+    );
+    const [stations, setStations] = useState(initialStations);
+    const [mainChallanDate, setMainChallanDate] = useState(
+        mainChallan?.main_challan_date ?? new Date().toISOString().slice(0, 10),
+    );
+    const [fromStationId, setFromStationId] = useState(
+        mainChallan?.from_station_id ?? '',
+    );
+    const [toStationId, setToStationId] = useState(
+        mainChallan?.to_station_id ?? '',
+    );
+    const [vehicleId, setVehicleId] = useState(mainChallan?.vehicle_id ?? '');
+    const [driverPartyId, setDriverPartyId] = useState(
+        mainChallan?.driver_party_id ?? '',
+    );
+    const [toAccountPartyId, setToAccountPartyId] = useState(
+        mainChallan?.to_account_party_id ?? '',
+    );
+
+    const [truckFreight, setTruckFreight] = useState(
+        mainChallan?.truck_freight ?? '0',
+    );
+    const [labourCharge, setLabourCharge] = useState(
+        mainChallan?.labour_charge ?? '0',
+    );
+    const [kat, setKat] = useState(mainChallan?.kat ?? '0');
+    const [homeDeliveryCharge, setHomeDeliveryCharge] = useState(
+        mainChallan?.home_delivery_charge ?? '0',
+    );
+    const [otherCharge, setOtherCharge] = useState(
+        mainChallan?.other_charge ?? '0',
+    );
+    const [crossingFreight, setCrossingFreight] = useState(
+        mainChallan?.crossing_freight ?? '0',
+    );
+    const [cartageDalaliPf, setCartageDalaliPf] = useState(
+        mainChallan?.cartage_dalali_pf ?? '0',
+    );
+    const [gstAmount, setGstAmount] = useState(mainChallan?.gst_amount ?? '0');
+    const [cashPaid, setCashPaid] = useState(mainChallan?.cash_paid ?? '0');
+    const [cashReceived, setCashReceived] = useState(
+        mainChallan?.cash_received ?? '0',
+    );
+    const [remark, setRemark] = useState(mainChallan?.remark ?? '');
+
+    const [stationQuickCreateTarget, setStationQuickCreateTarget] = useState<
+        'from' | 'to' | null
+    >(null);
+
+    const canQuickCreateStations =
+        permissions?.can_quick_create_stations === true &&
+        Boolean(urls.stations_store);
+    const canCreateMasters = permissions?.can_create_masters === true;
+
+    const selectedRows = useMemo(
+        () => eligibleChallans.filter((row) => selected.includes(row.id)),
+        [eligibleChallans, selected],
+    );
+
+    const totalsPreview = useMemo(() => {
+        const toPay = selectedRows.reduce(
+            (sum, row) => sum + numVal(row.to_pay_amount),
+            0,
+        );
+        const paid = selectedRows.reduce(
+            (sum, row) => sum + numVal(row.paid_amount),
+            0,
+        );
+        const netTotal =
+            toPay +
+            numVal(crossingFreight) -
+            numVal(labourCharge) -
+            numVal(kat) -
+            numVal(homeDeliveryCharge) -
+            numVal(truckFreight) +
+            numVal(cashPaid) -
+            numVal(cashReceived) -
+            numVal(otherCharge);
+
+        return { toPay, paid, netTotal };
+    }, [
+        cashPaid,
+        cashReceived,
+        crossingFreight,
+        homeDeliveryCharge,
+        kat,
+        labourCharge,
+        otherCharge,
+        selectedRows,
+        truckFreight,
+    ]);
+
+    const toggle = (id: string) => {
+        setSelected((current) =>
+            current.includes(id)
+                ? current.filter((value) => value !== id)
+                : [...current, id],
+        );
+    };
+
+    const title =
+        mode === 'create'
+            ? 'Create Main Challan'
+            : `Edit Draft Main Challan ${mainChallan?.main_challan_number ?? ''}`;
+
+    return (
+        <>
+            <Head title={title} />
+            <AppIndexPage>
+                <AppIndexListCard
+                    title={title}
+                    toolbar={
+                        <div className="flex gap-2">
+                            {mode === 'edit' && urls.show ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.show}>
+                                        View Main Challan
+                                    </Link>
+                                </Button>
+                            ) : null}
+                            <Button asChild variant="outline" size="sm">
+                                <Link href={urls.index}>Back</Link>
+                            </Button>
+                        </div>
+                    }
+                >
+                    <Form
+                        action={mode === 'create' ? urls.store! : urls.update!}
+                        method={mode === 'create' ? 'post' : 'patch'}
+                        className="space-y-4 p-4"
+                        options={{ preserveScroll: true }}
+                    >
+                        {({ errors, processing }) => (
+                            <>
+                                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
+                                    <div className="space-y-1">
+                                        <Label htmlFor="main_challan_date">
+                                            Date
+                                        </Label>
+                                        <Input
+                                            id="main_challan_date"
+                                            name="main_challan_date"
+                                            type="date"
+                                            value={mainChallanDate}
+                                            onChange={(e) =>
+                                                setMainChallanDate(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <Label
+                                                htmlFor="from_station_id"
+                                                required
+                                            >
+                                                From Station
+                                            </Label>
+                                            {canQuickCreateStations ? (
+                                                <button
+                                                    type="button"
+                                                    className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                    onClick={() =>
+                                                        setStationQuickCreateTarget(
+                                                            'from',
+                                                        )
+                                                    }
+                                                >
+                                                    + Add
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                        <select
+                                            id="from_station_id"
+                                            name="from_station_id"
+                                            required
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                            value={fromStationId}
+                                            onChange={(e) =>
+                                                setFromStationId(e.target.value)
+                                            }
+                                        >
+                                            <option value="">Select</option>
+                                            {stations.map((station) => (
+                                                <option
+                                                    key={station.id}
+                                                    value={station.id}
+                                                >
+                                                    {station.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {errors.from_station_id ? (
+                                            <p className="text-sm text-destructive">
+                                                {errors.from_station_id}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                    <div className="space-y-1">
+                                        <div className="flex items-center justify-between gap-2">
+                                            <Label
+                                                htmlFor="to_station_id"
+                                                required
+                                            >
+                                                To Station
+                                            </Label>
+                                            {canQuickCreateStations ? (
+                                                <button
+                                                    type="button"
+                                                    className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                    onClick={() =>
+                                                        setStationQuickCreateTarget(
+                                                            'to',
+                                                        )
+                                                    }
+                                                >
+                                                    + Add
+                                                </button>
+                                            ) : null}
+                                        </div>
+                                        <select
+                                            id="to_station_id"
+                                            name="to_station_id"
+                                            required
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                            value={toStationId}
+                                            onChange={(e) =>
+                                                setToStationId(e.target.value)
+                                            }
+                                        >
+                                            <option value="">Select</option>
+                                            {stations.map((station) => (
+                                                <option
+                                                    key={station.id}
+                                                    value={station.id}
+                                                >
+                                                    {station.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {errors.to_station_id ? (
+                                            <p className="text-sm text-destructive">
+                                                {errors.to_station_id}
+                                            </p>
+                                        ) : null}
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="to_account_party_id">
+                                            To Account (Settlement)
+                                        </Label>
+                                        <select
+                                            id="to_account_party_id"
+                                            name="to_account_party_id"
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                            value={toAccountPartyId}
+                                            onChange={(e) =>
+                                                setToAccountPartyId(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        >
+                                            <option value="">None</option>
+                                            {toAccountPartyOptions.map((p) => (
+                                                <option key={p.id} value={p.id}>
+                                                    {p.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1 lg:col-span-2">
+                                        <SearchableVehicleSelect
+                                            id="vehicle_id"
+                                            name="vehicle_id"
+                                            label="Vehicle"
+                                            options={vehicleOptions}
+                                            searchUrl={urls.vehicles_options}
+                                            value={vehicleId}
+                                            onValueChange={(next, option) => {
+                                                setVehicleId(next);
+                                                if (
+                                                    option?.primary_driver_party_id &&
+                                                    driverPartyId === ''
+                                                ) {
+                                                    setDriverPartyId(
+                                                        option.primary_driver_party_id,
+                                                    );
+                                                }
+                                            }}
+                                            required
+                                            createStoreUrl={
+                                                canCreateMasters
+                                                    ? urls.vehicles_store
+                                                    : undefined
+                                            }
+                                            partiesOptionsUrl={
+                                                urls.parties_options
+                                            }
+                                            partiesStoreUrl={
+                                                canCreateMasters
+                                                    ? urls.parties_store
+                                                    : undefined
+                                            }
+                                            allowOwnQuickCreate={
+                                                canCreateMasters &&
+                                                (permissions?.allowed_vehicle_ownerships?.includes(
+                                                    'own',
+                                                ) ??
+                                                    false)
+                                            }
+                                            allowMarketQuickCreate={
+                                                canCreateMasters &&
+                                                (permissions?.allowed_vehicle_ownerships?.includes(
+                                                    'market',
+                                                ) ??
+                                                    true)
+                                            }
+                                            emptyMessage="No vehicles in this branch."
+                                            error={errors.vehicle_id}
+                                        />
+                                    </div>
+                                    <div className="space-y-1 lg:col-span-2">
+                                        <SearchablePartySelect
+                                            id="driver_party_id"
+                                            name="driver_party_id"
+                                            label="Driver"
+                                            options={driverOptions}
+                                            searchUrl={urls.parties_options}
+                                            role="driver"
+                                            value={driverPartyId}
+                                            onValueChange={setDriverPartyId}
+                                            required
+                                            createStoreUrl={
+                                                canCreateMasters
+                                                    ? urls.parties_store
+                                                    : undefined
+                                            }
+                                            createRole="driver"
+                                            emptyMessage="No drivers found."
+                                            error={errors.driver_party_id}
+                                        />
+                                    </div>
+
+                                    <div className="space-y-1">
+                                        <Label htmlFor="truck_freight">
+                                            Truck Freight
+                                        </Label>
+                                        <Input
+                                            id="truck_freight"
+                                            name="truck_freight"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={truckFreight}
+                                            onChange={(e) =>
+                                                setTruckFreight(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="labour_charge">
+                                            Labour
+                                        </Label>
+                                        <Input
+                                            id="labour_charge"
+                                            name="labour_charge"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={labourCharge}
+                                            onChange={(e) =>
+                                                setLabourCharge(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="kat">Kat</Label>
+                                        <Input
+                                            id="kat"
+                                            name="kat"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={kat}
+                                            onChange={(e) =>
+                                                setKat(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="home_delivery_charge">
+                                            Home Delivery
+                                        </Label>
+                                        <Input
+                                            id="home_delivery_charge"
+                                            name="home_delivery_charge"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={homeDeliveryCharge}
+                                            onChange={(e) =>
+                                                setHomeDeliveryCharge(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="other_charge">
+                                            Other Charge
+                                        </Label>
+                                        <Input
+                                            id="other_charge"
+                                            name="other_charge"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={otherCharge}
+                                            onChange={(e) =>
+                                                setOtherCharge(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="crossing_freight">
+                                            Crossing Freight
+                                        </Label>
+                                        <Input
+                                            id="crossing_freight"
+                                            name="crossing_freight"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={crossingFreight}
+                                            onChange={(e) =>
+                                                setCrossingFreight(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="cartage_dalali_pf">
+                                            Cartage / Dalali / PF
+                                        </Label>
+                                        <Input
+                                            id="cartage_dalali_pf"
+                                            name="cartage_dalali_pf"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={cartageDalaliPf}
+                                            onChange={(e) =>
+                                                setCartageDalaliPf(
+                                                    e.target.value,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="gst_amount">
+                                            GST Amount
+                                        </Label>
+                                        <Input
+                                            id="gst_amount"
+                                            name="gst_amount"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={gstAmount}
+                                            onChange={(e) =>
+                                                setGstAmount(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="cash_paid">
+                                            Cash Paid (+)
+                                        </Label>
+                                        <Input
+                                            id="cash_paid"
+                                            name="cash_paid"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={cashPaid}
+                                            onChange={(e) =>
+                                                setCashPaid(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="cash_received">
+                                            Cash Received (-)
+                                        </Label>
+                                        <Input
+                                            id="cash_received"
+                                            name="cash_received"
+                                            type="number"
+                                            step="0.01"
+                                            min="0"
+                                            value={cashReceived}
+                                            onChange={(e) =>
+                                                setCashReceived(e.target.value)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-1 md:col-span-2">
+                                        <Label htmlFor="remark">Remark</Label>
+                                        <Input
+                                            id="remark"
+                                            name="remark"
+                                            value={remark}
+                                            onChange={(e) =>
+                                                setRemark(e.target.value)
+                                            }
+                                            placeholder="Optional remark"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-3 gap-3 rounded-md border bg-muted/20 p-3 text-sm">
+                                    <div>
+                                        <div className="text-xs text-muted-foreground">
+                                            To Pay Total
+                                        </div>
+                                        <div className="font-semibold">
+                                            {formatAmount(totalsPreview.toPay)}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-muted-foreground">
+                                            Paid Total
+                                        </div>
+                                        <div className="font-semibold">
+                                            {formatAmount(totalsPreview.paid)}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <div className="text-xs text-muted-foreground">
+                                            Main Challan TOTAL
+                                        </div>
+                                        <div className="text-base font-bold text-[#2FB36F]">
+                                            {formatAmount(
+                                                totalsPreview.netTotal,
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label required>
+                                        Eligible Challans ({selectedRows.length}{' '}
+                                        selected)
+                                    </Label>
+                                    {errors.partload_challan_ids ? (
+                                        <p className="text-sm text-destructive">
+                                            {errors.partload_challan_ids}
+                                        </p>
+                                    ) : null}
+                                    <div className="overflow-x-auto rounded-md border">
+                                        <table className="w-full min-w-[720px] text-left text-sm">
+                                            <thead className="border-b bg-muted/40 text-muted-foreground">
+                                                <tr>
+                                                    <th className="px-3 py-2" />
+                                                    <th className="px-3 py-2 font-medium">
+                                                        Challan
+                                                    </th>
+                                                    <th className="px-3 py-2 font-medium">
+                                                        Route
+                                                    </th>
+                                                    <th className="px-3 py-2 font-medium">
+                                                        Vehicle
+                                                    </th>
+                                                    <th className="px-3 py-2 font-medium">
+                                                        Pkgs
+                                                    </th>
+                                                    <th className="px-3 py-2 font-medium">
+                                                        To Pay
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {eligibleChallans.map((row) => (
+                                                    <tr
+                                                        key={row.id}
+                                                        className="border-b last:border-0"
+                                                    >
+                                                        <td className="px-3 py-2">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={selected.includes(
+                                                                    row.id,
+                                                                )}
+                                                                onChange={() =>
+                                                                    toggle(
+                                                                        row.id,
+                                                                    )
+                                                                }
+                                                                aria-label={`Select ${row.challan_number}`}
+                                                            />
+                                                        </td>
+                                                        <td className="px-3 py-2 font-medium">
+                                                            {row.challan_number}
+                                                        </td>
+                                                        <td className="px-3 py-2">
+                                                            {
+                                                                row.from_station_name
+                                                            }{' '}
+                                                            →{' '}
+                                                            {
+                                                                row.to_station_name
+                                                            }
+                                                        </td>
+                                                        <td className="px-3 py-2">
+                                                            {
+                                                                row.vehicle_registration
+                                                            }
+                                                        </td>
+                                                        <td className="px-3 py-2">
+                                                            {formatQuantity(
+                                                                row.total_packages ??
+                                                                    '0',
+                                                            )}
+                                                        </td>
+                                                        <td className="px-3 py-2">
+                                                            {formatAmount(
+                                                                row.to_pay_amount,
+                                                            )}
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                                {eligibleChallans.length ===
+                                                0 ? (
+                                                    <tr>
+                                                        <td
+                                                            className="px-3 py-6 text-muted-foreground"
+                                                            colSpan={6}
+                                                        >
+                                                            No Draft Challans
+                                                            available for
+                                                            consolidation.
+                                                        </td>
+                                                    </tr>
+                                                ) : null}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+
+                                {selectedRows.map((row) => (
+                                    <input
+                                        key={row.id}
+                                        type="hidden"
+                                        name="partload_challan_ids[]"
+                                        value={row.id}
+                                    />
+                                ))}
+
+                                <div className="flex flex-wrap gap-2">
+                                    <Button
+                                        type="submit"
+                                        disabled={
+                                            processing ||
+                                            selectedRows.length === 0
+                                        }
+                                    >
+                                        {mode === 'create'
+                                            ? 'Save Draft Main Challan'
+                                            : 'Update Draft Main Challan'}
+                                    </Button>
+                                    <Button
+                                        type="submit"
+                                        name="dispatch"
+                                        value="1"
+                                        variant="secondary"
+                                        disabled={
+                                            processing ||
+                                            selectedRows.length === 0
+                                        }
+                                    >
+                                        {mode === 'create'
+                                            ? 'Save & Dispatch'
+                                            : 'Update & Dispatch'}
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </Form>
+                </AppIndexListCard>
+            </AppIndexPage>
+
+            {stationQuickCreateTarget && urls.stations_store ? (
+                <QuickCreateStationSheet
+                    open={stationQuickCreateTarget !== null}
+                    onOpenChange={(next) => {
+                        if (!next) {
+                            setStationQuickCreateTarget(null);
+                        }
+                    }}
+                    storeUrl={urls.stations_store}
+                    onCreated={(station: QuickCreatedStation) => {
+                        setStations((current) =>
+                            current.some((row) => row.id === station.id)
+                                ? current
+                                : [
+                                      ...current,
+                                      {
+                                          id: station.id,
+                                          name: station.name,
+                                      },
+                                  ],
+                        );
+                        if (stationQuickCreateTarget === 'from') {
+                            setFromStationId(station.id);
+                        } else {
+                            setToStationId(station.id);
+                        }
+                        setStationQuickCreateTarget(null);
+                    }}
+                />
+            ) : null}
+        </>
+    );
+}

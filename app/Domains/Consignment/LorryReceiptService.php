@@ -78,6 +78,7 @@ final class LorryReceiptService
     }
 
     /**
+     * @param  list<string>|null  $workflowContexts
      * @return LengthAwarePaginator<int, LorryReceipt>
      */
     public function search(
@@ -94,6 +95,8 @@ final class LorryReceiptService
         ?string $toDate = null,
         ?string $consignorPartyId = null,
         ?string $consigneePartyId = null,
+        ?array $workflowContexts = null,
+        ?string $freightPaymentTerm = null,
     ): LengthAwarePaginator {
         $this->ensureTenantMatches($company, $branch);
 
@@ -155,6 +158,16 @@ final class LorryReceiptService
                 throw ValidationException::withMessages(['workflow_context' => 'Invalid workflow context filter.']);
             }
             $builder->where('workflow_context', $contextEnum->value);
+        } elseif ($workflowContexts !== null && $workflowContexts !== []) {
+            $builder->whereIn('workflow_context', $workflowContexts);
+        }
+
+        if ($freightPaymentTerm !== null && trim($freightPaymentTerm) !== '') {
+            $termEnum = PartloadFreightPaymentTerm::tryFrom(trim($freightPaymentTerm));
+            if ($termEnum === null) {
+                throw ValidationException::withMessages(['freight_payment_term' => 'Invalid payment term filter.']);
+            }
+            $builder->where('freight_payment_term', $termEnum->value);
         }
 
         $ownershipKey = strtolower(trim((string) $ownership));

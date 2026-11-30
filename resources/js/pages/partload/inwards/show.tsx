@@ -23,7 +23,7 @@ type Props = {
             create_dr_url: string | null;
         }>;
     };
-    urls: { challan: string | null };
+    urls: { index?: string; create?: string; challan: string | null };
 };
 
 export default function PartloadInwardShow({ inward, urls }: Props) {
@@ -34,11 +34,25 @@ export default function PartloadInwardShow({ inward, urls }: Props) {
                 <AppIndexListCard
                     title={`Inward ${inward.inward_number}`}
                     toolbar={
-                        urls.challan ? (
-                            <Button asChild variant="outline" size="sm">
-                                <Link href={urls.challan}>View Challan</Link>
-                            </Button>
-                        ) : null
+                        <div className="flex flex-wrap gap-2">
+                            {urls.index ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.index}>Register</Link>
+                                </Button>
+                            ) : null}
+                            {urls.create ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.create}>New Inward</Link>
+                                </Button>
+                            ) : null}
+                            {urls.challan ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.challan}>
+                                        View Challan
+                                    </Link>
+                                </Button>
+                            ) : null}
+                        </div>
                     }
                 >
                     <div className="grid gap-3 p-4 md:grid-cols-3">

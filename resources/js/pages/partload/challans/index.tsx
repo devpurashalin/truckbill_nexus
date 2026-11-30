@@ -23,7 +23,7 @@ type ChallanRow = {
     line_count: number;
     total_packages: string;
     total_amount: string;
-    urls: { show: string };
+    urls: { show: string; edit?: string | null; print?: string | null };
 };
 
 type Props = {
@@ -271,15 +271,51 @@ export default function PartloadChallansIndex({
                                                 {formatAmount(row.total_amount)}
                                             </td>
                                             <td className="px-3 py-2 text-right">
-                                                <Button
-                                                    asChild
-                                                    variant="outline"
-                                                    size="sm"
-                                                >
-                                                    <Link href={row.urls.show}>
-                                                        View
-                                                    </Link>
-                                                </Button>
+                                                <div className="flex justify-end gap-1.5">
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                    >
+                                                        <Link
+                                                            href={row.urls.show}
+                                                        >
+                                                            View
+                                                        </Link>
+                                                    </Button>
+                                                    {row.urls.edit ? (
+                                                        <Button
+                                                            asChild
+                                                            variant="outline"
+                                                            size="sm"
+                                                        >
+                                                            <Link
+                                                                href={
+                                                                    row.urls
+                                                                        .edit
+                                                                }
+                                                            >
+                                                                Edit
+                                                            </Link>
+                                                        </Button>
+                                                    ) : null}
+                                                    {row.urls.print ? (
+                                                        <Button
+                                                            asChild
+                                                            variant="outline"
+                                                            size="sm"
+                                                        >
+                                                            <Link
+                                                                href={
+                                                                    row.urls
+                                                                        .print
+                                                                }
+                                                            >
+                                                                Print
+                                                            </Link>
+                                                        </Button>
+                                                    ) : null}
+                                                </div>
                                             </td>
                                         </tr>
                                     ))

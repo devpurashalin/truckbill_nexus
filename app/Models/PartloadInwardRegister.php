@@ -74,6 +74,18 @@ class PartloadInwardRegister extends Model
         return $this->belongsTo(Station::class, 'to_station_id');
     }
 
+    /** @return BelongsTo<Vehicle, $this> */
+    public function vehicle(): BelongsTo
+    {
+        return $this->belongsTo(Vehicle::class, 'vehicle_id');
+    }
+
+    /** @return BelongsTo<Party, $this> */
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Party::class, 'driver_party_id');
+    }
+
     /** @return HasMany<PartloadInwardLine, $this> */
     public function lines(): HasMany
     {

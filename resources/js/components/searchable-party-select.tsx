@@ -18,6 +18,13 @@ export type PartyOption = {
     city_id?: string | null;
     state_id?: string | null;
     contact_number?: string | null;
+    gstin?: string | null;
+    default_bilty_charge?: string | null;
+    default_bilty_charge_type?: string | null;
+    default_surcharge?: string | null;
+    default_surcharge_type?: string | null;
+    default_handling_charge?: string | null;
+    default_handling_charge_type?: string | null;
     /** Present on driver-role options. */
     driver_type?: string | null;
 };

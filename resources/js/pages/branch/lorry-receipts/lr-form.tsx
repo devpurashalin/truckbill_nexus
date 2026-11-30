@@ -175,10 +175,6 @@ type LorryReceiptDetail = {
     reference_by?: string | null;
     reference_by_party_id?: string | null;
     reference_by_party_name?: string | null;
-    freight_payment_term?: string | null;
-    gst_liability_by?: string | null;
-    less_advance_received?: string | null;
-    advance_payment_mode?: string | null;
     trip_planning?: TripPlanningDetail | null;
     goods: Array<{
         id?: string | null;
@@ -206,7 +202,6 @@ type LorryReceiptDetail = {
 
 type Props = {
     mode: 'create' | 'edit';
-    formMode?: 'truck' | 'partload';
     workflowContext: string | null;
     contextLabel: string;
     lorryReceipt: LorryReceiptDetail | null;
@@ -476,7 +471,6 @@ function FormProcessingBridge({
 
 export default function LrForm({
     mode,
-    formMode: formModeProp,
     workflowContext,
     contextLabel: _contextLabel,
     lorryReceipt,
@@ -489,8 +483,6 @@ export default function LrForm({
     const canManageExpenses = permissions?.can_manage_expenses === true;
     const canQuickCreateCatalogues =
         permissions?.can_quick_create_catalogues === true;
-    const formMode =
-        formModeProp ?? (workflowContext === 'partload' ? 'partload' : 'truck');
     const submitAllowed = useRef(false);
     const redirectToHire = useRef(false);
     const redirectToTrip = useRef(false);
@@ -767,20 +759,6 @@ export default function LrForm({
     );
     const [fromText, setFromText] = useState(lorryReceipt?.from_text ?? '');
     const [toText, setToText] = useState(lorryReceipt?.to_text ?? '');
-    const [freightPaymentTerm, setFreightPaymentTerm] = useState(
-        lorryReceipt?.freight_payment_term ?? 'to_pay',
-    );
-    const [gstLiabilityBy, setGstLiabilityBy] = useState(
-        lorryReceipt?.gst_liability_by ?? 'Consignee',
-    );
-    const [lessAdvanceReceived, setLessAdvanceReceived] = useState(
-        lorryReceipt?.less_advance_received
-            ? normalizeEditableDecimal(lorryReceipt.less_advance_received, 2)
-            : '',
-    );
-    const [advancePaymentMode, setAdvancePaymentMode] = useState(
-        lorryReceipt?.advance_payment_mode ?? '',
-    );
 
     const selectedVehicle =
         selectedVehicleMeta ??
@@ -788,27 +766,21 @@ export default function LrForm({
             (vehicle) => vehicle.id === vehicleId,
         );
     const resolvedContext =
-        formMode === 'partload'
-            ? 'partload'
-            : mode === 'edit'
-              ? (workflowContext ?? 'broker')
-              : selectedVehicle?.ownership === 'own'
-                ? 'own_fleet'
-                : selectedVehicle?.ownership === 'market'
-                  ? 'broker'
-                  : null;
+        mode === 'edit'
+            ? (workflowContext ?? 'broker')
+            : selectedVehicle?.ownership === 'own'
+              ? 'own_fleet'
+              : selectedVehicle?.ownership === 'market'
+                ? 'broker'
+                : null;
     const isTruckFirstGate =
-        mode === 'create' &&
-        formMode === 'truck' &&
-        (!vehicleId || !selectedVehicle);
+        mode === 'create' && (!vehicleId || !selectedVehicle);
 
-    const needsStations =
-        resolvedContext === 'own_fleet' || resolvedContext === 'partload';
-    const needsParties =
-        resolvedContext === 'broker' || resolvedContext === 'partload';
+    const needsStations = resolvedContext === 'own_fleet';
+    const needsParties = resolvedContext === 'broker';
     const needsTextLocations = resolvedContext === 'broker';
     const partiesOptional = resolvedContext === 'own_fleet';
-    const showVehicle = formMode === 'truck';
+    const showVehicle = true;
 
     const action = mode === 'create' ? urls.store! : urls.update!;
     const method = mode === 'create' ? 'post' : 'patch';
@@ -2105,7 +2077,7 @@ export default function LrForm({
                                 <input
                                     type="hidden"
                                     name="form_mode"
-                                    value={formMode}
+                                    value="truck"
                                 />
                                 <input
                                     type="hidden"
@@ -4199,155 +4171,6 @@ export default function LrForm({
                                                 </div>
                                             )}
                                         </LrfInnerPanel>
-
-                                        {formMode === 'partload' ? (
-                                            <LrfInnerPanel title="Partload Payment & Tax">
-                                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="freight_payment_term">
-                                                            Payment Term
-                                                        </Label>
-                                                        <select
-                                                            id="freight_payment_term"
-                                                            name="freight_payment_term"
-                                                            className={
-                                                                fieldClass
-                                                            }
-                                                            value={
-                                                                freightPaymentTerm
-                                                            }
-                                                            onChange={(e) =>
-                                                                setFreightPaymentTerm(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                        >
-                                                            <option value="to_pay">
-                                                                To Pay
-                                                            </option>
-                                                            <option value="paid">
-                                                                Paid
-                                                            </option>
-                                                            <option value="tbb">
-                                                                TBB
-                                                            </option>
-                                                            <option value="foc">
-                                                                FOC
-                                                            </option>
-                                                        </select>
-                                                        <InputError
-                                                            message={
-                                                                errors.freight_payment_term
-                                                            }
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="gst_liability_by">
-                                                            GST Liability By
-                                                        </Label>
-                                                        <select
-                                                            id="gst_liability_by"
-                                                            name="gst_liability_by"
-                                                            className={
-                                                                fieldClass
-                                                            }
-                                                            value={
-                                                                gstLiabilityBy
-                                                            }
-                                                            onChange={(e) =>
-                                                                setGstLiabilityBy(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                        >
-                                                            <option value="Consignor">
-                                                                Consignor
-                                                            </option>
-                                                            <option value="Consignee">
-                                                                Consignee
-                                                            </option>
-                                                            <option value="Transporter">
-                                                                Transporter
-                                                            </option>
-                                                            <option value="Exempted">
-                                                                Exempted
-                                                            </option>
-                                                        </select>
-                                                        <InputError
-                                                            message={
-                                                                errors.gst_liability_by
-                                                            }
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="less_advance_received">
-                                                            Less Advance
-                                                            Received
-                                                        </Label>
-                                                        <Input
-                                                            id="less_advance_received"
-                                                            name="less_advance_received"
-                                                            type="number"
-                                                            min="0"
-                                                            step="0.01"
-                                                            value={
-                                                                lessAdvanceReceived
-                                                            }
-                                                            onChange={(e) =>
-                                                                setLessAdvanceReceived(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            placeholder="0.00"
-                                                        />
-                                                        <InputError
-                                                            message={
-                                                                errors.less_advance_received
-                                                            }
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label htmlFor="advance_payment_mode">
-                                                            Advance Payment Mode
-                                                        </Label>
-                                                        <select
-                                                            id="advance_payment_mode"
-                                                            name="advance_payment_mode"
-                                                            className={
-                                                                fieldClass
-                                                            }
-                                                            value={
-                                                                advancePaymentMode
-                                                            }
-                                                            onChange={(e) =>
-                                                                setAdvancePaymentMode(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                        >
-                                                            <option value="">
-                                                                None
-                                                            </option>
-                                                            <option value="cash">
-                                                                Cash
-                                                            </option>
-                                                            <option value="bank">
-                                                                Bank
-                                                            </option>
-                                                        </select>
-                                                        <InputError
-                                                            message={
-                                                                errors.advance_payment_mode
-                                                            }
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </LrfInnerPanel>
-                                        ) : null}
 
                                         <LrfSummaryMetrics
                                             className={

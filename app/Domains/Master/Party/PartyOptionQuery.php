@@ -60,6 +60,7 @@ final class PartyOptionQuery
                 'city_id',
                 'state_id',
                 'contact_number',
+                'gstin',
                 'default_bilty_charge',
                 'default_bilty_charge_type',
                 'default_surcharge',
@@ -91,6 +92,7 @@ final class PartyOptionQuery
                     'city_id',
                     'state_id',
                     'contact_number',
+                    'gstin',
                     'default_bilty_charge',
                     'default_bilty_charge_type',
                     'default_surcharge',
@@ -121,7 +123,7 @@ final class PartyOptionQuery
 
     /**
      * @param  list<string>  $roleValues
-     * @return array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, transporter_declaration_received?: bool|null}
+     * @return array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, gstin: string|null, default_bilty_charge: string|null, default_bilty_charge_type: string, default_surcharge: string|null, default_surcharge_type: string, default_handling_charge: string|null, default_handling_charge_type: string, transporter_declaration_received?: bool|null, driver_type?: string|null}
      */
     private function optionPayload(Party $party, array $roleValues): array
     {
@@ -134,6 +136,7 @@ final class PartyOptionQuery
             'state_id' => $party->state_id,
             'city_id' => $party->city_id,
             'contact_number' => $party->contact_number,
+            'gstin' => $party->gstin,
             'default_bilty_charge' => $party->default_bilty_charge !== null ? (string) $party->default_bilty_charge : null,
             'default_bilty_charge_type' => $party->default_bilty_charge_type ?: 'fixed',
             'default_surcharge' => $party->default_surcharge !== null ? (string) $party->default_surcharge : null,

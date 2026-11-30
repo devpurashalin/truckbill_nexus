@@ -51,6 +51,7 @@ type Props = {
     };
     urls: {
         index: string;
+        print?: string | null;
         unified: string;
         record_payment: string;
         cancel: string;
@@ -115,6 +116,11 @@ export default function PartloadInvoiceShow({
                             <Button asChild variant="outline" size="sm">
                                 <Link href={urls.index}>Partload Invoices</Link>
                             </Button>
+                            {urls.print ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.print}>Print</Link>
+                                </Button>
+                            ) : null}
                             <Button asChild variant="outline" size="sm">
                                 <Link href={urls.unified}>All Invoices</Link>
                             </Button>

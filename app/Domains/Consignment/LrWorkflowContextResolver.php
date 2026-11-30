@@ -78,22 +78,12 @@ final class LrWorkflowContextResolver
         $hasPartload = $this->hasPartloadWorkflow($company);
 
         if ($origin === LrWorkflowContext::Partload) {
-            if (! $hasPartload) {
-                return [
-                    'status' => 'blocked',
-                    'reason' => 'Partload is not entitled for this company.',
-                ];
-            }
-
             return [
-                'status' => 'ready',
-                'form_mode' => self::FORM_PARTLOAD,
-                'context' => LrWorkflowContext::Partload,
+                'status' => 'blocked',
+                'reason' => 'Partload Bilties are created from the dedicated Partload Bilty workflow.',
             ];
         }
 
-        // Explicit Broker/OwnFleet origins are no longer used for create entry.
-        // Users open the shared truck form; ownership classifies on submit.
         if ($origin === LrWorkflowContext::Broker || $origin === LrWorkflowContext::OwnFleet) {
             if (! $hasTruck) {
                 return [
@@ -114,14 +104,6 @@ final class LrWorkflowContextResolver
                 'status' => 'ready',
                 'form_mode' => self::FORM_TRUCK,
                 'context' => null,
-            ];
-        }
-
-        if ($hasPartload) {
-            return [
-                'status' => 'ready',
-                'form_mode' => self::FORM_PARTLOAD,
-                'context' => LrWorkflowContext::Partload,
             ];
         }
 

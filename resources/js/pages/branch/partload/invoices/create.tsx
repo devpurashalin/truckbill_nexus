@@ -1,5 +1,6 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -21,6 +22,7 @@ type EligibleLr = {
 
 type Props = {
     eligibleReceipts: EligibleLr[];
+    customerOptions?: Array<{ id: string; name: string }>;
     preselectedIds: string[];
     permissions: { can_view_freight: boolean };
     urls: { store: string; index: string; unified: string };
@@ -28,10 +30,12 @@ type Props = {
 
 export default function PartloadInvoicesCreate({
     eligibleReceipts,
+    customerOptions = [],
     preselectedIds,
     permissions,
     urls,
 }: Props) {
+    const [customerFilter, setCustomerFilter] = useState('');
     const form = useForm<{
         lorry_receipt_ids: string[];
         invoice_date: string;
@@ -40,15 +44,37 @@ export default function PartloadInvoicesCreate({
         invoice_date: new Date().toISOString().slice(0, 10),
     });
 
+    const visibleReceipts = useMemo(() => {
+        if (!customerFilter) {
+            return eligibleReceipts;
+        }
+        return eligibleReceipts.filter(
+            (row) => row.billing_customer_party_id === customerFilter,
+        );
+    }, [customerFilter, eligibleReceipts]);
+
+    const selectedRows = useMemo(
+        () =>
+            eligibleReceipts.filter((row) =>
+                form.data.lorry_receipt_ids.includes(row.id),
+            ),
+        [eligibleReceipts, form.data.lorry_receipt_ids],
+    );
+
     const selectedCustomers = Array.from(
-        new Set(
-            eligibleReceipts
-                .filter((row) => form.data.lorry_receipt_ids.includes(row.id))
-                .map((row) => row.billing_customer_party_id ?? ''),
-        ),
+        new Set(selectedRows.map((row) => row.billing_customer_party_id ?? '')),
     ).filter(Boolean);
 
     const mixedCustomer = selectedCustomers.length > 1;
+
+    const selectedEstimateTotal = useMemo(
+        () =>
+            selectedRows.reduce((sum, row) => {
+                const n = Number.parseFloat(row.freight_total ?? '0');
+                return sum + (Number.isFinite(n) ? n : 0);
+            }, 0),
+        [selectedRows],
+    );
 
     const toggleId = (id: string) => {
         const exists = form.data.lorry_receipt_ids.includes(id);
@@ -83,20 +109,68 @@ export default function PartloadInvoicesCreate({
                     }
                 >
                     <form onSubmit={submit} className="space-y-4 p-4">
-                        <div className="max-w-xs space-y-1.5">
-                            <Label htmlFor="invoice_date" required>
-                                Invoice Date
-                            </Label>
-                            <Input
-                                id="invoice_date"
-                                type="date"
-                                value={form.data.invoice_date}
-                                onChange={(e) =>
-                                    form.setData('invoice_date', e.target.value)
-                                }
-                                required
-                            />
-                            <InputError message={form.errors.invoice_date} />
+                        <div className="grid gap-4 md:grid-cols-3">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="invoice_date" required>
+                                    Invoice Date
+                                </Label>
+                                <Input
+                                    id="invoice_date"
+                                    type="date"
+                                    value={form.data.invoice_date}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'invoice_date',
+                                            e.target.value,
+                                        )
+                                    }
+                                    required
+                                />
+                                <InputError
+                                    message={form.errors.invoice_date}
+                                />
+                            </div>
+
+                            {customerOptions.length > 0 ? (
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="customer_filter">
+                                        Filter by Customer
+                                    </Label>
+                                    <select
+                                        id="customer_filter"
+                                        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                                        value={customerFilter}
+                                        onChange={(e) =>
+                                            setCustomerFilter(e.target.value)
+                                        }
+                                    >
+                                        <option value="">All Customers</option>
+                                        {customerOptions.map((c) => (
+                                            <option key={c.id} value={c.id}>
+                                                {c.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            ) : null}
+
+                            <div className="flex items-end">
+                                <div className="w-full rounded-md border bg-muted/20 px-3 py-2 text-sm">
+                                    <span className="text-muted-foreground">
+                                        Selected:{' '}
+                                    </span>
+                                    <span className="font-semibold">
+                                        {selectedRows.length} Bilty(s)
+                                    </span>
+                                    {permissions.can_view_freight ? (
+                                        <span className="ml-2 font-semibold text-[#2FB36F]">
+                                            {formatAmount(
+                                                selectedEstimateTotal,
+                                            )}
+                                        </span>
+                                    ) : null}
+                                </div>
+                            </div>
                         </div>
 
                         {mixedCustomer ? (
@@ -123,7 +197,7 @@ export default function PartloadInvoicesCreate({
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {eligibleReceipts.length === 0 ? (
+                                    {visibleReceipts.length === 0 ? (
                                         <tr>
                                             <td colSpan={7}>
                                                 <p className="app-index-empty">
@@ -134,7 +208,7 @@ export default function PartloadInvoicesCreate({
                                             </td>
                                         </tr>
                                     ) : (
-                                        eligibleReceipts.map((row) => (
+                                        visibleReceipts.map((row) => (
                                             <tr key={row.id}>
                                                 <td>
                                                     <input

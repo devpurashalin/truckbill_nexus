@@ -50,10 +50,12 @@ type Props = {
     };
     urls: {
         index: string;
+        edit?: string | null;
         print?: string | null;
         dispatch: string | null;
         cancel: string | null;
         create_inward: string | null;
+        create_inward_form?: string | null;
     };
 };
 
@@ -75,6 +77,11 @@ export default function PartloadChallanShow({
                             <Button asChild variant="outline" size="sm">
                                 <Link href={urls.index}>Register</Link>
                             </Button>
+                            {urls.edit ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.edit}>Edit Draft</Link>
+                                </Button>
+                            ) : null}
                             {urls.print ? (
                                 <Button asChild variant="outline" size="sm">
                                     <Link href={urls.print}>Print</Link>
@@ -88,6 +95,14 @@ export default function PartloadChallanShow({
                                     onClick={() => router.post(urls.dispatch!)}
                                 >
                                     Dispatch
+                                </Button>
+                            ) : null}
+                            {permissions.can_create_inward &&
+                            urls.create_inward_form ? (
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={urls.create_inward_form}>
+                                        Inward Entry
+                                    </Link>
                                 </Button>
                             ) : null}
                             {permissions.can_create_inward &&

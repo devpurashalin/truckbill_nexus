@@ -86,12 +86,11 @@ class PartloadPendingLoadingController extends Controller
                 ])->values()->all(),
             'urls' => [
                 'index' => route('branch.partload.pending-loading.index', absolute: false),
+                'create_bilty' => route('branch.partload.bilties.create', absolute: false),
                 'create_challan' => route('branch.partload.challans.create', absolute: false),
                 'create_challan_filtered' => route('branch.partload.challans.create', $createQuery, absolute: false),
                 'loading_report' => route('branch.partload.loading-reports.create', $createQuery, absolute: false),
-                'booking_register' => route('branch.lorry-receipts.index', [
-                    'workflow_context' => 'partload',
-                ], absolute: false),
+                'booking_register' => route('branch.partload.bilties.index', absolute: false),
             ],
         ]);
     }

@@ -13,7 +13,7 @@ type InvoiceRow = {
     payment_status: string;
     invoice_total: string | null;
     balance_due: string | null;
-    urls: { show: string };
+    urls: { show: string; print?: string | null };
 };
 
 type Props = {
@@ -124,15 +124,35 @@ export default function PartloadInvoicesIndex({
                                                     : '—'}
                                             </td>
                                             <td className="text-right">
-                                                <Button
-                                                    asChild
-                                                    variant="outline"
-                                                    size="sm"
-                                                >
-                                                    <Link href={row.urls.show}>
-                                                        View
-                                                    </Link>
-                                                </Button>
+                                                <div className="flex justify-end gap-1.5">
+                                                    <Button
+                                                        asChild
+                                                        variant="outline"
+                                                        size="sm"
+                                                    >
+                                                        <Link
+                                                            href={row.urls.show}
+                                                        >
+                                                            View
+                                                        </Link>
+                                                    </Button>
+                                                    {row.urls.print ? (
+                                                        <Button
+                                                            asChild
+                                                            variant="outline"
+                                                            size="sm"
+                                                        >
+                                                            <Link
+                                                                href={
+                                                                    row.urls
+                                                                        .print
+                                                                }
+                                                            >
+                                                                Print
+                                                            </Link>
+                                                        </Button>
+                                                    ) : null}
+                                                </div>
                                             </td>
                                         </tr>
                                     ))

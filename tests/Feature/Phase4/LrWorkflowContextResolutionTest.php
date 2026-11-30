@@ -417,16 +417,15 @@ test('ownfleet-only active subscription opens shared truck LR form', function ()
         ->and($resolution['context'])->toBeNull();
 });
 
-test('partload-only active subscription resolves partload form', function () {
+test('partload-only active subscription blocks unified FTL form because Partload is independent', function () {
     $ws = lrContextWorkspace();
     lrActivatePaidModules($ws['owner'], $ws['company'], [SubscriptionModule::Partload->value]);
 
     $resolver = app(LrWorkflowContextResolver::class);
     $resolution = $resolver->resolveForCreate($ws['company'], $ws['member'], $ws['branch'], null);
 
-    expect($resolution['status'])->toBe('ready')
-        ->and($resolution['form_mode'])->toBe('partload')
-        ->and($resolution['context'])->toBe(LrWorkflowContext::Partload);
+    expect($resolution['status'])->toBe('blocked')
+        ->and($resolution['reason'])->toBeString()->not->toBeEmpty();
 });
 
 test('multi-module without origin opens shared truck form with no chooser menu', function () {

@@ -27,13 +27,13 @@ test.describe('Partload complete workflow', () => {
             page,
             `E2E Partload A ${runId}`,
         );
-        expect(first.lrPath).toContain('/lorry-receipts/');
+        expect(first.lrPath).toContain('/partload/bilties/');
 
         const second = await createPartloadLrViaUi(
             page,
             `E2E Partload B ${runId}`,
         );
-        expect(second.lrPath).toContain('/lorry-receipts/');
+        expect(second.lrPath).toContain('/partload/bilties/');
 
         await page.goto('/partload/pending-loading');
         await expect(page.getByText(/Pending Loading/i).first()).toBeVisible({
@@ -57,6 +57,11 @@ test.describe('Partload complete workflow', () => {
         const inwardPath = await createInwardFromChallan(page, challanPath);
         expect(inwardPath).toContain('/partload/inwards/');
 
+        await page.goto('/partload/inwards');
+        await expect(page.getByText(/Inward Register/i).first()).toBeVisible({
+            timeout: 20_000,
+        });
+
         await createDeliveryReceiptFromPending(page, first.lrNumber);
 
         await page.goto('/partload/pending-delivery');
@@ -64,9 +69,14 @@ test.describe('Partload complete workflow', () => {
             timeout: 20_000,
         });
 
-        await page.goto('/broker/invoices');
+        await page.goto('/partload/reports');
         await expect(
-            page.getByRole('heading', { name: /Invoices/i }).first(),
+            page.getByText(/Partload Bilty Register/i).first(),
+        ).toBeVisible({ timeout: 20_000 });
+
+        await page.goto('/partload/invoices');
+        await expect(
+            page.getByText(/Partload Customer Invoices/i).first(),
         ).toBeVisible({ timeout: 20_000 });
     });
 });

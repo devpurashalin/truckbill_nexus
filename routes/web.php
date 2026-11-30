@@ -54,6 +54,7 @@ use App\Http\Controllers\Branch\LorryHireController;
 use App\Http\Controllers\Branch\LorryHireEditController;
 use App\Http\Controllers\Branch\LorryReceiptController;
 use App\Http\Controllers\Branch\MastersHubController;
+use App\Http\Controllers\Branch\PartloadBiltyController;
 use App\Http\Controllers\Branch\PartloadChallanController;
 use App\Http\Controllers\Branch\PartloadDeliveryReceiptController;
 use App\Http\Controllers\Branch\PartloadInTransitController;
@@ -63,6 +64,7 @@ use App\Http\Controllers\Branch\PartloadLoadingReportController;
 use App\Http\Controllers\Branch\PartloadMainChallanController;
 use App\Http\Controllers\Branch\PartloadPendingDeliveryController;
 use App\Http\Controllers\Branch\PartloadPendingLoadingController;
+use App\Http\Controllers\Branch\PartloadReportController;
 use App\Http\Controllers\Branch\PartyController;
 use App\Http\Controllers\Branch\StationController;
 use App\Http\Controllers\Branch\TransporterBookBalanceController;
@@ -406,10 +408,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/broker/linked-bilties/{linkedBiltyGroup}/payments/{linkedBiltyGroupPayment}/status', [LinkedBiltyGroupController::class, 'paymentStatus'])->name('branch.broker.linked-bilties.payments.status');
         });
 
+        Route::middleware('company.capability:partload.lr')->group(function () {
+            Route::get('/partload/bilties', [PartloadBiltyController::class, 'index'])->name('branch.partload.bilties.index');
+            Route::get('/partload/bilties/create', [PartloadBiltyController::class, 'create'])->name('branch.partload.bilties.create');
+            Route::post('/partload/bilties', [PartloadBiltyController::class, 'store'])->name('branch.partload.bilties.store');
+            Route::get('/partload/bilties/{lorryReceipt}', [PartloadBiltyController::class, 'show'])->name('branch.partload.bilties.show');
+            Route::get('/partload/bilties/{lorryReceipt}/edit', [PartloadBiltyController::class, 'edit'])->name('branch.partload.bilties.edit');
+            Route::patch('/partload/bilties/{lorryReceipt}', [PartloadBiltyController::class, 'update'])->name('branch.partload.bilties.update');
+            Route::delete('/partload/bilties/{lorryReceipt}', [PartloadBiltyController::class, 'destroy'])->name('branch.partload.bilties.destroy');
+            Route::post('/partload/bilties/{lorryReceipt}/cancel', [PartloadBiltyController::class, 'cancel'])->name('branch.partload.bilties.cancel');
+            Route::get('/partload/bilties/{lorryReceipt}/print', [PartloadBiltyController::class, 'print'])->name('branch.partload.bilties.print');
+            Route::get('/partload/reports', [PartloadReportController::class, 'index'])->name('branch.partload.reports.index');
+            Route::get('/partload/reports/export', [PartloadReportController::class, 'export'])->name('branch.partload.reports.export');
+        });
+
         Route::middleware('company.capability:partload.challans')->group(function () {
             Route::get('/partload/challans', [PartloadChallanController::class, 'index'])->name('branch.partload.challans.index');
             Route::get('/partload/challans/create', [PartloadChallanController::class, 'create'])->name('branch.partload.challans.create');
             Route::post('/partload/challans', [PartloadChallanController::class, 'store'])->name('branch.partload.challans.store');
+            Route::get('/partload/challans/{partloadChallan}/edit', [PartloadChallanController::class, 'edit'])->name('branch.partload.challans.edit');
+            Route::match(['put', 'patch'], '/partload/challans/{partloadChallan}', [PartloadChallanController::class, 'update'])->name('branch.partload.challans.update');
             Route::get('/partload/challans/{partloadChallan}/print', [PartloadChallanController::class, 'print'])->name('branch.partload.challans.print');
             Route::get('/partload/challans/{partloadChallan}', [PartloadChallanController::class, 'show'])->name('branch.partload.challans.show');
             Route::post('/partload/challans/{partloadChallan}/dispatch', [PartloadChallanController::class, 'dispatch'])->name('branch.partload.challans.dispatch');
@@ -432,12 +450,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/partload/main-challans', [PartloadMainChallanController::class, 'index'])->name('branch.partload.main-challans.index');
             Route::get('/partload/main-challans/create', [PartloadMainChallanController::class, 'create'])->name('branch.partload.main-challans.create');
             Route::post('/partload/main-challans', [PartloadMainChallanController::class, 'store'])->name('branch.partload.main-challans.store');
+            Route::get('/partload/main-challans/{partloadMainChallan}/edit', [PartloadMainChallanController::class, 'edit'])->name('branch.partload.main-challans.edit');
+            Route::match(['put', 'patch'], '/partload/main-challans/{partloadMainChallan}', [PartloadMainChallanController::class, 'update'])->name('branch.partload.main-challans.update');
             Route::get('/partload/main-challans/{partloadMainChallan}/print', [PartloadMainChallanController::class, 'print'])->name('branch.partload.main-challans.print');
             Route::get('/partload/main-challans/{partloadMainChallan}', [PartloadMainChallanController::class, 'show'])->name('branch.partload.main-challans.show');
             Route::post('/partload/main-challans/{partloadMainChallan}/dispatch', [PartloadMainChallanController::class, 'dispatch'])->name('branch.partload.main-challans.dispatch');
             Route::post('/partload/main-challans/{partloadMainChallan}/cancel', [PartloadMainChallanController::class, 'cancel'])->name('branch.partload.main-challans.cancel');
         });
         Route::middleware('company.capability:partload.inwards')->group(function () {
+            Route::get('/partload/inwards', [PartloadInwardController::class, 'index'])->name('branch.partload.inwards.index');
+            Route::get('/partload/inwards/create', [PartloadInwardController::class, 'create'])->name('branch.partload.inwards.create');
             Route::post('/partload/inwards', [PartloadInwardController::class, 'store'])->name('branch.partload.inwards.store');
             Route::get('/partload/inwards/{partloadInward}', [PartloadInwardController::class, 'show'])->name('branch.partload.inwards.show');
         });
@@ -456,6 +478,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/partload/invoices', [PartloadInvoiceController::class, 'index'])->name('branch.partload.invoices.index');
             Route::get('/partload/invoices/create', [PartloadInvoiceController::class, 'create'])->name('branch.partload.invoices.create');
             Route::post('/partload/invoices', [PartloadInvoiceController::class, 'store'])->name('branch.partload.invoices.store');
+            Route::get('/partload/invoices/{partloadInvoice}/print', [PartloadInvoiceController::class, 'print'])->name('branch.partload.invoices.print');
             Route::get('/partload/invoices/{partloadInvoice}', [PartloadInvoiceController::class, 'show'])->name('branch.partload.invoices.show');
             Route::post('/partload/invoices/{partloadInvoice}/payments', [PartloadInvoiceController::class, 'storePayment'])->name('branch.partload.invoices.payments.store');
             Route::post('/partload/invoices/{partloadInvoice}/cancel', [PartloadInvoiceController::class, 'cancel'])->name('branch.partload.invoices.cancel');

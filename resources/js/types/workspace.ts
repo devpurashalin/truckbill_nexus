@@ -27,6 +27,10 @@ export type WorkspaceNavigation = {
     bilty_register: boolean;
     create_bilty: boolean;
     partload_bilty_shortcut: boolean;
+    partload_bilties?: boolean;
+    partload_create_bilty?: boolean;
+    partload_inwards?: boolean;
+    partload_reports?: boolean;
     broker_lorry_hires: boolean;
     broker_vouchers: boolean;
     broker_daily_payments: boolean;

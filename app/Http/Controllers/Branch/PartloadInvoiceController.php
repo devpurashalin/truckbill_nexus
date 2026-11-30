@@ -60,6 +60,7 @@ class PartloadInvoiceController extends Controller
                     'balance_due' => $this->freightPresentation->presentAmount($inv->balance_due, $maySeeFreight),
                     'urls' => [
                         'show' => route('branch.partload.invoices.show', [$inv], absolute: false),
+                        'print' => route('branch.partload.invoices.print', [$inv], absolute: false),
                     ],
                 ])->values()->all(),
             ],
@@ -106,8 +107,20 @@ class PartloadInvoiceController extends Controller
             ];
         })->values()->all();
 
+        $customerOptions = collect($eligible)
+            ->filter(fn (array $row): bool => filled($row['billing_customer_party_id']))
+            ->unique('billing_customer_party_id')
+            ->map(fn (array $row): array => [
+                'id' => (string) $row['billing_customer_party_id'],
+                'name' => (string) ($row['billing_customer_name'] ?? 'Customer'),
+            ])
+            ->sortBy('name')
+            ->values()
+            ->all();
+
         return Inertia::render('branch/partload/invoices/create', [
             'eligibleReceipts' => $eligible,
+            'customerOptions' => $customerOptions,
             'preselectedIds' => $selectedIds,
             'permissions' => ['can_view_freight' => $maySeeFreight],
             'urls' => [
@@ -218,10 +231,80 @@ class PartloadInvoiceController extends Controller
             ],
             'urls' => [
                 'index' => route('branch.partload.invoices.index', absolute: false),
+                'print' => route('branch.partload.invoices.print', [$invoice], absolute: false),
                 'unified' => route('branch.invoices.index', absolute: false),
                 'record_payment' => route('branch.partload.invoices.payments.store', [$invoice], absolute: false),
                 'cancel' => route('branch.partload.invoices.cancel', [$invoice], absolute: false),
             ],
+        ]);
+    }
+
+    public function print(Request $request, PartloadInvoice $partloadInvoice, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        if ((int) $actor->id !== (int) $company->owner_user_id
+            && ! $this->authorizer->allowsCustomer($actor, PermissionCodes::INVOICE_VIEW, $company, $branch)) {
+            abort(403, 'Not authorized to view Partload invoices.');
+        }
+
+        try {
+            $invoice = $this->invoices->findForBranch($company, $branch, $partloadInvoice->id);
+        } catch (PartloadDomainException $e) {
+            abort(404, $e->getMessage());
+        }
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $snapshotGstin = data_get($invoice->gst_rate_snapshot, 'supplier_gstin');
+
+        return Inertia::render('branch/partload/invoices/print', [
+            'invoice' => [
+                'id' => $invoice->id,
+                'invoice_number' => $invoice->invoice_number,
+                'invoice_date' => $invoice->invoice_date->format('d-m-Y'),
+                'status' => $invoice->status,
+                'payment_status' => $invoice->payment_status,
+                'billing_customer_name' => $invoice->billingCustomer?->name,
+                'billing_customer_gstin' => $invoice->billingCustomer?->gstin,
+                'taxable_total' => $this->freightPresentation->presentAmount($invoice->taxable_total, $maySeeFreight),
+                'gst_amount' => $this->freightPresentation->presentAmount($invoice->gst_amount, $maySeeFreight),
+                'invoice_total' => $this->freightPresentation->presentAmount($invoice->invoice_total, $maySeeFreight),
+                'amount_received' => $this->freightPresentation->presentAmount($invoice->amount_received, $maySeeFreight),
+                'customer_tds_amount' => $this->freightPresentation->presentAmount($invoice->customer_tds_amount, $maySeeFreight),
+                'balance_due' => $this->freightPresentation->presentAmount($invoice->balance_due, $maySeeFreight),
+                'gst_rate_snapshot' => $invoice->gst_rate_snapshot,
+                'lines' => $invoice->lines->map(fn (PartloadInvoiceLine $line): array => [
+                    'id' => $line->id,
+                    'description' => $line->description,
+                    'lr_number' => $line->lorryReceipt?->lr_number,
+                    'lr_date' => $line->lorryReceipt?->lr_date?->format('d-m-Y'),
+                    'from_station_name' => $line->lorryReceipt?->fromStation->name ?? $line->lorryReceipt?->from_text,
+                    'to_station_name' => $line->lorryReceipt?->toStation->name ?? $line->lorryReceipt?->to_text,
+                    'freight_amount' => $this->freightPresentation->presentAmount($line->freight_amount, $maySeeFreight),
+                    'charges_amount' => $this->freightPresentation->presentAmount($line->charges_amount, $maySeeFreight),
+                    'line_total' => $this->freightPresentation->presentAmount($line->line_total, $maySeeFreight),
+                ])->values()->all(),
+                'payments' => $invoice->payments->map(fn (PartloadInvoicePayment $p): array => [
+                    'id' => $p->id,
+                    'payment_date' => $p->payment_date->format('d-m-Y'),
+                    'amount_received' => $this->freightPresentation->presentAmount($p->amount_received, $maySeeFreight),
+                    'tds_amount' => $this->freightPresentation->presentAmount($p->tds_amount, $maySeeFreight),
+                    'deduction_amount' => $this->freightPresentation->presentAmount($p->deduction_amount, $maySeeFreight),
+                    'payment_mode' => $p->payment_mode,
+                    'reference' => $p->reference,
+                ])->values()->all(),
+            ],
+            'company' => [
+                'name' => $company->name,
+                'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
+                'signature_url' => $company->signature_file_id !== null
+                    ? route('branch.company.signature', absolute: false)
+                    : null,
+            ],
+            'urls' => [
+                'show' => route('branch.partload.invoices.show', [$invoice], absolute: false),
+                'index' => route('branch.partload.invoices.index', absolute: false),
+            ],
+            'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
         ]);
     }
 
