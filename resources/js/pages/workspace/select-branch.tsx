@@ -43,60 +43,71 @@ export default function SelectBranch({ company, branches }: SelectBranchProps) {
                                     company: company.id,
                                     branch: branch.id,
                                 })}
+                                onSuccess={() => setPendingBranch(null)}
                             >
-                                {({ processing }) => (
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        disabled={processing}
-                                        className="h-auto w-full justify-start gap-3 px-4 py-3 text-left"
-                                        onClick={() => setPendingBranch(branch)}
-                                    >
-                                        <MapPin
-                                            className="size-5 shrink-0 text-[#2D8CFF]"
-                                            aria-hidden
+                                {({ processing, errors }) => (
+                                    <>
+                                        <Button
+                                            type="button"
+                                            variant="outline"
+                                            disabled={processing}
+                                            className="h-auto w-full justify-start gap-3 px-4 py-3 text-left"
+                                            onClick={() =>
+                                                setPendingBranch(branch)
+                                            }
+                                        >
+                                            <MapPin
+                                                className="size-5 shrink-0 text-[#2D8CFF]"
+                                                aria-hidden
+                                            />
+                                            <span className="min-w-0 flex-1">
+                                                <span className="block font-medium">
+                                                    {branch.name}
+                                                </span>
+                                                <span className="mt-1 block">
+                                                    <WorkspaceStatusBadge
+                                                        status={branch.status}
+                                                    />
+                                                </span>
+                                            </span>
+                                        </Button>
+                                        <BranchEntryConfirmationDialog
+                                            open={
+                                                pendingBranch?.id === branch.id
+                                            }
+                                            onOpenChange={(open) => {
+                                                if (!open) {
+                                                    setPendingBranch(null);
+                                                }
+                                            }}
+                                            companyName={company.name}
+                                            branchName={branch.name}
+                                            branchLocation={null}
+                                            processing={processing}
+                                            errors={Object.values(errors)}
+                                            onConfirm={() => {
+                                                const form =
+                                                    document.getElementById(
+                                                        `branch-enter-${branch.id}`,
+                                                    );
+                                                if (
+                                                    form instanceof
+                                                    HTMLFormElement
+                                                ) {
+                                                    form.requestSubmit();
+                                                }
+                                            }}
+                                            onCancel={() =>
+                                                setPendingBranch(null)
+                                            }
                                         />
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block font-medium">
-                                                {branch.name}
-                                            </span>
-                                            <span className="mt-1 block">
-                                                <WorkspaceStatusBadge
-                                                    status={branch.status}
-                                                />
-                                            </span>
-                                        </span>
-                                    </Button>
+                                    </>
                                 )}
                             </Form>
                         </li>
                     ))}
                 </ul>
             </PageShell>
-
-            {pendingBranch ? (
-                <BranchEntryConfirmationDialog
-                    open={pendingBranch !== null}
-                    onOpenChange={(open) => {
-                        if (!open) {
-                            setPendingBranch(null);
-                        }
-                    }}
-                    companyName={company.name}
-                    branchName={pendingBranch.name}
-                    branchLocation={null}
-                    onConfirm={() => {
-                        const form = document.getElementById(
-                            `branch-enter-${pendingBranch.id}`,
-                        );
-                        if (form instanceof HTMLFormElement) {
-                            form.requestSubmit();
-                        }
-                        setPendingBranch(null);
-                    }}
-                    onCancel={() => setPendingBranch(null)}
-                />
-            ) : null}
         </>
     );
 }

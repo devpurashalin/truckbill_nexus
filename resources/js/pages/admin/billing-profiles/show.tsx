@@ -1,4 +1,4 @@
-import { Head, router, usePage } from '@inertiajs/react';
+import { Head, usePage } from '@inertiajs/react';
 import { ArrowLeft, Pencil, Power, ReceiptText, RotateCcw } from 'lucide-react';
 import { AppIconAction } from '@/components/app-icon-action';
 import { useState } from 'react';
@@ -6,21 +6,9 @@ import {
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
+import { BillingProfileLifecycleDialog } from '@/components/admin/billing-profile-lifecycle-dialog';
 import { PageShell } from '@/components/page-shell';
-import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-
-const textareaClass =
-    'min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 import { formatDisplayDateSmart } from '@/lib/dates';
 
 type Props = {
@@ -76,31 +64,9 @@ export default function BillingProfileShow({
     }>().props;
 
     const [lifecycleOpen, setLifecycleOpen] = useState(false);
-    const [remark, setRemark] = useState('');
-    const [processing, setProcessing] = useState(false);
-
     const lifecycleUrl = profile.is_active
         ? links.deactivate
         : links.reactivate;
-
-    const handleLifecycleSubmit = () => {
-        if (!lifecycleUrl || remark.trim() === '') {
-            return;
-        }
-        setProcessing(true);
-        router.post(
-            lifecycleUrl,
-            { remark: remark.trim() },
-            {
-                preserveScroll: true,
-                onFinish: () => setProcessing(false),
-                onSuccess: () => {
-                    setLifecycleOpen(false);
-                    setRemark('');
-                },
-            },
-        );
-    };
 
     const fields: [string, string][] = [
         ['Company Name', profile.legal_name],
@@ -266,56 +232,20 @@ export default function BillingProfileShow({
                     </div>
                 </div>
 
-                <Dialog open={lifecycleOpen} onOpenChange={setLifecycleOpen}>
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>
-                                {profile.is_active
-                                    ? 'Deactivate Billing Profile'
-                                    : 'Reactivate Billing Profile'}
-                            </DialogTitle>
-                            <DialogDescription>
-                                {profile.is_active
-                                    ? 'Deactivated profiles cannot be used to approve new invoices. Historical approved invoices remain unchanged.'
-                                    : 'Reactivate this Billing Profile for future invoice approvals.'}
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-2 py-2">
-                            <Label htmlFor="show_lifecycle_remark" required>
-                                Audit Remark
-                            </Label>
-                            <textarea
-                                id="show_lifecycle_remark"
-                                required
-                                rows={3}
-                                className={textareaClass}
-                                value={remark}
-                                onChange={(e) => setRemark(e.target.value)}
-                            />
-                        </div>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setLifecycleOpen(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="button"
-                                variant={
-                                    profile.is_active
-                                        ? 'destructive'
-                                        : 'default'
-                                }
-                                disabled={processing || remark.trim() === ''}
-                                onClick={handleLifecycleSubmit}
-                            >
-                                {processing ? 'Saving…' : 'Confirm'}
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                <BillingProfileLifecycleDialog
+                    target={
+                        lifecycleOpen && lifecycleUrl
+                            ? {
+                                  mode: profile.is_active
+                                      ? 'deactivate'
+                                      : 'reactivate',
+                                  url: lifecycleUrl,
+                                  profile,
+                              }
+                            : null
+                    }
+                    onClose={() => setLifecycleOpen(false)}
+                />
             </PageShell>
         </>
     );

@@ -1,4 +1,10 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { Building2 } from 'lucide-react';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
 
 type Props = {
     open: boolean;
@@ -7,10 +13,13 @@ type Props = {
     branchName: string;
     branchLocation?: string | null;
     processing?: boolean;
+    /** Server errors from the entry request; the dialog stays open showing them. */
+    errors?: string[];
     onConfirm: () => void;
     onCancel: () => void;
 };
 
+/** Compact branch workspace entry confirmation (Rules §42 / §49). */
 export function BranchEntryConfirmationDialog({
     open,
     onOpenChange,
@@ -18,34 +27,51 @@ export function BranchEntryConfirmationDialog({
     branchName,
     branchLocation,
     processing,
+    errors = [],
     onConfirm,
     onCancel,
 }: Props) {
     return (
-        <FormConfirmationDialog
+        <ConfirmationDialog
             open={open}
             onOpenChange={onOpenChange}
+            tone="status"
             size="compact"
-            mode="create"
             title="Enter this branch?"
-            description="You will switch to the operational branch workspace."
-            confirmLabel="Enter branch"
+            description="Operational screens will work in this branch until you leave it."
+            confirmLabel="Enter Branch"
             processing={processing}
+            error={
+                errors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The branch"
+                        errors={errors}
+                        outcome="entered"
+                        hint={null}
+                    />
+                ) : undefined
+            }
             onConfirm={onConfirm}
-            onCancel={onCancel}
-            sections={[
-                {
-                    title: 'Workspace',
-                    tone: 'business',
-                    fields: [
+            onDismiss={onCancel}
+        >
+            <ConfirmationSection
+                title="Branch workspace"
+                icon={Building2}
+                tone="business"
+            >
+                <ConfirmationInfoGrid
+                    columns={2}
+                    items={[
                         { label: 'Company', value: companyName },
                         { label: 'Branch', value: branchName },
-                        ...(branchLocation
-                            ? [{ label: 'Location', value: branchLocation }]
-                            : []),
-                    ],
-                },
-            ]}
-        />
+                        {
+                            label: 'Location',
+                            value: branchLocation || null,
+                            span: 'full',
+                        },
+                    ]}
+                />
+            </ConfirmationSection>
+        </ConfirmationDialog>
     );
 }

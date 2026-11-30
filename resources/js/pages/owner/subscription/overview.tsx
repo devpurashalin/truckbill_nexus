@@ -1,9 +1,10 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import { OwnerPageHeader } from '@/components/owner/owner-page-header';
+import { SubscriptionCancellationDialog } from '@/components/owner/subscription-cancellation-dialog';
+import type { SubscriptionCancellationTarget } from '@/components/owner/subscription-cancellation-dialog';
 import ShellEmptyState from '@/components/shell-empty-state';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import {
     formatAmount,
@@ -142,6 +143,27 @@ export default function SubscriptionOverview({
         .map((item) => item.module)
         .filter((module): module is string => Boolean(module));
     const uniqueModules = [...new Set(modules)];
+    const [cancellationTarget, setCancellationTarget] =
+        useState<SubscriptionCancellationTarget | null>(null);
+    const openCancellation = (
+        mode: SubscriptionCancellationTarget['mode'],
+        url: string,
+        pending: NonNullable<Props['cancellation']>,
+    ) =>
+        setCancellationTarget({
+            mode,
+            url,
+            subscriptionId: pending.subscription_id,
+            companyName: company.name,
+            tenure: subscription?.tenure ?? null,
+            modules: uniqueModules,
+            discountedAnnualTotal:
+                subscription?.discounted_annual_total ?? null,
+            effectiveOn:
+                pending.effective_on ??
+                subscription?.common_renewal_date ??
+                null,
+        });
 
     return (
         <>
@@ -539,61 +561,34 @@ export default function SubscriptionOverview({
                                         ? ` Remark: ${cancellation.remark}`
                                         : ''}
                                 </p>
-                                <Form
-                                    action={links.withdraw_cancel}
-                                    method="post"
-                                    className="flex flex-col gap-3 sm:flex-row sm:items-end"
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() =>
+                                        openCancellation(
+                                            'withdraw',
+                                            links.withdraw_cancel,
+                                            cancellation,
+                                        )
+                                    }
                                 >
-                                    <input
-                                        type="hidden"
-                                        name="subscription_id"
-                                        value={cancellation.subscription_id}
-                                    />
-                                    <div className="flex flex-1 flex-col gap-1.5">
-                                        <Label
-                                            htmlFor="withdraw_cancel_remark"
-                                            required
-                                        >
-                                            Withdrawal remark
-                                        </Label>
-                                        <Input
-                                            id="withdraw_cancel_remark"
-                                            name="remark"
-                                            required
-                                            placeholder="Keep subscription"
-                                        />
-                                    </div>
-                                    <Button type="submit" variant="outline">
-                                        Withdraw cancellation
-                                    </Button>
-                                </Form>
+                                    Withdraw cancellation
+                                </Button>
                             </>
                         ) : subscription?.status === 'active' ? (
-                            <Form
-                                action={links.cancel}
-                                method="post"
-                                className="flex flex-col gap-3 sm:flex-row sm:items-end"
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() =>
+                                    openCancellation(
+                                        'schedule',
+                                        links.cancel,
+                                        cancellation,
+                                    )
+                                }
                             >
-                                <input
-                                    type="hidden"
-                                    name="subscription_id"
-                                    value={cancellation.subscription_id}
-                                />
-                                <div className="flex flex-1 flex-col gap-1.5">
-                                    <Label htmlFor="cancel_remark" required>
-                                        Cancellation remark
-                                    </Label>
-                                    <Input
-                                        id="cancel_remark"
-                                        name="remark"
-                                        required
-                                        placeholder="Cancel at renewal"
-                                    />
-                                </div>
-                                <Button type="submit" variant="outline">
-                                    Schedule cancellation
-                                </Button>
-                            </Form>
+                                Schedule cancellation
+                            </Button>
                         ) : (
                             <p className="text-sm text-muted-foreground">
                                 Cancellation is available for active
@@ -637,6 +632,11 @@ export default function SubscriptionOverview({
                     )}
                 </section>
             </OwnerPageHeader>
+
+            <SubscriptionCancellationDialog
+                target={cancellationTarget}
+                onClose={() => setCancellationTarget(null)}
+            />
         </>
     );
 }

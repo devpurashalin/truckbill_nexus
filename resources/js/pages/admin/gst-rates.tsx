@@ -1,5 +1,5 @@
 import { Form, Head, usePage } from '@inertiajs/react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import {
     PortalErrorList,
     PortalFlashBanner,
@@ -8,12 +8,23 @@ import {
     ResponsiveDataTable,
     type DataTableColumn,
 } from '@/components/data-table';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationNotice,
+} from '@/components/form-confirmation/confirmation-layout';
+import {
+    errorMessages,
+    useConfirmationVisit,
+} from '@/components/form-confirmation/use-confirmation-visit';
 import { FormSection } from '@/components/form-section';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatPercent } from '@/lib/display-format';
 
 type GstRateRow = {
@@ -42,6 +53,9 @@ export default function AdminGstRates({
         flash?: { success?: string | null };
         errors?: Record<string, string>;
     }>().props;
+    const [deactivateTarget, setDeactivateTarget] = useState<GstRateRow | null>(
+        null,
+    );
 
     const columns = useMemo<DataTableColumn<GstRateRow>[]>(
         () => [
@@ -138,26 +152,14 @@ export default function AdminGstRates({
                         emptyDescription="Create a rate using the form above."
                         actions={(rate) =>
                             rate.is_active ? (
-                                <Form
-                                    action={rate.deactivate_url}
-                                    method="post"
-                                    className="flex flex-wrap items-center justify-end gap-2"
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="destructive"
+                                    onClick={() => setDeactivateTarget(rate)}
                                 >
-                                    <Input
-                                        name="remark"
-                                        required
-                                        placeholder="Deactivate remark"
-                                        aria-label={`Deactivate remark for ${formatPercent(rate.rate_percent)}`}
-                                        className="h-8 max-w-[10rem] text-xs"
-                                    />
-                                    <Button
-                                        type="submit"
-                                        size="sm"
-                                        variant="destructive"
-                                    >
-                                        Deactivate
-                                    </Button>
-                                </Form>
+                                    Deactivate
+                                </Button>
                             ) : (
                                 <span className="text-muted-foreground">—</span>
                             )
@@ -165,6 +167,96 @@ export default function AdminGstRates({
                     />
                 </div>
             </PageShell>
+
+            <GstRateDeactivateDialog
+                rate={deactivateTarget}
+                onClose={() => setDeactivateTarget(null)}
+            />
         </>
+    );
+}
+
+function GstRateDeactivateDialog({
+    rate,
+    onClose,
+}: {
+    rate: GstRateRow | null;
+    onClose: () => void;
+}) {
+    const visit = useConfirmationVisit();
+
+    if (rate === null) {
+        return null;
+    }
+
+    const otherErrors = errorMessages(visit.errors, ['remark']);
+
+    return (
+        <ConfirmationDialog
+            open
+            onOpenChange={(open) => {
+                if (!open) {
+                    visit.clearErrors();
+                    onClose();
+                }
+            }}
+            tone="cancel"
+            size="compact"
+            title="Deactivate GST Rate"
+            description={rate.label}
+            confirmLabel="Confirm Deactivation"
+            processing={visit.processing}
+            error={
+                otherErrors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The GST rate"
+                        errors={otherErrors}
+                        outcome="deactivated"
+                        hint={null}
+                    />
+                ) : undefined
+            }
+            reason={{
+                label: 'Deactivate Remark',
+                placeholder: 'Reason for deactivating this GST rate',
+                error: visit.errors.remark,
+            }}
+            onConfirm={(remark) =>
+                visit.submit(
+                    'post',
+                    rate.deactivate_url,
+                    { remark: remark ?? '' },
+                    { onSuccess: onClose },
+                )
+            }
+        >
+            <ConfirmationInfoGrid
+                columns={3}
+                items={[
+                    {
+                        label: 'GST Rate',
+                        value: (
+                            <span className="font-bold text-sky-700 dark:text-sky-300">
+                                {formatPercent(rate.rate_percent)}
+                            </span>
+                        ),
+                    },
+                    { label: 'Version', value: `v${rate.version}` },
+                    {
+                        label: 'Effective From',
+                        value: formatDisplayDate(rate.effective_from),
+                    },
+                ]}
+            />
+            <ConfirmationNotice
+                tone="danger"
+                title="What happens next"
+                items={[
+                    'The rate is no longer offered for new GST selections.',
+                    'Its history and audit trail are kept.',
+                ]}
+                testId="confirmation-consequences"
+            />
+        </ConfirmationDialog>
     );
 }

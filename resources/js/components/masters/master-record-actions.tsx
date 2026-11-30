@@ -1,8 +1,21 @@
-import { router } from '@inertiajs/react';
 import { FileText, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
+import type { ConfirmationInfoItem } from '@/components/form-confirmation/confirmation-layout';
+import {
+    errorMessages,
+    useConfirmationVisit,
+} from '@/components/form-confirmation/use-confirmation-visit';
 import { MasterAuditRemarkDialog } from '@/components/masters/master-audit-remark-dialog';
+
+type DestroyAction = {
+    url: string;
+    description: string;
+    /** Record identification shown in the confirmation (name, number, type). */
+    details?: ConfirmationInfoItem[];
+    /** Overrides the default soft-delete consequences. */
+    consequences?: string[];
+};
 
 type Props = {
     /** Singular record noun used in labels, e.g. "vehicle". */
@@ -11,7 +24,7 @@ type Props = {
     /** Opens the document drawer when provided; otherwise `documentsHref` is linked. */
     onOpenDocuments?: () => void;
     documentsHref?: string | null;
-    destroy?: { url: string; description: string } | null;
+    destroy?: DestroyAction | null;
 };
 
 /**
@@ -26,7 +39,7 @@ export function MasterRecordActions({
     destroy,
 }: Props) {
     const [deleteOpen, setDeleteOpen] = useState(false);
-    const [deleteProcessing, setDeleteProcessing] = useState(false);
+    const visit = useConfirmationVisit();
 
     return (
         <>
@@ -60,25 +73,36 @@ export function MasterRecordActions({
                         label={`Delete ${noun}`}
                         variant="destructive"
                         size="sm"
-                        onClick={() => setDeleteOpen(true)}
+                        onClick={() => {
+                            visit.clearErrors();
+                            setDeleteOpen(true);
+                        }}
                     />
                     <MasterAuditRemarkDialog
                         open={deleteOpen}
                         onOpenChange={setDeleteOpen}
                         title={`Delete ${noun}?`}
                         description={destroy.description}
-                        confirmLabel="Delete"
-                        processing={deleteProcessing}
-                        onConfirm={(remark) => {
-                            setDeleteProcessing(true);
-                            router.delete(destroy.url, {
-                                data: { remark },
-                                onFinish: () => {
-                                    setDeleteProcessing(false);
-                                    setDeleteOpen(false);
-                                },
-                            });
-                        }}
+                        record={
+                            destroy.details
+                                ? {
+                                      subject: `The ${noun}`,
+                                      details: destroy.details,
+                                  }
+                                : undefined
+                        }
+                        consequences={destroy.consequences}
+                        processing={visit.processing}
+                        errorMessage={visit.errors.remark}
+                        errors={errorMessages(visit.errors, ['remark'])}
+                        onConfirm={(remark) =>
+                            visit.submit(
+                                'delete',
+                                destroy.url,
+                                { remark },
+                                { onSuccess: () => setDeleteOpen(false) },
+                            )
+                        }
                     />
                 </>
             ) : null}

@@ -1,10 +1,15 @@
-import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import {
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import {
+    BillingProfileConfirmationDialog,
+    billingProfileChanges,
+} from '@/components/admin/billing-profile-confirmation-dialog';
+import type { BillingProfileReviewValues } from '@/components/admin/billing-profile-confirmation-dialog';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import { StateCityFields } from '@/components/geography/state-city-fields';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
@@ -46,12 +51,6 @@ type Props = {
         show?: string;
         submit: string;
     };
-};
-
-type DiffRow = {
-    label: string;
-    previous: string;
-    next: string;
 };
 
 export default function BillingProfileForm({ mode, profile, links }: Props) {
@@ -104,113 +103,85 @@ export default function BillingProfileForm({ mode, profile, links }: Props) {
         remark: '',
     });
 
-    const [confirmEditOpen, setConfirmEditOpen] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
 
-    const editDiffs = useMemo<DiffRow[]>(() => {
-        if (mode !== 'edit' || !profile) {
-            return [];
-        }
-        const pairs: [string, string, string][] = [
-            ['Company Name', profile.legal_name, form.data.legal_name],
-            ['PAN', profile.pan, form.data.pan.toUpperCase()],
-            [
-                'Contact Number',
-                profile.contact_number,
-                form.data.contact_number,
-            ],
-            ['Email', profile.email, form.data.email],
-            [
-                'Registered Address',
-                profile.registered_address,
-                form.data.registered_address,
-            ],
-            ['State', profile.state_name, form.data.state_name || '—'],
-            ['City', profile.city, form.data.city || '—'],
-            ['PIN Code', profile.pin_code, form.data.pin_code],
-            [
-                'GSTIN',
-                profile.gstin || '—',
-                form.data.gstin.toUpperCase() || '—',
-            ],
-            ['Bank Name', profile.bank_name || '—', form.data.bank_name || '—'],
-            [
-                'Account Holder Name',
-                profile.bank_account_name || '—',
-                form.data.bank_account_name || '—',
-            ],
-            [
-                'Account Number',
-                profile.bank_account_number || '—',
-                form.data.bank_account_number || '—',
-            ],
-            [
-                'IFSC Code',
-                profile.bank_ifsc || '—',
-                form.data.bank_ifsc.toUpperCase() || '—',
-            ],
-            ['Website', profile.website || '—', form.data.website || '—'],
-            [
-                'Notes / Terms',
-                profile.notes_terms || '—',
-                form.data.notes_terms || '—',
-            ],
-        ];
+    const reviewValues = useMemo<BillingProfileReviewValues>(() => {
+        const existingLogo = profile?.logo_url ? 'Existing logo' : '';
+        const logo = form.data.logo
+            ? `New upload: ${form.data.logo.name}`
+            : form.data.remove_logo
+              ? ''
+              : existingLogo;
 
-        const changed = pairs
-            .filter(([, prevVal, nextVal]) => prevVal.trim() !== nextVal.trim())
-            .map(([label, previous, next]) => ({ label, previous, next }));
+        return {
+            legal_name: form.data.legal_name,
+            pan: form.data.pan.toUpperCase(),
+            gstin: form.data.gstin.toUpperCase(),
+            contact_number: form.data.contact_number,
+            email: form.data.email,
+            website: form.data.website,
+            registered_address: form.data.registered_address,
+            state_name: form.data.state_name,
+            city: form.data.city,
+            pin_code: form.data.pin_code,
+            bank_name: form.data.bank_name,
+            bank_account_name: form.data.bank_account_name,
+            bank_account_number: form.data.bank_account_number,
+            bank_ifsc: form.data.bank_ifsc.toUpperCase(),
+            notes_terms: form.data.notes_terms,
+            logo,
+        };
+    }, [form.data, profile]);
 
-        if (form.data.logo) {
-            changed.push({
-                label: 'Company Logo',
-                previous: profile.logo_url ? 'Existing logo' : 'None',
-                next: `New upload: ${form.data.logo.name}`,
-            });
-        } else if (form.data.remove_logo && profile.logo_url) {
-            changed.push({
-                label: 'Company Logo',
-                previous: 'Existing logo',
-                next: 'Removed',
-            });
-        }
+    const editChanges = useMemo(
+        () =>
+            mode === 'edit' && profile
+                ? billingProfileChanges(
+                      {
+                          legal_name: profile.legal_name,
+                          pan: profile.pan,
+                          gstin: profile.gstin,
+                          contact_number: profile.contact_number,
+                          email: profile.email,
+                          website: profile.website,
+                          registered_address: profile.registered_address,
+                          state_name: profile.state_name,
+                          city: profile.city,
+                          pin_code: profile.pin_code,
+                          bank_name: profile.bank_name,
+                          bank_account_name: profile.bank_account_name,
+                          bank_account_number: profile.bank_account_number,
+                          bank_ifsc: profile.bank_ifsc,
+                          notes_terms: profile.notes_terms,
+                          logo: profile.logo_url ? 'Existing logo' : '',
+                      },
+                      reviewValues,
+                  )
+                : [],
+        [mode, profile, reviewValues],
+    );
 
-        return changed;
-    }, [mode, profile, form.data]);
-
-    const submitCreate = () => {
-        form.post(links.submit, {
+    const submit = (remark?: string) => {
+        const options = {
             forceFormData: true,
-        });
-    };
-
-    const submitEdit = (remark: string) => {
-        if (remark.trim() === '') {
+            onSuccess: () => setConfirmOpen(false),
+        };
+        if (mode === 'create') {
+            form.post(links.submit, options);
             return;
         }
-        form.setData('remark', remark);
-        router.post(
-            links.submit,
-            {
-                ...form.data,
-                remark,
-                _method: 'put',
-            },
-            {
-                forceFormData: true,
-                onFinish: () => {
-                    setConfirmEditOpen(false);
-                },
-            },
-        );
+        form.transform((data) => ({
+            ...data,
+            remark: remark ?? '',
+            _method: 'put',
+        }));
+        form.post(links.submit, options);
     };
 
     const handleSubmit = (event: React.FormEvent) => {
         event.preventDefault();
-        if (mode === 'create') {
-            submitCreate();
-            return;
-        }
-        setConfirmEditOpen(true);
+        form.clearErrors();
+        setConfirmOpen(true);
     };
 
     return (
@@ -526,36 +497,23 @@ export default function BillingProfileForm({ mode, profile, links }: Props) {
                         </Button>
                         <Button type="submit" disabled={form.processing}>
                             {mode === 'create'
-                                ? form.processing
-                                    ? 'Creating…'
-                                    : 'Create Billing Profile'
+                                ? 'Create Billing Profile'
                                 : 'Review & Confirm Update'}
                         </Button>
                     </div>
                 </form>
 
-                {mode === 'edit' ? (
-                    <FormConfirmationDialog
-                        open={confirmEditOpen}
-                        onOpenChange={setConfirmEditOpen}
-                        mode="edit"
-                        title="Confirm Billing Profile Update"
-                        description="Review previous and new field values and enter an edit remark. Historical approved invoices retain their original snapshot."
-                        changes={editDiffs.map((diff) => ({
-                            ...diff,
-                            changeType: 'modified' as const,
-                        }))}
-                        reason={{
-                            label: 'Edit Remark',
-                            placeholder:
-                                'Reason for updating this Billing Profile',
-                            error: errors?.remark ?? null,
-                        }}
-                        processing={form.processing}
-                        confirmLabel="Confirm & Save Changes"
-                        onConfirm={(remark) => submitEdit(remark ?? '')}
-                    />
-                ) : null}
+                <BillingProfileConfirmationDialog
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    mode={mode}
+                    values={reviewValues}
+                    changes={editChanges}
+                    processing={form.processing}
+                    errors={errorMessages(form.errors, ['remark'])}
+                    remarkError={form.errors.remark}
+                    onConfirm={submit}
+                />
             </PageShell>
         </>
     );

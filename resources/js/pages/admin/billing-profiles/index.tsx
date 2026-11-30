@@ -5,6 +5,10 @@ import {
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
+import {
+    BillingProfileLifecycleDialog,
+    type BillingProfileLifecycleTarget,
+} from '@/components/admin/billing-profile-lifecycle-dialog';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
     ResponsiveDataTable,
@@ -12,20 +16,9 @@ import {
 } from '@/components/data-table';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-
-const textareaClass =
-    'min-h-20 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 type BillingProfileRow = {
     id: string;
@@ -73,12 +66,8 @@ export default function BillingProfilesIndex({
 
     const [search, setSearch] = useState(filters.q);
     const [status, setStatus] = useState(filters.status);
-    const [lifecycleTarget, setLifecycleTarget] = useState<{
-        mode: 'deactivate' | 'reactivate';
-        profile: BillingProfileRow;
-    } | null>(null);
-    const [lifecycleRemark, setLifecycleRemark] = useState('');
-    const [submitting, setSubmitting] = useState(false);
+    const [lifecycleTarget, setLifecycleTarget] =
+        useState<BillingProfileLifecycleTarget | null>(null);
 
     const applyFilters = (e: React.FormEvent) => {
         e.preventDefault();
@@ -89,34 +78,6 @@ export default function BillingProfilesIndex({
                 status,
             },
             { preserveState: true, replace: true },
-        );
-    };
-
-    const submitLifecycle = () => {
-        if (!lifecycleTarget) {
-            return;
-        }
-        const url =
-            lifecycleTarget.mode === 'deactivate'
-                ? lifecycleTarget.profile.deactivate_url
-                : lifecycleTarget.profile.reactivate_url;
-        if (!url || lifecycleRemark.trim() === '') {
-            return;
-        }
-        setSubmitting(true);
-        router.post(
-            url,
-            { remark: lifecycleRemark.trim() },
-            {
-                preserveScroll: true,
-                onFinish: () => {
-                    setSubmitting(false);
-                },
-                onSuccess: () => {
-                    setLifecycleTarget(null);
-                    setLifecycleRemark('');
-                },
-            },
         );
     };
 
@@ -289,13 +250,13 @@ export default function BillingProfilesIndex({
                                         label="Deactivate billing profile"
                                         type="button"
                                         variant="destructive"
-                                        onClick={() => {
-                                            setLifecycleRemark('');
+                                        onClick={() =>
                                             setLifecycleTarget({
                                                 mode: 'deactivate',
+                                                url: row.deactivate_url ?? '',
                                                 profile: row,
-                                            });
-                                        }}
+                                            })
+                                        }
                                     />
                                 ) : null}
                                 {row.reactivate_url ? (
@@ -304,13 +265,13 @@ export default function BillingProfilesIndex({
                                         label="Reactivate billing profile"
                                         type="button"
                                         variant="secondary"
-                                        onClick={() => {
-                                            setLifecycleRemark('');
+                                        onClick={() =>
                                             setLifecycleTarget({
                                                 mode: 'reactivate',
+                                                url: row.reactivate_url ?? '',
                                                 profile: row,
-                                            });
-                                        }}
+                                            })
+                                        }
                                     />
                                 ) : null}
                             </div>
@@ -318,73 +279,10 @@ export default function BillingProfilesIndex({
                     />
                 </div>
 
-                <Dialog
-                    open={lifecycleTarget !== null}
-                    onOpenChange={(open) => {
-                        if (!open) {
-                            setLifecycleTarget(null);
-                            setLifecycleRemark('');
-                        }
-                    }}
-                >
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>
-                                {lifecycleTarget?.mode === 'deactivate'
-                                    ? 'Deactivate Billing Profile'
-                                    : 'Reactivate Billing Profile'}
-                            </DialogTitle>
-                            <DialogDescription>
-                                {lifecycleTarget?.mode === 'deactivate'
-                                    ? `Deactivating "${lifecycleTarget.profile.legal_name}" prevents new invoice approvals under it while preserving all historical approved invoices.`
-                                    : `Reactivating "${lifecycleTarget?.profile.legal_name}" allows selecting it for future invoice approvals.`}
-                            </DialogDescription>
-                        </DialogHeader>
-                        <div className="space-y-2 py-2">
-                            <Label htmlFor="lifecycle_remark" required>
-                                Audit Remark
-                            </Label>
-                            <textarea
-                                id="lifecycle_remark"
-                                required
-                                rows={3}
-                                className={textareaClass}
-                                placeholder="Reason for status change"
-                                value={lifecycleRemark}
-                                onChange={(e) =>
-                                    setLifecycleRemark(e.target.value)
-                                }
-                            />
-                        </div>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setLifecycleTarget(null)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="button"
-                                variant={
-                                    lifecycleTarget?.mode === 'deactivate'
-                                        ? 'destructive'
-                                        : 'default'
-                                }
-                                disabled={
-                                    submitting || lifecycleRemark.trim() === ''
-                                }
-                                onClick={submitLifecycle}
-                            >
-                                {submitting
-                                    ? 'Saving…'
-                                    : lifecycleTarget?.mode === 'deactivate'
-                                      ? 'Confirm Deactivation'
-                                      : 'Confirm Reactivation'}
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                <BillingProfileLifecycleDialog
+                    target={lifecycleTarget}
+                    onClose={() => setLifecycleTarget(null)}
+                />
             </PageShell>
         </>
     );

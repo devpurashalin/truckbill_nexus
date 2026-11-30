@@ -1,9 +1,13 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import {
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
+import {
+    RolePermissionSyncDialog,
+    RoleStatusDialog,
+} from '@/components/admin/role-confirmation-dialogs';
 import { PageShell } from '@/components/page-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -86,7 +90,8 @@ export default function AdminRoleEdit({
     const [search, setSearch] = useState('');
     const [selectedGroup, setSelectedGroup] = useState('all');
     const [remark, setRemark] = useState('');
-    const [saving, setSaving] = useState(false);
+    const [syncDialogOpen, setSyncDialogOpen] = useState(false);
+    const [statusDialogOpen, setStatusDialogOpen] = useState(false);
 
     const permissionLookup = useMemo(() => {
         const map = new Map<string, Cell>();
@@ -99,6 +104,24 @@ export default function AdminRoleEdit({
         }
         return map;
     }, [matrix.groups]);
+
+    const permissionLabels = useMemo(() => {
+        const labels = new Map<string, string>();
+        for (const group of matrix.groups) {
+            for (const row of group.rows) {
+                for (const action of matrix.actions) {
+                    const cell = row.cells[action.key];
+                    if (cell) {
+                        labels.set(
+                            cell.id,
+                            `${group.label} · ${row.resource_label} · ${action.label}`,
+                        );
+                    }
+                }
+            }
+        }
+        return labels;
+    }, [matrix.actions, matrix.groups]);
 
     const filteredGroups = useMemo(() => {
         const q = search.trim().toLowerCase();
@@ -128,18 +151,25 @@ export default function AdminRoleEdit({
 
     const diff = useMemo(() => {
         const currentSet = new Set(selectedIds);
-        const added = selectedIds
-            .filter((id) => !initialSet.has(id))
-            .map((id) => permissionLookup.get(id)?.code ?? id);
-        const removed = matrix.assigned_permission_ids
-            .filter((id) => !currentSet.has(id))
-            .map((id) => permissionLookup.get(id)?.code ?? id);
-        return { added, removed };
+        const addedIds = selectedIds.filter((id) => !initialSet.has(id));
+        const removedIds = matrix.assigned_permission_ids.filter(
+            (id) => !currentSet.has(id),
+        );
+        const code = (id: string) => permissionLookup.get(id)?.code ?? id;
+        const label = (id: string) =>
+            permissionLabels.get(id) ?? permissionLookup.get(id)?.name ?? id;
+        return {
+            added: addedIds.map(code),
+            removed: removedIds.map(code),
+            addedLabels: addedIds.map(label),
+            removedLabels: removedIds.map(label),
+        };
     }, [
         selectedIds,
         initialSet,
         matrix.assigned_permission_ids,
         permissionLookup,
+        permissionLabels,
     ]);
 
     const togglePermission = (cell: Cell) => {
@@ -185,23 +215,20 @@ export default function AdminRoleEdit({
 
     const saveMatrix = (e: React.FormEvent) => {
         e.preventDefault();
-        if (!canManage || !remark.trim() || saving) {
+        if (!canManage || !remark.trim()) {
             return;
         }
-        setSaving(true);
-        router.put(
-            links.sync_permissions,
-            {
-                permission_ids: selectedIds,
-                remark,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => setRemark(''),
-                onFinish: () => setSaving(false),
-            },
-        );
+        setSyncDialogOpen(true);
     };
+
+    const roleDetails = [
+        { label: 'Role', value: role.name },
+        {
+            label: 'Domain',
+            value: role.domain === 'internal' ? 'Internal' : 'Customer',
+        },
+        { label: 'Type', value: role.is_system ? 'System default' : 'Custom' },
+    ];
 
     return (
         <>
@@ -232,32 +259,30 @@ export default function AdminRoleEdit({
                 />
 
                 {!role.is_system && canManage ? (
-                    <Form
-                        action={links.toggle}
-                        method="post"
-                        className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-3"
-                    >
-                        <div className="flex-1 space-y-1">
-                            <Label htmlFor="toggle_remark" required>
-                                Status Change Remark
-                            </Label>
-                            <Input
-                                id="toggle_remark"
-                                name="remark"
-                                required
-                                placeholder="Reason for activating/deactivating custom role"
-                            />
-                        </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
+                        <p className="text-sm text-muted-foreground">
+                            {role.is_active
+                                ? 'Deactivating stops this custom role from granting permissions.'
+                                : 'Activating restores the permissions of this custom role.'}
+                        </p>
                         <Button
-                            type="submit"
+                            type="button"
                             variant={role.is_active ? 'destructive' : 'default'}
                             size="sm"
+                            onClick={() => setStatusDialogOpen(true)}
                         >
                             {role.is_active
                                 ? 'Deactivate Role'
                                 : 'Activate Role'}
                         </Button>
-                    </Form>
+                        <RoleStatusDialog
+                            open={statusDialogOpen}
+                            onOpenChange={setStatusDialogOpen}
+                            url={links.toggle}
+                            role={roleDetails}
+                            isActive={role.is_active}
+                        />
+                    </div>
                 ) : null}
 
                 {/* Compact Filter Toolbar */}
@@ -466,16 +491,25 @@ export default function AdminRoleEdit({
                                         }
                                     />
                                 </div>
-                                <Button
-                                    type="submit"
-                                    disabled={saving || !remark.trim()}
-                                >
-                                    {saving ? 'Saving…' : 'Save Permissions'}
+                                <Button type="submit" disabled={!remark.trim()}>
+                                    Save Permissions
                                 </Button>
                             </div>
                         </section>
                     ) : null}
                 </form>
+
+                <RolePermissionSyncDialog
+                    open={syncDialogOpen}
+                    onOpenChange={setSyncDialogOpen}
+                    url={links.sync_permissions}
+                    role={roleDetails}
+                    permissionIds={selectedIds}
+                    granted={diff.addedLabels}
+                    revoked={diff.removedLabels}
+                    remark={remark}
+                    onSaved={() => setRemark('')}
+                />
 
                 {/* Role Audit History */}
                 <section className="space-y-2 rounded-xl border border-border bg-card p-4 shadow-xs">

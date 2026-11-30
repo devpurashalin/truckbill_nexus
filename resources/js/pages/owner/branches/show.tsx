@@ -4,8 +4,14 @@ import { useMemo, useState } from 'react';
 import OwnerBranchesController from '@/actions/App/Http/Controllers/Owner/OwnerBranchesController';
 import InputError from '@/components/input-error';
 import { FormSection } from '@/components/form-section';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import type { ConfirmationInfoItem } from '@/components/form-confirmation/confirmation-layout';
+import type { ChangeReview } from '@/components/form-confirmation/types';
+import {
+    OwnerBranchDeactivateDialog,
+    OwnerBranchEditConfirmationDialog,
+} from '@/components/owner/owner-branch-confirmation-dialogs';
+import type { OwnerBranchMemberAccess } from '@/components/owner/owner-branch-confirmation-dialogs';
 import { StateCityFields } from '@/components/geography/state-city-fields';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { OwnerPageHeader } from '@/components/owner/owner-page-header';
@@ -167,7 +173,7 @@ export default function OwnerBranchesShow({
     );
     const [remark, setRemark] = useState('');
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+    const [reviewChanges, setReviewChanges] = useState<ChangeReview[]>([]);
     const submitAllowed = useMemo(() => ({ current: false }), []);
 
     const locationLabel = [branch.city, branch.state]
@@ -175,40 +181,166 @@ export default function OwnerBranchesShow({
         .filter(Boolean)
         .join(', ');
 
+    const branchIdentity: ConfirmationInfoItem[] = [
+        { label: 'Company', value: company.name },
+        { label: 'Branch', value: branch.name },
+        { label: 'Location', value: locationLabel || '—' },
+    ];
+
+    const affectedMembers = useMemo<OwnerBranchMemberAccess[]>(() => {
+        const members = new Map<string, OwnerBranchMemberAccess>();
+        const memberFor = (user: {
+            id: number | null;
+            name: string | null;
+            email: string | null;
+        }): OwnerBranchMemberAccess => {
+            const key = String(user.id ?? user.email);
+            const member = members.get(key) ?? {
+                key,
+                name: user.name ?? user.email ?? '—',
+                roles: [],
+            };
+            members.set(key, member);
+
+            return member;
+        };
+        assignments.forEach((assignment) => memberFor(assignment.user));
+        roleAssignments.forEach((assignment) =>
+            memberFor(assignment.user).roles.push(
+                assignment.role.name ?? 'Role',
+            ),
+        );
+
+        return [...members.values()];
+    }, [assignments, roleAssignments]);
+
     const openConfirmation = () => {
-        setReviewFields([
-            { label: 'Company', value: company.name },
-            { label: 'Branch name', value: branchName.trim() || '—' },
-            {
-                label: 'Contact number',
-                value: contactNumber.trim() || '—',
-            },
-            {
-                label: 'Head Office',
-                value: isHeadOffice === '1' ? 'Yes' : 'No',
-            },
-            {
-                label: 'Address',
-                value:
-                    [address, city, state, pin]
-                        .map((part) => part.trim())
-                        .filter(Boolean)
-                        .join(', ') || '—',
-            },
-            {
-                label: 'GST configuration',
-                value: inheritGst
+        const optionLabel = (
+            options: Array<{ value: string; label: string }>,
+            value: string | null,
+        ): string =>
+            options.find((option) => option.value === value)?.label ??
+            value ??
+            '';
+        const rateLabel = (rateId: string | null): string => {
+            const rate = gst_options.gst_rates.find(
+                (option) => option.id === rateId,
+            );
+
+            return rate ? (rate.label ?? formatPercent(rate.rate_percent)) : '';
+        };
+        const gstSnapshot = (
+            inherits: boolean,
+            registration: string | null,
+            liability: string | null,
+            branchGstin: string | null,
+            rateId: string | null,
+        ) =>
+            inherits
+                ? {
+                      registration: company_gst.gst_registration_type,
+                      liability: company_gst.tax_liability,
+                      gstin: company_gst.gstin,
+                      rateId: company_gst.gst_rate_id,
+                  }
+                : {
+                      registration,
+                      liability,
+                      gstin: branchGstin,
+                      rateId,
+                  };
+        const snapshot = (values: {
+            name: string;
+            contact: string;
+            headOffice: boolean;
+            address: string;
+            state: string;
+            city: string;
+            pin: string;
+            inherits: boolean;
+            registration: string | null;
+            liability: string | null;
+            gstin: string | null;
+            rateId: string | null;
+        }) => {
+            const gst = gstSnapshot(
+                values.inherits,
+                values.registration,
+                values.liability,
+                values.gstin,
+                values.rateId,
+            );
+
+            return {
+                name: values.name,
+                contact: values.contact,
+                headOffice: values.headOffice ? 'Yes' : 'No',
+                address: values.address,
+                state: values.state,
+                city: values.city,
+                pin: values.pin,
+                gstMode: values.inherits
                     ? 'Inherit from Company'
                     : 'Independent Branch GST',
-            },
-            {
-                label: 'Effective GSTIN',
-                value: inheritGst
-                    ? (company_gst.gstin ?? '—')
-                    : gstin.trim() || '—',
-            },
-            { label: 'Remark', value: remark.trim() || '—' },
-        ]);
+                registration: optionLabel(
+                    gst_options.registration_types,
+                    gst.registration,
+                ),
+                liability: optionLabel(
+                    gst_options.tax_liabilities,
+                    gst.liability,
+                ),
+                gstin: gst.gstin ?? '',
+                rate: rateLabel(gst.rateId),
+            };
+        };
+
+        setReviewChanges(
+            diffScalarFields(
+                snapshot({
+                    name: branch.name,
+                    contact: branch.contact_number ?? '',
+                    headOffice: branch.is_head_office,
+                    address: branch.address ?? '',
+                    state: branch.state ?? '',
+                    city: branch.city ?? '',
+                    pin: branch.pin ?? '',
+                    inherits: branch.gst_mode !== 'independent',
+                    registration: branch.gst_registration_type,
+                    liability: branch.tax_liability,
+                    gstin: branch.gstin,
+                    rateId: branch.gst_rate_id,
+                }),
+                snapshot({
+                    name: branchName,
+                    contact: contactNumber,
+                    headOffice: isHeadOffice === '1',
+                    address,
+                    state,
+                    city,
+                    pin,
+                    inherits: inheritGst,
+                    registration: gstRegistrationType,
+                    liability: taxLiability,
+                    gstin,
+                    rateId: gstRateId,
+                }),
+                [
+                    { key: 'name', label: 'Branch Name' },
+                    { key: 'contact', label: 'Contact Number' },
+                    { key: 'headOffice', label: 'Head Office' },
+                    { key: 'address', label: 'Address' },
+                    { key: 'state', label: 'State' },
+                    { key: 'city', label: 'City' },
+                    { key: 'pin', label: 'Pincode' },
+                    { key: 'gstMode', label: 'GST Configuration' },
+                    { key: 'registration', label: 'GST Registration Type' },
+                    { key: 'liability', label: 'Tax Liability' },
+                    { key: 'gstin', label: 'Effective GSTIN' },
+                    { key: 'rate', label: 'GST Rate' },
+                ],
+            ),
+        );
         setConfirmOpen(true);
     };
 
@@ -315,6 +447,7 @@ export default function OwnerBranchesShow({
                             submitAllowed.current = false;
                             return true;
                         }}
+                        onSuccess={() => setConfirmOpen(false)}
                     >
                         {({ processing, errors: formErrors }) => (
                             <>
@@ -664,6 +797,23 @@ export default function OwnerBranchesShow({
                                 >
                                     Save changes
                                 </Button>
+
+                                <OwnerBranchEditConfirmationDialog
+                                    open={confirmOpen}
+                                    onOpenChange={setConfirmOpen}
+                                    branch={branchIdentity}
+                                    changes={reviewChanges}
+                                    remark={remark}
+                                    processing={processing}
+                                    errors={Object.values(formErrors)}
+                                    onConfirm={() => {
+                                        submitAllowed.current = true;
+                                        const form = document.getElementById(
+                                            'owner-branch-edit-form',
+                                        ) as HTMLFormElement | null;
+                                        form?.requestSubmit();
+                                    }}
+                                />
                             </>
                         )}
                     </Form>
@@ -737,7 +887,7 @@ export default function OwnerBranchesShow({
                         description="Soft deactivation with audit trail. The last active branch cannot be deactivated."
                         columns={1}
                     >
-                        {!confirmDeactivate ? (
+                        <div>
                             <Button
                                 type="button"
                                 variant="destructive"
@@ -745,77 +895,17 @@ export default function OwnerBranchesShow({
                             >
                                 Deactivate…
                             </Button>
-                        ) : (
-                            <Form
-                                {...OwnerBranchesController.deactivate.form({
-                                    branch: branch.id,
-                                })}
-                                className="max-w-xl space-y-4"
-                            >
-                                {({ processing, errors: formErrors }) => (
-                                    <>
-                                        <div className="space-y-2">
-                                            <Label
-                                                htmlFor="deactivate-remark"
-                                                required
-                                            >
-                                                Confirmation remark
-                                            </Label>
-                                            <Input
-                                                id="deactivate-remark"
-                                                name="remark"
-                                                required
-                                                maxLength={1000}
-                                                placeholder="Why is this branch being deactivated?"
-                                            />
-                                            <InputError
-                                                message={
-                                                    formErrors.remark ??
-                                                    errors?.remark
-                                                }
-                                            />
-                                        </div>
-                                        <div className="flex flex-wrap gap-2">
-                                            <Button
-                                                type="submit"
-                                                variant="destructive"
-                                                disabled={processing}
-                                            >
-                                                Confirm deactivation
-                                            </Button>
-                                            <Button
-                                                type="button"
-                                                variant="outline"
-                                                onClick={() =>
-                                                    setConfirmDeactivate(false)
-                                                }
-                                            >
-                                                Cancel
-                                            </Button>
-                                        </div>
-                                    </>
-                                )}
-                            </Form>
-                        )}
+                        </div>
+                        <OwnerBranchDeactivateDialog
+                            open={confirmDeactivate}
+                            onOpenChange={setConfirmDeactivate}
+                            url={links.deactivate}
+                            branch={branchIdentity}
+                            affectedMembers={affectedMembers}
+                        />
                     </FormSection>
                 ) : null}
             </OwnerPageHeader>
-
-            <FormConfirmationDialog
-                open={confirmOpen}
-                onOpenChange={setConfirmOpen}
-                mode="edit"
-                title="Save branch changes?"
-                description="Confirm identity, address, and GST updates before submitting."
-                fields={reviewFields}
-                onConfirm={() => {
-                    submitAllowed.current = true;
-                    const form = document.getElementById(
-                        'owner-branch-edit-form',
-                    ) as HTMLFormElement | null;
-                    form?.requestSubmit();
-                }}
-            />
         </>
     );
 }

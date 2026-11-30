@@ -1,17 +1,32 @@
 import { Form, Head, usePage } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Building2, KeyRound, UserRoundCog } from 'lucide-react';
+import { useState } from 'react';
 import {
     DetailItem,
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
 import { AppIconAction } from '@/components/app-icon-action';
+import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationNotice,
+    ConfirmationSection,
+    ConfirmationStatusChange,
+} from '@/components/form-confirmation/confirmation-layout';
+import {
+    errorMessages,
+    useConfirmationVisit,
+} from '@/components/form-confirmation/use-confirmation-visit';
 import { FormSection } from '@/components/form-section';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatDisplayDateTime } from '@/lib/dates';
 
 type Props = {
     company: {
@@ -61,11 +76,18 @@ type Props = {
     };
 };
 
+type CompanySummary = Props['company'];
+type Candidate = Props['customer_candidates'][number];
+type WebhookCredential = NonNullable<
+    Props['enquiry_webhook_credentials']
+>[number];
+type TokenAction = {
+    kind: 'rotate' | 'revoke';
+    credential: WebhookCredential;
+};
+
 const selectClass =
     'flex h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
-
-const textareaClass =
-    'min-h-24 w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 export default function AdminCompanyShow({
     company,
@@ -86,6 +108,20 @@ export default function AdminCompanyShow({
     }>().props;
 
     const plainToken = flash?.enquiry_webhook_plain_token ?? null;
+    const [lifecycleOpen, setLifecycleOpen] = useState(false);
+    const [transferOpen, setTransferOpen] = useState(false);
+    const [transferTargetId, setTransferTargetId] = useState('');
+    const [tokenAction, setTokenAction] = useState<TokenAction | null>(null);
+    const transferCandidates = customer_candidates.filter(
+        (candidate) => candidate.id !== company.owner?.id,
+    );
+    const transferTarget =
+        transferCandidates.find(
+            (candidate) => String(candidate.id) === transferTargetId,
+        ) ?? null;
+    const branchName = (branchId: string | null): string =>
+        branches.find((branch) => branch.id === branchId)?.name ??
+        'Unassigned company queue';
 
     return (
         <>
@@ -135,58 +171,29 @@ export default function AdminCompanyShow({
                     </dl>
                 </FormSection>
 
-                <Form
-                    action={
-                        company.is_active ? urls.deactivate : urls.reactivate
+                <FormSection
+                    title={
+                        company.is_active
+                            ? 'Deactivate company'
+                            : 'Reactivate company'
                     }
-                    method="post"
+                    description="A remark is required. Soft-delete and restore of companies are not permitted."
+                    columns={1}
                 >
-                    <FormSection
-                        title={
-                            company.is_active
+                    <div>
+                        <Button
+                            type="button"
+                            variant={
+                                company.is_active ? 'destructive' : 'default'
+                            }
+                            onClick={() => setLifecycleOpen(true)}
+                        >
+                            {company.is_active
                                 ? 'Deactivate company'
-                                : 'Reactivate company'
-                        }
-                        description="A remark is required. Soft-delete and restore of companies are not permitted."
-                        columns={2}
-                    >
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="lifecycle-remark">Remark</Label>
-                            <textarea
-                                id="lifecycle-remark"
-                                name="remark"
-                                required
-                                rows={3}
-                                className={textareaClass}
-                                placeholder="Reason for lifecycle change"
-                            />
-                        </div>
-                        <label className="flex items-center gap-2 text-sm md:col-span-2">
-                            <input
-                                type="checkbox"
-                                name="confirm"
-                                value="1"
-                                required
-                                className="size-4 rounded border border-input"
-                            />
-                            I confirm this lifecycle change
-                        </label>
-                        <div className="md:col-span-2">
-                            <Button
-                                type="submit"
-                                variant={
-                                    company.is_active
-                                        ? 'destructive'
-                                        : 'default'
-                                }
-                            >
-                                {company.is_active
-                                    ? 'Deactivate company'
-                                    : 'Reactivate company'}
-                            </Button>
-                        </div>
-                    </FormSection>
-                </Form>
+                                : 'Reactivate company'}
+                        </Button>
+                    </div>
+                </FormSection>
 
                 {enquiries_entitled && urls.enquiry_webhook_store ? (
                     <Form action={urls.enquiry_webhook_store} method="post">
@@ -259,30 +266,32 @@ export default function AdminCompanyShow({
                                             </div>
                                             {row.is_usable ? (
                                                 <div className="mt-2 flex flex-wrap gap-2">
-                                                    <Form
-                                                        action={row.rotate_url}
-                                                        method="post"
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            setTokenAction({
+                                                                kind: 'rotate',
+                                                                credential: row,
+                                                            })
+                                                        }
                                                     >
-                                                        <Button
-                                                            type="submit"
-                                                            size="sm"
-                                                            variant="outline"
-                                                        >
-                                                            Rotate
-                                                        </Button>
-                                                    </Form>
-                                                    <Form
-                                                        action={row.revoke_url}
-                                                        method="post"
+                                                        Rotate
+                                                    </Button>
+                                                    <Button
+                                                        type="button"
+                                                        size="sm"
+                                                        variant="destructive"
+                                                        onClick={() =>
+                                                            setTokenAction({
+                                                                kind: 'revoke',
+                                                                credential: row,
+                                                            })
+                                                        }
                                                     >
-                                                        <Button
-                                                            type="submit"
-                                                            size="sm"
-                                                            variant="destructive"
-                                                        >
-                                                            Revoke
-                                                        </Button>
-                                                    </Form>
+                                                        Revoke
+                                                    </Button>
                                                 </div>
                                             ) : null}
                                         </li>
@@ -297,66 +306,44 @@ export default function AdminCompanyShow({
                     </Form>
                 ) : null}
 
-                <Form action={urls.transfer} method="post">
-                    <FormSection
-                        title="Ownership transfer"
-                        description="Transfers ownership to an existing active Customer. Memberships and subscriptions are preserved."
-                        columns={2}
-                    >
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="target_user_id">New owner</Label>
-                            <select
-                                id="target_user_id"
-                                name="target_user_id"
-                                required
-                                className={selectClass}
-                                defaultValue=""
-                            >
-                                <option value="" disabled>
-                                    Select customer
+                <FormSection
+                    title="Ownership transfer"
+                    description="Transfers ownership to an existing active Customer. Branches, subscriptions and company data stay with the company."
+                    columns={2}
+                >
+                    <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="target_user_id" required>
+                            New owner
+                        </Label>
+                        <select
+                            id="target_user_id"
+                            className={selectClass}
+                            value={transferTargetId}
+                            onChange={(event) =>
+                                setTransferTargetId(event.target.value)
+                            }
+                        >
+                            <option value="" disabled>
+                                Select customer
+                            </option>
+                            {transferCandidates.map((candidate) => (
+                                <option key={candidate.id} value={candidate.id}>
+                                    {candidate.email} — {candidate.name}
                                 </option>
-                                {customer_candidates
-                                    .filter(
-                                        (candidate) =>
-                                            candidate.id !== company.owner?.id,
-                                    )
-                                    .map((candidate) => (
-                                        <option
-                                            key={candidate.id}
-                                            value={candidate.id}
-                                        >
-                                            {candidate.email} — {candidate.name}
-                                        </option>
-                                    ))}
-                            </select>
-                        </div>
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="transfer-remark">Remark</Label>
-                            <textarea
-                                id="transfer-remark"
-                                name="remark"
-                                required
-                                rows={3}
-                                className={textareaClass}
-                            />
-                        </div>
-                        <label className="flex items-center gap-2 text-sm md:col-span-2">
-                            <input
-                                type="checkbox"
-                                name="confirm"
-                                value="1"
-                                required
-                                className="size-4 rounded border border-input"
-                            />
-                            I confirm ownership transfer
-                        </label>
-                        <div className="md:col-span-2">
-                            <Button type="submit" variant="warning">
-                                Transfer ownership
-                            </Button>
-                        </div>
-                    </FormSection>
-                </Form>
+                            ))}
+                        </select>
+                    </div>
+                    <div className="md:col-span-2">
+                        <Button
+                            type="button"
+                            variant="warning"
+                            disabled={transferTarget === null}
+                            onClick={() => setTransferOpen(true)}
+                        >
+                            Review ownership transfer
+                        </Button>
+                    </div>
+                </FormSection>
 
                 <FormSection title="Transfer history" columns={1}>
                     {transfers.length === 0 ? (
@@ -406,7 +393,339 @@ export default function AdminCompanyShow({
                         </ul>
                     )}
                 </FormSection>
+
+                <CompanyLifecycleDialog
+                    open={lifecycleOpen}
+                    onOpenChange={setLifecycleOpen}
+                    company={company}
+                    branchCount={branches.length}
+                    url={company.is_active ? urls.deactivate : urls.reactivate}
+                />
+                {transferTarget ? (
+                    <OwnershipTransferDialog
+                        open={transferOpen}
+                        onOpenChange={setTransferOpen}
+                        company={company}
+                        newOwner={transferTarget}
+                        url={urls.transfer}
+                        onTransferred={() => setTransferTargetId('')}
+                    />
+                ) : null}
+                <WebhookTokenDialog
+                    action={tokenAction}
+                    companyName={company.name}
+                    branchName={branchName}
+                    onClose={() => setTokenAction(null)}
+                />
             </PageShell>
         </>
+    );
+}
+
+function CompanyIdentity({ company }: { company: CompanySummary }) {
+    return (
+        <ConfirmationSection title="Company" icon={Building2} tone="business">
+            <ConfirmationInfoGrid
+                columns={4}
+                items={[
+                    { label: 'Company', value: company.name },
+                    { label: 'PAN', value: company.pan || '—' },
+                    { label: 'GSTIN', value: company.gstin || '—' },
+                    { label: 'Owner', value: company.owner?.name ?? '—' },
+                ]}
+            />
+        </ConfirmationSection>
+    );
+}
+
+function CompanyLifecycleDialog({
+    open,
+    onOpenChange,
+    company,
+    branchCount,
+    url,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    company: CompanySummary;
+    branchCount: number;
+    url: string;
+}) {
+    const visit = useConfirmationVisit();
+    const deactivating = company.is_active;
+    const active = <ConfirmationBadge tone="success">Active</ConfirmationBadge>;
+    const deactivated = (
+        <ConfirmationBadge tone="danger">Deactivated</ConfirmationBadge>
+    );
+    const otherErrors = errorMessages(visit.errors, ['remark']);
+
+    return (
+        <ConfirmationDialog
+            open={open}
+            onOpenChange={(next) => {
+                visit.clearErrors();
+                onOpenChange(next);
+            }}
+            tone={deactivating ? 'cancel' : 'status'}
+            size="medium"
+            title={deactivating ? 'Deactivate Company' : 'Reactivate Company'}
+            description={company.name}
+            confirmLabel={
+                deactivating ? 'Confirm Deactivation' : 'Confirm Reactivation'
+            }
+            processing={visit.processing}
+            error={
+                otherErrors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The company"
+                        errors={otherErrors}
+                        outcome={deactivating ? 'deactivated' : 'reactivated'}
+                        hint={null}
+                    />
+                ) : undefined
+            }
+            reason={{
+                label: 'Remark',
+                placeholder: 'Reason for the lifecycle change',
+                error: visit.errors.remark,
+            }}
+            onConfirm={(remark) =>
+                visit.submit(
+                    'post',
+                    url,
+                    { remark: remark ?? '' },
+                    { onSuccess: () => onOpenChange(false) },
+                )
+            }
+        >
+            <CompanyIdentity company={company} />
+            <ConfirmationStatusChange
+                current={deactivating ? active : deactivated}
+                next={deactivating ? deactivated : active}
+            />
+            <ConfirmationNotice
+                tone={deactivating ? 'danger' : 'info'}
+                title="What happens next"
+                items={
+                    deactivating
+                        ? [
+                              `All users lose Branch Panel access to the company's ${branchCount} active branch${branchCount === 1 ? '' : 'es'}.`,
+                              'The Owner keeps Owner Panel access to subscription and billing information only; company administration changes are blocked.',
+                              'Company data, memberships and history are kept. Reactivation restores access.',
+                          ]
+                        : [
+                              'Members regain Branch Panel access according to their branch assignments and roles.',
+                              'Company administration in the Owner Panel is available again.',
+                          ]
+                }
+                testId="confirmation-consequences"
+            />
+        </ConfirmationDialog>
+    );
+}
+
+function OwnershipTransferDialog({
+    open,
+    onOpenChange,
+    company,
+    newOwner,
+    url,
+    onTransferred,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    company: CompanySummary;
+    newOwner: Candidate;
+    url: string;
+    onTransferred: () => void;
+}) {
+    const visit = useConfirmationVisit();
+    const otherErrors = errorMessages(visit.errors, ['remark']);
+
+    return (
+        <ConfirmationDialog
+            open={open}
+            onOpenChange={(next) => {
+                visit.clearErrors();
+                onOpenChange(next);
+            }}
+            tone="status"
+            size="medium"
+            title="Transfer Company Ownership"
+            description={company.name}
+            confirmLabel="Confirm Ownership Transfer"
+            processing={visit.processing}
+            error={
+                otherErrors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="Ownership"
+                        errors={otherErrors}
+                        outcome="transferred"
+                        hint={null}
+                    />
+                ) : undefined
+            }
+            reason={{
+                label: 'Remark',
+                placeholder: 'Reason for the ownership transfer',
+                error: visit.errors.remark,
+            }}
+            onConfirm={(remark) =>
+                visit.submit(
+                    'post',
+                    url,
+                    { target_user_id: newOwner.id, remark: remark ?? '' },
+                    {
+                        onSuccess: () => {
+                            onOpenChange(false);
+                            onTransferred();
+                        },
+                    },
+                )
+            }
+        >
+            <CompanyIdentity company={company} />
+            <ConfirmationSection
+                title="Owner"
+                icon={UserRoundCog}
+                tone="warning"
+            >
+                <ConfirmationStatusChange
+                    current={
+                        <span className="font-semibold">
+                            {company.owner
+                                ? `${company.owner.name} (${company.owner.email})`
+                                : 'No owner'}
+                        </span>
+                    }
+                    next={
+                        <span className="font-semibold">
+                            {newOwner.name} ({newOwner.email})
+                        </span>
+                    }
+                />
+            </ConfirmationSection>
+            <ConfirmationNotice
+                tone="danger"
+                title="What happens next"
+                items={[
+                    'The current owner loses all access to this company.',
+                    "The new owner's ordinary membership is replaced by the Owner designation, and their signed-in sessions end.",
+                    'If the current owner belongs to no other company, their account is closed.',
+                    'Branches, subscriptions and company data stay unchanged.',
+                ]}
+                testId="confirmation-consequences"
+            />
+        </ConfirmationDialog>
+    );
+}
+
+function WebhookTokenDialog({
+    action,
+    companyName,
+    branchName,
+    onClose,
+}: {
+    action: TokenAction | null;
+    companyName: string;
+    branchName: (branchId: string | null) => string;
+    onClose: () => void;
+}) {
+    const visit = useConfirmationVisit();
+    const revoking = action?.kind === 'revoke';
+    const errors = errorMessages(visit.errors);
+
+    return (
+        <ConfirmationDialog
+            open={action !== null}
+            onOpenChange={(open) => {
+                if (!open) {
+                    visit.clearErrors();
+                    onClose();
+                }
+            }}
+            tone={revoking ? 'cancel' : 'status'}
+            size="medium"
+            title={revoking ? 'Revoke Webhook Token' : 'Rotate Webhook Token'}
+            description={companyName}
+            confirmLabel={revoking ? 'Confirm Revocation' : 'Confirm Rotation'}
+            processing={visit.processing}
+            error={
+                errors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The token"
+                        errors={errors}
+                        outcome={revoking ? 'revoked' : 'rotated'}
+                        hint={null}
+                    />
+                ) : undefined
+            }
+            onConfirm={() => {
+                if (action) {
+                    visit.submit(
+                        'post',
+                        revoking
+                            ? action.credential.revoke_url
+                            : action.credential.rotate_url,
+                        {},
+                        { onSuccess: onClose },
+                    );
+                }
+            }}
+        >
+            {action ? (
+                <>
+                    <ConfirmationSection
+                        title="Website enquiry webhook token"
+                        icon={KeyRound}
+                        tone="business"
+                    >
+                        <ConfirmationInfoGrid
+                            columns={2}
+                            items={[
+                                {
+                                    label: 'Token',
+                                    value: `${action.credential.token_prefix}…`,
+                                },
+                                {
+                                    label: 'Label',
+                                    value: action.credential.label || '—',
+                                },
+                                {
+                                    label: 'Receiving Branch',
+                                    value: branchName(
+                                        action.credential.receiving_branch_id,
+                                    ),
+                                },
+                                {
+                                    label: 'Last Used',
+                                    value: action.credential.last_used_at
+                                        ? formatDisplayDateTime(
+                                              action.credential.last_used_at,
+                                          )
+                                        : 'Never',
+                                },
+                            ]}
+                        />
+                    </ConfirmationSection>
+                    <ConfirmationNotice
+                        tone="danger"
+                        title="What happens next"
+                        items={
+                            revoking
+                                ? [
+                                      'The token stops working immediately; website enquiries sent with it are rejected.',
+                                      'Revocation cannot be undone. Generate a new token to reconnect the website.',
+                                  ]
+                                : [
+                                      'A new token is issued and shown once. Copy it and update the website integration.',
+                                      'The current token stops working immediately.',
+                                  ]
+                        }
+                        testId="confirmation-consequences"
+                    />
+                </>
+            ) : null}
+        </ConfirmationDialog>
     );
 }

@@ -6,7 +6,20 @@ import {
     ResponsiveDataTable,
     type DataTableColumn,
 } from '@/components/data-table';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationEditRemark,
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationNotice,
+} from '@/components/form-confirmation/confirmation-layout';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import {
+    errorMessages,
+    useConfirmationVisit,
+} from '@/components/form-confirmation/use-confirmation-visit';
+import { MasterAuditRemarkDialog } from '@/components/masters/master-audit-remark-dialog';
 import InputError from '@/components/input-error';
 import { PageShell } from '@/components/page-shell';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +36,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatInr } from '@/lib/money';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatPercent } from '@/lib/display-format';
 
 type ModuleOption = { value: string; label: string };
@@ -60,6 +74,28 @@ type Props = {
 };
 
 type ModalTarget = { kind: 'create' } | { kind: 'edit'; row: PromoRow };
+
+function discountLabel(
+    type: PromoRow['discount_type'],
+    value: string,
+    extraMonths: number | string,
+): string {
+    if (type === 'percentage') {
+        return `${formatPercent(value)} off`;
+    }
+    if (type === 'fixed') {
+        return `${formatInr(value)} off`;
+    }
+    const months = Number(extraMonths);
+
+    return `+${months} month${months === 1 ? '' : 's'}`;
+}
+
+function validityLabel(startsOn: string, endsOn: string | null): string {
+    return endsOn
+        ? `${formatDisplayDate(startsOn)} → ${formatDisplayDate(endsOn)}`
+        : `From ${formatDisplayDate(startsOn)}`;
+}
 
 export default function SubscriptionPromoCodes({
     canManage,
@@ -102,16 +138,12 @@ export default function SubscriptionPromoCodes({
                 id: 'discount',
                 header: 'Discount',
                 priority: 0,
-                cell: (row) => {
-                    if (row.discount_type === 'percentage') {
-                        return `${formatPercent(row.discount_value)} off`;
-                    }
-                    if (row.discount_type === 'fixed') {
-                        return `${formatInr(row.discount_value)} off`;
-                    }
-
-                    return `+${row.extra_months} month${row.extra_months === 1 ? '' : 's'}`;
-                },
+                cell: (row) =>
+                    discountLabel(
+                        row.discount_type,
+                        row.discount_value,
+                        row.extra_months,
+                    ),
             },
             {
                 id: 'modules',
@@ -131,10 +163,7 @@ export default function SubscriptionPromoCodes({
                 id: 'validity',
                 header: 'Validity',
                 priority: 2,
-                cell: (row) =>
-                    row.ends_on
-                        ? `${row.starts_on} → ${row.ends_on}`
-                        : `From ${row.starts_on}`,
+                cell: (row) => validityLabel(row.starts_on, row.ends_on),
             },
             {
                 id: 'usage',
@@ -295,6 +324,9 @@ export default function SubscriptionPromoCodes({
             {deleteTarget && deleteTarget.delete_url ? (
                 <DeletePromoDialog
                     row={deleteTarget}
+                    modules={deleteTarget.applicable_modules
+                        .map((mod) => moduleLabelMap.get(mod) ?? mod)
+                        .join(', ')}
                     onClose={() => setDeleteTarget(null)}
                 />
             ) : null}
@@ -346,8 +378,60 @@ function PromoCodeModal({
         );
     };
 
-    const submit = (e: React.FormEvent) => {
-        e.preventDefault();
+    const [step, setStep] = useState<'edit' | 'review'>('edit');
+    const moduleLabels = (values: string[]): string =>
+        values
+            .map(
+                (value) =>
+                    modules.find((option) => option.value === value)?.label ??
+                    value,
+            )
+            .join(', ') || '—';
+    const reviewSnapshot = (values: typeof form.data) => ({
+        code: values.code,
+        discount: discountLabel(
+            values.discount_type,
+            values.discount_value,
+            values.extra_months,
+        ),
+        modules: moduleLabels(values.applicable_modules),
+        starts_on: formatDisplayDate(values.starts_on),
+        ends_on: values.ends_on ? formatDisplayDate(values.ends_on) : '',
+        max_uses: values.max_uses || 'Unlimited',
+        status: values.is_active ? 'Active' : 'Inactive',
+    });
+    const draft = reviewSnapshot(form.data);
+    const changes = isCreate
+        ? []
+        : diffScalarFields(
+              reviewSnapshot({
+                  ...form.data,
+                  code: target.row.code,
+                  discount_type: target.row.discount_type,
+                  discount_value: target.row.discount_value,
+                  extra_months: String(target.row.extra_months || 1),
+                  applicable_modules: target.row.applicable_modules,
+                  starts_on: target.row.starts_on,
+                  ends_on: target.row.ends_on ?? '',
+                  max_uses:
+                      target.row.max_uses === null
+                          ? ''
+                          : String(target.row.max_uses),
+                  is_active: target.row.is_active,
+              }),
+              draft,
+              [
+                  { key: 'code', label: 'Code' },
+                  { key: 'discount', label: 'Discount' },
+                  { key: 'modules', label: 'Applicable Modules' },
+                  { key: 'starts_on', label: 'Starts On' },
+                  { key: 'ends_on', label: 'Ends On' },
+                  { key: 'max_uses', label: 'Max Uses' },
+                  { key: 'status', label: 'Status' },
+              ],
+          );
+
+    const submit = () => {
         const url = isCreate ? storeUrl : target.row.update_url;
         if (!url) {
             return;
@@ -361,299 +445,422 @@ function PromoCodeModal({
     };
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>
-                        {isCreate
-                            ? 'Add Promo Code'
-                            : `Edit Promo Code ${target.row.code}`}
-                    </DialogTitle>
-                    <DialogDescription>
-                        Existing paid subscriptions and invoices retain their
-                        historical price snapshots.
-                    </DialogDescription>
-                </DialogHeader>
+        <>
+            <Dialog
+                open={step === 'edit'}
+                onOpenChange={(open) => !open && onClose()}
+            >
+                <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>
+                            {isCreate
+                                ? 'Add Promo Code'
+                                : `Edit Promo Code ${target.row.code}`}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Existing paid subscriptions and invoices retain
+                            their historical price snapshots.
+                        </DialogDescription>
+                    </DialogHeader>
 
-                <form
-                    id="promo-code-form"
-                    className="grid gap-4"
-                    onSubmit={submit}
-                >
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo_code" required>
-                                Code
-                            </Label>
-                            <Input
-                                id="promo_code"
-                                value={form.data.code}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'code',
-                                        e.target.value.toUpperCase(),
-                                    )
-                                }
-                                placeholder="TRUCK10"
-                                required
-                            />
-                            <InputError message={form.errors.code} />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo_type" required>
-                                Discount Type
-                            </Label>
-                            <select
-                                id="promo_type"
-                                value={form.data.discount_type}
-                                onChange={(e) =>
-                                    form.setData(
-                                        'discount_type',
-                                        e.target
-                                            .value as PromoRow['discount_type'],
-                                    )
-                                }
-                                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                            >
-                                {discountTypes.map((type) => (
-                                    <option key={type.value} value={type.value}>
-                                        {type.label}
-                                    </option>
-                                ))}
-                            </select>
-                            <InputError message={form.errors.discount_type} />
-                        </div>
-                    </div>
-
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        {form.data.discount_type === 'extra_months' ? (
+                    <form
+                        id="promo-code-form"
+                        className="grid gap-4"
+                        onSubmit={(event) => {
+                            event.preventDefault();
+                            form.clearErrors();
+                            setStep('review');
+                        }}
+                    >
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label htmlFor="promo_extra_months" required>
-                                    Extra Months
+                                <Label htmlFor="promo_code" required>
+                                    Code
                                 </Label>
                                 <Input
-                                    id="promo_extra_months"
+                                    id="promo_code"
+                                    value={form.data.code}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'code',
+                                            e.target.value.toUpperCase(),
+                                        )
+                                    }
+                                    placeholder="TRUCK10"
+                                    required
+                                />
+                                <InputError message={form.errors.code} />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="promo_type" required>
+                                    Discount Type
+                                </Label>
+                                <select
+                                    id="promo_type"
+                                    value={form.data.discount_type}
+                                    onChange={(e) =>
+                                        form.setData(
+                                            'discount_type',
+                                            e.target
+                                                .value as PromoRow['discount_type'],
+                                        )
+                                    }
+                                    className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                >
+                                    {discountTypes.map((type) => (
+                                        <option
+                                            key={type.value}
+                                            value={type.value}
+                                        >
+                                            {type.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                <InputError
+                                    message={form.errors.discount_type}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
+                            {form.data.discount_type === 'extra_months' ? (
+                                <div className="space-y-1.5">
+                                    <Label
+                                        htmlFor="promo_extra_months"
+                                        required
+                                    >
+                                        Extra Months
+                                    </Label>
+                                    <Input
+                                        id="promo_extra_months"
+                                        type="number"
+                                        min="1"
+                                        max="24"
+                                        value={form.data.extra_months}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'extra_months',
+                                                e.target.value,
+                                            )
+                                        }
+                                        required
+                                    />
+                                    <InputError
+                                        message={form.errors.extra_months}
+                                    />
+                                </div>
+                            ) : (
+                                <div className="space-y-1.5">
+                                    <Label htmlFor="promo_value" required>
+                                        {form.data.discount_type ===
+                                        'percentage'
+                                            ? 'Discount (%)'
+                                            : 'Discount (₹)'}
+                                    </Label>
+                                    <Input
+                                        id="promo_value"
+                                        type="number"
+                                        step="0.01"
+                                        min="0.01"
+                                        max={
+                                            form.data.discount_type ===
+                                            'percentage'
+                                                ? '100'
+                                                : undefined
+                                        }
+                                        value={form.data.discount_value}
+                                        onChange={(e) =>
+                                            form.setData(
+                                                'discount_value',
+                                                e.target.value,
+                                            )
+                                        }
+                                        required
+                                    />
+                                    <InputError
+                                        message={form.errors.discount_value}
+                                    />
+                                </div>
+                            )}
+                            <div className="space-y-1.5">
+                                <Label htmlFor="promo_max_uses">
+                                    Max Uses (optional)
+                                </Label>
+                                <Input
+                                    id="promo_max_uses"
                                     type="number"
                                     min="1"
-                                    max="24"
-                                    value={form.data.extra_months}
+                                    value={form.data.max_uses}
                                     onChange={(e) =>
-                                        form.setData(
-                                            'extra_months',
-                                            e.target.value,
-                                        )
+                                        form.setData('max_uses', e.target.value)
                                     }
-                                    required
+                                    placeholder="Unlimited"
                                 />
-                                <InputError
-                                    message={form.errors.extra_months}
-                                />
+                                <InputError message={form.errors.max_uses} />
                             </div>
-                        ) : (
+                        </div>
+
+                        <div className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-1.5">
-                                <Label htmlFor="promo_value" required>
-                                    {form.data.discount_type === 'percentage'
-                                        ? 'Discount (%)'
-                                        : 'Discount (₹)'}
+                                <Label htmlFor="promo_starts" required>
+                                    Starts On
                                 </Label>
                                 <Input
-                                    id="promo_value"
-                                    type="number"
-                                    step="0.01"
-                                    min="0.01"
-                                    max={
-                                        form.data.discount_type === 'percentage'
-                                            ? '100'
-                                            : undefined
-                                    }
-                                    value={form.data.discount_value}
+                                    id="promo_starts"
+                                    type="date"
+                                    value={form.data.starts_on}
                                     onChange={(e) =>
                                         form.setData(
-                                            'discount_value',
+                                            'starts_on',
                                             e.target.value,
                                         )
                                     }
                                     required
                                 />
-                                <InputError
-                                    message={form.errors.discount_value}
-                                />
+                                <InputError message={form.errors.starts_on} />
                             </div>
-                        )}
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo_max_uses">
-                                Max Uses (optional)
-                            </Label>
-                            <Input
-                                id="promo_max_uses"
-                                type="number"
-                                min="1"
-                                value={form.data.max_uses}
-                                onChange={(e) =>
-                                    form.setData('max_uses', e.target.value)
-                                }
-                                placeholder="Unlimited"
-                            />
-                            <InputError message={form.errors.max_uses} />
+                            <div className="space-y-1.5">
+                                <Label htmlFor="promo_ends">
+                                    Ends On (optional)
+                                </Label>
+                                <Input
+                                    id="promo_ends"
+                                    type="date"
+                                    value={form.data.ends_on}
+                                    onChange={(e) =>
+                                        form.setData('ends_on', e.target.value)
+                                    }
+                                />
+                                <InputError message={form.errors.ends_on} />
+                            </div>
                         </div>
-                    </div>
 
-                    <div className="grid gap-4 sm:grid-cols-2">
                         <div className="space-y-1.5">
-                            <Label htmlFor="promo_starts" required>
-                                Starts On
-                            </Label>
-                            <Input
-                                id="promo_starts"
-                                type="date"
-                                value={form.data.starts_on}
-                                onChange={(e) =>
-                                    form.setData('starts_on', e.target.value)
-                                }
-                                required
+                            <Label required>Applicable Modules</Label>
+                            <div className="flex flex-wrap gap-3">
+                                {modules.map((mod) => (
+                                    <label
+                                        key={mod.value}
+                                        className="flex items-center gap-2 text-sm"
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            checked={form.data.applicable_modules.includes(
+                                                mod.value,
+                                            )}
+                                            onChange={() =>
+                                                toggleModule(mod.value)
+                                            }
+                                            className="size-4 rounded border border-input"
+                                        />
+                                        {mod.label}
+                                    </label>
+                                ))}
+                            </div>
+                            <InputError
+                                message={form.errors.applicable_modules}
                             />
-                            <InputError message={form.errors.starts_on} />
                         </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo_ends">
-                                Ends On (optional)
-                            </Label>
-                            <Input
-                                id="promo_ends"
-                                type="date"
-                                value={form.data.ends_on}
+
+                        <label className="flex items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={form.data.is_active}
                                 onChange={(e) =>
-                                    form.setData('ends_on', e.target.value)
+                                    form.setData('is_active', e.target.checked)
                                 }
+                                className="size-4 rounded border border-input"
                             />
-                            <InputError message={form.errors.ends_on} />
-                        </div>
-                    </div>
+                            Active for new checkouts and quotes
+                        </label>
 
-                    <div className="space-y-1.5">
-                        <Label required>Applicable Modules</Label>
-                        <div className="flex flex-wrap gap-3">
-                            {modules.map((mod) => (
-                                <label
-                                    key={mod.value}
-                                    className="flex items-center gap-2 text-sm"
-                                >
-                                    <input
-                                        type="checkbox"
-                                        checked={form.data.applicable_modules.includes(
-                                            mod.value,
-                                        )}
-                                        onChange={() => toggleModule(mod.value)}
-                                        className="size-4 rounded border border-input"
-                                    />
-                                    {mod.label}
-                                </label>
-                            ))}
-                        </div>
-                        <InputError message={form.errors.applicable_modules} />
-                    </div>
+                        {!isCreate ? (
+                            <div className="space-y-1.5">
+                                <Label htmlFor="promo_remark" required>
+                                    Edit Remark
+                                </Label>
+                                <Input
+                                    id="promo_remark"
+                                    value={form.data.remark}
+                                    onChange={(e) =>
+                                        form.setData('remark', e.target.value)
+                                    }
+                                    placeholder="Reason for promo code modification"
+                                    required
+                                />
+                                <InputError message={form.errors.remark} />
+                            </div>
+                        ) : null}
+                    </form>
 
-                    <label className="flex items-center gap-2 text-sm">
-                        <input
-                            type="checkbox"
-                            checked={form.data.is_active}
-                            onChange={(e) =>
-                                form.setData('is_active', e.target.checked)
-                            }
-                            className="size-4 rounded border border-input"
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="promo-code-form"
+                            disabled={form.processing}
+                        >
+                            {isCreate ? 'Create Promo Code' : 'Review Changes'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <ConfirmationDialog
+                open={step === 'review'}
+                onOpenChange={(open) => !open && setStep('edit')}
+                tone={isCreate ? 'create' : 'update'}
+                size="medium"
+                title={
+                    isCreate
+                        ? 'Confirm New Promo Code'
+                        : `Confirm Promo Code Update`
+                }
+                description={isCreate ? undefined : target.row.code}
+                processing={form.processing}
+                confirmDisabled={!isCreate && changes.length === 0}
+                error={
+                    Object.keys(form.errors).length > 0 ? (
+                        <ConfirmationErrorSummary
+                            subject="The promo code"
+                            errors={errorMessages(form.errors)}
                         />
-                        Active for new checkouts and quotes
-                    </label>
-
-                    {!isCreate ? (
-                        <div className="space-y-1.5">
-                            <Label htmlFor="promo_remark" required>
-                                Edit Remark
-                            </Label>
-                            <Input
-                                id="promo_remark"
-                                value={form.data.remark}
-                                onChange={(e) =>
-                                    form.setData('remark', e.target.value)
-                                }
-                                placeholder="Reason for promo code modification"
-                                required
-                            />
-                            <InputError message={form.errors.remark} />
-                        </div>
-                    ) : null}
-                </form>
-
-                <DialogFooter>
-                    <Button type="button" variant="outline" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button
-                        type="submit"
-                        form="promo-code-form"
-                        disabled={form.processing}
-                    >
-                        {isCreate ? 'Create Promo Code' : 'Save Changes'}
-                    </Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    ) : undefined
+                }
+                onConfirm={submit}
+            >
+                {isCreate ? (
+                    <ConfirmationInfoGrid
+                        columns={3}
+                        items={[
+                            {
+                                label: 'Code',
+                                value: (
+                                    <span className="font-mono font-semibold">
+                                        {draft.code}
+                                    </span>
+                                ),
+                            },
+                            {
+                                label: 'Discount',
+                                value: (
+                                    <span className="font-bold">
+                                        {draft.discount}
+                                    </span>
+                                ),
+                            },
+                            { label: 'Status', value: draft.status },
+                            {
+                                label: 'Validity',
+                                value: validityLabel(
+                                    form.data.starts_on,
+                                    form.data.ends_on || null,
+                                ),
+                            },
+                            { label: 'Max Uses', value: draft.max_uses },
+                            {
+                                label: 'Applicable Modules',
+                                value: draft.modules,
+                                span: 'full',
+                            },
+                        ]}
+                    />
+                ) : (
+                    <>
+                        {changes.length > 0 ? (
+                            <ChangeComparisonTable changes={changes} />
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                No field changes detected.
+                            </p>
+                        )}
+                        <ConfirmationEditRemark remark={form.data.remark} />
+                    </>
+                )}
+                <ConfirmationNotice
+                    tone="info"
+                    items={[
+                        form.data.is_active
+                            ? 'New checkouts and quotes can apply this code within its validity.'
+                            : 'The code stays inactive; checkouts and quotes will not accept it.',
+                        'Existing paid subscriptions and invoices keep their historical price snapshots.',
+                    ]}
+                    testId="confirmation-consequences"
+                />
+            </ConfirmationDialog>
+        </>
     );
 }
 
 function DeletePromoDialog({
     row,
+    modules,
     onClose,
 }: {
     row: PromoRow;
+    modules: string;
     onClose: () => void;
 }) {
-    const [processing, setProcessing] = useState(false);
-    const [remarkError, setRemarkError] = useState<string | null>(null);
-
-    const confirmDelete = (submittedRemark?: string) => {
-        if (!row.delete_url) {
-            return;
-        }
-        const remark = (submittedRemark ?? '').trim();
-        setProcessing(true);
-        setRemarkError(null);
-        router.delete(row.delete_url, {
-            data: { remark },
-            preserveScroll: true,
-            onSuccess: () => onClose(),
-            onError: (errors) => {
-                setRemarkError(
-                    typeof errors.remark === 'string' ? errors.remark : null,
-                );
-            },
-            onFinish: () => setProcessing(false),
-        });
-    };
+    const visit = useConfirmationVisit();
+    const otherErrors = errorMessages(visit.errors, ['remark']);
 
     return (
-        <FormConfirmationDialog
+        <MasterAuditRemarkDialog
             open
             onOpenChange={(open) => !open && onClose()}
-            mode="destructive"
-            title={`Remove promo code ${row.code}?`}
-            description="This soft-deletes the promo code so historical redemptions remain auditable while releasing the code for future campaigns."
-            fields={[
-                { label: 'Promo Code', value: row.code },
-                { label: 'Redemptions', value: String(row.uses_count) },
-            ]}
-            consequences={[
-                'Existing payment intents and invoices retain historical promo details.',
-                'Future checkouts will no longer accept this code.',
-            ]}
-            reason={{
-                label: 'Deletion Remark',
-                placeholder: 'Reason for removing this promo code',
-                error: remarkError ?? undefined,
+            title={`Delete Promo Code ${row.code}`}
+            description="Soft delete keeps historical redemptions auditable and releases the code for future campaigns."
+            record={{
+                subject: 'The promo code',
+                details: [
+                    {
+                        label: 'Promo Code',
+                        value: (
+                            <span className="font-mono font-semibold">
+                                {row.code}
+                            </span>
+                        ),
+                    },
+                    {
+                        label: 'Discount',
+                        value: discountLabel(
+                            row.discount_type,
+                            row.discount_value,
+                            row.extra_months,
+                        ),
+                    },
+                    { label: 'Redemptions', value: String(row.uses_count) },
+                    {
+                        label: 'Validity',
+                        value: validityLabel(row.starts_on, row.ends_on),
+                    },
+                    { label: 'Applicable Modules', value: modules },
+                ],
             }}
-            confirmLabel="Remove promo code"
-            processing={processing}
-            onConfirm={confirmDelete}
+            consequences={[
+                'Future checkouts and quotes no longer accept this code.',
+                'Existing payment intents and invoices keep their historical promo details.',
+            ]}
+            remarkLabel="Deletion Remark"
+            processing={visit.processing}
+            errorMessage={visit.errors.remark}
+            errors={otherErrors}
+            onConfirm={(remark) =>
+                row.delete_url
+                    ? visit.submit(
+                          'delete',
+                          row.delete_url,
+                          { remark },
+                          { onSuccess: onClose },
+                      )
+                    : undefined
+            }
         />
     );
 }

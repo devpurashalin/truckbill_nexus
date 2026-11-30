@@ -228,14 +228,22 @@ export function ConfirmationStatusChange({
 export function ConfirmationErrorSummary({
     subject,
     errors,
+    outcome = 'saved',
+    hint = 'Go back to edit to correct the highlighted fields.',
 }: {
     /** e.g. "The Bilty" */
     subject: string;
     errors: string[];
+    /** Completes "{subject} could not be …", e.g. "deleted" or "deactivated". */
+    outcome?: string;
+    /** Next step for the user; `null` hides it (e.g. when there is no form to edit). */
+    hint?: string | null;
 }) {
     return (
         <>
-            <p className="font-semibold">{subject} could not be saved.</p>
+            <p className="font-semibold">
+                {subject} could not be {outcome}.
+            </p>
             {errors.length > 0 ? (
                 <ul className="list-disc space-y-0.5 pl-4">
                     {errors.map((message) => (
@@ -243,9 +251,7 @@ export function ConfirmationErrorSummary({
                     ))}
                 </ul>
             ) : null}
-            <p className="text-muted-foreground">
-                Go back to edit to correct the highlighted fields.
-            </p>
+            {hint ? <p className="text-muted-foreground">{hint}</p> : null}
         </>
     );
 }

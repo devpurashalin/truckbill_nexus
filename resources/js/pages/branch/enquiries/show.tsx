@@ -1,9 +1,17 @@
 import { Form, Head, usePage } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ClipboardList } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import { DetailTabPanel, DetailTabs } from '@/components/detail-tabs';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationEditRemark,
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import type { ChangeReview } from '@/components/form-confirmation/types';
 import { FbDetailCard, FbDetailPage } from '@/components/fb-detail';
 import { FormSection } from '@/components/form-section';
@@ -212,6 +220,9 @@ export default function BranchEnquiryShow({
     const [editConfirmOpen, setEditConfirmOpen] = useState(false);
     const [editChanges, setEditChanges] = useState<ChangeReview[]>([]);
     const editSubmitAllowed = useRef(false);
+    const [editRemark, setEditRemark] = useState('');
+    const [editProcessing, setEditProcessing] = useState(false);
+    const [editErrors, setEditErrors] = useState<string[]>([]);
     const vehicleId = vehicles[0]?.id ?? '';
     const suggestedVehicles = useMemo(
         () => conversion_preview?.suggested_vehicles ?? [],
@@ -264,13 +275,9 @@ export default function BranchEnquiryShow({
                 changeType: 'modified',
             });
         }
-        changes.push({
-            label: 'Audit remark',
-            previous: '—',
-            next: remark || '—',
-            changeType: 'added',
-        });
         setEditChanges(changes);
+        setEditRemark(remark);
+        setEditErrors([]);
         setEditConfirmOpen(true);
     };
 
@@ -448,6 +455,12 @@ export default function BranchEnquiryShow({
                                         editSubmitAllowed.current = false;
                                         return true;
                                     }}
+                                    onStart={() => setEditProcessing(true)}
+                                    onFinish={() => setEditProcessing(false)}
+                                    onError={(formErrors) =>
+                                        setEditErrors(errorMessages(formErrors))
+                                    }
+                                    onSuccess={() => setEditConfirmOpen(false)}
                                 >
                                     <SearchablePartySelect
                                         id="customer_party_id"
@@ -1027,24 +1040,66 @@ export default function BranchEnquiryShow({
                 </DetailTabs>
             </FbDetailPage>
 
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={editConfirmOpen}
                 onOpenChange={setEditConfirmOpen}
-                mode="edit"
-                title="Update this enquiry?"
-                description="Review changed fields and the mandatory audit remark before saving."
-                changes={editChanges}
+                tone="update"
+                size="medium"
+                title="Confirm Enquiry Update"
+                description="Review the changed fields before updating this enquiry."
+                processing={editProcessing}
+                error={
+                    editErrors.length > 0 ? (
+                        <ConfirmationErrorSummary
+                            subject="The enquiry"
+                            errors={editErrors}
+                        />
+                    ) : undefined
+                }
                 onConfirm={() => {
                     editSubmitAllowed.current = true;
-                    setEditConfirmOpen(false);
-                    window.setTimeout(() => {
-                        const formElement = document.getElementById(
-                            'enquiry-edit-form',
-                        ) as HTMLFormElement | null;
-                        formElement?.requestSubmit();
-                    }, 0);
+                    const formElement = document.getElementById(
+                        'enquiry-edit-form',
+                    ) as HTMLFormElement | null;
+                    formElement?.requestSubmit();
                 }}
-            />
+            >
+                <ConfirmationSection
+                    title="Enquiry"
+                    icon={ClipboardList}
+                    tone="business"
+                >
+                    <ConfirmationInfoGrid
+                        columns={3}
+                        items={[
+                            {
+                                label: 'Enquiry No.',
+                                value: enquiry.enquiry_number ?? '—',
+                            },
+                            {
+                                label: 'Status',
+                                value: (
+                                    <WorkspaceStatusBadge
+                                        status={enquiry.status}
+                                    />
+                                ),
+                            },
+                            {
+                                label: 'Customer',
+                                value: enquiry.customer_name ?? '—',
+                            },
+                        ]}
+                    />
+                </ConfirmationSection>
+                {editChanges.length > 0 ? (
+                    <ChangeComparisonTable changes={editChanges} />
+                ) : (
+                    <p className="text-sm text-muted-foreground">
+                        No field changes detected.
+                    </p>
+                )}
+                <ConfirmationEditRemark remark={editRemark} />
+            </ConfirmationDialog>
         </>
     );
 }

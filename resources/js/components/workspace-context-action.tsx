@@ -45,8 +45,14 @@ export function WorkspaceContextAction({
     );
 
     return (
-        <Form id={formId} action={contextUrl} method="post" className="inline">
-            {({ processing }) => (
+        <Form
+            id={formId}
+            action={contextUrl}
+            method="post"
+            className="inline"
+            onSuccess={() => setConfirmOpen(false)}
+        >
+            {({ processing, errors }) => (
                 <>
                     <input type="hidden" name="redirect" value={redirect} />
                     <AppIconAction
@@ -69,14 +75,15 @@ export function WorkspaceContextAction({
                             companyName={branchEntryConfirm.companyName}
                             branchName={branchEntryConfirm.branchName}
                             branchLocation={branchEntryConfirm.location}
-                            onConfirm={() => {
-                                setConfirmOpen(false);
+                            processing={processing}
+                            errors={Object.values(errors)}
+                            onConfirm={() =>
                                 (
                                     document.getElementById(
                                         formId,
                                     ) as HTMLFormElement | null
-                                )?.requestSubmit();
-                            }}
+                                )?.requestSubmit()
+                            }
                             onCancel={() => setConfirmOpen(false)}
                         />
                     ) : null}

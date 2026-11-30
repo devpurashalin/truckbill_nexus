@@ -16,8 +16,8 @@ import {
     SearchableCombobox,
     type ComboboxOption,
 } from '@/components/searchable-combobox';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { OwnerBranchCreateConfirmationDialog } from '@/components/owner/owner-branch-confirmation-dialogs';
+import type { OwnerBranchCreateReview } from '@/components/owner/owner-branch-confirmation-dialogs';
 import { StateCityFields } from '@/components/geography/state-city-fields';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { WorkspaceContextAction } from '@/components/workspace-context-action';
@@ -129,7 +129,7 @@ export default function OwnerBranchesCreate({
     const [gstin, setGstin] = useState(companyGst?.gstin ?? '');
     const [gstRateId, setGstRateId] = useState(companyGst?.gst_rate_id ?? '');
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+    const [review, setReview] = useState<OwnerBranchCreateReview | null>(null);
     const submitAllowed = useMemo(() => ({ current: false }), []);
 
     const companyComboboxOptions: ComboboxOption[] = companyOptions.map(
@@ -180,52 +180,99 @@ export default function OwnerBranchesCreate({
     };
 
     const openConfirmation = () => {
-        setReviewFields([
-            { label: 'Company', value: company?.name ?? '—' },
-            { label: 'Branch name', value: branchName.trim() || '—' },
-            {
-                label: 'Contact number',
-                value: contactNumber.trim() || '—',
-            },
-            {
-                label: 'Head Office',
-                value: isHeadOffice === '1' ? 'Yes' : 'No',
-            },
-            {
-                label: 'Address',
-                value:
-                    [address, city, state, pin]
-                        .map((part) => part.trim())
-                        .filter(Boolean)
-                        .join(', ') || '—',
-            },
-            {
-                label: 'GST configuration',
-                value: inheritGst
-                    ? 'Inherit from Company'
-                    : 'Independent Branch GST',
-            },
-            {
-                label: 'GSTIN',
-                value: inheritGst
-                    ? (companyGst?.gstin ?? '—')
-                    : gstin.trim() || '—',
-            },
-            {
-                label: 'Capacity remaining',
-                value:
-                    capacity !== null
-                        ? String(capacity.available_branch_slots)
+        const optionLabel = (
+            options: Array<{ value: string; label: string }> | undefined,
+            value: string | null | undefined,
+        ): string =>
+            options?.find((option) => option.value === value)?.label ??
+            value ??
+            '—';
+        const selectedRateId = inheritGst ? companyGst?.gst_rate_id : gstRateId;
+        const gstRate = gstOptions?.gst_rates.find(
+            (rate) => rate.id === selectedRateId,
+        );
+        const memberName = (userId: string): string => {
+            const member = members.find(
+                (option) => String(option.user_id) === userId,
+            );
+
+            return member?.name ?? member?.email ?? '—';
+        };
+
+        setReview({
+            branch: [
+                { label: 'Company', value: company?.name ?? '—' },
+                { label: 'Branch Name', value: branchName.trim() || '—' },
+                { label: 'Contact Number', value: contactNumber.trim() || '—' },
+                {
+                    label: 'Head Office',
+                    value: isHeadOffice === '1' ? 'Yes' : 'No',
+                },
+                {
+                    label: 'Address',
+                    value:
+                        [address, city, state, pin]
+                            .map((part) => part.trim())
+                            .filter(Boolean)
+                            .join(', ') || '—',
+                    span: 'full',
+                },
+            ],
+            gst: [
+                {
+                    label: 'GST Configuration',
+                    value: inheritGst
+                        ? 'Inherit from Company'
+                        : 'Independent Branch GST',
+                    span: 'full',
+                },
+                {
+                    label: 'Registration Type',
+                    value: optionLabel(
+                        gstOptions?.registration_types,
+                        inheritGst
+                            ? companyGst?.gst_registration_type
+                            : gstRegistrationType,
+                    ),
+                },
+                {
+                    label: 'Tax Liability',
+                    value: optionLabel(
+                        gstOptions?.tax_liabilities,
+                        inheritGst ? companyGst?.tax_liability : taxLiability,
+                    ),
+                },
+                {
+                    label: 'GSTIN',
+                    value: inheritGst
+                        ? (companyGst?.gstin ?? '—')
+                        : gstin.trim() || '—',
+                },
+                {
+                    label: 'GST Rate',
+                    value: gstRate
+                        ? (gstRate.label ?? formatPercent(gstRate.rate_percent))
                         : '—',
-            },
-            {
-                label: 'Member assignments',
-                value:
-                    assignments.length === 0
-                        ? 'None'
-                        : `${assignments.length} assignment(s)`,
-            },
-        ]);
+                },
+            ],
+            capacity: capacity
+                ? {
+                      branchLimit: capacity.branch_limit,
+                      availableAfterCreate: Math.max(
+                          capacity.available_branch_slots - 1,
+                          0,
+                      ),
+                  }
+                : null,
+            assignments: assignments.map((row, index) => ({
+                key: `${row.user_id}-${index}`,
+                name: memberName(row.user_id),
+                roles: [
+                    customerRoles.find((role) => role.id === row.role_id)
+                        ?.name ?? '—',
+                ],
+            })),
+        });
         setConfirmOpen(true);
     };
 
@@ -295,6 +342,7 @@ export default function OwnerBranchesCreate({
                     />
                 ) : links.store ? (
                     <Form
+                        id="owner-branch-create-form"
                         action={links.store}
                         method="post"
                         className="space-y-6"
@@ -306,6 +354,7 @@ export default function OwnerBranchesCreate({
                             submitAllowed.current = false;
                             return true;
                         }}
+                        onSuccess={() => setConfirmOpen(false)}
                     >
                         {({ processing, errors: formErrors }) => (
                             <>
@@ -772,27 +821,29 @@ export default function OwnerBranchesCreate({
                                         <Link href={links.index}>Cancel</Link>
                                     </Button>
                                 </div>
+
+                                {review ? (
+                                    <OwnerBranchCreateConfirmationDialog
+                                        open={confirmOpen}
+                                        onOpenChange={setConfirmOpen}
+                                        review={review}
+                                        processing={processing}
+                                        errors={Object.values(formErrors)}
+                                        onConfirm={() => {
+                                            submitAllowed.current = true;
+                                            const form =
+                                                document.getElementById(
+                                                    'owner-branch-create-form',
+                                                ) as HTMLFormElement | null;
+                                            form?.requestSubmit();
+                                        }}
+                                    />
+                                ) : null}
                             </>
                         )}
                     </Form>
                 ) : null}
             </AppFormPage>
-
-            <FormConfirmationDialog
-                open={confirmOpen}
-                onOpenChange={setConfirmOpen}
-                mode="create"
-                title="Create this branch?"
-                description="Confirm company, branch name, and capacity impact before submitting."
-                fields={reviewFields}
-                onConfirm={() => {
-                    submitAllowed.current = true;
-                    const form = document.querySelector(
-                        'form[action]',
-                    ) as HTMLFormElement | null;
-                    form?.requestSubmit();
-                }}
-            />
         </>
     );
 }

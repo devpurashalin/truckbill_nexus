@@ -1,5 +1,5 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, MapPin, Package, Save } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
 import {
     AppFormCard,
@@ -8,8 +8,13 @@ import {
     AppFormSection,
 } from '@/components/app-form-page';
 import { StateCityFields } from '@/components/geography/state-city-fields';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReviewSection } from '@/components/form-confirmation/types';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationRoute,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
 import { QuickCreateCatalogueSheet } from '@/components/masters/quick-create-catalogue-sheet';
 import {
     SearchablePartySelect,
@@ -23,6 +28,7 @@ import { AppIconAction } from '@/components/app-icon-action';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatWeightMt } from '@/lib/display-format';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 
@@ -60,9 +66,7 @@ export default function BranchEnquiryCreate({
 
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewSections, setReviewSections] = useState<FieldReviewSection[]>(
-        [],
-    );
+    const [review, setReview] = useState<EnquiryReview | null>(null);
 
     const [customerPartyId, setCustomerPartyId] = useState('');
     const [consignorParty, setConsignorParty] = useState<PartyOption | null>(
@@ -138,89 +142,30 @@ export default function BranchEnquiryCreate({
     const openConfirmation = (form: HTMLFormElement) => {
         const data = new FormData(form);
 
-        setReviewSections([
-            {
-                title: 'Enquiry information',
-                fields: [
-                    {
-                        label: 'Goods type',
-                        value: labelForGoods(
-                            (data.get('goods_type_id') as string) ?? '',
-                        ),
-                    },
-                    {
-                        label: 'Weight (MT)',
-                        value: formatWeightMt(
-                            (data.get('weight_mt') as string) ?? '',
-                        ),
-                    },
-                    {
-                        label: 'Vehicle type',
-                        value: labelForVehicle(
-                            (data.get('vehicle_type_id') as string) ?? '',
-                        ),
-                    },
-                    {
-                        label: 'Pickup date',
-                        value:
-                            ((data.get('expected_loading_date') as string) ??
-                                '') ||
-                            '—',
-                    },
-                ],
-            },
-            {
-                title: 'Party and route',
-                fields: [
-                    {
-                        label: 'Party name',
-                        value:
-                            ((data.get('party_name') as string) ?? '').trim() ||
-                            '—',
-                    },
-                    {
-                        label: 'Customer',
-                        value: customerPartyId
-                            ? labelForParty(customerPartyId, customers)
-                            : '—',
-                    },
-                    {
-                        label: 'Consignor',
-                        value:
-                            consignorParty?.short_name ||
-                            consignorParty?.name ||
-                            '—',
-                    },
-                    {
-                        label: 'Consignee',
-                        value:
-                            consigneeParty?.short_name ||
-                            consigneeParty?.name ||
-                            '—',
-                    },
-                    {
-                        label: 'From',
-                        value: routeReviewValue(originLocation, fromRoute),
-                    },
-                    {
-                        label: 'To',
-                        value: routeReviewValue(destinationLocation, toRoute),
-                    },
-                ],
-            },
-            {
-                title: 'Notes',
-                fields: [
-                    {
-                        label: 'Notes',
-                        value:
-                            (
-                                (data.get('instructions') as string) ?? ''
-                            ).trim() || '—',
-                    },
-                ],
-            },
-        ]);
+        const text = (key: string): string => {
+            const value = data.get(key);
+
+            return typeof value === 'string' ? value.trim() : '';
+        };
+        const pickupDate = text('expected_loading_date');
+
+        setReview({
+            goodsType: labelForGoods(text('goods_type_id')),
+            weight: formatWeightMt(text('weight_mt')),
+            vehicleType: labelForVehicle(text('vehicle_type_id')),
+            pickupDate: pickupDate ? formatDisplayDate(pickupDate) : '—',
+            partyName: text('party_name') || '—',
+            customer: customerPartyId
+                ? labelForParty(customerPartyId, customers)
+                : '—',
+            consignor:
+                consignorParty?.short_name || consignorParty?.name || '—',
+            consignee:
+                consigneeParty?.short_name || consigneeParty?.name || '—',
+            from: routeReviewValue(originLocation, fromRoute),
+            to: routeReviewValue(destinationLocation, toRoute),
+            notes: text('instructions'),
+        });
         setConfirmOpen(true);
     };
 
@@ -238,13 +183,10 @@ export default function BranchEnquiryCreate({
 
     const handleConfirm = () => {
         submitAllowed.current = true;
-        setConfirmOpen(false);
-        window.setTimeout(() => {
-            const form = document.getElementById(
-                'enquiry-create-form',
-            ) as HTMLFormElement | null;
-            form?.requestSubmit();
-        }, 0);
+        const form = document.getElementById(
+            'enquiry-create-form',
+        ) as HTMLFormElement | null;
+        form?.requestSubmit();
     };
 
     return (
@@ -268,8 +210,9 @@ export default function BranchEnquiryCreate({
                     method="post"
                     className="space-y-6"
                     onBefore={handleBeforeSubmit}
+                    onSuccess={() => setConfirmOpen(false)}
                 >
-                    {({ processing }) => (
+                    {({ processing, errors: formErrors }) => (
                         <>
                             <AppFormCard>
                                 <AppFormSection
@@ -492,19 +435,20 @@ export default function BranchEnquiryCreate({
                                     <Link href={urls.index}>Cancel</Link>
                                 </Button>
                             </div>
+
+                            {review ? (
+                                <EnquiryCreateConfirmationDialog
+                                    open={confirmOpen}
+                                    onOpenChange={setConfirmOpen}
+                                    review={review}
+                                    processing={processing}
+                                    errors={Object.values(formErrors)}
+                                    onConfirm={handleConfirm}
+                                />
+                            ) : null}
                         </>
                     )}
                 </Form>
-
-                <FormConfirmationDialog
-                    open={confirmOpen}
-                    onOpenChange={setConfirmOpen}
-                    mode="create"
-                    title="Create this enquiry?"
-                    description="Review enquiry, party, and route details before submitting."
-                    sections={reviewSections}
-                    onConfirm={handleConfirm}
-                />
             </AppFormPage>
 
             {urls.goods_types_store ? (
@@ -534,6 +478,100 @@ export default function BranchEnquiryCreate({
                 />
             ) : null}
         </>
+    );
+}
+
+type EnquiryReview = {
+    goodsType: string;
+    weight: string;
+    vehicleType: string;
+    pickupDate: string;
+    partyName: string;
+    customer: string;
+    consignor: string;
+    consignee: string;
+    from: string;
+    to: string;
+    notes: string;
+};
+
+function EnquiryCreateConfirmationDialog({
+    open,
+    onOpenChange,
+    review,
+    processing,
+    errors,
+    onConfirm,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    review: EnquiryReview;
+    processing: boolean;
+    errors: string[];
+    onConfirm: () => void;
+}) {
+    return (
+        <ConfirmationDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            tone="create"
+            size="large"
+            title="Confirm New Enquiry"
+            description="Review the enquiry before saving. Back to Edit keeps every entered value."
+            processing={processing}
+            error={
+                errors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The enquiry"
+                        errors={errors}
+                    />
+                ) : undefined
+            }
+            onConfirm={onConfirm}
+        >
+            <div className="grid gap-3 lg:grid-cols-2">
+                <ConfirmationSection
+                    title="Enquiry"
+                    icon={Package}
+                    tone="business"
+                >
+                    <ConfirmationInfoGrid
+                        columns={2}
+                        items={[
+                            { label: 'Goods Type', value: review.goodsType },
+                            { label: 'Weight', value: review.weight },
+                            {
+                                label: 'Vehicle Type',
+                                value: review.vehicleType,
+                            },
+                            { label: 'Pickup Date', value: review.pickupDate },
+                        ]}
+                    />
+                </ConfirmationSection>
+                <ConfirmationSection
+                    title="Parties & Route"
+                    icon={MapPin}
+                    tone="route"
+                >
+                    <ConfirmationInfoGrid
+                        columns={2}
+                        items={[
+                            { label: 'Party Name', value: review.partyName },
+                            { label: 'Customer', value: review.customer },
+                            { label: 'Consignor', value: review.consignor },
+                            { label: 'Consignee', value: review.consignee },
+                        ]}
+                    />
+                    <ConfirmationRoute from={review.from} to={review.to} />
+                </ConfirmationSection>
+            </div>
+            {review.notes ? (
+                <ConfirmationInfoGrid
+                    columns={1}
+                    items={[{ label: 'Notes', value: review.notes }]}
+                />
+            ) : null}
+        </ConfirmationDialog>
     );
 }
 

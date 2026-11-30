@@ -223,13 +223,16 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await page.getByRole('button', { name: 'Save GST Rate' }).click();
         await expect(
             page.getByRole('heading', {
-                name: 'Change subscription GST rate?',
+                name: 'Change Subscription GST Rate',
             }),
         ).toBeVisible();
-        await page.getByRole('button', { name: 'Confirm save' }).click();
+        await page.getByRole('button', { name: 'Confirm & Update' }).click();
         await expect(
-            page.getByText(/edit remark is required when changing/i),
+            page
+                .getByTestId('confirmation-error')
+                .getByText(/edit remark is required when changing/i),
         ).toBeVisible({ timeout: 15_000 });
+        await page.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(page.getByTestId('form-error-summary')).toHaveCount(0);
         await expect(page.locator('#gst_remark')).toHaveAttribute(
             'aria-invalid',
@@ -239,7 +242,7 @@ test.describe('Subscription administration, Party Master and validation UX', () 
 
         await page.locator('#gst_remark').fill('E2E temporary GST change');
         await page.getByRole('button', { name: 'Save GST Rate' }).click();
-        await page.getByRole('button', { name: 'Confirm save' }).click();
+        await page.getByRole('button', { name: 'Confirm & Update' }).click();
         await expect(page.locator('#gst_remark')).toHaveValue('', {
             timeout: 15_000,
         });
@@ -247,7 +250,7 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await select.selectOption(original);
         await page.locator('#gst_remark').fill('E2E restore GST rate');
         await page.getByRole('button', { name: 'Save GST Rate' }).click();
-        await page.getByRole('button', { name: 'Confirm save' }).click();
+        await page.getByRole('button', { name: 'Confirm & Update' }).click();
         await expect(page.locator('#gst_remark')).toHaveValue('', {
             timeout: 15_000,
         });
@@ -272,12 +275,12 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await page.locator('#item_remark').fill('E2E price review');
         await page.getByRole('button', { name: 'Review changes' }).click();
         await expect(
-            page.getByRole('heading', { name: 'Confirm changes' }),
+            page.getByRole('heading', { name: 'Confirm Add-on Update' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('cell', { name: 'Annual Price' }),
+            page.getByRole('cell', { name: /Annual Price/ }),
         ).toBeVisible();
-        await page.getByRole('button', { name: 'Confirm save' }).click();
+        await page.getByRole('button', { name: 'Confirm & Update' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0, {
             timeout: 15_000,
         });
@@ -287,7 +290,7 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await price.fill(originalPrice);
         await page.locator('#item_remark').fill('E2E restore price');
         await page.getByRole('button', { name: 'Review changes' }).click();
-        await page.getByRole('button', { name: 'Confirm save' }).click();
+        await page.getByRole('button', { name: 'Confirm & Update' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0, {
             timeout: 15_000,
         });

@@ -1,8 +1,11 @@
-import { Form, Head, useForm, usePage } from '@inertiajs/react';
+import { Head, useForm, usePage } from '@inertiajs/react';
 import { ArrowLeft, Download } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import {
+    SubscriptionCreditNoteDialog,
+    SubscriptionInvoiceApprovalDialog,
+} from '@/components/admin/subscription-invoice-dialogs';
 import {
     PortalErrorList,
     PortalFlashBanner,
@@ -152,9 +155,19 @@ export default function AdminSubscriptionInvoiceShow({
         }
         approvalForm.post(links.approve, {
             onSuccess: () => setConfirmOpen(false),
-            onError: () => setConfirmOpen(false),
         });
     };
+
+    const [creditNoteOpen, setCreditNoteOpen] = useState(false);
+    const [creditAmount, setCreditAmount] = useState('');
+    const invoiceIdentity = [
+        { label: 'Invoice Number', value: inv.invoice_number || '—' },
+        {
+            label: 'Invoice Date',
+            value: formatDisplayDateSmart(inv.invoice_date ?? inv.issued_at),
+        },
+        { label: 'Customer', value: document.customer.legal_name ?? '—' },
+    ];
 
     return (
         <>
@@ -555,11 +568,7 @@ export default function AdminSubscriptionInvoiceShow({
                 </div>
 
                 {canManage && links.credit_note ? (
-                    <Form
-                        action={links.credit_note}
-                        method="post"
-                        className="space-y-3 rounded-xl border border-border bg-card p-4"
-                    >
+                    <section className="space-y-3 rounded-xl border border-border bg-card p-4">
                         <h3 className="text-sm font-semibold">
                             Issue Credit Note (Controlled Financial Correction)
                         </h3>
@@ -567,102 +576,77 @@ export default function AdminSubscriptionInvoiceShow({
                             Approved tax invoices remain immutable. Issue a
                             Credit Note for refunds or tax/amount corrections.
                         </p>
-                        <div className="grid gap-3 sm:grid-cols-3">
-                            <div className="space-y-1 sm:col-span-2">
-                                <Label htmlFor="cn_reason" required>
-                                    Reason
-                                </Label>
-                                <Input
-                                    id="cn_reason"
-                                    name="reason"
-                                    required
-                                    placeholder="Refund or billing adjustment reason"
-                                />
-                            </div>
-                            <div className="space-y-1">
-                                <Label htmlFor="cn_amount">
-                                    Credit Amount (optional full if blank)
-                                </Label>
-                                <Input
-                                    id="cn_amount"
-                                    name="amount"
-                                    type="number"
-                                    step="0.01"
-                                    placeholder={totals.amount}
-                                />
-                            </div>
+                        <div className="max-w-xs space-y-1">
+                            <Label htmlFor="cn_amount">
+                                Credit Amount (optional full if blank)
+                            </Label>
+                            <Input
+                                id="cn_amount"
+                                name="amount"
+                                type="number"
+                                step="0.01"
+                                min="0.01"
+                                placeholder={totals.amount}
+                                value={creditAmount}
+                                onChange={(event) =>
+                                    setCreditAmount(event.target.value)
+                                }
+                            />
                         </div>
-                        <Button type="submit" variant="destructive" size="sm">
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            size="sm"
+                            onClick={() => setCreditNoteOpen(true)}
+                        >
                             Issue Credit Note
                         </Button>
-                    </Form>
+                        <SubscriptionCreditNoteDialog
+                            open={creditNoteOpen}
+                            onOpenChange={setCreditNoteOpen}
+                            url={links.credit_note}
+                            invoice={invoiceIdentity}
+                            invoiceTotal={totals.amount}
+                            creditAmount={creditAmount}
+                        />
+                    </section>
                 ) : null}
 
-                <FormConfirmationDialog
+                <SubscriptionInvoiceApprovalDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
-                    mode="create"
-                    size="large"
-                    title="Confirm Subscription Invoice Approval"
-                    description="Approving locks the Billing Profile, Invoice Number, Invoice Date, and Customer snapshot permanently and makes the invoice available to the Customer."
-                    processing={approvalForm.processing}
-                    confirmLabel="Confirm & Approve Invoice"
-                    onConfirm={confirmApprove}
-                    sections={[
+                    invoice={[
                         {
-                            title: 'Invoice',
-                            fields: [
-                                {
-                                    label: 'Billing Profile',
-                                    value: selectedProfile?.legal_name || '—',
-                                },
-                                {
-                                    label: 'Supplier GSTIN',
-                                    value:
-                                        selectedProfile?.gstin ||
-                                        'Unregistered',
-                                },
-                                {
-                                    label: 'Invoice Number',
-                                    value: approvalForm.data.invoice_number,
-                                },
-                                {
-                                    label: 'Invoice Date',
-                                    value: formatDisplayDateSmart(
-                                        approvalForm.data.invoice_date,
-                                    ),
-                                },
-                                {
-                                    label: 'Customer',
-                                    value: document.customer.legal_name ?? '—',
-                                },
-                            ],
+                            label: 'Billing Profile',
+                            value: selectedProfile?.legal_name || '—',
                         },
                         {
-                            title: 'Amounts',
-                            tone: 'financial',
-                            fields: [
-                                {
-                                    label: 'Taxable Amount',
-                                    value: formatAmount(totals.taxable_amount),
-                                },
-                                {
-                                    label: `GST (${formatPercent(totals.gst_rate_percent)})`,
-                                    value: formatAmount(
-                                        Number(totals.igst_amount) > 0
-                                            ? totals.igst_amount
-                                            : Number(totals.cgst_amount) +
-                                                  Number(totals.sgst_amount),
-                                    ),
-                                },
-                                {
-                                    label: 'Total Amount',
-                                    value: formatAmount(totals.amount),
-                                    emphasis: 'total',
-                                },
-                            ],
+                            label: 'Supplier GSTIN',
+                            value: selectedProfile?.gstin || 'Unregistered',
+                        },
+                        {
+                            label: 'Invoice Number',
+                            value: approvalForm.data.invoice_number || '—',
+                        },
+                        {
+                            label: 'Invoice Date',
+                            value: formatDisplayDateSmart(
+                                approvalForm.data.invoice_date,
+                            ),
+                        },
+                        {
+                            label: 'Customer',
+                            value: document.customer.legal_name ?? '—',
+                        },
+                        {
+                            label: 'Customer GSTIN',
+                            value: document.customer.gstin || 'Unregistered',
                         },
                     ]}
+                    totals={totals}
+                    processing={approvalForm.processing}
+                    errors={Object.values(approvalForm.errors)}
+                    onConfirm={confirmApprove}
                 />
             </PageShell>
         </>

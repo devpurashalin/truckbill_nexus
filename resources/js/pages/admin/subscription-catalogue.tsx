@@ -6,7 +6,17 @@ import {
     ResponsiveDataTable,
     type DataTableColumn,
 } from '@/components/data-table';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import { FinancialValue } from '@/components/form-confirmation/confirmation-financials';
+import {
+    ConfirmationEditRemark,
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationNotice,
+} from '@/components/form-confirmation/confirmation-layout';
+import type { ChangeReview } from '@/components/form-confirmation/types';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import { FormSection } from '@/components/form-section';
 import InputError from '@/components/input-error';
 import { PageShell } from '@/components/page-shell';
@@ -186,10 +196,12 @@ function SubscriptionGstSection({
         gst.options.find((option) => option.id === id)?.label ??
         'Not configured';
     const save = () => {
-        setConfirmOpen(false);
         form.put(gst.update_url ?? '', {
             preserveScroll: true,
-            onSuccess: () => form.setData('remark', ''),
+            onSuccess: () => {
+                setConfirmOpen(false);
+                form.setData('remark', '');
+            },
         });
     };
 
@@ -252,39 +264,57 @@ function SubscriptionGstSection({
                         type="button"
                         className="mt-2"
                         disabled={form.processing || !changed}
-                        onClick={() => setConfirmOpen(true)}
+                        onClick={() => {
+                            form.clearErrors();
+                            setConfirmOpen(true);
+                        }}
                     >
                         Save GST Rate
                     </Button>
                 </div>
             ) : null}
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                mode="edit"
-                title="Change subscription GST rate?"
-                description="Applies to new quotes and checkouts. Paid and invoiced amounts keep their original rate."
-                changes={[
-                    {
-                        label: 'GST Rate',
-                        previous: rateLabel(gst.gst_rate_id),
-                        next: rateLabel(form.data.gst_rate_id),
-                        changeType: 'modified',
-                    },
-                    ...(isConfigured
-                        ? [
-                              {
-                                  label: 'Remark',
-                                  previous: '—',
-                                  next: form.data.remark || '—',
-                                  changeType: 'added' as const,
-                              },
-                          ]
-                        : []),
-                ]}
+                tone="update"
+                size="compact"
+                title="Change Subscription GST Rate"
+                description="Applies to every subscription purchase, upgrade, add-on and renewal from now on."
                 processing={form.processing}
+                error={
+                    Object.keys(form.errors).length > 0 ? (
+                        <ConfirmationErrorSummary
+                            subject="The GST rate"
+                            errors={errorMessages(form.errors)}
+                        />
+                    ) : undefined
+                }
                 onConfirm={save}
-            />
+            >
+                <ChangeComparisonTable
+                    changes={[
+                        {
+                            label: 'GST Rate',
+                            previous: rateLabel(gst.gst_rate_id),
+                            next: rateLabel(form.data.gst_rate_id),
+                            changeType: isConfigured ? 'modified' : 'added',
+                            nextTone: 'info',
+                            bold: true,
+                        },
+                    ]}
+                />
+                {isConfigured ? (
+                    <ConfirmationEditRemark remark={form.data.remark} />
+                ) : null}
+                <ConfirmationNotice
+                    tone="info"
+                    items={[
+                        'New quotes and checkouts use the new rate.',
+                        'Paid and invoiced amounts keep their original rate.',
+                    ]}
+                    testId="confirmation-consequences"
+                />
+            </ConfirmationDialog>
         </FormSection>
     );
 }
@@ -541,7 +571,7 @@ function CatalogueItemDialog({
         .errors?.catalogue;
     const [step, setStep] = useState<'edit' | 'review'>('edit');
 
-    const changes = useMemo(() => {
+    const changes = useMemo<ChangeReview[]>(() => {
         const labels: [keyof ItemFormData, string][] = [
             ['name', 'Name'],
             ['annual_price', 'Annual Price'],
@@ -557,6 +587,7 @@ function CatalogueItemDialog({
                 label,
                 previous: displayValue(key, initial[key]),
                 next: displayValue(key, form.data[key]),
+                changeType: 'modified' as const,
             }));
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [form.data]);
@@ -570,11 +601,7 @@ function CatalogueItemDialog({
         if (!submitUrl) {
             return;
         }
-        const options = {
-            preserveScroll: true,
-            onSuccess: onClose,
-            onError: () => setStep('edit'),
-        };
+        const options = { preserveScroll: true, onSuccess: onClose };
         if (isCreate) {
             form.post(submitUrl, options);
         } else {
@@ -588,39 +615,40 @@ function CatalogueItemDialog({
             ? ''
             : `Included ${target.module.capacity_label}`;
 
+    const itemLabel = target.kind === 'addon' ? 'Add-on' : 'Plan';
+    const reviewErrors = [
+        ...(catalogueError ? [catalogueError] : []),
+        ...errorMessages(form.errors),
+    ];
+
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-lg">
-                <DialogHeader>
-                    <DialogTitle>
-                        {step === 'review' ? 'Confirm changes' : title}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {step === 'review'
-                            ? 'Existing contracts, payments and invoices keep their original prices.'
-                            : isCreate
-                              ? 'The new plan becomes available for new purchases.'
-                              : 'Changes apply to future purchases and renewals only.'}
-                    </DialogDescription>
-                </DialogHeader>
+        <>
+            <Dialog
+                open={step === 'edit'}
+                onOpenChange={(open) => !open && onClose()}
+            >
+                <DialogContent className="max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>{title}</DialogTitle>
+                        <DialogDescription>
+                            {isCreate
+                                ? 'The new plan becomes available for new purchases.'
+                                : 'Changes apply to future purchases and renewals only.'}
+                        </DialogDescription>
+                    </DialogHeader>
 
-                {catalogueError ? (
-                    <p role="alert" className="text-sm text-destructive">
-                        {catalogueError}
-                    </p>
-                ) : null}
+                    {catalogueError ? (
+                        <p role="alert" className="text-sm text-destructive">
+                            {catalogueError}
+                        </p>
+                    ) : null}
 
-                {step === 'edit' ? (
                     <form
                         id="catalogue-item-form"
                         className="grid gap-4"
                         onSubmit={(e) => {
                             e.preventDefault();
-                            if (isCreate) {
-                                submit();
-                            } else {
-                                setStep('review');
-                            }
+                            setStep('review');
                         }}
                     >
                         <div className="space-y-1.5">
@@ -792,99 +820,98 @@ function CatalogueItemDialog({
                             </>
                         ) : null}
                     </form>
-                ) : (
-                    <div className="overflow-x-auto rounded-md border border-border">
-                        <table className="min-w-full text-sm">
-                            <thead className="bg-muted/40 text-left">
-                                <tr>
-                                    <th className="px-3 py-2 font-medium">
-                                        Field
-                                    </th>
-                                    <th className="px-3 py-2 font-medium">
-                                        Previous
-                                    </th>
-                                    <th className="px-3 py-2 font-medium">
-                                        New
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {changes.length === 0 ? (
-                                    <tr>
-                                        <td
-                                            colSpan={3}
-                                            className="px-3 py-3 text-muted-foreground"
-                                        >
-                                            No field changes detected.
-                                        </td>
-                                    </tr>
-                                ) : (
-                                    changes.map((change) => (
-                                        <tr
-                                            key={change.label}
-                                            className="border-t border-border"
-                                        >
-                                            <td className="px-3 py-2 font-medium">
-                                                {change.label}
-                                            </td>
-                                            <td className="px-3 py-2 text-muted-foreground">
-                                                {change.previous}
-                                            </td>
-                                            <td className="px-3 py-2">
-                                                {change.next}
-                                            </td>
-                                        </tr>
-                                    ))
-                                )}
-                            </tbody>
-                        </table>
-                        <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
-                            Remark: {form.data.remark}
-                        </p>
-                    </div>
-                )}
 
-                <DialogFooter>
-                    {step === 'review' ? (
-                        <>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setStep('edit')}
-                            >
-                                Back to edit
-                            </Button>
-                            <Button
-                                type="button"
-                                disabled={
-                                    form.processing || changes.length === 0
-                                }
-                                onClick={submit}
-                            >
-                                Confirm save
-                            </Button>
-                        </>
-                    ) : (
-                        <>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={onClose}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                form="catalogue-item-form"
-                                disabled={form.processing}
-                            >
-                                {isCreate ? 'Create Plan' : 'Review changes'}
-                            </Button>
-                        </>
-                    )}
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={onClose}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            form="catalogue-item-form"
+                            disabled={form.processing}
+                        >
+                            {isCreate ? 'Create Plan' : 'Review changes'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+
+            <ConfirmationDialog
+                open={step === 'review'}
+                onOpenChange={(open) => !open && setStep('edit')}
+                tone={isCreate ? 'create' : 'update'}
+                size="medium"
+                title={
+                    isCreate
+                        ? `Confirm New ${target.module.label} Plan`
+                        : `Confirm ${itemLabel} Update`
+                }
+                description={isCreate ? undefined : target.row.name}
+                processing={form.processing}
+                confirmDisabled={!isCreate && changes.length === 0}
+                error={
+                    reviewErrors.length > 0 ? (
+                        <ConfirmationErrorSummary
+                            subject={`The ${itemLabel.toLowerCase()}`}
+                            errors={reviewErrors}
+                        />
+                    ) : undefined
+                }
+                onConfirm={submit}
+            >
+                {isCreate ? (
+                    <ConfirmationInfoGrid
+                        columns={2}
+                        items={[
+                            { label: 'Module', value: target.module.label },
+                            { label: 'Plan Name', value: form.data.name },
+                            {
+                                label: 'Annual Price',
+                                value: (
+                                    <FinancialValue
+                                        value={form.data.annual_price}
+                                        role="total"
+                                    />
+                                ),
+                            },
+                            {
+                                label: capacityLabel,
+                                value: formatQuantity(form.data.capacity_units),
+                            },
+                        ]}
+                    />
+                ) : (
+                    <>
+                        {changes.length > 0 ? (
+                            <ChangeComparisonTable changes={changes} />
+                        ) : (
+                            <p className="text-sm text-muted-foreground">
+                                No field changes detected.
+                            </p>
+                        )}
+                        <ConfirmationEditRemark remark={form.data.remark} />
+                    </>
+                )}
+                <ConfirmationNotice
+                    tone="info"
+                    items={
+                        isCreate
+                            ? [
+                                  'The plan becomes available for new purchases immediately.',
+                              ]
+                            : [
+                                  'Changes apply to future purchases and renewals only.',
+                                  'Existing contracts, payments and invoices keep their original prices.',
+                              ]
+                    }
+                    testId="confirmation-consequences"
+                />
+            </ConfirmationDialog>
+        </>
     );
 }
 

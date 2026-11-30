@@ -372,6 +372,9 @@ test.describe
         await adminPage
             .getByRole('button', { name: /Create Billing Profile/i })
             .click();
+        await adminPage
+            .getByRole('button', { name: /^Confirm & Create$/ })
+            .click();
 
         await expect(adminPage.getByText(PROFILE_2_NAME).first()).toBeVisible({
             timeout: 15_000,
@@ -400,6 +403,9 @@ test.describe
         await adminPage.locator('#notes_terms').fill('Original E2E Terms V1');
         await adminPage
             .getByRole('button', { name: /Create Billing Profile/i })
+            .click();
+        await adminPage
+            .getByRole('button', { name: /^Confirm & Create$/ })
             .click();
 
         await expect(adminPage).toHaveURL(/\/admin\/billing-profiles\/[^/]+$/, {
@@ -604,10 +610,10 @@ test.describe
             adminPage.getByText(PROFILE_1_EDITED_NAME).first(),
         ).toBeVisible();
         await adminPage
-            .locator('#form-confirmation-reason')
+            .locator('#confirmation-reason')
             .fill('E2E entity rename verification');
         await adminPage
-            .getByRole('button', { name: /Confirm & Save Changes/i })
+            .getByRole('button', { name: /^Confirm & Update$/ })
             .click();
 
         await expect(

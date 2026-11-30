@@ -1,5 +1,10 @@
-import { Form, Link, router } from '@inertiajs/react';
+import { Form, Link } from '@inertiajs/react';
 import { useState, type ReactNode } from 'react';
+import type { ConfirmationInfoItem } from '@/components/form-confirmation/confirmation-layout';
+import {
+    errorMessages,
+    useConfirmationVisit,
+} from '@/components/form-confirmation/use-confirmation-visit';
 import InputError from '@/components/input-error';
 import { MasterAuditRemarkDialog } from '@/components/masters/master-audit-remark-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -154,6 +159,33 @@ function DocumentAttachmentSummary({
             ) : null}
         </div>
     );
+}
+
+function documentDeleteDetails(
+    attachment: DocumentDrawerAttachment,
+): ConfirmationInfoItem[] {
+    return [
+        { label: 'Document', value: attachmentName(attachment), span: 'full' },
+        { label: 'Type', value: attachment.document_type_label },
+        {
+            label: 'Version',
+            value: `v${attachment.version} · ${attachment.is_current ? 'Current' : 'Historical'}`,
+        },
+        { label: 'Document Number', value: attachment.document_number },
+        {
+            label: 'Issue Date',
+            value: attachment.issued_on
+                ? formatDisplayDate(attachment.issued_on)
+                : null,
+        },
+        {
+            label: 'Expiry Date',
+            value: attachment.expires_on
+                ? formatDisplayDate(attachment.expires_on)
+                : null,
+        },
+        { label: 'File', value: attachment.file?.original_name },
+    ];
 }
 
 function DownloadAction({
@@ -382,7 +414,7 @@ export function DocumentDrawer({
     const maxMb = (max_upload_bytes / (1024 * 1024)).toFixed(0);
     const [pendingDelete, setPendingDelete] =
         useState<DocumentDrawerAttachment | null>(null);
-    const [deleteProcessing, setDeleteProcessing] = useState(false);
+    const deleteVisit = useConfirmationVisit();
     const canUpload = permissions.can_create && !retired;
 
     return (
@@ -471,9 +503,10 @@ export function DocumentDrawer({
                                         type="button"
                                         size="sm"
                                         variant="destructive"
-                                        onClick={() =>
-                                            setPendingDelete(attachment)
-                                        }
+                                        onClick={() => {
+                                            deleteVisit.clearErrors();
+                                            setPendingDelete(attachment);
+                                        }}
                                     >
                                         Delete
                                     </Button>
@@ -490,26 +523,32 @@ export function DocumentDrawer({
                         }
                     }}
                     title="Delete document?"
-                    description={
+                    description={title}
+                    record={
                         pendingDelete
-                            ? `Soft-delete ${attachmentName(pendingDelete)}. The file stays retained for audit and storage accounting.`
-                            : ''
+                            ? {
+                                  subject: 'The document',
+                                  details: documentDeleteDetails(pendingDelete),
+                              }
+                            : undefined
                     }
-                    confirmLabel="Delete"
-                    processing={deleteProcessing}
+                    consequences={[
+                        'The document is soft-deleted and leaves this record’s document list.',
+                        'The file stays retained for audit and storage accounting.',
+                    ]}
+                    processing={deleteVisit.processing}
+                    errorMessage={deleteVisit.errors.remark}
+                    errors={errorMessages(deleteVisit.errors, ['remark'])}
                     onConfirm={(remark) => {
                         if (!pendingDelete?.destroy_url) {
                             return;
                         }
-                        setDeleteProcessing(true);
-                        router.delete(pendingDelete.destroy_url, {
-                            data: { remark },
-                            preserveScroll: true,
-                            onFinish: () => {
-                                setDeleteProcessing(false);
-                                setPendingDelete(null);
-                            },
-                        });
+                        deleteVisit.submit(
+                            'delete',
+                            pendingDelete.destroy_url,
+                            { remark },
+                            { onSuccess: () => setPendingDelete(null) },
+                        );
                     }}
                 />
             </SheetContent>

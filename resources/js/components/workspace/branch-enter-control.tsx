@@ -47,8 +47,9 @@ export function BranchEnterControl({
                     company: company.id,
                     branch: branch.id,
                 })}
+                onSuccess={() => setOpen(false)}
             >
-                {({ processing }) => (
+                {({ processing, errors }) => (
                     <>
                         <input type="hidden" name="redirect" value={redirect} />
                         <Button
@@ -60,25 +61,26 @@ export function BranchEnterControl({
                         >
                             {label}
                         </Button>
+                        <BranchEntryConfirmationDialog
+                            open={open}
+                            onOpenChange={setOpen}
+                            companyName={company.name}
+                            branchName={branch.name}
+                            branchLocation={branchLocation}
+                            processing={processing}
+                            errors={Object.values(errors)}
+                            onConfirm={() =>
+                                (
+                                    document.getElementById(
+                                        formId,
+                                    ) as HTMLFormElement | null
+                                )?.requestSubmit()
+                            }
+                            onCancel={() => setOpen(false)}
+                        />
                     </>
                 )}
             </Form>
-            <BranchEntryConfirmationDialog
-                open={open}
-                onOpenChange={setOpen}
-                companyName={company.name}
-                branchName={branch.name}
-                branchLocation={branchLocation}
-                onConfirm={() => {
-                    setOpen(false);
-                    (
-                        document.getElementById(
-                            formId,
-                        ) as HTMLFormElement | null
-                    )?.requestSubmit();
-                }}
-                onCancel={() => setOpen(false)}
-            />
         </>
     );
 }

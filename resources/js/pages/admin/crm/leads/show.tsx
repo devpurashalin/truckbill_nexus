@@ -13,6 +13,13 @@ import {
     XCircle,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import {
+    LeadDeleteDialog,
+    LeadInviteRevokeDialog,
+    LeadNoteDialog,
+    LeadStatusDialog,
+    leadStatusLabel,
+} from '@/components/admin/crm-lead-dialogs';
 import { DetailTabPanel, DetailTabs } from '@/components/detail-tabs';
 import {
     DetailItem,
@@ -27,14 +34,6 @@ import {
     type WorkflowStep,
 } from '@/components/workflow-progress';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
@@ -133,13 +132,6 @@ const PIPELINE_ORDER = [
     'converted',
 ] as const;
 
-function formatPipelineLabel(id: string): string {
-    return id
-        .split('_')
-        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-        .join(' ');
-}
-
 function formatActivityType(activity_type: string, is_note: boolean): string {
     if (is_note) {
         return 'Note';
@@ -180,7 +172,7 @@ function buildLeadWorkflowSteps(status: string): WorkflowStep[] {
     if (normalized === 'disqualified' || normalized === 'lost') {
         return PIPELINE_ORDER.map((id, position) => ({
             id,
-            label: formatPipelineLabel(id),
+            label: leadStatusLabel(id),
             status: position === 0 ? 'blocked' : 'upcoming',
         }));
     }
@@ -191,7 +183,7 @@ function buildLeadWorkflowSteps(status: string): WorkflowStep[] {
     );
 
     return PIPELINE_ORDER.map((id, position) => {
-        const label = formatPipelineLabel(id);
+        const label = leadStatusLabel(id);
         if (position < idx) {
             return { id, label, status: 'complete' as const };
         }
@@ -223,6 +215,23 @@ export default function CrmLeadShow({
     const [, copyToClipboard] = useClipboard();
     const [noteDialogOpen, setNoteDialogOpen] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
+    const [statusDialogOpen, setStatusDialogOpen] = useState(false);
+    const [nextStatus, setNextStatus] = useState(
+        lead.allowed_transitions[0] ?? '',
+    );
+    const [transitionRemark, setTransitionRemark] = useState('');
+    const selectedStatus = lead.allowed_transitions.includes(nextStatus)
+        ? nextStatus
+        : (lead.allowed_transitions[0] ?? '');
+    const leadDetails = [
+        { label: 'Contact', value: lead.contact_name },
+        { label: 'Company', value: lead.company_name ?? '—' },
+        { label: 'Status', value: leadStatusLabel(lead.status) },
+        { label: 'Email', value: lead.email ?? '—' },
+        { label: 'Mobile', value: lead.mobile ?? '—' },
+        { label: 'Assignee', value: lead.assignee?.name ?? 'Unassigned' },
+    ];
     const [copiedAcceptUrl, setCopiedAcceptUrl] = useState(false);
 
     const acceptUrl = flash?.onboarding_accept_url ?? null;
@@ -468,10 +477,12 @@ export default function CrmLeadShow({
                         ) : null}
 
                         {lead.allowed_transitions.length > 0 ? (
-                            <Form
-                                action={urls.transition}
-                                method="post"
+                            <form
                                 className="space-y-0"
+                                onSubmit={(event) => {
+                                    event.preventDefault();
+                                    setStatusDialogOpen(true);
+                                }}
                             >
                                 <FormSection
                                     title="Update status"
@@ -487,8 +498,11 @@ export default function CrmLeadShow({
                                             name="status"
                                             required
                                             className={selectClass}
-                                            defaultValue={
-                                                lead.allowed_transitions[0]
+                                            value={selectedStatus}
+                                            onChange={(event) =>
+                                                setNextStatus(
+                                                    event.target.value,
+                                                )
                                             }
                                         >
                                             {lead.allowed_transitions.map(
@@ -497,9 +511,8 @@ export default function CrmLeadShow({
                                                         key={status}
                                                         value={status}
                                                     >
-                                                        {status.replace(
-                                                            /_/g,
-                                                            ' ',
+                                                        {leadStatusLabel(
+                                                            status,
                                                         )}
                                                     </option>
                                                 ),
@@ -516,6 +529,12 @@ export default function CrmLeadShow({
                                             rows={2}
                                             className={textareaClass}
                                             placeholder="Required for Disqualified/Lost"
+                                            value={transitionRemark}
+                                            onChange={(event) =>
+                                                setTransitionRemark(
+                                                    event.target.value,
+                                                )
+                                            }
                                         />
                                     </div>
                                     <div className="md:col-span-2">
@@ -533,7 +552,7 @@ export default function CrmLeadShow({
                                         </AppIconAction>
                                     </div>
                                 </FormSection>
-                            </Form>
+                            </form>
                         ) : null}
                     </DetailTabPanel>
 
@@ -838,50 +857,12 @@ export default function CrmLeadShow({
                             )}
                         </FormSection>
 
-                        <Dialog
+                        <LeadNoteDialog
                             open={noteDialogOpen}
                             onOpenChange={setNoteDialogOpen}
-                        >
-                            <DialogContent className="sm:max-w-md">
-                                <DialogHeader>
-                                    <DialogTitle>Add note</DialogTitle>
-                                    <DialogDescription>
-                                        Record an internal note on this lead.
-                                        Notes appear in the activity timeline.
-                                    </DialogDescription>
-                                </DialogHeader>
-                                <Form
-                                    action={urls.note}
-                                    method="post"
-                                    onSuccess={() => setNoteDialogOpen(false)}
-                                    className="space-y-4"
-                                >
-                                    <div className="space-y-2">
-                                        <Label htmlFor="note-body">Body</Label>
-                                        <textarea
-                                            id="note-body"
-                                            name="body"
-                                            required
-                                            rows={5}
-                                            className={textareaClass}
-                                            placeholder="What did you learn or agree with the prospect?"
-                                        />
-                                    </div>
-                                    <DialogFooter>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onClick={() =>
-                                                setNoteDialogOpen(false)
-                                            }
-                                        >
-                                            Cancel
-                                        </Button>
-                                        <Button type="submit">Save note</Button>
-                                    </DialogFooter>
-                                </Form>
-                            </DialogContent>
-                        </Dialog>
+                            url={urls.note}
+                            lead={leadDetails}
+                        />
                     </DetailTabPanel>
 
                     <DetailTabPanel id="onboarding" activeId={tab}>
@@ -973,28 +954,14 @@ export default function CrmLeadShow({
                             </div>
 
                             {onboarding.can_revoke ? (
-                                <Form
-                                    action={urls.invite_revoke}
-                                    method="post"
-                                    className="space-y-0 md:col-span-2"
-                                >
-                                    <div className="space-y-2">
-                                        <Label htmlFor="revoke-remark">
-                                            Revoke remark
-                                        </Label>
-                                        <textarea
-                                            id="revoke-remark"
-                                            name="remark"
-                                            required
-                                            rows={2}
-                                            className={textareaClass}
-                                            placeholder="Reason for revoking this invitation"
-                                        />
-                                    </div>
+                                <div className="md:col-span-2">
                                     <Button
-                                        type="submit"
+                                        type="button"
                                         variant="destructive"
-                                        className="mt-3 gap-1.5"
+                                        className="gap-1.5"
+                                        onClick={() =>
+                                            setRevokeDialogOpen(true)
+                                        }
                                     >
                                         <XCircle
                                             className="size-4"
@@ -1002,7 +969,14 @@ export default function CrmLeadShow({
                                         />
                                         Revoke invitation
                                     </Button>
-                                </Form>
+                                    <LeadInviteRevokeDialog
+                                        open={revokeDialogOpen}
+                                        onOpenChange={setRevokeDialogOpen}
+                                        url={urls.invite_revoke}
+                                        lead={leadDetails}
+                                        recipient={onboarding.recipient ?? '—'}
+                                    />
+                                </div>
                             ) : null}
 
                             {!lead.email ? (
@@ -1016,52 +990,25 @@ export default function CrmLeadShow({
                 </DetailTabs>
 
                 {can_delete && urls.destroy ? (
-                    <Dialog
+                    <LeadDeleteDialog
                         open={deleteDialogOpen}
                         onOpenChange={setDeleteDialogOpen}
-                    >
-                        <DialogContent className="sm:max-w-md">
-                            <DialogHeader>
-                                <DialogTitle>Delete lead</DialogTitle>
-                                <DialogDescription>
-                                    Soft-delete this CRM lead and record an
-                                    audit remark.
-                                </DialogDescription>
-                            </DialogHeader>
-                            <Form
-                                action={urls.destroy}
-                                method="delete"
-                                onSuccess={() => setDeleteDialogOpen(false)}
-                                className="space-y-4"
-                            >
-                                <div className="space-y-2">
-                                    <Label htmlFor="delete-lead-remark">
-                                        Remark
-                                    </Label>
-                                    <Input
-                                        id="delete-lead-remark"
-                                        name="remark"
-                                        required
-                                        defaultValue="CRM lead deleted"
-                                    />
-                                </div>
-                                <DialogFooter>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        onClick={() =>
-                                            setDeleteDialogOpen(false)
-                                        }
-                                    >
-                                        Cancel
-                                    </Button>
-                                    <Button type="submit" variant="destructive">
-                                        Confirm delete
-                                    </Button>
-                                </DialogFooter>
-                            </Form>
-                        </DialogContent>
-                    </Dialog>
+                        url={urls.destroy}
+                        lead={leadDetails}
+                        contactName={lead.contact_name}
+                    />
+                ) : null}
+                {lead.allowed_transitions.length > 0 ? (
+                    <LeadStatusDialog
+                        open={statusDialogOpen}
+                        onOpenChange={setStatusDialogOpen}
+                        url={urls.transition}
+                        lead={leadDetails}
+                        currentStatus={lead.status}
+                        nextStatus={selectedStatus}
+                        remark={transitionRemark}
+                        onChanged={() => setTransitionRemark('')}
+                    />
                 ) : null}
             </PageShell>
         </>

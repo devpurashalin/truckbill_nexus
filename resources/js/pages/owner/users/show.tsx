@@ -1,10 +1,10 @@
-import { Form, Head, Link, usePage } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import OwnerUsersController from '@/actions/App/Http/Controllers/Owner/OwnerUsersController';
-import InputError from '@/components/input-error';
+import { OwnerMembershipConfirmationDialog } from '@/components/owner/owner-membership-confirmation-dialog';
+import type { OwnerMembershipAction } from '@/components/owner/owner-membership-confirmation-dialog';
 import { OwnerPageHeader } from '@/components/owner/owner-page-header';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 
@@ -65,26 +65,21 @@ export default function OwnerUsersShow({
     const [roleBranchId, setRoleBranchId] = useState(
         activeBranchAssignments[0]?.branch.id ?? '',
     );
-    const assignBranchForm = useMemo(
-        () =>
-            assignBranchId
-                ? OwnerUsersController.assignBranch.form({
-                      membership: membership.id,
-                      branch: assignBranchId,
-                  })
-                : null,
-        [assignBranchId, company.id, membership.id],
+    const [roleId, setRoleId] = useState('');
+    const [pendingAction, setPendingAction] =
+        useState<OwnerMembershipAction | null>(null);
+    const branchName = (
+        branchId: string,
+        branches: Array<{ id: string | null; name: string | null }>,
+    ) => branches.find((branch) => branch.id === branchId)?.name ?? '—';
+    const activeRoleAssignments = membership.role_assignments.filter(
+        (assignment) => assignment.status === 'Active',
     );
-    const assignRoleForm = useMemo(
-        () =>
-            roleBranchId
-                ? OwnerUsersController.assignRole.form({
-                      membership: membership.id,
-                      branch: roleBranchId,
-                  })
-                : null,
-        [company.id, membership.id, roleBranchId],
-    );
+    const userDetails = [
+        { label: 'User', value: membership.user.name ?? '—' },
+        { label: 'Email', value: membership.user.email ?? '—' },
+        { label: 'Company', value: company.name },
+    ];
 
     return (
         <>
@@ -129,58 +124,52 @@ export default function OwnerUsersShow({
 
                     {canManage &&
                     membership.status === 'Active' &&
-                    assignableBranches.length > 0 &&
-                    assignBranchForm ? (
-                        <Form
-                            key={assignBranchId}
-                            {...assignBranchForm}
-                            className="mt-4 space-y-3 border-t border-border pt-4"
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="assign_branch">
-                                            Assign branch
-                                        </Label>
-                                        <select
-                                            id="assign_branch"
-                                            value={assignBranchId}
-                                            onChange={(event) =>
-                                                setAssignBranchId(
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                    assignableBranches.length > 0 ? (
+                        <div className="mt-4 space-y-3 border-t border-border pt-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="assign_branch">
+                                    Assign branch
+                                </Label>
+                                <select
+                                    id="assign_branch"
+                                    value={assignBranchId}
+                                    onChange={(event) =>
+                                        setAssignBranchId(event.target.value)
+                                    }
+                                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                                >
+                                    {assignableBranches.map((branch) => (
+                                        <option
+                                            key={branch.id}
+                                            value={branch.id}
                                         >
-                                            {assignableBranches.map(
-                                                (branch) => (
-                                                    <option
-                                                        key={branch.id}
-                                                        value={branch.id}
-                                                    >
-                                                        {branch.name}
-                                                    </option>
-                                                ),
-                                            )}
-                                        </select>
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="remark" required>
-                                            Remark
-                                        </Label>
-                                        <Input
-                                            id="remark"
-                                            name="remark"
-                                            required
-                                        />
-                                        <InputError message={errors.remark} />
-                                    </div>
-                                    <Button type="submit" disabled={processing}>
-                                        Assign branch
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
+                                            {branch.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <Button
+                                type="button"
+                                disabled={assignBranchId === ''}
+                                onClick={() =>
+                                    setPendingAction({
+                                        kind: 'assignBranch',
+                                        url: OwnerUsersController.assignBranch.url(
+                                            {
+                                                membership: membership.id,
+                                                branch: assignBranchId,
+                                            },
+                                        ),
+                                        branch: branchName(
+                                            assignBranchId,
+                                            assignableBranches,
+                                        ),
+                                    })
+                                }
+                            >
+                                Assign branch
+                            </Button>
+                        </div>
                     ) : null}
                 </section>
 
@@ -215,40 +204,30 @@ export default function OwnerUsersShow({
                                         </div>
                                         {canManage &&
                                         assignment.status === 'Active' ? (
-                                            <Form
-                                                {...OwnerUsersController.revokeRole.form(
-                                                    {
-                                                        roleAssignment:
-                                                            assignment.id,
-                                                    },
-                                                )}
-                                                className="flex flex-col gap-2 sm:w-56"
+                                            <Button
+                                                type="button"
+                                                variant="secondary"
+                                                size="sm"
+                                                onClick={() =>
+                                                    setPendingAction({
+                                                        kind: 'revokeRole',
+                                                        url: OwnerUsersController.revokeRole.url(
+                                                            {
+                                                                roleAssignment:
+                                                                    assignment.id,
+                                                            },
+                                                        ),
+                                                        branch:
+                                                            assignment.branch
+                                                                .name ?? '—',
+                                                        role:
+                                                            assignment.role
+                                                                .name ?? '—',
+                                                    })
+                                                }
                                             >
-                                                {({ processing, errors }) => (
-                                                    <>
-                                                        <Input
-                                                            name="remark"
-                                                            required
-                                                            placeholder="Revoke remark"
-                                                        />
-                                                        <InputError
-                                                            message={
-                                                                errors.remark
-                                                            }
-                                                        />
-                                                        <Button
-                                                            type="submit"
-                                                            variant="secondary"
-                                                            size="sm"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                        >
-                                                            Revoke role
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </Form>
+                                                Revoke role
+                                            </Button>
                                         ) : null}
                                     </div>
                                 </li>
@@ -259,86 +238,85 @@ export default function OwnerUsersShow({
                     {canManage &&
                     membership.status === 'Active' &&
                     activeBranchAssignments.length > 0 &&
-                    customerRoles.length > 0 &&
-                    assignRoleForm ? (
-                        <Form
-                            key={roleBranchId}
-                            {...assignRoleForm}
-                            className="mt-4 space-y-3 border-t border-border pt-4"
-                        >
-                            {({ processing, errors }) => (
-                                <>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="role_branch">
-                                            Branch
-                                        </Label>
-                                        <select
-                                            id="role_branch"
-                                            value={roleBranchId}
-                                            onChange={(event) =>
-                                                setRoleBranchId(
-                                                    event.target.value,
-                                                )
-                                            }
-                                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
-                                        >
-                                            {activeBranchAssignments.map(
-                                                (assignment) => (
-                                                    <option
-                                                        key={assignment.id}
-                                                        value={
-                                                            assignment.branch
-                                                                .id ?? ''
-                                                        }
-                                                    >
-                                                        {assignment.branch.name}
-                                                    </option>
-                                                ),
-                                            )}
-                                        </select>
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="role_id" required>
-                                            Role
-                                        </Label>
-                                        <select
-                                            id="role_id"
-                                            name="role_id"
-                                            required
-                                            className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
-                                            defaultValue=""
-                                        >
-                                            <option value="" disabled>
-                                                Select role
+                    customerRoles.length > 0 ? (
+                        <div className="mt-4 space-y-3 border-t border-border pt-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="role_branch">Branch</Label>
+                                <select
+                                    id="role_branch"
+                                    value={roleBranchId}
+                                    onChange={(event) =>
+                                        setRoleBranchId(event.target.value)
+                                    }
+                                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                                >
+                                    {activeBranchAssignments.map(
+                                        (assignment) => (
+                                            <option
+                                                key={assignment.id}
+                                                value={
+                                                    assignment.branch.id ?? ''
+                                                }
+                                            >
+                                                {assignment.branch.name}
                                             </option>
-                                            {customerRoles.map((role) => (
-                                                <option
-                                                    key={role.id}
-                                                    value={role.id}
-                                                >
-                                                    {role.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <InputError message={errors.role_id} />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="role_remark" required>
-                                            Remark
-                                        </Label>
-                                        <Input
-                                            id="role_remark"
-                                            name="remark"
-                                            required
-                                        />
-                                        <InputError message={errors.remark} />
-                                    </div>
-                                    <Button type="submit" disabled={processing}>
-                                        Assign role
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
+                                        ),
+                                    )}
+                                </select>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="role_id" required>
+                                    Role
+                                </Label>
+                                <select
+                                    id="role_id"
+                                    required
+                                    className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-xs"
+                                    value={roleId}
+                                    onChange={(event) =>
+                                        setRoleId(event.target.value)
+                                    }
+                                >
+                                    <option value="" disabled>
+                                        Select role
+                                    </option>
+                                    {customerRoles.map((role) => (
+                                        <option key={role.id} value={role.id}>
+                                            {role.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <Button
+                                type="button"
+                                disabled={roleBranchId === '' || roleId === ''}
+                                onClick={() =>
+                                    setPendingAction({
+                                        kind: 'assignRole',
+                                        url: OwnerUsersController.assignRole.url(
+                                            {
+                                                membership: membership.id,
+                                                branch: roleBranchId,
+                                            },
+                                        ),
+                                        branch: branchName(
+                                            roleBranchId,
+                                            activeBranchAssignments.map(
+                                                (assignment) =>
+                                                    assignment.branch,
+                                            ),
+                                        ),
+                                        role:
+                                            customerRoles.find(
+                                                (role) => role.id === roleId,
+                                            )?.name ?? '—',
+                                        roleId,
+                                    })
+                                }
+                            >
+                                Assign role
+                            </Button>
+                        </div>
                     ) : null}
                 </section>
 
@@ -351,39 +329,27 @@ export default function OwnerUsersShow({
                             Owner membership cannot be deactivated here.
                             Ownership transfer is an Internal Team action.
                         </p>
-                        <Form
-                            {...OwnerUsersController.deactivateMembership.form({
-                                membership: membership.id,
-                            })}
-                            className="space-y-3"
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            data-test="deactivate-membership"
+                            onClick={() =>
+                                setPendingAction({
+                                    kind: 'deactivate',
+                                    url: links.deactivate,
+                                    branches: activeBranchAssignments.map(
+                                        (assignment) =>
+                                            assignment.branch.name ?? '—',
+                                    ),
+                                    roles: activeRoleAssignments.map(
+                                        (assignment) =>
+                                            `${assignment.role.name ?? '—'} (${assignment.branch.name ?? '—'})`,
+                                    ),
+                                })
+                            }
                         >
-                            {({ processing, errors }) => (
-                                <>
-                                    <div className="grid gap-2">
-                                        <Label
-                                            htmlFor="deactivate_remark"
-                                            required
-                                        >
-                                            Remark
-                                        </Label>
-                                        <Input
-                                            id="deactivate_remark"
-                                            name="remark"
-                                            required
-                                        />
-                                        <InputError message={errors.remark} />
-                                    </div>
-                                    <Button
-                                        type="submit"
-                                        variant="secondary"
-                                        disabled={processing}
-                                        data-test="deactivate-membership"
-                                    >
-                                        Deactivate membership
-                                    </Button>
-                                </>
-                            )}
-                        </Form>
+                            Deactivate membership
+                        </Button>
                     </section>
                 ) : null}
 
@@ -396,6 +362,12 @@ export default function OwnerUsersShow({
                     </Button>
                 </div>
             </OwnerPageHeader>
+
+            <OwnerMembershipConfirmationDialog
+                action={pendingAction}
+                user={userDetails}
+                onClose={() => setPendingAction(null)}
+            />
         </>
     );
 }
