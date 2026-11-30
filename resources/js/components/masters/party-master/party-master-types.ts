@@ -169,6 +169,20 @@ export function initialTransporter(
     };
 }
 
+/** Applicable TDS rate persisted by the engine for the stored Transporter role, if any. */
+export function storedApplicableTdsRate(
+    roles: RolePayload[] | undefined,
+): string | null {
+    const value = roles?.find((role) => role.role === 'transporter')?.attributes
+        ?.applicable_tds_rate;
+
+    if (typeof value === 'number') {
+        return value.toString();
+    }
+
+    return typeof value === 'string' && value !== '' ? value : null;
+}
+
 export function initialDriver(roles: RolePayload[] | undefined): DriverAttrs {
     const attrs = roles?.find((role) => role.role === 'driver')?.attributes;
     const type = attrString(attrs, 'driver_type', 'permanent');

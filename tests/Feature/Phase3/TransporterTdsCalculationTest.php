@@ -245,6 +245,57 @@ test('tds preview endpoint returns calculated rates for authorized branch user',
         ->assertJsonPath('data.override_state', false);
 });
 
+test('tds preview returns informational warnings for the confirmation dialog', function () {
+    ['owner' => $owner, 'company' => $company, 'branch' => $branch] = transporterTdsWorkspace();
+    $this->actingAs($owner);
+    seedBranchSession($company, $branch);
+
+    $inactiveWithoutDeclaration = $this->postJson(route('branch.parties.tds-preview'), [
+        'pan' => 'ABCCE1234F',
+        'pan_status' => 'inactive',
+        'declaration' => false,
+    ])->assertOk();
+
+    expect($inactiveWithoutDeclaration->json('data.warnings'))->toHaveCount(2)
+        ->and(implode(' ', $inactiveWithoutDeclaration->json('data.warnings')))
+        ->toContain('declaration has not been received')
+        ->toContain('PAN is inactive');
+});
+
+test('tds preview warns when the rate is manually overridden', function () {
+    ['owner' => $owner, 'company' => $company, 'branch' => $branch] = transporterTdsWorkspace();
+    $this->actingAs($owner);
+    seedBranchSession($company, $branch);
+
+    $this->postJson(route('branch.parties.tds-preview'), [
+        'pan' => 'ABCCE1234F',
+        'pan_status' => 'active',
+        'declaration' => false,
+        'tds_override' => true,
+        'tds_percentage' => '5',
+        'tds_adjustment_remark' => 'Certificate on file',
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.applicable_rate', '5.000')
+        ->assertJsonFragment(['TDS is manually overridden to 5% (the configured rules would apply 2%).']);
+});
+
+test('tds preview reports a zero rate without warnings when declaration is received', function () {
+    ['owner' => $owner, 'company' => $company, 'branch' => $branch] = transporterTdsWorkspace();
+    $this->actingAs($owner);
+    seedBranchSession($company, $branch);
+
+    $this->postJson(route('branch.parties.tds-preview'), [
+        'pan' => 'ABCPE1234F',
+        'pan_status' => 'active',
+        'declaration' => true,
+        'goods_vehicles_count' => 4,
+    ])
+        ->assertOk()
+        ->assertJsonPath('data.applicable_rate', '0.000')
+        ->assertJsonPath('data.warnings', []);
+});
+
 test('april 1 declaration reset is idempotent per financial year', function () {
     ['owner' => $owner, 'company' => $company] = transporterTdsWorkspace();
     $this->actingAs($owner);

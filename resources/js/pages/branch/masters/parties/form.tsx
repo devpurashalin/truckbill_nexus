@@ -22,12 +22,14 @@ import {
     initialDriver,
     initialTransporter,
     roleIndexMap,
+    storedApplicableTdsRate,
     type DriverAttrs,
     type PartyBasicValues,
     type RolePayload,
     type TransporterAttrs,
 } from '@/components/masters/party-master/party-master-types';
 import { derivePartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
+import { useTransporterTdsPreview } from '@/components/masters/party-master/use-transporter-tds-preview';
 import type { TdsRefreshInfo } from '@/components/masters/party-master/transporter-tds-panel';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -153,10 +155,6 @@ export default function PartyForm({
     );
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewSections, setReviewSections] = useState<FieldReviewSection[]>(
-        [],
-    );
-    const [reviewChanges, setReviewChanges] = useState<ChangeReview[]>([]);
     const [reviewRemark, setReviewRemark] = useState('');
 
     const [selectedRoles, setSelectedRoles] = useState<string[]>(() =>
@@ -203,6 +201,13 @@ export default function PartyForm({
     const roleLabel = (code: string): string =>
         roleOptions.find((option) => option.value === code)?.label ?? code;
 
+    const tdsPreview = useTransporterTdsPreview({
+        url: tdsPreviewUrl,
+        enabled: fieldModel.needsTransporter,
+        pan,
+        transporter,
+    });
+
     const reviewInput = (): PartyReviewInput => ({
         selectedRoles,
         roleLabel,
@@ -212,6 +217,10 @@ export default function PartyForm({
         pan,
         transporter,
         driver,
+        tds: {
+            rate: tdsPreview.applicableRate,
+            loading: tdsPreview.ready && tdsPreview.loading,
+        },
         maskedAccountNumber: party?.bank_account_number_masked,
     });
 
@@ -224,18 +233,25 @@ export default function PartyForm({
         pan: party?.pan ?? '',
         transporter: initialTransporter(party?.roles),
         driver: initialDriver(party?.roles),
+        tds: {
+            rate: storedApplicableTdsRate(party?.roles),
+            loading: false,
+        },
         maskedAccountNumber: party?.bank_account_number_masked,
     });
 
+    // Recomputed while the dialog is open so the engine answer stays current.
+    const reviewSections: FieldReviewSection[] =
+        confirmOpen && mode === 'create'
+            ? buildPartyCreateReview(reviewInput())
+            : [];
+    const reviewChanges: ChangeReview[] =
+        confirmOpen && mode === 'edit'
+            ? buildPartyEditReview(originalReviewInput(), reviewInput())
+            : [];
+
     const openConfirmation = (form: HTMLFormElement) => {
-        if (mode === 'create') {
-            setReviewSections(buildPartyCreateReview(reviewInput()));
-            setReviewChanges([]);
-        } else {
-            setReviewSections([]);
-            setReviewChanges(
-                buildPartyEditReview(originalReviewInput(), reviewInput()),
-            );
+        if (mode === 'edit') {
             const remark = form.querySelector<HTMLInputElement>('#remark');
             setReviewRemark(remark?.value.trim() ?? '');
         }
@@ -341,7 +357,7 @@ export default function PartyForm({
                                 setTransporter={setTransporter}
                                 driver={driver}
                                 setDriver={setDriver}
-                                tdsPreviewUrl={tdsPreviewUrl}
+                                tdsPreview={tdsPreview}
                                 tdsRefresh={tdsRefresh}
                                 refreshTdsUrl={links.refresh_tds ?? null}
                                 partyGstApplicable={party?.is_gst_applicable}
@@ -528,6 +544,9 @@ export default function PartyForm({
                     }
                     sections={reviewSections}
                     changes={reviewChanges}
+                    warnings={
+                        fieldModel.needsTransporter ? tdsPreview.warnings : []
+                    }
                     remark={mode === 'edit' ? reviewRemark : undefined}
                     processing={false}
                     onConfirm={handleConfirm}

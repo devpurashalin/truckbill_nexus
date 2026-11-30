@@ -448,7 +448,7 @@ class PartyController extends Controller
         }
 
         return response()->json([
-            'data' => $result->toArray(),
+            'data' => [...$result->toArray(), 'warnings' => $result->warnings()],
         ]);
     }
 

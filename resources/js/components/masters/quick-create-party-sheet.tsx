@@ -2,6 +2,7 @@ import { FormConfirmationDialog } from '@/components/form-confirmation/form-conf
 import { PartyMasterFormFields } from '@/components/masters/party-master/party-master-form-fields';
 import { buildPartyCreateReview } from '@/components/masters/party-master/party-master-review';
 import { derivePartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
+import { useTransporterTdsPreview } from '@/components/masters/party-master/use-transporter-tds-preview';
 import {
     buildPartyStorePayload,
     EMPTY_PARTY_BASIC,
@@ -46,6 +47,8 @@ type Props = {
     tdsPreviewUrl?: string;
 };
 
+const DEFAULT_TDS_PREVIEW_URL = '/parties/tds-preview';
+
 const ROLE_TITLES: Record<QuickCreatePartyRole, string> = {
     customer: 'Customer',
     consignor: 'Consignor',
@@ -81,7 +84,7 @@ export function QuickCreatePartySheet({
     storeUrl,
     role,
     onCreated,
-    tdsPreviewUrl,
+    tdsPreviewUrl = DEFAULT_TDS_PREVIEW_URL,
 }: Props) {
     const pageProps = usePage<{ workspace?: WorkspaceShare }>().props;
     const canQuickCreateGeography = readCanQuickCreateGeography(pageProps);
@@ -122,6 +125,13 @@ export function QuickCreatePartySheet({
         [role, title],
     );
 
+    const tdsPreview = useTransporterTdsPreview({
+        url: tdsPreviewUrl,
+        enabled: open && fieldModel.needsTransporter,
+        pan,
+        transporter,
+    });
+
     const reviewSections = useMemo(
         () =>
             buildPartyCreateReview({
@@ -133,8 +143,24 @@ export function QuickCreatePartySheet({
                 pan,
                 transporter,
                 driver,
+                tds: {
+                    rate: tdsPreview.applicableRate,
+                    loading: tdsPreview.ready && tdsPreview.loading,
+                },
             }),
-        [selectedRoles, title, basic, state, city, pan, transporter, driver],
+        [
+            selectedRoles,
+            title,
+            basic,
+            state,
+            city,
+            pan,
+            transporter,
+            driver,
+            tdsPreview.applicableRate,
+            tdsPreview.ready,
+            tdsPreview.loading,
+        ],
     );
 
     const reset = () => {
@@ -306,7 +332,11 @@ export function QuickCreatePartySheet({
                             setTransporter={setTransporter}
                             driver={driver}
                             setDriver={setDriver}
-                            tdsPreviewUrl={tdsPreviewUrl}
+                            tdsPreview={
+                                fieldModel.needsTransporter
+                                    ? tdsPreview
+                                    : undefined
+                            }
                         />
 
                         <SheetFooter className="mt-auto gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
@@ -332,6 +362,9 @@ export function QuickCreatePartySheet({
                 description="Review the new master before saving. The Bilty form stays open."
                 mode="create"
                 sections={reviewSections}
+                warnings={
+                    fieldModel.needsTransporter ? tdsPreview.warnings : []
+                }
                 processing={processing}
                 onConfirm={() => {
                     void submit();

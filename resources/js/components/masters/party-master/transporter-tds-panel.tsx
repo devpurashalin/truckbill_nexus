@@ -1,5 +1,5 @@
-import { router, useHttp } from '@inertiajs/react';
-import { useEffect, useState } from 'react';
+import { router } from '@inertiajs/react';
+import { useState } from 'react';
 import { AppFormGrid, AppFormSection } from '@/components/app-form-page';
 import { FormSection } from '@/components/form-section';
 import InputError from '@/components/input-error';
@@ -8,6 +8,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup } from '@/components/ui/radio-group';
 import type { TransporterAttrs } from '@/components/masters/party-master/party-master-types';
+import {
+    formatTdsPercent,
+    type TransporterTdsPreview,
+} from '@/components/masters/party-master/use-transporter-tds-preview';
 
 const PAN_STATUS_OPTIONS = [
     { value: 'active', label: 'Active' },
@@ -18,50 +22,6 @@ const DECLARATION_RECEIVED_OPTIONS = [
     { value: '1', label: 'Yes' },
     { value: '0', label: 'No' },
 ] as const;
-
-type TdsPreviewRequest = {
-    pan: string;
-    pan_status: string;
-    declaration: boolean;
-    goods_vehicles_count: string;
-};
-
-type TdsPreviewPayload = {
-    applicable_rate?: string | number;
-    calculated_rate?: string | number;
-    applicable_tds_percentage?: string | number;
-    rate_percent?: string | number;
-    explanation?: string;
-    message?: string;
-};
-
-type TdsPreviewResponse = TdsPreviewPayload & {
-    data?: TdsPreviewPayload;
-};
-
-function unwrapTdsPreview(response: TdsPreviewResponse): TdsPreviewPayload {
-    return response.data ?? response;
-}
-
-function resolveApplicableTds(response: TdsPreviewResponse): string {
-    const payload = unwrapTdsPreview(response);
-    const value =
-        payload.applicable_rate ??
-        payload.applicable_tds_percentage ??
-        payload.rate_percent ??
-        payload.calculated_rate ??
-        '';
-
-    return value === '' || value === null || value === undefined
-        ? ''
-        : String(value);
-}
-
-function resolveTdsExplanation(response: TdsPreviewResponse): string | null {
-    const payload = unwrapTdsPreview(response);
-
-    return payload.explanation ?? payload.message ?? null;
-}
 
 export type TdsRefreshInfo = {
     has_mismatch: boolean;
@@ -79,7 +39,8 @@ export type TransporterTdsPanelProps = {
         updater: (current: TransporterAttrs) => TransporterAttrs,
     ) => void;
     errors: Record<string, string>;
-    previewUrl?: string;
+    /** Shared engine preview; omitted when the live preview is unavailable. */
+    preview?: TransporterTdsPreview;
     tdsRefresh?: TdsRefreshInfo | null;
     refreshTdsUrl?: string | null;
     idPrefix?: string;
@@ -96,7 +57,7 @@ export function TransporterTdsPanel({
     transporter,
     setTransporter,
     errors,
-    previewUrl,
+    preview,
     tdsRefresh = null,
     refreshTdsUrl = null,
     idPrefix = '',
@@ -104,96 +65,6 @@ export function TransporterTdsPanel({
     variant = 'page',
 }: TransporterTdsPanelProps) {
     const [refreshing, setRefreshing] = useState(false);
-    const [previewPercent, setPreviewPercent] = useState<string | null>(null);
-    const [previewExplanation, setPreviewExplanation] = useState<string | null>(
-        null,
-    );
-    const [previewMessage, setPreviewMessage] = useState<string | null>(null);
-    const {
-        setData,
-        post,
-        processing: previewLoading,
-        cancel,
-    } = useHttp<TdsPreviewRequest, TdsPreviewResponse>({
-        pan: '',
-        pan_status: '',
-        declaration: false,
-        goods_vehicles_count: '',
-    });
-    const previewReady =
-        transporter.pan_status !== '' && transporter.declaration !== '';
-
-    useEffect(() => {
-        if (!previewUrl || !previewReady) {
-            return undefined;
-        }
-
-        const timer = window.setTimeout(() => {
-            setData({
-                pan,
-                pan_status: transporter.pan_status,
-                declaration: transporter.declaration === '1',
-                goods_vehicles_count: transporter.goods_vehicles_count,
-            });
-            void post(previewUrl, {
-                onSuccess: (response) => {
-                    setPreviewPercent(resolveApplicableTds(response));
-                    setPreviewExplanation(resolveTdsExplanation(response));
-                    setPreviewMessage(null);
-                },
-                onError: (validationErrors) => {
-                    setPreviewPercent(null);
-                    setPreviewExplanation(null);
-                    const first = Object.values(validationErrors)[0];
-                    setPreviewMessage(
-                        typeof first === 'string'
-                            ? first
-                            : 'TDS preview validation failed. Check declaration fields.',
-                    );
-                },
-                onHttpException: (response) => {
-                    setPreviewPercent(null);
-                    setPreviewExplanation(null);
-                    if (response.status === 404) {
-                        setPreviewMessage(
-                            'TDS preview is not available yet. You can still save transporter details.',
-                        );
-                    } else {
-                        setPreviewMessage(
-                            'Unable to load TDS preview. Try again after updating declaration fields.',
-                        );
-                    }
-
-                    return false;
-                },
-                onNetworkError: () => {
-                    setPreviewPercent(null);
-                    setPreviewExplanation(null);
-                    setPreviewMessage(
-                        'Unable to reach TDS preview. Check your connection and try again.',
-                    );
-
-                    return false;
-                },
-            });
-        }, 400);
-
-        return () => {
-            window.clearTimeout(timer);
-            cancel();
-        };
-    }, [
-        pan,
-        transporter.pan_status,
-        transporter.declaration,
-        transporter.goods_vehicles_count,
-        previewUrl,
-        previewReady,
-        setData,
-        post,
-        cancel,
-    ]);
-
     const attrName = (key: string) =>
         nativeForm ? `roles[${roleIndex}][attributes][${key}]` : undefined;
 
@@ -286,7 +157,7 @@ export function TransporterTdsPanel({
                 <InputError message={errors['roles.attributes.declaration']} />
             </div>
 
-            {previewUrl ? (
+            {preview ? (
                 <div
                     className="space-y-2 rounded-md border border-dashed border-info/40 bg-info/5 p-3 sm:col-span-2"
                     data-testid="tds-preview-panel"
@@ -295,41 +166,43 @@ export function TransporterTdsPanel({
                     <p className="text-xs font-medium tracking-wide text-info uppercase">
                         Live TDS preview
                     </p>
-                    {previewReady && previewLoading ? (
+                    {preview.ready && preview.loading ? (
                         <p className="text-sm text-muted-foreground">
                             Calculating applicable TDS…
                         </p>
                     ) : null}
-                    {previewReady &&
-                    !previewLoading &&
-                    previewPercent !== null ? (
+                    {preview.ready &&
+                    !preview.loading &&
+                    preview.applicableRate !== null ? (
                         <p className="text-sm font-semibold text-foreground">
                             Applicable TDS{' '}
                             <span className="text-primary">
-                                {previewPercent}%
+                                {formatTdsPercent(preview.applicableRate)}
                             </span>
                         </p>
                     ) : null}
-                    {previewReady && !previewLoading && previewExplanation ? (
+                    {preview.ready &&
+                    !preview.loading &&
+                    preview.explanation ? (
                         <p className="text-sm text-muted-foreground">
-                            {previewExplanation}
+                            {preview.explanation}
                         </p>
                     ) : null}
-                    {previewReady && !previewLoading && previewMessage ? (
+                    {preview.ready && !preview.loading && preview.message ? (
                         <p className="text-sm text-muted-foreground">
-                            {previewMessage}
+                            {preview.message}
                         </p>
                     ) : null}
-                    {!previewReady ? (
+                    {!preview.ready ? (
                         <p className="text-sm text-muted-foreground">
                             Select PAN Status and Declaration Received to
                             preview the applicable TDS.
                         </p>
                     ) : null}
-                    {previewReady &&
-                    !previewLoading &&
-                    previewPercent === null &&
-                    !previewMessage ? (
+                    {preview.ready &&
+                    !preview.loading &&
+                    preview.applicableRate === null &&
+                    !preview.message ? (
                         <p className="text-sm text-muted-foreground">
                             Update the TDS inputs to refresh the preview.
                         </p>

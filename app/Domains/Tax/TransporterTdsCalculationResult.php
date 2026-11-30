@@ -21,6 +21,39 @@ final readonly class TransporterTdsCalculationResult
     ) {}
 
     /**
+     * Informational notices for operators; they never block saving a Party.
+     *
+     * @return list<string>
+     */
+    public function warnings(): array
+    {
+        $warnings = [];
+
+        if ($this->declarationStatus !== 'valid') {
+            $warnings[] = 'TDS declaration has not been received. Applicable TDS will be deducted as per the configured TDS rules.';
+        }
+
+        if ($this->panStatus === 'inactive') {
+            $warnings[] = 'PAN is inactive. Applicable TDS will be deducted as per the configured TDS rules for an inactive PAN.';
+        }
+
+        if ($this->overrideState) {
+            $warnings[] = sprintf(
+                'TDS is manually overridden to %s%% (the configured rules would apply %s%%).',
+                $this->trimRate($this->applicableRate),
+                $this->trimRate($this->calculatedRate),
+            );
+        }
+
+        return $warnings;
+    }
+
+    private function trimRate(string $rate): string
+    {
+        return rtrim(rtrim($rate, '0'), '.');
+    }
+
+    /**
      * @return array{
      *     calculated_rate: string,
      *     applicable_rate: string,

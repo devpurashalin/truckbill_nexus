@@ -1,6 +1,8 @@
 import type {
     ChangeReview,
+    FieldReview,
     FieldReviewSection,
+    ReviewTone,
 } from '@/components/form-confirmation/types';
 import { derivePartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
 import {
@@ -9,6 +11,7 @@ import {
     type PartyBasicValues,
     type TransporterAttrs,
 } from '@/components/masters/party-master/party-master-types';
+import { formatTdsPercent } from '@/components/masters/party-master/use-transporter-tds-preview';
 
 export type PartyReviewInput = {
     selectedRoles: string[];
@@ -19,11 +22,55 @@ export type PartyReviewInput = {
     pan: string;
     transporter: TransporterAttrs;
     driver: DriverAttrs;
+    /**
+     * Applicable TDS from the authoritative engine (shared live preview on create/edit; the stored
+     * rate for the original values). `rate` is null when the engine has no answer.
+     */
+    tds?: { rate: string | null; loading: boolean };
     /** Masked stored account number shown when edit leaves the number blank. */
     maskedAccountNumber?: string | null;
 };
 
 const ROLES_SECTION = 'Selected Roles';
+const APPLICABLE_TDS_LABEL = 'Applicable TDS Rate';
+const TDS_LOADING_VALUE = 'Calculating…';
+
+/** Business emphasis: amber TDS / missing declaration, red inactive PAN, green active PAN. */
+function reviewEmphasis(
+    label: string,
+    value: string,
+): { tone?: ReviewTone; bold?: boolean } {
+    if (label === APPLICABLE_TDS_LABEL && value !== TDS_LOADING_VALUE) {
+        return { tone: 'warning', bold: true };
+    }
+    if (label === 'Declaration Received' && value === 'No') {
+        return { tone: 'warning' };
+    }
+    if (label === 'PAN Status') {
+        if (value === 'Inactive') {
+            return { tone: 'danger' };
+        }
+        if (value === 'Active') {
+            return { tone: 'success' };
+        }
+    }
+
+    return {};
+}
+
+function withEmphasis(field: FieldReview): FieldReview {
+    const emphasis = reviewEmphasis(field.label, field.value);
+
+    return emphasis.tone || emphasis.bold ? { ...field, ...emphasis } : field;
+}
+
+function applicableTdsValue(input: PartyReviewInput): string {
+    if (input.tds?.loading) {
+        return TDS_LOADING_VALUE;
+    }
+
+    return formatTdsPercent(input.tds?.rate);
+}
 
 function yesNo(value: string): string {
     return value === '1' ? 'Yes' : value === '0' ? 'No' : '';
@@ -137,6 +184,10 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
                               label: 'Goods Vehicle Count',
                               value: transporter.goods_vehicles_count.trim(),
                           },
+                          {
+                              label: APPLICABLE_TDS_LABEL,
+                              value: applicableTdsValue(input),
+                          },
                           ...(transporter.tds_override
                               ? [
                                     {
@@ -207,7 +258,10 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
         });
     }
 
-    return sections;
+    return sections.map((section) => ({
+        ...section,
+        fields: section.fields?.map(withEmphasis),
+    }));
 }
 
 /**
@@ -270,16 +324,27 @@ export function buildPartyEditReview(
             continue;
         }
         for (const field of section.fields ?? []) {
+            if (field.label === APPLICABLE_TDS_LABEL && field.value === '') {
+                // No engine answer yet is not the same as a cleared rate.
+                continue;
+            }
             const previous =
                 previousValues.get(`${section.title}|${field.label}`) ?? '';
             if (previous === field.value) {
                 continue;
             }
+            const emphasis = reviewEmphasis(field.label, field.value);
             changes.push({
                 group: section.title,
                 label: field.label,
                 previous: previous || '—',
                 next: field.value || '—',
+                previousTone:
+                    previous === ''
+                        ? undefined
+                        : reviewEmphasis(field.label, previous).tone,
+                nextTone: emphasis.tone,
+                bold: emphasis.bold,
                 changeType:
                     previous === ''
                         ? 'added'

@@ -1,6 +1,12 @@
+/** Semantic emphasis for a reviewed value: warning (amber), danger (red), success (green). */
+export type ReviewTone = 'warning' | 'danger' | 'success';
+
 export type FieldReview = {
     label: string;
     value: string;
+    tone?: ReviewTone;
+    /** Bold the value (e.g. the applicable TDS percentage). */
+    bold?: boolean;
     /** Optional grouping key for two-column review layout */
     group?: string;
     /** Render as a prominent total row (financial summaries). */
@@ -39,6 +45,9 @@ export type ChangeReview = {
     previous: string;
     next: string;
     changeType: 'modified' | 'added' | 'removed';
+    previousTone?: ReviewTone;
+    nextTone?: ReviewTone;
+    bold?: boolean;
     /** Optional section heading; grouped changes render under their section. */
     group?: string;
 };
@@ -62,6 +71,8 @@ export type FormConfirmationProps = {
     /** Optional pre-grouped sections (takes precedence over flat fields when provided). */
     sections?: FieldReviewSection[];
     changes?: ChangeReview[];
+    /** Informational notices shown prominently; they never block confirming. */
+    warnings?: string[];
     /** Edit: read-only context rendered below the changes (e.g. payments and revised balance). */
     supplementarySections?: FieldReviewSection[];
     /** Edit audit remark entered on the form, shown with the changes. */

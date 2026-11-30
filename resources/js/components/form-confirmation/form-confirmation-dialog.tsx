@@ -18,6 +18,7 @@ import type {
     FieldReviewSection,
     FormConfirmationProps,
     FormConfirmationSectionTone,
+    ReviewTone,
 } from './types';
 
 /** Above this many review values (or with any table) the dialog uses the wide two-column layout. */
@@ -37,6 +38,39 @@ const SECTION_TONE_CLASS: Record<FormConfirmationSectionTone, string> = {
     success: 'rounded-md border border-emerald-500/25 bg-emerald-500/10 p-3',
     destructive: 'rounded-md border border-destructive/25 bg-destructive/5 p-3',
 };
+
+const REVIEW_TONE_CLASS: Record<ReviewTone, string> = {
+    warning: 'rounded bg-amber-100 px-1.5 py-0.5 text-amber-900',
+    danger: 'rounded bg-red-100 px-1.5 py-0.5 text-red-800',
+    success: 'rounded bg-emerald-100 px-1.5 py-0.5 text-emerald-800',
+};
+
+function ReviewValue({
+    value,
+    tone,
+    bold,
+}: {
+    value: string;
+    tone?: ReviewTone;
+    bold?: boolean;
+}) {
+    if (!tone && !bold) {
+        return <>{displayValue(value)}</>;
+    }
+
+    return (
+        <span
+            className={cn(
+                'inline-block',
+                tone && REVIEW_TONE_CLASS[tone],
+                bold && 'font-bold',
+            )}
+            data-review-tone={tone}
+        >
+            {displayValue(value)}
+        </span>
+    );
+}
 
 const CHANGE_TYPE_LABEL: Record<ChangeReview['changeType'], string> = {
     modified: 'Changed',
@@ -92,7 +126,11 @@ function ReviewFields({ fields }: { fields: FieldReview[] }) {
                                 {field.label}
                             </dt>
                             <dd className="break-words text-foreground">
-                                {displayValue(field.value)}
+                                <ReviewValue
+                                    value={field.value}
+                                    tone={field.tone}
+                                    bold={field.bold}
+                                />
                             </dd>
                         </div>
                     ))}
@@ -246,13 +284,31 @@ function ChangesTable({ changes }: { changes: ChangeReview[] }) {
                                         {CHANGE_TYPE_LABEL[change.changeType]}
                                     </span>
                                 </td>
-                                <td className="px-2 py-2 align-top text-muted-foreground line-through decoration-muted-foreground/50">
-                                    {displayValue(change.previous)}
+                                <td
+                                    className={cn(
+                                        'px-2 py-2 align-top text-muted-foreground',
+                                        !change.previousTone &&
+                                            'line-through decoration-muted-foreground/50',
+                                    )}
+                                >
+                                    <ReviewValue
+                                        value={change.previous}
+                                        tone={change.previousTone}
+                                        bold={change.bold}
+                                    />
                                 </td>
                                 <td className="px-2 py-2 align-top">
-                                    <span className="rounded bg-warning/15 px-1 py-0.5 text-foreground">
-                                        {displayValue(change.next)}
-                                    </span>
+                                    {change.nextTone || change.bold ? (
+                                        <ReviewValue
+                                            value={change.next}
+                                            tone={change.nextTone}
+                                            bold={change.bold}
+                                        />
+                                    ) : (
+                                        <span className="rounded bg-warning/15 px-1 py-0.5 text-foreground">
+                                            {displayValue(change.next)}
+                                        </span>
+                                    )}
                                 </td>
                             </tr>
                         ))}
@@ -272,6 +328,7 @@ export function FormConfirmationDialog({
     fields = [],
     sections,
     changes = [],
+    warnings = [],
     supplementarySections = [],
     remark,
     consequences = [],
@@ -377,6 +434,24 @@ export function FormConfirmationDialog({
                             <ul className="list-disc space-y-1 pl-4 text-foreground">
                                 {consequences.map((consequence) => (
                                     <li key={consequence}>{consequence}</li>
+                                ))}
+                            </ul>
+                        </div>
+                    ) : null}
+
+                    {warnings.length > 0 ? (
+                        <div
+                            className="flex gap-3 rounded-md border border-amber-500/40 bg-amber-50 p-3 text-sm text-amber-900"
+                            role="status"
+                            data-testid="confirmation-warnings"
+                        >
+                            <AlertTriangle
+                                className="mt-0.5 size-4 shrink-0 text-amber-600"
+                                aria-hidden
+                            />
+                            <ul className="list-disc space-y-1 pl-4">
+                                {warnings.map((warning) => (
+                                    <li key={warning}>{warning}</li>
                                 ))}
                             </ul>
                         </div>

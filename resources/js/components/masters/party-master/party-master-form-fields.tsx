@@ -19,6 +19,7 @@ import {
     TransporterTdsPanel,
     type TdsRefreshInfo,
 } from '@/components/masters/party-master/transporter-tds-panel';
+import type { TransporterTdsPreview } from '@/components/masters/party-master/use-transporter-tds-preview';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MobileNumberInput } from '@/components/ui/mobile-number-input';
@@ -55,7 +56,8 @@ export type PartyMasterFormFieldsProps = {
     ) => void;
     driver: DriverAttrs;
     setDriver: (updater: (current: DriverAttrs) => DriverAttrs) => void;
-    tdsPreviewUrl?: string;
+    /** Shared TDS engine preview owned by the page so the confirmation dialog can reuse it. */
+    tdsPreview?: TransporterTdsPreview;
     tdsRefresh?: TdsRefreshInfo | null;
     refreshTdsUrl?: string | null;
     /** Existing party GST flag for edit mode display only. */
@@ -107,7 +109,7 @@ export function PartyMasterFormFields({
     setTransporter,
     driver,
     setDriver,
-    tdsPreviewUrl,
+    tdsPreview,
     tdsRefresh = null,
     refreshTdsUrl = null,
     partyGstApplicable,
@@ -635,7 +637,7 @@ export function PartyMasterFormFields({
                         transporter={transporter}
                         setTransporter={setTransporter}
                         errors={errors}
-                        previewUrl={tdsPreviewUrl}
+                        preview={tdsPreview}
                         tdsRefresh={tdsRefresh}
                         refreshTdsUrl={refreshTdsUrl}
                         idPrefix={idPrefix}
