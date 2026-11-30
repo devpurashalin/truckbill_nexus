@@ -66,7 +66,6 @@ import {
 } from '@/lib/operational-weight';
 import {
     LrfActions,
-    LrfDriverTdsSummary,
     LrfOwnerDeclarationWarning,
     isOwnerDeclarationNotSubmitted,
     LrfInnerPanel,
@@ -77,6 +76,7 @@ import {
     LrfReceiptCard,
     LrfRouteConnector,
     LrfSection,
+    LrfTdsBadge,
     LrfSummaryMetrics,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
 import {
@@ -797,7 +797,7 @@ export default function LrForm({
         Boolean(vehicleId) &&
         selectedVehicle?.ownership === 'own';
     const subtitle = isTruckFirstGate
-        ? 'Select a Truck first. Broker or OwnFleet fields load automatically from the Truck ownership.'
+        ? 'Enter the receipt details and select a Truck. Broker or OwnFleet fields load automatically from the Truck ownership.'
         : isOwnVehicle
           ? 'Complete steps 1–4 to save. Optional details can be added anytime.'
           : 'Complete steps 1–3 to save. Optional details can be added anytime.';
@@ -1970,8 +1970,7 @@ export default function LrForm({
                 subtitle={subtitle}
                 backHref={urls.show ?? urls.index}
                 actions={
-                    !isTruckFirstGate &&
-                    (urls.parties_store || urls.parties_create) ? (
+                    urls.parties_store || urls.parties_create ? (
                         <Button
                             type="button"
                             variant="outline"
@@ -2002,2356 +2001,2295 @@ export default function LrForm({
                     ))}
                 </datalist>
 
-                {isTruckFirstGate ? (
-                    <div className="space-y-4">
-                        <LrfSection
-                            step={1}
-                            title="Select Truck"
-                            description="Choose a Truck first. Broker or OwnFleet workflow loads from Vehicle Master ownership."
-                            tone="receipt"
-                        >
-                            <div className="mx-auto max-w-xl space-y-4">
-                                <SearchableVehicleSelect
-                                    id="vehicle_id"
-                                    name="vehicle_id"
-                                    label="Truck"
-                                    options={vehicleOptionsWithSelection}
-                                    searchUrl={urls.vehicles_options}
-                                    ownership={
-                                        allowedOwnershipValues.length > 0
-                                            ? allowedOwnershipValues
-                                            : undefined
-                                    }
-                                    value={vehicleId}
-                                    onValueChange={handleVehicleSelectChange}
-                                    required
-                                    createStoreUrl={urls.vehicles_store}
-                                    createHref={urls.vehicles_create}
-                                    createLabel="Add"
-                                    partiesOptionsUrl={urls.parties_options}
-                                    partiesStoreUrl={urls.parties_store}
-                                    vehicleCatalogues={
-                                        normalizedVehicleCatalogues
-                                    }
-                                    defaultOwnership={
-                                        defaultQuickVehicleOwnership
-                                    }
-                                    allowOwnQuickCreate={allowOwnQuickCreate}
-                                    allowMarketQuickCreate={
-                                        allowMarketQuickCreate
-                                    }
-                                    emptyMessage="No eligible vehicles in this branch."
+                <Form
+                    id="lorry-receipt-form"
+                    action={action}
+                    method={method}
+                    className="w-full space-y-3"
+                    onBefore={handleBeforeSubmit}
+                >
+                    {({ errors, processing }) => (
+                        <>
+                            <FormProcessingBridge
+                                processing={processing}
+                                onChange={setFormProcessing}
+                            />
+                            <input
+                                type="hidden"
+                                name="form_mode"
+                                value="truck"
+                            />
+                            <input
+                                type="hidden"
+                                id="redirect_to_hire"
+                                name="redirect_to_hire"
+                                value={redirectToHire.current ? '1' : '0'}
+                            />
+                            <input
+                                type="hidden"
+                                id="redirect_to_trip"
+                                name="redirect_to_trip"
+                                value={redirectToTrip.current ? '1' : '0'}
+                            />
+                            {resolvedContext ? (
+                                <input
+                                    type="hidden"
+                                    name="workflow_context"
+                                    value={resolvedContext}
                                 />
-                                <p className="text-xs text-muted-foreground">
-                                    Market Vehicles load the Broker Bilty form.
-                                    Own Vehicles load the OwnFleet Bilty and
-                                    Trip planning form.
-                                </p>
-                            </div>
-                        </LrfSection>
+                            ) : null}
 
-                        <LrfActions>
-                            <Button
-                                variant="outline"
-                                asChild
-                                className="lrf-btn lrf-btn--outline"
+                            <LrfSection
+                                step={1}
+                                title="Receipt Details"
+                                description={
+                                    isOwnVehicle
+                                        ? 'Who is shipping, which own truck, and who drives'
+                                        : 'Who is shipping, which truck, and who gets paid'
+                                }
+                                tone="receipt"
                             >
-                                <Link href={urls.index}>Cancel</Link>
-                            </Button>
-                        </LrfActions>
-                    </div>
-                ) : (
-                    <Form
-                        id="lorry-receipt-form"
-                        action={action}
-                        method={method}
-                        className="w-full space-y-3"
-                        onBefore={handleBeforeSubmit}
-                    >
-                        {({ errors, processing }) => (
-                            <>
-                                <FormProcessingBridge
-                                    processing={processing}
-                                    onChange={setFormProcessing}
-                                />
-                                <input
-                                    type="hidden"
-                                    name="form_mode"
-                                    value="truck"
-                                />
-                                <input
-                                    type="hidden"
-                                    id="redirect_to_hire"
-                                    name="redirect_to_hire"
-                                    value={redirectToHire.current ? '1' : '0'}
-                                />
-                                <input
-                                    type="hidden"
-                                    id="redirect_to_trip"
-                                    name="redirect_to_trip"
-                                    value={redirectToTrip.current ? '1' : '0'}
-                                />
-                                {resolvedContext ? (
-                                    <input
-                                        type="hidden"
-                                        name="workflow_context"
-                                        value={resolvedContext}
-                                    />
-                                ) : null}
-
-                                <LrfSection
-                                    step={1}
-                                    title="Receipt Details"
-                                    description={
-                                        isOwnVehicle
-                                            ? 'Who is shipping, which own truck, and who drives'
-                                            : 'Who is shipping, which truck, and who gets paid'
-                                    }
-                                    tone="receipt"
-                                >
-                                    <div className="lrf-receipt-grid">
-                                        <LrfReceiptCard title="Document">
-                                            <div className="grid gap-3 sm:grid-cols-2">
-                                                {mode === 'create' ? (
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="lr_number">
-                                                            Bilty Number
-                                                        </Label>
-                                                        <Input
-                                                            id="lr_number"
-                                                            name="lr_number"
-                                                            className="h-9"
-                                                            value={lrNumber}
-                                                            onChange={(e) =>
-                                                                setLrNumber(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            placeholder="Auto-generated if left blank"
-                                                        />
-                                                        <InputError
-                                                            message={
-                                                                errors.lr_number
-                                                            }
-                                                        />
-                                                    </div>
-                                                ) : (
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="lr_number_display">
-                                                            Bilty Number
-                                                        </Label>
-                                                        <Input
-                                                            id="lr_number_display"
-                                                            className="h-9"
-                                                            value={
-                                                                lorryReceipt?.lr_number ??
-                                                                ''
-                                                            }
-                                                            disabled
-                                                            readOnly
-                                                        />
-                                                    </div>
-                                                )}
+                                <div className="lrf-receipt-grid">
+                                    <LrfReceiptCard title="Document">
+                                        <div className="grid gap-3 sm:grid-cols-2">
+                                            {mode === 'create' ? (
                                                 <div className="space-y-1.5">
-                                                    <Label htmlFor="lr_date">
-                                                        Bilty Date
+                                                    <Label htmlFor="lr_number">
+                                                        Bilty Number
                                                     </Label>
                                                     <Input
-                                                        id="lr_date"
-                                                        name="lr_date"
-                                                        type="date"
-                                                        className={
-                                                            dateFieldClass
-                                                        }
-                                                        value={lrDate}
+                                                        id="lr_number"
+                                                        name="lr_number"
+                                                        className="h-9"
+                                                        value={lrNumber}
                                                         onChange={(e) =>
-                                                            setLrDate(
+                                                            setLrNumber(
                                                                 e.target.value,
                                                             )
                                                         }
+                                                        placeholder="Auto-generated if left blank"
                                                     />
                                                     <InputError
-                                                        message={errors.lr_date}
+                                                        message={
+                                                            errors.lr_number
+                                                        }
                                                     />
                                                 </div>
+                                            ) : (
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="lr_number_display">
+                                                        Bilty Number
+                                                    </Label>
+                                                    <Input
+                                                        id="lr_number_display"
+                                                        className="h-9"
+                                                        value={
+                                                            lorryReceipt?.lr_number ??
+                                                            ''
+                                                        }
+                                                        disabled
+                                                        readOnly
+                                                    />
+                                                </div>
+                                            )}
+                                            <div className="space-y-1.5">
+                                                <Label htmlFor="lr_date">
+                                                    Bilty Date
+                                                </Label>
+                                                <Input
+                                                    id="lr_date"
+                                                    name="lr_date"
+                                                    type="date"
+                                                    className={dateFieldClass}
+                                                    value={lrDate}
+                                                    onChange={(e) =>
+                                                        setLrDate(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                />
+                                                <InputError
+                                                    message={errors.lr_date}
+                                                />
                                             </div>
-                                            <SearchablePartySelect
-                                                id="billing_customer_party_id"
-                                                name="billing_customer_party_id"
-                                                label="Billing Customer"
-                                                required
-                                                options={
-                                                    formOptions.billingCustomers ??
-                                                    []
-                                                }
-                                                searchUrl={urls.parties_options}
-                                                role="customer"
-                                                createStoreUrl={
-                                                    urls.parties_store
-                                                }
-                                                createHref={urls.parties_create}
-                                                createLabel="Add"
-                                                createRole="customer"
-                                                value={billingCustomerId}
-                                                onValueChange={
-                                                    setBillingCustomerId
-                                                }
-                                                emptyMessage="No eligible Customers in this branch."
-                                                error={
-                                                    errors.billing_customer_party_id
-                                                }
-                                            />
-                                        </LrfReceiptCard>
+                                        </div>
+                                        <SearchablePartySelect
+                                            id="billing_customer_party_id"
+                                            name="billing_customer_party_id"
+                                            label="Billing Customer"
+                                            required
+                                            options={
+                                                formOptions.billingCustomers ??
+                                                []
+                                            }
+                                            searchUrl={urls.parties_options}
+                                            role="customer"
+                                            createStoreUrl={urls.parties_store}
+                                            createHref={urls.parties_create}
+                                            createLabel="Add"
+                                            createRole="customer"
+                                            value={billingCustomerId}
+                                            onValueChange={setBillingCustomerId}
+                                            emptyMessage="No eligible Customers in this branch."
+                                            error={
+                                                errors.billing_customer_party_id
+                                            }
+                                        />
+                                    </LrfReceiptCard>
 
-                                        {showVehicle ? (
-                                            <LrfReceiptCard
-                                                title={
-                                                    isOwnVehicle
-                                                        ? 'Vehicle & Driver'
-                                                        : 'Vehicle & Payee'
-                                                }
-                                                vehicle
-                                            >
-                                                <div className="lrf-receipt-card__row lrf-grid lrf-grid--2">
-                                                    <div className="space-y-1.5">
-                                                        <SearchableVehicleSelect
-                                                            id="vehicle_id"
-                                                            name="vehicle_id"
-                                                            label="Truck"
-                                                            options={
-                                                                vehicleOptionsWithSelection
-                                                            }
-                                                            searchUrl={
-                                                                urls.vehicles_options
-                                                            }
-                                                            ownership={
-                                                                allowedOwnershipValues.length >
-                                                                0
-                                                                    ? allowedOwnershipValues
-                                                                    : undefined
-                                                            }
-                                                            value={vehicleId}
-                                                            onValueChange={
-                                                                handleVehicleSelectChange
-                                                            }
-                                                            required={
-                                                                mode ===
-                                                                'create'
-                                                            }
-                                                            disabled={
-                                                                mode === 'edit'
-                                                            }
-                                                            createStoreUrl={
-                                                                urls.vehicles_store
-                                                            }
-                                                            createHref={
-                                                                urls.vehicles_create
-                                                            }
-                                                            createLabel="Add"
-                                                            partiesOptionsUrl={
-                                                                urls.parties_options
-                                                            }
-                                                            partiesStoreUrl={
-                                                                urls.parties_store
-                                                            }
-                                                            vehicleCatalogues={
-                                                                normalizedVehicleCatalogues
-                                                            }
-                                                            defaultOwnership={
-                                                                defaultQuickVehicleOwnership
-                                                            }
-                                                            allowOwnQuickCreate={
-                                                                allowOwnQuickCreate
-                                                            }
-                                                            allowMarketQuickCreate={
-                                                                allowMarketQuickCreate
-                                                            }
-                                                            emptyMessage="No eligible vehicles in this branch."
-                                                            error={
-                                                                errors.vehicle_id
-                                                            }
-                                                        />
-                                                        {ownershipBadge ? (
-                                                            <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                                                                <span>
-                                                                    {selectedVehicle?.capacity_mt
-                                                                        ? `Capacity: ${selectedVehicle.capacity_mt} MT`
-                                                                        : ''}
-                                                                </span>
-                                                                {ownershipBadge}
-                                                            </div>
-                                                        ) : null}
-                                                    </div>
+                                    {showVehicle ? (
+                                        <LrfReceiptCard
+                                            title={
+                                                isOwnVehicle
+                                                    ? 'Vehicle & Driver'
+                                                    : 'Vehicle & Payee'
+                                            }
+                                            vehicle
+                                        >
+                                            <div className="lrf-receipt-card__row grid items-start gap-3 sm:grid-cols-2">
+                                                <div className="space-y-1.5">
+                                                    <SearchableVehicleSelect
+                                                        id="vehicle_id"
+                                                        name="vehicle_id"
+                                                        label="Truck"
+                                                        options={
+                                                            vehicleOptionsWithSelection
+                                                        }
+                                                        searchUrl={
+                                                            urls.vehicles_options
+                                                        }
+                                                        ownership={
+                                                            allowedOwnershipValues.length >
+                                                            0
+                                                                ? allowedOwnershipValues
+                                                                : undefined
+                                                        }
+                                                        value={vehicleId}
+                                                        onValueChange={
+                                                            handleVehicleSelectChange
+                                                        }
+                                                        required={
+                                                            mode === 'create'
+                                                        }
+                                                        disabled={
+                                                            mode === 'edit'
+                                                        }
+                                                        createStoreUrl={
+                                                            urls.vehicles_store
+                                                        }
+                                                        createHref={
+                                                            urls.vehicles_create
+                                                        }
+                                                        createLabel="Add"
+                                                        partiesOptionsUrl={
+                                                            urls.parties_options
+                                                        }
+                                                        partiesStoreUrl={
+                                                            urls.parties_store
+                                                        }
+                                                        vehicleCatalogues={
+                                                            normalizedVehicleCatalogues
+                                                        }
+                                                        defaultOwnership={
+                                                            defaultQuickVehicleOwnership
+                                                        }
+                                                        allowOwnQuickCreate={
+                                                            allowOwnQuickCreate
+                                                        }
+                                                        allowMarketQuickCreate={
+                                                            allowMarketQuickCreate
+                                                        }
+                                                        emptyMessage="No eligible vehicles in this branch."
+                                                        error={
+                                                            errors.vehicle_id
+                                                        }
+                                                    />
+                                                    {ownershipBadge ? (
+                                                        <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                                                            <span>
+                                                                {selectedVehicle?.capacity_mt
+                                                                    ? `Capacity: ${selectedVehicle.capacity_mt} MT`
+                                                                    : ''}
+                                                            </span>
+                                                            {ownershipBadge}
+                                                        </div>
+                                                    ) : null}
+                                                </div>
 
-                                                    {showPayTo ? (
-                                                        <div className="space-y-1.5">
+                                                {showPayTo ? (
+                                                    <div className="space-y-2">
+                                                        <div className="flex min-h-5 items-center">
                                                             <Label>
                                                                 Pay To
                                                             </Label>
-                                                            <LrfPayPills
-                                                                value={
-                                                                    intendedPayeeType
-                                                                }
-                                                                ownerUnavailable={
-                                                                    !marketVehicleHasOwner
-                                                                }
-                                                                onChange={(
+                                                        </div>
+                                                        <LrfPayPills
+                                                            className="lrf-pay-pills--compact"
+                                                            value={
+                                                                intendedPayeeType
+                                                            }
+                                                            ownerUnavailable={
+                                                                !marketVehicleHasOwner
+                                                            }
+                                                            onChange={(
+                                                                next,
+                                                            ) => {
+                                                                suppressAgencyDefaultRef.current = false;
+                                                                setConfirmedPayeeKey(
+                                                                    null,
+                                                                );
+                                                                setIntendedPayeeType(
                                                                     next,
-                                                                ) => {
-                                                                    suppressAgencyDefaultRef.current = false;
-                                                                    setConfirmedPayeeKey(
+                                                                );
+                                                                if (
+                                                                    next ===
+                                                                    'agency'
+                                                                ) {
+                                                                    setIntendedPayeePartyId(
+                                                                        '',
+                                                                    );
+                                                                    setAgencyPayeeParty(
                                                                         null,
                                                                     );
-                                                                    setIntendedPayeeType(
-                                                                        next,
+                                                                }
+                                                            }}
+                                                        />
+                                                        <input
+                                                            type="hidden"
+                                                            name="intended_payee_type"
+                                                            value={
+                                                                intendedPayeeType
+                                                            }
+                                                        />
+                                                        {!marketVehicleHasOwner ? (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                This truck has
+                                                                no owner on
+                                                                record, so
+                                                                payment goes to
+                                                                an Agency.
+                                                            </p>
+                                                        ) : null}
+                                                        <InputError
+                                                            message={
+                                                                errors.intended_payee_type
+                                                            }
+                                                        />
+                                                        {payeeGateError ? (
+                                                            <InputError
+                                                                message={
+                                                                    payeeGateError
+                                                                }
+                                                            />
+                                                        ) : null}
+                                                    </div>
+                                                ) : null}
+
+                                                {isOwnVehicle ? (
+                                                    selectedVehicle?.primary_driver_party_id ? (
+                                                        <div className="space-y-2">
+                                                            <div className="flex min-h-5 items-center justify-between gap-2">
+                                                                <Label>
+                                                                    Driver
+                                                                </Label>
+                                                                <span className="text-xs text-muted-foreground">
+                                                                    Assigned
+                                                                    Primary
+                                                                    Driver
+                                                                </span>
+                                                            </div>
+                                                            <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
+                                                                <span className="truncate">
+                                                                    {
+                                                                        selectedVehicle.primary_driver_name
+                                                                    }
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    ) : (
+                                                        <SearchablePartySelect
+                                                            id="driver_party_id"
+                                                            name="driver_party_id"
+                                                            label="Driver"
+                                                            options={
+                                                                driverOptionsWithSelection
+                                                            }
+                                                            searchUrl={
+                                                                urls.parties_options
+                                                            }
+                                                            role="driver"
+                                                            createStoreUrl={
+                                                                urls.parties_store
+                                                            }
+                                                            createLabel="Add"
+                                                            createRole="driver"
+                                                            driverModule="ownfleet"
+                                                            value={
+                                                                driverPartyId
+                                                            }
+                                                            onValueChange={
+                                                                setDriverPartyId
+                                                            }
+                                                            onPartyChange={
+                                                                setDriverParty
+                                                            }
+                                                            required
+                                                            emptyMessage="No eligible drivers in this branch."
+                                                            error={
+                                                                errors.driver_party_id
+                                                            }
+                                                        />
+                                                    )
+                                                ) : null}
+                                            </div>
+
+                                            <div className="lrf-receipt-card__row space-y-3">
+                                                {isMarketVehicle ? (
+                                                    <div className="grid items-start gap-3 sm:grid-cols-2">
+                                                        <div className="min-w-0 space-y-2">
+                                                            {showPayeeRow ? (
+                                                                <>
+                                                                    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
+                                                                        <div className="min-w-0">
+                                                                            {intendedPayeeType ===
+                                                                            'owner' ? (
+                                                                                <div className="space-y-2">
+                                                                                    <div className="flex min-h-5 items-center">
+                                                                                        <Label
+                                                                                            required
+                                                                                        >
+                                                                                            Truck
+                                                                                            Owner
+                                                                                        </Label>
+                                                                                    </div>
+                                                                                    <input
+                                                                                        type="hidden"
+                                                                                        name="intended_payee_party_id"
+                                                                                        value={
+                                                                                            intendedPayeePartyId
+                                                                                        }
+                                                                                    />
+                                                                                    <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
+                                                                                        <span className="truncate">
+                                                                                            {selectedVehicle?.owner_name ??
+                                                                                                '—'}
+                                                                                        </span>
+                                                                                    </div>
+                                                                                </div>
+                                                                            ) : (
+                                                                                <SearchablePartySelect
+                                                                                    id="intended_payee_party_id"
+                                                                                    name="intended_payee_party_id"
+                                                                                    label="Agency"
+                                                                                    options={
+                                                                                        agencyPayeeParty
+                                                                                            ? [
+                                                                                                  agencyPayeeParty,
+                                                                                              ]
+                                                                                            : []
+                                                                                    }
+                                                                                    searchUrl={
+                                                                                        urls.parties_options
+                                                                                    }
+                                                                                    role="transporter"
+                                                                                    createStoreUrl={
+                                                                                        urls.parties_store
+                                                                                    }
+                                                                                    createHref={
+                                                                                        urls.parties_create
+                                                                                    }
+                                                                                    createLabel="Add"
+                                                                                    createRole="transporter"
+                                                                                    value={
+                                                                                        intendedPayeePartyId
+                                                                                    }
+                                                                                    onValueChange={(
+                                                                                        next,
+                                                                                    ) => {
+                                                                                        setConfirmedPayeeKey(
+                                                                                            null,
+                                                                                        );
+                                                                                        setIntendedPayeePartyId(
+                                                                                            next,
+                                                                                        );
+                                                                                    }}
+                                                                                    onPartyChange={
+                                                                                        setAgencyPayeeParty
+                                                                                    }
+                                                                                    required
+                                                                                    emptyMessage="Search transporter agency…"
+                                                                                />
+                                                                            )}
+                                                                        </div>
+                                                                        <LrfTdsBadge
+                                                                            className="mt-7"
+                                                                            label={
+                                                                                tdsPreviewLabel
+                                                                            }
+                                                                        />
+                                                                    </div>
+                                                                    {intendedPayeeType ===
+                                                                        'owner' &&
+                                                                    !selectedVehicle?.owner_party_id ? (
+                                                                        <p
+                                                                            className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-950"
+                                                                            role="status"
+                                                                        >
+                                                                            Truck
+                                                                            owner
+                                                                            is
+                                                                            missing
+                                                                            on
+                                                                            this
+                                                                            vehicle.
+                                                                            Link
+                                                                            an
+                                                                            owner
+                                                                            party
+                                                                            before
+                                                                            hire
+                                                                            /
+                                                                            TDS.
+                                                                        </p>
+                                                                    ) : null}
+                                                                    <LrfOwnerDeclarationWarning
+                                                                        visible={
+                                                                            ownerDeclarationMissing
+                                                                        }
+                                                                    />
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <div className="flex min-h-5 items-center">
+                                                                        <Label>
+                                                                            Agency
+                                                                            /
+                                                                            Truck
+                                                                            Owner
+                                                                        </Label>
+                                                                    </div>
+                                                                    <div className="flex min-h-9 items-center rounded-md border border-dashed border-input bg-muted/20 px-3 text-sm text-muted-foreground">
+                                                                        Select
+                                                                        Pay To
+                                                                        first
+                                                                    </div>
+                                                                </>
+                                                            )}
+                                                        </div>
+
+                                                        <SearchablePartySelect
+                                                            id="driver_party_id"
+                                                            name="driver_party_id"
+                                                            label="Driver"
+                                                            options={driverOptionsWithSelection.filter(
+                                                                (d) =>
+                                                                    d.driver_type !==
+                                                                    'permanent',
+                                                            )}
+                                                            searchUrl={
+                                                                urls.parties_options
+                                                            }
+                                                            role="driver"
+                                                            createStoreUrl={
+                                                                urls.parties_store
+                                                            }
+                                                            createLabel="Add"
+                                                            createRole="driver"
+                                                            driverModule="broker"
+                                                            value={
+                                                                driverPartyId
+                                                            }
+                                                            onValueChange={
+                                                                setDriverPartyId
+                                                            }
+                                                            onPartyChange={
+                                                                setDriverParty
+                                                            }
+                                                            emptyMessage="Select temporary driver (optional)…"
+                                                            error={
+                                                                errors.driver_party_id
+                                                            }
+                                                        />
+                                                    </div>
+                                                ) : null}
+
+                                                {isOwnVehicle &&
+                                                selectedVehicle?.primary_driver_party_id ? (
+                                                    <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
+                                                        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={
+                                                                    useSubstituteDriver
+                                                                }
+                                                                onChange={(
+                                                                    e,
+                                                                ) => {
+                                                                    const checked =
+                                                                        e.target
+                                                                            .checked;
+                                                                    setUseSubstituteDriver(
+                                                                        checked,
                                                                     );
                                                                     if (
-                                                                        next ===
-                                                                        'agency'
+                                                                        !checked
                                                                     ) {
-                                                                        setIntendedPayeePartyId(
+                                                                        setSubstituteDriverPartyId(
                                                                             '',
                                                                         );
-                                                                        setAgencyPayeeParty(
+                                                                        setSubstituteDriverParty(
                                                                             null,
                                                                         );
                                                                     }
                                                                 }}
                                                             />
-                                                            <input
-                                                                type="hidden"
-                                                                name="intended_payee_type"
-                                                                value={
-                                                                    intendedPayeeType
-                                                                }
-                                                            />
-                                                            {!marketVehicleHasOwner ? (
-                                                                <p className="text-xs text-muted-foreground">
-                                                                    This truck
-                                                                    has no owner
-                                                                    on record,
-                                                                    so payment
-                                                                    goes to an
-                                                                    Agency.
-                                                                </p>
-                                                            ) : null}
-                                                            <InputError
-                                                                message={
-                                                                    errors.intended_payee_type
-                                                                }
-                                                            />
-                                                            {payeeGateError ? (
-                                                                <InputError
-                                                                    message={
-                                                                        payeeGateError
+                                                            Use substitute
+                                                            driver for this Trip
+                                                        </label>
+                                                        <input
+                                                            type="hidden"
+                                                            name="use_substitute_driver"
+                                                            value={
+                                                                useSubstituteDriver
+                                                                    ? '1'
+                                                                    : '0'
+                                                            }
+                                                        />
+                                                        {useSubstituteDriver ? (
+                                                            <div className="space-y-1.5 pt-1">
+                                                                <SearchablePartySelect
+                                                                    id="substitute_driver_party_id"
+                                                                    name="substitute_driver_party_id"
+                                                                    label="Substitute Driver"
+                                                                    options={
+                                                                        driverOptionsWithSelection
                                                                     }
-                                                                />
-                                                            ) : null}
-                                                        </div>
-                                                    ) : null}
-                                                </div>
-
-                                                <div className="lrf-receipt-card__row space-y-3">
-                                                    {isOwnVehicle ? (
-                                                        <div className="space-y-3">
-                                                            {selectedVehicle?.primary_driver_party_id ? (
-                                                                <>
-                                                                    <div className="grid gap-3 sm:grid-cols-2">
-                                                                        <div className="space-y-1.5">
-                                                                            <Label>
-                                                                                Assigned
-                                                                                Primary
-                                                                                Driver
-                                                                            </Label>
-                                                                            <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
-                                                                                {
-                                                                                    selectedVehicle.primary_driver_name
-                                                                                }
-                                                                            </div>
-                                                                        </div>
-                                                                        <div className="space-y-1.5">
-                                                                            <Label>
-                                                                                Ownership
-                                                                            </Label>
-                                                                            <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm">
-                                                                                Own
-                                                                                fleet
-                                                                                —
-                                                                                one
-                                                                                driver
-                                                                                per
-                                                                                Trip
-                                                                            </div>
-                                                                        </div>
-                                                                    </div>
-
-                                                                    <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
-                                                                        <label className="flex cursor-pointer items-center gap-2 text-sm font-medium">
-                                                                            <input
-                                                                                type="checkbox"
-                                                                                checked={
-                                                                                    useSubstituteDriver
-                                                                                }
-                                                                                onChange={(
-                                                                                    e,
-                                                                                ) => {
-                                                                                    const checked =
-                                                                                        e
-                                                                                            .target
-                                                                                            .checked;
-                                                                                    setUseSubstituteDriver(
-                                                                                        checked,
-                                                                                    );
-                                                                                    if (
-                                                                                        !checked
-                                                                                    ) {
-                                                                                        setSubstituteDriverPartyId(
-                                                                                            '',
-                                                                                        );
-                                                                                        setSubstituteDriverParty(
-                                                                                            null,
-                                                                                        );
-                                                                                    }
-                                                                                }}
-                                                                            />
-                                                                            Use
-                                                                            substitute
-                                                                            driver
-                                                                            for
-                                                                            this
-                                                                            Trip
-                                                                        </label>
-                                                                        <input
-                                                                            type="hidden"
-                                                                            name="use_substitute_driver"
-                                                                            value={
-                                                                                useSubstituteDriver
-                                                                                    ? '1'
-                                                                                    : '0'
-                                                                            }
-                                                                        />
-                                                                        {useSubstituteDriver ? (
-                                                                            <div className="space-y-1.5 pt-1">
-                                                                                <SearchablePartySelect
-                                                                                    id="substitute_driver_party_id"
-                                                                                    name="substitute_driver_party_id"
-                                                                                    label="Substitute Driver"
-                                                                                    options={
-                                                                                        driverOptionsWithSelection
-                                                                                    }
-                                                                                    searchUrl={
-                                                                                        urls.parties_options
-                                                                                    }
-                                                                                    role="driver"
-                                                                                    createStoreUrl={
-                                                                                        urls.parties_store
-                                                                                    }
-                                                                                    createLabel="Add"
-                                                                                    createRole="driver"
-                                                                                    driverModule="ownfleet"
-                                                                                    value={
-                                                                                        substituteDriverPartyId
-                                                                                    }
-                                                                                    onValueChange={
-                                                                                        setSubstituteDriverPartyId
-                                                                                    }
-                                                                                    onPartyChange={
-                                                                                        setSubstituteDriverParty
-                                                                                    }
-                                                                                    required
-                                                                                    emptyMessage="No eligible drivers in this branch."
-                                                                                    error={
-                                                                                        errors.substitute_driver_party_id
-                                                                                    }
-                                                                                />
-                                                                                <p className="text-xs text-muted-foreground">
-                                                                                    Applies
-                                                                                    only
-                                                                                    to
-                                                                                    this
-                                                                                    Trip.
-                                                                                    The
-                                                                                    vehicle&apos;s
-                                                                                    permanent
-                                                                                    Primary
-                                                                                    Driver
-                                                                                    assignment
-                                                                                    will
-                                                                                    not
-                                                                                    change.
-                                                                                </p>
-                                                                            </div>
-                                                                        ) : null}
-                                                                    </div>
-                                                                </>
-                                                            ) : (
-                                                                <div className="grid gap-3 sm:grid-cols-2">
-                                                                    <SearchablePartySelect
-                                                                        id="driver_party_id"
-                                                                        name="driver_party_id"
-                                                                        label="Operational Driver"
-                                                                        options={
-                                                                            driverOptionsWithSelection
-                                                                        }
-                                                                        searchUrl={
-                                                                            urls.parties_options
-                                                                        }
-                                                                        role="driver"
-                                                                        createStoreUrl={
-                                                                            urls.parties_store
-                                                                        }
-                                                                        createLabel="Add"
-                                                                        createRole="driver"
-                                                                        driverModule="ownfleet"
-                                                                        value={
-                                                                            driverPartyId
-                                                                        }
-                                                                        onValueChange={
-                                                                            setDriverPartyId
-                                                                        }
-                                                                        onPartyChange={
-                                                                            setDriverParty
-                                                                        }
-                                                                        required
-                                                                        emptyMessage="No eligible drivers in this branch."
-                                                                        error={
-                                                                            errors.driver_party_id
-                                                                        }
-                                                                    />
-                                                                    <div className="space-y-1.5">
-                                                                        <Label>
-                                                                            Ownership
-                                                                        </Label>
-                                                                        <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm">
-                                                                            Own
-                                                                            fleet
-                                                                            —
-                                                                            one
-                                                                            driver
-                                                                            per
-                                                                            Trip
-                                                                        </div>
-                                                                    </div>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    ) : null}
-
-                                                    {isMarketVehicle ? (
-                                                        <div className="grid gap-3 sm:grid-cols-2">
-                                                            <SearchablePartySelect
-                                                                id="driver_party_id"
-                                                                name="driver_party_id"
-                                                                label="Driver (Temporary)"
-                                                                options={driverOptionsWithSelection.filter(
-                                                                    (d) =>
-                                                                        d.driver_type !==
-                                                                        'permanent',
-                                                                )}
-                                                                searchUrl={
-                                                                    urls.parties_options
-                                                                }
-                                                                role="driver"
-                                                                createStoreUrl={
-                                                                    urls.parties_store
-                                                                }
-                                                                createLabel="Add"
-                                                                createRole="driver"
-                                                                driverModule="broker"
-                                                                value={
-                                                                    driverPartyId
-                                                                }
-                                                                onValueChange={
-                                                                    setDriverPartyId
-                                                                }
-                                                                onPartyChange={
-                                                                    setDriverParty
-                                                                }
-                                                                emptyMessage="Select temporary driver (optional)…"
-                                                                error={
-                                                                    errors.driver_party_id
-                                                                }
-                                                            />
-                                                            {!showPayeeRow ? (
-                                                                <div className="space-y-1.5">
-                                                                    <Label>
-                                                                        Driver /
-                                                                        TDS
-                                                                    </Label>
-                                                                    <LrfDriverTdsSummary
-                                                                        driverName={
-                                                                            driverParty?.name ??
-                                                                            (selectedVehicle?.primary_driver_type ===
-                                                                            'temporary'
-                                                                                ? selectedVehicle.primary_driver_name
-                                                                                : null)
-                                                                        }
-                                                                        tdsLabel={
-                                                                            tdsPreviewLabel
-                                                                        }
-                                                                    />
-                                                                </div>
-                                                            ) : null}
-                                                        </div>
-                                                    ) : null}
-
-                                                    {showPayeeRow ? (
-                                                        <div className="grid gap-3 sm:grid-cols-2">
-                                                            <div className="space-y-1.5">
-                                                                {intendedPayeeType ===
-                                                                'owner' ? (
-                                                                    <>
-                                                                        <Label>
-                                                                            Truck
-                                                                            Owner
-                                                                        </Label>
-                                                                        <input
-                                                                            type="hidden"
-                                                                            name="intended_payee_party_id"
-                                                                            value={
-                                                                                intendedPayeePartyId
-                                                                            }
-                                                                        />
-                                                                        <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
-                                                                            {selectedVehicle?.owner_name ??
-                                                                                '—'}
-                                                                        </div>
-                                                                        {!selectedVehicle?.owner_party_id ? (
-                                                                            <p
-                                                                                className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1.5 text-xs text-amber-950"
-                                                                                role="status"
-                                                                            >
-                                                                                Truck
-                                                                                owner
-                                                                                is
-                                                                                missing
-                                                                                on
-                                                                                this
-                                                                                vehicle.
-                                                                                Link
-                                                                                an
-                                                                                owner
-                                                                                party
-                                                                                before
-                                                                                hire
-                                                                                /
-                                                                                TDS.
-                                                                            </p>
-                                                                        ) : null}
-                                                                    </>
-                                                                ) : (
-                                                                    <SearchablePartySelect
-                                                                        id="intended_payee_party_id"
-                                                                        name="intended_payee_party_id"
-                                                                        label="Agency"
-                                                                        options={
-                                                                            agencyPayeeParty
-                                                                                ? [
-                                                                                      agencyPayeeParty,
-                                                                                  ]
-                                                                                : []
-                                                                        }
-                                                                        searchUrl={
-                                                                            urls.parties_options
-                                                                        }
-                                                                        role="transporter"
-                                                                        createStoreUrl={
-                                                                            urls.parties_store
-                                                                        }
-                                                                        createHref={
-                                                                            urls.parties_create
-                                                                        }
-                                                                        createLabel="Add"
-                                                                        createRole="transporter"
-                                                                        value={
-                                                                            intendedPayeePartyId
-                                                                        }
-                                                                        onValueChange={(
-                                                                            next,
-                                                                        ) => {
-                                                                            setConfirmedPayeeKey(
-                                                                                null,
-                                                                            );
-                                                                            setIntendedPayeePartyId(
-                                                                                next,
-                                                                            );
-                                                                        }}
-                                                                        onPartyChange={
-                                                                            setAgencyPayeeParty
-                                                                        }
-                                                                        required
-                                                                        emptyMessage="Search transporter agency…"
-                                                                    />
-                                                                )}
-                                                            </div>
-                                                            <div className="space-y-1.5">
-                                                                <Label>
-                                                                    Driver / TDS
-                                                                </Label>
-                                                                <LrfDriverTdsSummary
-                                                                    driverName={
-                                                                        driverParty?.name ??
-                                                                        (selectedVehicle?.primary_driver_type ===
-                                                                        'temporary'
-                                                                            ? selectedVehicle.primary_driver_name
-                                                                            : null)
+                                                                    searchUrl={
+                                                                        urls.parties_options
                                                                     }
-                                                                    tdsLabel={
-                                                                        tdsPreviewLabel
+                                                                    role="driver"
+                                                                    createStoreUrl={
+                                                                        urls.parties_store
                                                                     }
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    ) : null}
-
-                                                    <LrfOwnerDeclarationWarning
-                                                        visible={
-                                                            ownerDeclarationMissing
-                                                        }
-                                                    />
-                                                    <InputError
-                                                        message={
-                                                            errors.workflow_context
-                                                        }
-                                                    />
-                                                </div>
-                                            </LrfReceiptCard>
-                                        ) : null}
-                                    </div>
-                                </LrfSection>
-
-                                {needsTextLocations ||
-                                needsStations ||
-                                needsParties ||
-                                partiesOptional ? (
-                                    <LrfSection
-                                        step={2}
-                                        title="Parties & Route"
-                                        description="Goods travel from consignor to consignee."
-                                        tone="route"
-                                    >
-                                        <div
-                                            className="lrf-party-flow"
-                                            id="lrPartyFlow"
-                                        >
-                                            <LrfPartyCard
-                                                badge="FROM"
-                                                badgeTone="from"
-                                                footer={
-                                                    needsTextLocations ? (
-                                                        <div className="space-y-1.5">
-                                                            <Label htmlFor="from_text">
-                                                                Loading Station
-                                                            </Label>
-                                                            <Input
-                                                                id="from_text"
-                                                                name="from_text"
-                                                                className="h-9"
-                                                                list="stations-list"
-                                                                placeholder="Optional"
-                                                                value={fromText}
-                                                                onChange={(
-                                                                    event,
-                                                                ) =>
-                                                                    setFromText(
-                                                                        event
-                                                                            .target
-                                                                            .value,
-                                                                    )
-                                                                }
-                                                            />
-                                                            <InputError
-                                                                message={
-                                                                    errors.from_text
-                                                                }
-                                                            />
-                                                        </div>
-                                                    ) : needsStations ? (
-                                                        <div className="space-y-1.5">
-                                                            <div className="flex items-center justify-between gap-2">
-                                                                <Label
-                                                                    htmlFor="from_station_id"
+                                                                    createLabel="Add"
+                                                                    createRole="driver"
+                                                                    driverModule="ownfleet"
+                                                                    value={
+                                                                        substituteDriverPartyId
+                                                                    }
+                                                                    onValueChange={
+                                                                        setSubstituteDriverPartyId
+                                                                    }
+                                                                    onPartyChange={
+                                                                        setSubstituteDriverParty
+                                                                    }
                                                                     required
-                                                                >
+                                                                    emptyMessage="No eligible drivers in this branch."
+                                                                    error={
+                                                                        errors.substitute_driver_party_id
+                                                                    }
+                                                                />
+                                                                <p className="text-xs text-muted-foreground">
+                                                                    Applies only
+                                                                    to this
+                                                                    Trip. The
+                                                                    vehicle&apos;s
+                                                                    permanent
+                                                                    Primary
+                                                                    Driver
+                                                                    assignment
+                                                                    will not
+                                                                    change.
+                                                                </p>
+                                                            </div>
+                                                        ) : null}
+                                                    </div>
+                                                ) : null}
+
+                                                <InputError
+                                                    message={
+                                                        errors.workflow_context
+                                                    }
+                                                />
+                                            </div>
+                                        </LrfReceiptCard>
+                                    ) : null}
+                                </div>
+                            </LrfSection>
+
+                            {!isTruckFirstGate ? (
+                                <>
+                                    {needsTextLocations ||
+                                    needsStations ||
+                                    needsParties ||
+                                    partiesOptional ? (
+                                        <LrfSection
+                                            step={2}
+                                            title="Parties & Route"
+                                            description="Goods travel from consignor to consignee."
+                                            tone="route"
+                                        >
+                                            <div
+                                                className="lrf-party-flow"
+                                                id="lrPartyFlow"
+                                            >
+                                                <LrfPartyCard
+                                                    badge="FROM"
+                                                    badgeTone="from"
+                                                    footer={
+                                                        needsTextLocations ? (
+                                                            <div className="space-y-1.5">
+                                                                <Label htmlFor="from_text">
                                                                     Loading
                                                                     Station
                                                                 </Label>
-                                                                {canQuickCreateCatalogues &&
-                                                                urls.stations_store ? (
-                                                                    <button
-                                                                        type="button"
-                                                                        className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                                        onClick={() =>
-                                                                            setStationQuickCreateTarget(
-                                                                                'from',
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        + Add
-                                                                    </button>
-                                                                ) : null}
+                                                                <Input
+                                                                    id="from_text"
+                                                                    name="from_text"
+                                                                    className="h-9"
+                                                                    list="stations-list"
+                                                                    placeholder="Optional"
+                                                                    value={
+                                                                        fromText
+                                                                    }
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        setFromText(
+                                                                            event
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
+                                                                />
+                                                                <InputError
+                                                                    message={
+                                                                        errors.from_text
+                                                                    }
+                                                                />
                                                             </div>
-                                                            <select
-                                                                id="from_station_id"
-                                                                name="from_station_id"
-                                                                className={
-                                                                    fieldClass
-                                                                }
-                                                                value={
-                                                                    fromStationId
-                                                                }
-                                                                onChange={(
-                                                                    event,
-                                                                ) =>
-                                                                    setFromStationId(
-                                                                        event
-                                                                            .target
-                                                                            .value,
-                                                                    )
-                                                                }
-                                                                required
-                                                            >
-                                                                <option value="">
-                                                                    Select
-                                                                </option>
-                                                                {stations.map(
-                                                                    (
-                                                                        station,
-                                                                    ) => (
-                                                                        <option
-                                                                            key={
-                                                                                station.id
-                                                                            }
-                                                                            value={
-                                                                                station.id
+                                                        ) : needsStations ? (
+                                                            <div className="space-y-1.5">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <Label
+                                                                        htmlFor="from_station_id"
+                                                                        required
+                                                                    >
+                                                                        Loading
+                                                                        Station
+                                                                    </Label>
+                                                                    {canQuickCreateCatalogues &&
+                                                                    urls.stations_store ? (
+                                                                        <button
+                                                                            type="button"
+                                                                            className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                                            onClick={() =>
+                                                                                setStationQuickCreateTarget(
+                                                                                    'from',
+                                                                                )
                                                                             }
                                                                         >
-                                                                            {
-                                                                                station.name
-                                                                            }
-                                                                        </option>
-                                                                    ),
-                                                                )}
-                                                            </select>
-                                                            <InputError
-                                                                message={
-                                                                    errors.from_station_id
-                                                                }
-                                                            />
-                                                        </div>
-                                                    ) : null
-                                                }
-                                            >
-                                                {needsParties ||
-                                                partiesOptional ? (
-                                                    <SearchablePartySelect
-                                                        id="consignor_party_id"
-                                                        name="consignor_party_id"
-                                                        label="Consignor"
-                                                        options={
-                                                            formOptions.consignors
-                                                        }
-                                                        searchUrl={
-                                                            urls.parties_options
-                                                        }
-                                                        role="consignor"
-                                                        createStoreUrl={
-                                                            urls.parties_store
-                                                        }
-                                                        createHref={
-                                                            urls.parties_create
-                                                        }
-                                                        createLabel="Add"
-                                                        createRole="consignor"
-                                                        required={needsParties}
-                                                        value={consignorPartyId}
-                                                        defaultValue={
-                                                            lorryReceipt?.consignor_party_id ??
-                                                            ''
-                                                        }
-                                                        onValueChange={
-                                                            setConsignorPartyId
-                                                        }
-                                                        onPartyChange={
-                                                            setConsignorParty
-                                                        }
-                                                        emptyMessage="No eligible Consignors in this branch."
-                                                        error={
-                                                            errors.consignor_party_id
-                                                        }
-                                                    />
-                                                ) : null}
-                                                <LrfPartyMetaGrid
-                                                    items={[
-                                                        {
-                                                            label: 'Contact',
-                                                            value:
-                                                                consignorParty?.contact_number ??
-                                                                '—',
-                                                        },
-                                                        {
-                                                            label: 'City',
-                                                            value:
-                                                                consignorParty?.city ??
-                                                                '—',
-                                                        },
-                                                        {
-                                                            label: 'State',
-                                                            value:
-                                                                consignorParty?.state ??
-                                                                '—',
-                                                        },
-                                                    ]}
-                                                />
-                                            </LrfPartyCard>
-
-                                            <LrfRouteConnector
-                                                routeHint={routeFlowHint}
-                                                ready={Boolean(
-                                                    (consignorPartyId ||
-                                                        consignorParty) &&
-                                                    (consigneePartyId ||
-                                                        consigneeParty),
-                                                )}
-                                            />
-
-                                            <LrfPartyCard
-                                                badge="TO"
-                                                badgeTone="to"
-                                                footer={
-                                                    needsTextLocations ? (
-                                                        <div className="space-y-1.5">
-                                                            <Label htmlFor="to_text">
-                                                                Unloading
-                                                                Station
-                                                            </Label>
-                                                            <Input
-                                                                id="to_text"
-                                                                name="to_text"
-                                                                className="h-9"
-                                                                list="stations-list"
-                                                                placeholder="Optional"
-                                                                value={toText}
-                                                                onChange={(
-                                                                    event,
-                                                                ) =>
-                                                                    setToText(
-                                                                        event
-                                                                            .target
-                                                                            .value,
-                                                                    )
-                                                                }
-                                                            />
-                                                            <InputError
-                                                                message={
-                                                                    errors.to_text
-                                                                }
-                                                            />
-                                                        </div>
-                                                    ) : needsStations ? (
-                                                        <div className="space-y-1.5">
-                                                            <div className="flex items-center justify-between gap-2">
-                                                                <Label
-                                                                    htmlFor="to_station_id"
+                                                                            +
+                                                                            Add
+                                                                        </button>
+                                                                    ) : null}
+                                                                </div>
+                                                                <select
+                                                                    id="from_station_id"
+                                                                    name="from_station_id"
+                                                                    className={
+                                                                        fieldClass
+                                                                    }
+                                                                    value={
+                                                                        fromStationId
+                                                                    }
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        setFromStationId(
+                                                                            event
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
                                                                     required
                                                                 >
+                                                                    <option value="">
+                                                                        Select
+                                                                    </option>
+                                                                    {stations.map(
+                                                                        (
+                                                                            station,
+                                                                        ) => (
+                                                                            <option
+                                                                                key={
+                                                                                    station.id
+                                                                                }
+                                                                                value={
+                                                                                    station.id
+                                                                                }
+                                                                            >
+                                                                                {
+                                                                                    station.name
+                                                                                }
+                                                                            </option>
+                                                                        ),
+                                                                    )}
+                                                                </select>
+                                                                <InputError
+                                                                    message={
+                                                                        errors.from_station_id
+                                                                    }
+                                                                />
+                                                            </div>
+                                                        ) : null
+                                                    }
+                                                >
+                                                    {needsParties ||
+                                                    partiesOptional ? (
+                                                        <SearchablePartySelect
+                                                            id="consignor_party_id"
+                                                            name="consignor_party_id"
+                                                            label="Consignor"
+                                                            options={
+                                                                formOptions.consignors
+                                                            }
+                                                            searchUrl={
+                                                                urls.parties_options
+                                                            }
+                                                            role="consignor"
+                                                            createStoreUrl={
+                                                                urls.parties_store
+                                                            }
+                                                            createHref={
+                                                                urls.parties_create
+                                                            }
+                                                            createLabel="Add"
+                                                            createRole="consignor"
+                                                            required={
+                                                                needsParties
+                                                            }
+                                                            value={
+                                                                consignorPartyId
+                                                            }
+                                                            defaultValue={
+                                                                lorryReceipt?.consignor_party_id ??
+                                                                ''
+                                                            }
+                                                            onValueChange={
+                                                                setConsignorPartyId
+                                                            }
+                                                            onPartyChange={
+                                                                setConsignorParty
+                                                            }
+                                                            emptyMessage="No eligible Consignors in this branch."
+                                                            error={
+                                                                errors.consignor_party_id
+                                                            }
+                                                        />
+                                                    ) : null}
+                                                    <LrfPartyMetaGrid
+                                                        items={[
+                                                            {
+                                                                label: 'Contact',
+                                                                value:
+                                                                    consignorParty?.contact_number ??
+                                                                    '—',
+                                                            },
+                                                            {
+                                                                label: 'City',
+                                                                value:
+                                                                    consignorParty?.city ??
+                                                                    '—',
+                                                            },
+                                                            {
+                                                                label: 'State',
+                                                                value:
+                                                                    consignorParty?.state ??
+                                                                    '—',
+                                                            },
+                                                        ]}
+                                                    />
+                                                </LrfPartyCard>
+
+                                                <LrfRouteConnector
+                                                    routeHint={routeFlowHint}
+                                                    ready={Boolean(
+                                                        (consignorPartyId ||
+                                                            consignorParty) &&
+                                                        (consigneePartyId ||
+                                                            consigneeParty),
+                                                    )}
+                                                />
+
+                                                <LrfPartyCard
+                                                    badge="TO"
+                                                    badgeTone="to"
+                                                    footer={
+                                                        needsTextLocations ? (
+                                                            <div className="space-y-1.5">
+                                                                <Label htmlFor="to_text">
                                                                     Unloading
                                                                     Station
                                                                 </Label>
-                                                                {canQuickCreateCatalogues &&
-                                                                urls.stations_store ? (
-                                                                    <button
-                                                                        type="button"
-                                                                        className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                                        onClick={() =>
-                                                                            setStationQuickCreateTarget(
-                                                                                'to',
+                                                                <Input
+                                                                    id="to_text"
+                                                                    name="to_text"
+                                                                    className="h-9"
+                                                                    list="stations-list"
+                                                                    placeholder="Optional"
+                                                                    value={
+                                                                        toText
+                                                                    }
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        setToText(
+                                                                            event
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
+                                                                />
+                                                                <InputError
+                                                                    message={
+                                                                        errors.to_text
+                                                                    }
+                                                                />
+                                                            </div>
+                                                        ) : needsStations ? (
+                                                            <div className="space-y-1.5">
+                                                                <div className="flex items-center justify-between gap-2">
+                                                                    <Label
+                                                                        htmlFor="to_station_id"
+                                                                        required
+                                                                    >
+                                                                        Unloading
+                                                                        Station
+                                                                    </Label>
+                                                                    {canQuickCreateCatalogues &&
+                                                                    urls.stations_store ? (
+                                                                        <button
+                                                                            type="button"
+                                                                            className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                                            onClick={() =>
+                                                                                setStationQuickCreateTarget(
+                                                                                    'to',
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            +
+                                                                            Add
+                                                                        </button>
+                                                                    ) : null}
+                                                                </div>
+                                                                <select
+                                                                    id="to_station_id"
+                                                                    name="to_station_id"
+                                                                    className={
+                                                                        fieldClass
+                                                                    }
+                                                                    value={
+                                                                        toStationId
+                                                                    }
+                                                                    onChange={(
+                                                                        event,
+                                                                    ) =>
+                                                                        setToStationId(
+                                                                            event
+                                                                                .target
+                                                                                .value,
+                                                                        )
+                                                                    }
+                                                                    required
+                                                                >
+                                                                    <option value="">
+                                                                        Select
+                                                                    </option>
+                                                                    {stations.map(
+                                                                        (
+                                                                            station,
+                                                                        ) => (
+                                                                            <option
+                                                                                key={
+                                                                                    station.id
+                                                                                }
+                                                                                value={
+                                                                                    station.id
+                                                                                }
+                                                                            >
+                                                                                {
+                                                                                    station.name
+                                                                                }
+                                                                            </option>
+                                                                        ),
+                                                                    )}
+                                                                </select>
+                                                                <InputError
+                                                                    message={
+                                                                        errors.to_station_id
+                                                                    }
+                                                                />
+                                                            </div>
+                                                        ) : null
+                                                    }
+                                                >
+                                                    {needsParties ||
+                                                    partiesOptional ? (
+                                                        <SearchablePartySelect
+                                                            id="consignee_party_id"
+                                                            name="consignee_party_id"
+                                                            label="Consignee"
+                                                            options={
+                                                                formOptions.consignees
+                                                            }
+                                                            searchUrl={
+                                                                urls.parties_options
+                                                            }
+                                                            role="consignee"
+                                                            createStoreUrl={
+                                                                urls.parties_store
+                                                            }
+                                                            createHref={
+                                                                urls.parties_create
+                                                            }
+                                                            createLabel="Add"
+                                                            createRole="consignee"
+                                                            required={
+                                                                needsParties
+                                                            }
+                                                            value={
+                                                                consigneePartyId
+                                                            }
+                                                            defaultValue={
+                                                                lorryReceipt?.consignee_party_id ??
+                                                                ''
+                                                            }
+                                                            onValueChange={
+                                                                setConsigneePartyId
+                                                            }
+                                                            onPartyChange={
+                                                                setConsigneeParty
+                                                            }
+                                                            emptyMessage="No eligible Consignees in this branch."
+                                                            error={
+                                                                errors.consignee_party_id
+                                                            }
+                                                        />
+                                                    ) : null}
+                                                    <LrfPartyMetaGrid
+                                                        items={[
+                                                            {
+                                                                label: 'Contact',
+                                                                value:
+                                                                    consigneeParty?.contact_number ??
+                                                                    '—',
+                                                            },
+                                                            {
+                                                                label: 'City',
+                                                                value:
+                                                                    consigneeParty?.city ??
+                                                                    '—',
+                                                            },
+                                                            {
+                                                                label: 'State',
+                                                                value:
+                                                                    consigneeParty?.state ??
+                                                                    '—',
+                                                            },
+                                                        ]}
+                                                    />
+                                                </LrfPartyCard>
+                                            </div>
+                                        </LrfSection>
+                                    ) : null}
+
+                                    {isOwnVehicle ? (
+                                        <LrfSection
+                                            step={3}
+                                            title="Trip Planning"
+                                            description="Trip dates, odometer, fuel plan, driver advance and multi-point route"
+                                            tone="optional"
+                                        >
+                                            <OwnFleetTripPlanningPanel
+                                                mode={mode}
+                                                state={ownFleetPlanning}
+                                                onChange={(patch) =>
+                                                    setOwnFleetPlanning(
+                                                        (current) => ({
+                                                            ...current,
+                                                            ...patch,
+                                                        }),
+                                                    )
+                                                }
+                                                vehicleLastOdometer={
+                                                    selectedVehicle?.last_odometer_km
+                                                }
+                                                mayViewFreight={mayViewFreight}
+                                                hasRecordedAdvance={Boolean(
+                                                    lorryReceipt?.trip_planning
+                                                        ?.has_recorded_advance,
+                                                )}
+                                                bankCashAccounts={
+                                                    formOptions.bankCashAccounts ??
+                                                    []
+                                                }
+                                                stations={stations}
+                                                consignors={
+                                                    formOptions.consignors
+                                                }
+                                                consignees={
+                                                    formOptions.consignees
+                                                }
+                                                multiPointUrl={
+                                                    lorryReceipt?.trip_planning
+                                                        ?.multi_point_url ??
+                                                    null
+                                                }
+                                                errors={errors}
+                                            />
+                                        </LrfSection>
+                                    ) : null}
+
+                                    <LrfSection
+                                        step={goodsStep}
+                                        title="Goods & Charges"
+                                        description="Cargo details and auto-calculated freight amount"
+                                        tone="goods"
+                                    >
+                                        <div className="space-y-3">
+                                            <LrfInnerPanel
+                                                title="Goods"
+                                                action={
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setGoods(
+                                                                (current) => [
+                                                                    ...current,
+                                                                    emptyGoods(),
+                                                                ],
+                                                            )
+                                                        }
+                                                    >
+                                                        Add row
+                                                    </Button>
+                                                }
+                                            >
+                                                <InputError
+                                                    message={errors.goods}
+                                                />
+
+                                                <div className="space-y-3">
+                                                    {goods.map((row, index) => (
+                                                        <div
+                                                            key={index}
+                                                            className="space-y-3 rounded-lg border border-border/70 p-3"
+                                                        >
+                                                            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
+                                                                <div className="space-y-1">
+                                                                    <div className="flex items-center justify-between gap-2">
+                                                                        <Label className="text-xs">
+                                                                            Goods
+                                                                            Type
+                                                                        </Label>
+                                                                        {canQuickCreateCatalogues &&
+                                                                        urls.goods_types_store ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                                                onClick={() =>
+                                                                                    setCatalogueQuickCreate(
+                                                                                        {
+                                                                                            kind: 'goods',
+                                                                                            rowIndex:
+                                                                                                index,
+                                                                                        },
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                +
+                                                                                Add
+                                                                            </button>
+                                                                        ) : null}
+                                                                    </div>
+                                                                    <select
+                                                                        name={`goods[${index}][goods_type_id]`}
+                                                                        className={
+                                                                            fieldClass
+                                                                        }
+                                                                        value={
+                                                                            row.goods_type_id
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
+                                                                                {
+                                                                                    goods_type_id:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'other',
                                                                             )
                                                                         }
                                                                     >
-                                                                        + Add
-                                                                    </button>
-                                                                ) : null}
-                                                            </div>
-                                                            <select
-                                                                id="to_station_id"
-                                                                name="to_station_id"
-                                                                className={
-                                                                    fieldClass
-                                                                }
-                                                                value={
-                                                                    toStationId
-                                                                }
-                                                                onChange={(
-                                                                    event,
-                                                                ) =>
-                                                                    setToStationId(
-                                                                        event
-                                                                            .target
-                                                                            .value,
-                                                                    )
-                                                                }
-                                                                required
-                                                            >
-                                                                <option value="">
-                                                                    Select
-                                                                </option>
-                                                                {stations.map(
-                                                                    (
-                                                                        station,
-                                                                    ) => (
-                                                                        <option
-                                                                            key={
-                                                                                station.id
-                                                                            }
-                                                                            value={
-                                                                                station.id
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                station.name
-                                                                            }
+                                                                        <option value="">
+                                                                            Select
                                                                         </option>
-                                                                    ),
-                                                                )}
-                                                            </select>
-                                                            <InputError
-                                                                message={
-                                                                    errors.to_station_id
-                                                                }
-                                                            />
-                                                        </div>
-                                                    ) : null
-                                                }
-                                            >
-                                                {needsParties ||
-                                                partiesOptional ? (
-                                                    <SearchablePartySelect
-                                                        id="consignee_party_id"
-                                                        name="consignee_party_id"
-                                                        label="Consignee"
-                                                        options={
-                                                            formOptions.consignees
-                                                        }
-                                                        searchUrl={
-                                                            urls.parties_options
-                                                        }
-                                                        role="consignee"
-                                                        createStoreUrl={
-                                                            urls.parties_store
-                                                        }
-                                                        createHref={
-                                                            urls.parties_create
-                                                        }
-                                                        createLabel="Add"
-                                                        createRole="consignee"
-                                                        required={needsParties}
-                                                        value={consigneePartyId}
-                                                        defaultValue={
-                                                            lorryReceipt?.consignee_party_id ??
-                                                            ''
-                                                        }
-                                                        onValueChange={
-                                                            setConsigneePartyId
-                                                        }
-                                                        onPartyChange={
-                                                            setConsigneeParty
-                                                        }
-                                                        emptyMessage="No eligible Consignees in this branch."
-                                                        error={
-                                                            errors.consignee_party_id
-                                                        }
-                                                    />
-                                                ) : null}
-                                                <LrfPartyMetaGrid
-                                                    items={[
-                                                        {
-                                                            label: 'Contact',
-                                                            value:
-                                                                consigneeParty?.contact_number ??
-                                                                '—',
-                                                        },
-                                                        {
-                                                            label: 'City',
-                                                            value:
-                                                                consigneeParty?.city ??
-                                                                '—',
-                                                        },
-                                                        {
-                                                            label: 'State',
-                                                            value:
-                                                                consigneeParty?.state ??
-                                                                '—',
-                                                        },
-                                                    ]}
-                                                />
-                                            </LrfPartyCard>
-                                        </div>
-                                    </LrfSection>
-                                ) : null}
-
-                                {isOwnVehicle ? (
-                                    <LrfSection
-                                        step={3}
-                                        title="Trip Planning"
-                                        description="Trip dates, odometer, fuel plan, driver advance and multi-point route"
-                                        tone="optional"
-                                    >
-                                        <OwnFleetTripPlanningPanel
-                                            mode={mode}
-                                            state={ownFleetPlanning}
-                                            onChange={(patch) =>
-                                                setOwnFleetPlanning(
-                                                    (current) => ({
-                                                        ...current,
-                                                        ...patch,
-                                                    }),
-                                                )
-                                            }
-                                            vehicleLastOdometer={
-                                                selectedVehicle?.last_odometer_km
-                                            }
-                                            mayViewFreight={mayViewFreight}
-                                            hasRecordedAdvance={Boolean(
-                                                lorryReceipt?.trip_planning
-                                                    ?.has_recorded_advance,
-                                            )}
-                                            bankCashAccounts={
-                                                formOptions.bankCashAccounts ??
-                                                []
-                                            }
-                                            stations={stations}
-                                            consignors={formOptions.consignors}
-                                            consignees={formOptions.consignees}
-                                            multiPointUrl={
-                                                lorryReceipt?.trip_planning
-                                                    ?.multi_point_url ?? null
-                                            }
-                                            errors={errors}
-                                        />
-                                    </LrfSection>
-                                ) : null}
-
-                                <LrfSection
-                                    step={goodsStep}
-                                    title="Goods & Charges"
-                                    description="Cargo details and auto-calculated freight amount"
-                                    tone="goods"
-                                >
-                                    <div className="space-y-3">
-                                        <LrfInnerPanel
-                                            title="Goods"
-                                            action={
-                                                <Button
-                                                    type="button"
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setGoods((current) => [
-                                                            ...current,
-                                                            emptyGoods(),
-                                                        ])
-                                                    }
-                                                >
-                                                    Add row
-                                                </Button>
-                                            }
-                                        >
-                                            <InputError
-                                                message={errors.goods}
-                                            />
-
-                                            <div className="space-y-3">
-                                                {goods.map((row, index) => (
-                                                    <div
-                                                        key={index}
-                                                        className="space-y-3 rounded-lg border border-border/70 p-3"
-                                                    >
-                                                        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-                                                            <div className="space-y-1">
-                                                                <div className="flex items-center justify-between gap-2">
-                                                                    <Label className="text-xs">
-                                                                        Goods
-                                                                        Type
-                                                                    </Label>
-                                                                    {canQuickCreateCatalogues &&
-                                                                    urls.goods_types_store ? (
-                                                                        <button
-                                                                            type="button"
-                                                                            className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                                            onClick={() =>
-                                                                                setCatalogueQuickCreate(
+                                                                        {goodsTypes.map(
+                                                                            (
+                                                                                item,
+                                                                            ) => (
+                                                                                <option
+                                                                                    key={
+                                                                                        item.id
+                                                                                    }
+                                                                                    value={
+                                                                                        item.id
+                                                                                    }
+                                                                                >
                                                                                     {
-                                                                                        kind: 'goods',
-                                                                                        rowIndex:
-                                                                                            index,
-                                                                                    },
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            +
-                                                                            Add
-                                                                        </button>
-                                                                    ) : null}
+                                                                                        item.name
+                                                                                    }
+                                                                                </option>
+                                                                            ),
+                                                                        )}
+                                                                    </select>
+                                                                    <InputError
+                                                                        message={
+                                                                            errors[
+                                                                                `goods.${index}.goods_type_id`
+                                                                            ]
+                                                                        }
+                                                                    />
                                                                 </div>
-                                                                <select
-                                                                    name={`goods[${index}][goods_type_id]`}
-                                                                    className={
-                                                                        fieldClass
-                                                                    }
-                                                                    value={
-                                                                        row.goods_type_id
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                goods_type_id:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'other',
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <option value="">
-                                                                        Select
-                                                                    </option>
-                                                                    {goodsTypes.map(
-                                                                        (
-                                                                            item,
-                                                                        ) => (
-                                                                            <option
-                                                                                key={
-                                                                                    item.id
-                                                                                }
-                                                                                value={
-                                                                                    item.id
+                                                                <div className="space-y-1">
+                                                                    <div className="flex items-center justify-between gap-2">
+                                                                        <Label className="text-xs">
+                                                                            Package
+                                                                            Type
+                                                                        </Label>
+                                                                        {canQuickCreateCatalogues &&
+                                                                        urls.package_types_store ? (
+                                                                            <button
+                                                                                type="button"
+                                                                                className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                                                onClick={() =>
+                                                                                    setCatalogueQuickCreate(
+                                                                                        {
+                                                                                            kind: 'package',
+                                                                                            rowIndex:
+                                                                                                index,
+                                                                                        },
+                                                                                    )
                                                                                 }
                                                                             >
+                                                                                +
+                                                                                Add
+                                                                            </button>
+                                                                        ) : null}
+                                                                    </div>
+                                                                    <select
+                                                                        name={`goods[${index}][package_type_id]`}
+                                                                        className={
+                                                                            fieldClass
+                                                                        }
+                                                                        value={
+                                                                            row.package_type_id
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
                                                                                 {
-                                                                                    item.name
-                                                                                }
-                                                                            </option>
-                                                                        ),
-                                                                    )}
-                                                                </select>
-                                                                <InputError
-                                                                    message={
-                                                                        errors[
-                                                                            `goods.${index}.goods_type_id`
-                                                                        ]
-                                                                    }
-                                                                />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <div className="flex items-center justify-between gap-2">
-                                                                    <Label className="text-xs">
-                                                                        Package
-                                                                        Type
-                                                                    </Label>
-                                                                    {canQuickCreateCatalogues &&
-                                                                    urls.package_types_store ? (
-                                                                        <button
-                                                                            type="button"
-                                                                            className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                                            onClick={() =>
-                                                                                setCatalogueQuickCreate(
+                                                                                    package_type_id:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'other',
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <option value="">
+                                                                            Select
+                                                                        </option>
+                                                                        {packageTypes.map(
+                                                                            (
+                                                                                item,
+                                                                            ) => (
+                                                                                <option
+                                                                                    key={
+                                                                                        item.id
+                                                                                    }
+                                                                                    value={
+                                                                                        item.id
+                                                                                    }
+                                                                                >
                                                                                     {
-                                                                                        kind: 'package',
-                                                                                        rowIndex:
-                                                                                            index,
-                                                                                    },
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            +
-                                                                            Add
-                                                                        </button>
-                                                                    ) : null}
+                                                                                        item.name
+                                                                                    }
+                                                                                </option>
+                                                                            ),
+                                                                        )}
+                                                                    </select>
+                                                                    <InputError
+                                                                        message={
+                                                                            errors[
+                                                                                `goods.${index}.package_type_id`
+                                                                            ]
+                                                                        }
+                                                                    />
                                                                 </div>
-                                                                <select
-                                                                    name={`goods[${index}][package_type_id]`}
-                                                                    className={
-                                                                        fieldClass
-                                                                    }
-                                                                    value={
-                                                                        row.package_type_id
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                package_type_id:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'other',
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <option value="">
-                                                                        Select
-                                                                    </option>
-                                                                    {packageTypes.map(
-                                                                        (
-                                                                            item,
-                                                                        ) => (
-                                                                            <option
-                                                                                key={
-                                                                                    item.id
-                                                                                }
-                                                                                value={
-                                                                                    item.id
-                                                                                }
-                                                                            >
-                                                                                {
-                                                                                    item.name
-                                                                                }
-                                                                            </option>
-                                                                        ),
-                                                                    )}
-                                                                </select>
-                                                                <InputError
-                                                                    message={
-                                                                        errors[
-                                                                            `goods.${index}.package_type_id`
-                                                                        ]
-                                                                    }
-                                                                />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <Label
-                                                                    htmlFor={`goods_${index}_package_count`}
-                                                                    className="text-xs"
-                                                                    required={isUnitsRequired(
-                                                                        row,
-                                                                    )}
-                                                                >
-                                                                    No. of Units
-                                                                </Label>
-                                                                <Input
-                                                                    id={`goods_${index}_package_count`}
-                                                                    name={`goods[${index}][package_count]`}
-                                                                    type="number"
-                                                                    min="1"
-                                                                    step="1"
-                                                                    required={isUnitsRequired(
-                                                                        row,
-                                                                    )}
-                                                                    className="h-9"
-                                                                    value={
-                                                                        row.package_count
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                package_count:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'package_count',
-                                                                        )
-                                                                    }
-                                                                />
-                                                                <InputError
-                                                                    message={
-                                                                        errors[
-                                                                            `goods.${index}.package_count`
-                                                                        ]
-                                                                    }
-                                                                />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <Label className="text-xs">
-                                                                    Wt./Unit
-                                                                    (MT)
-                                                                </Label>
-                                                                <Input
-                                                                    type="number"
-                                                                    min="0"
-                                                                    step="0.001"
-                                                                    className="h-9"
-                                                                    value={
-                                                                        row.weight_per_unit
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                weight_per_unit:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'weight_per_unit',
-                                                                        )
-                                                                    }
-                                                                    aria-label={`Weight per unit MT row ${index + 1}`}
-                                                                />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <Label
-                                                                    htmlFor={`goods_${index}_actual_weight`}
-                                                                    className="text-xs"
-                                                                    required
-                                                                >
-                                                                    Actual
-                                                                    Weight (MT)
-                                                                </Label>
-                                                                <input
-                                                                    type="hidden"
-                                                                    name={`goods[${index}][actual_weight]`}
-                                                                    value={mtToKg(
-                                                                        row.actual_weight,
-                                                                    )}
-                                                                />
-                                                                <Input
-                                                                    id={`goods_${index}_actual_weight`}
-                                                                    type="number"
-                                                                    min="0"
-                                                                    step="0.001"
-                                                                    required
-                                                                    className="h-9"
-                                                                    value={
-                                                                        row.actual_weight
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                actual_weight:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'actual_weight',
-                                                                        )
-                                                                    }
-                                                                    aria-label={`Actual weight MT row ${index + 1}`}
-                                                                />
-                                                                <InputError
-                                                                    message={
-                                                                        errors[
-                                                                            `goods.${index}.actual_weight`
-                                                                        ]
-                                                                    }
-                                                                />
-                                                            </div>
-                                                            <div className="space-y-1">
-                                                                <div className="flex items-center justify-between gap-2">
+                                                                <div className="space-y-1">
                                                                     <Label
-                                                                        htmlFor={`goods_${index}_charged_weight`}
+                                                                        htmlFor={`goods_${index}_package_count`}
+                                                                        className="text-xs"
+                                                                        required={isUnitsRequired(
+                                                                            row,
+                                                                        )}
+                                                                    >
+                                                                        No. of
+                                                                        Units
+                                                                    </Label>
+                                                                    <Input
+                                                                        id={`goods_${index}_package_count`}
+                                                                        name={`goods[${index}][package_count]`}
+                                                                        type="number"
+                                                                        min="1"
+                                                                        step="1"
+                                                                        required={isUnitsRequired(
+                                                                            row,
+                                                                        )}
+                                                                        className="h-9"
+                                                                        value={
+                                                                            row.package_count
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
+                                                                                {
+                                                                                    package_count:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'package_count',
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                    <InputError
+                                                                        message={
+                                                                            errors[
+                                                                                `goods.${index}.package_count`
+                                                                            ]
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                                <div className="space-y-1">
+                                                                    <Label className="text-xs">
+                                                                        Wt./Unit
+                                                                        (MT)
+                                                                    </Label>
+                                                                    <Input
+                                                                        type="number"
+                                                                        min="0"
+                                                                        step="0.001"
+                                                                        className="h-9"
+                                                                        value={
+                                                                            row.weight_per_unit
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
+                                                                                {
+                                                                                    weight_per_unit:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'weight_per_unit',
+                                                                            )
+                                                                        }
+                                                                        aria-label={`Weight per unit MT row ${index + 1}`}
+                                                                    />
+                                                                </div>
+                                                                <div className="space-y-1">
+                                                                    <Label
+                                                                        htmlFor={`goods_${index}_actual_weight`}
                                                                         className="text-xs"
                                                                         required
                                                                     >
-                                                                        Charged
+                                                                        Actual
                                                                         Weight
                                                                         (MT)
                                                                     </Label>
-                                                                    {row.charged_weight !==
-                                                                        row.actual_weight &&
-                                                                    row.actual_weight !==
-                                                                        '' ? (
-                                                                        <button
-                                                                            type="button"
-                                                                            className="text-[11px] font-medium text-[#2A6FDB] underline"
-                                                                            onClick={() =>
-                                                                                applyGoodsField(
-                                                                                    index,
-                                                                                    {},
-                                                                                    'match_actual',
-                                                                                )
-                                                                            }
-                                                                        >
-                                                                            Match
-                                                                            Actual
-                                                                        </button>
-                                                                    ) : null}
-                                                                </div>
-                                                                {row.id ? (
                                                                     <input
                                                                         type="hidden"
-                                                                        name={`goods[${index}][id]`}
+                                                                        name={`goods[${index}][actual_weight]`}
+                                                                        value={mtToKg(
+                                                                            row.actual_weight,
+                                                                        )}
+                                                                    />
+                                                                    <Input
+                                                                        id={`goods_${index}_actual_weight`}
+                                                                        type="number"
+                                                                        min="0"
+                                                                        step="0.001"
+                                                                        required
+                                                                        className="h-9"
                                                                         value={
-                                                                            row.id
+                                                                            row.actual_weight
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
+                                                                                {
+                                                                                    actual_weight:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'actual_weight',
+                                                                            )
+                                                                        }
+                                                                        aria-label={`Actual weight MT row ${index + 1}`}
+                                                                    />
+                                                                    <InputError
+                                                                        message={
+                                                                            errors[
+                                                                                `goods.${index}.actual_weight`
+                                                                            ]
                                                                         }
                                                                     />
-                                                                ) : null}
-                                                                <input
-                                                                    type="hidden"
-                                                                    name={`goods[${index}][charged_weight]`}
-                                                                    value={mtToKg(
-                                                                        row.charged_weight,
-                                                                    )}
-                                                                />
-                                                                <Input
-                                                                    id={`goods_${index}_charged_weight`}
-                                                                    type="number"
-                                                                    min="0"
-                                                                    step="0.001"
-                                                                    required
-                                                                    className="h-9"
-                                                                    value={
-                                                                        row.charged_weight
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                charged_weight:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'charged_weight',
-                                                                        )
-                                                                    }
-                                                                    aria-label={`Charged weight MT row ${index + 1}`}
-                                                                />
-                                                                <InputError
-                                                                    message={
-                                                                        errors[
-                                                                            `goods.${index}.charged_weight`
-                                                                        ]
-                                                                    }
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                        <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-12">
-                                                            {mayViewFreight ? (
-                                                                <>
-                                                                    <div className="space-y-1 xl:col-span-3">
+                                                                </div>
+                                                                <div className="space-y-1">
+                                                                    <div className="flex items-center justify-between gap-2">
                                                                         <Label
-                                                                            htmlFor={`goods_${index}_rate_type`}
+                                                                            htmlFor={`goods_${index}_charged_weight`}
                                                                             className="text-xs"
                                                                             required
                                                                         >
-                                                                            Rate
-                                                                            Type
+                                                                            Charged
+                                                                            Weight
+                                                                            (MT)
                                                                         </Label>
-                                                                        <input
-                                                                            type="hidden"
-                                                                            name={`goods[${index}][rate_semantics]`}
-                                                                            value={
-                                                                                row.rate_semantics
-                                                                            }
-                                                                        />
-                                                                        <select
-                                                                            id={`goods_${index}_rate_type`}
-                                                                            name={`goods[${index}][freight_rate_type]`}
-                                                                            className={
-                                                                                fieldClass
-                                                                            }
-                                                                            value={
-                                                                                row.freight_rate_type
-                                                                            }
-                                                                            onChange={(
-                                                                                e,
-                                                                            ) =>
-                                                                                applyGoodsField(
-                                                                                    index,
-                                                                                    {
-                                                                                        freight_rate_type:
-                                                                                            e
-                                                                                                .target
-                                                                                                .value,
-                                                                                    },
-                                                                                    'other',
-                                                                                )
-                                                                            }
-                                                                            required
-                                                                        >
-                                                                            {rateTypeOptionsForRow(
-                                                                                row,
-                                                                                formOptions.rateTypeOptions,
-                                                                                mode ===
-                                                                                    'create' ||
-                                                                                    index >=
-                                                                                        initialGoodsRowCount.current,
-                                                                            ).map(
-                                                                                (
-                                                                                    option,
-                                                                                ) => (
-                                                                                    <option
-                                                                                        key={
-                                                                                            option.value
-                                                                                        }
-                                                                                        value={
-                                                                                            option.value
-                                                                                        }
-                                                                                    >
-                                                                                        {
-                                                                                            option.label
-                                                                                        }
-                                                                                    </option>
-                                                                                ),
-                                                                            )}
-                                                                        </select>
-                                                                        <InputError
-                                                                            message={
-                                                                                errors[
-                                                                                    `goods.${index}.freight_rate_type`
-                                                                                ]
-                                                                            }
-                                                                        />
-                                                                    </div>
-                                                                    <div className="space-y-1 xl:col-span-2">
-                                                                        <Label
-                                                                            htmlFor={`goods_${index}_freight_rate`}
-                                                                            className="text-xs"
-                                                                            required
-                                                                        >
-                                                                            Rate
-                                                                        </Label>
-                                                                        <Input
-                                                                            id={`goods_${index}_freight_rate`}
-                                                                            name={`goods[${index}][freight_rate]`}
-                                                                            type="number"
-                                                                            min="0"
-                                                                            step="0.01"
-                                                                            className="h-9"
-                                                                            value={
-                                                                                row.freight_rate
-                                                                            }
-                                                                            onChange={(
-                                                                                e,
-                                                                            ) =>
-                                                                                applyGoodsField(
-                                                                                    index,
-                                                                                    {
-                                                                                        freight_rate:
-                                                                                            e
-                                                                                                .target
-                                                                                                .value,
-                                                                                    },
-                                                                                    'other',
-                                                                                )
-                                                                            }
-                                                                            required
-                                                                        />
-                                                                        <InputError
-                                                                            message={
-                                                                                errors[
-                                                                                    `goods.${index}.freight_rate`
-                                                                                ]
-                                                                            }
-                                                                        />
-                                                                    </div>
-                                                                    <div className="space-y-1 xl:col-span-2">
-                                                                        <Label className="text-xs">
-                                                                            Freight
-                                                                            Amount
-                                                                        </Label>
-                                                                        <span className="flex h-9 items-center text-muted-foreground tabular-nums">
-                                                                            {formatAmount(
-                                                                                computeFreightPreview(
-                                                                                    row,
-                                                                                ),
-                                                                            )}
-                                                                        </span>
-                                                                    </div>
-                                                                </>
-                                                            ) : null}
-                                                            <div className="space-y-1 xl:col-span-2">
-                                                                <Label className="text-xs">
-                                                                    Goods Value
-                                                                </Label>
-                                                                <Input
-                                                                    name={`goods[${index}][goods_value]`}
-                                                                    type="number"
-                                                                    min="0"
-                                                                    step="0.01"
-                                                                    className="h-9"
-                                                                    value={
-                                                                        row.goods_value
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                goods_value:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'other',
-                                                                        )
-                                                                    }
-                                                                />
-                                                                <InputError
-                                                                    message={
-                                                                        errors[
-                                                                            `goods.${index}.goods_value`
-                                                                        ]
-                                                                    }
-                                                                />
-                                                            </div>
-                                                            <div className="space-y-1 md:col-span-2 xl:col-span-3">
-                                                                <Label className="flex items-center gap-1 text-xs">
-                                                                    <span>
-                                                                        Goods
-                                                                        Description
-                                                                    </span>
-                                                                    <span className="font-normal text-muted-foreground">
-                                                                        (optional)
-                                                                    </span>
-                                                                </Label>
-                                                                <Input
-                                                                    name={`goods[${index}][goods_description]`}
-                                                                    className="h-9"
-                                                                    value={
-                                                                        row.goods_description
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        applyGoodsField(
-                                                                            index,
-                                                                            {
-                                                                                goods_description:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                            'other',
-                                                                        )
-                                                                    }
-                                                                />
-                                                                <InputError
-                                                                    message={
-                                                                        errors[
-                                                                            `goods.${index}.goods_description`
-                                                                        ]
-                                                                    }
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                        <div className="flex justify-end">
-                                                            {goods.length >
-                                                            1 ? (
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="destructive"
-                                                                    size="sm"
-                                                                    className="gap-1.5"
-                                                                    onClick={() =>
-                                                                        setGoods(
-                                                                            (
-                                                                                current,
-                                                                            ) =>
-                                                                                current.filter(
-                                                                                    (
-                                                                                        _,
-                                                                                        i,
-                                                                                    ) =>
-                                                                                        i !==
-                                                                                        index,
-                                                                                ),
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <Trash2
-                                                                        className="size-3.5"
-                                                                        aria-hidden
-                                                                    />
-                                                                    Remove
-                                                                </Button>
-                                                            ) : null}
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        </LrfInnerPanel>
-
-                                        <LrfInnerPanel
-                                            title="E-way bills"
-                                            action={
-                                                <Button
-                                                    type="button"
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setEwbs((current) => [
-                                                            ...current,
-                                                            {
-                                                                ewb_number: '',
-                                                                ewb_date: '',
-                                                                valid_until: '',
-                                                            },
-                                                        ])
-                                                    }
-                                                >
-                                                    Add EWB
-                                                </Button>
-                                            }
-                                        >
-                                            {ewbs.length === 0 ? (
-                                                <p className="text-sm text-muted-foreground">
-                                                    No e-way bills added yet.
-                                                </p>
-                                            ) : (
-                                                <div className="overflow-x-auto">
-                                                    <table className="w-full min-w-[520px] text-left text-sm">
-                                                        <thead className="text-muted-foreground">
-                                                            <tr className="border-b border-border">
-                                                                <th className="px-2 py-2 font-medium">
-                                                                    <Label
-                                                                        required
-                                                                    >
-                                                                        Number
-                                                                    </Label>
-                                                                </th>
-                                                                <th className="px-2 py-2 font-medium">
-                                                                    Date
-                                                                </th>
-                                                                <th className="px-2 py-2 font-medium">
-                                                                    <Label
-                                                                        required
-                                                                    >
-                                                                        Valid
-                                                                        until
-                                                                    </Label>
-                                                                </th>
-                                                                <th className="px-2 py-2 font-medium">
-                                                                    Remove
-                                                                </th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {ewbs.map(
-                                                                (
-                                                                    row,
-                                                                    index,
-                                                                ) => (
-                                                                    <tr
-                                                                        key={
-                                                                            index
-                                                                        }
-                                                                        className="border-b border-border/70"
-                                                                    >
-                                                                        <td className="px-2 py-2">
-                                                                            <Input
-                                                                                name={`eway_bills[${index}][ewb_number]`}
-                                                                                className="h-9"
-                                                                                value={
-                                                                                    row.ewb_number
-                                                                                }
-                                                                                onChange={(
-                                                                                    e,
-                                                                                ) =>
-                                                                                    setEwbs(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            current.map(
-                                                                                                (
-                                                                                                    item,
-                                                                                                    i,
-                                                                                                ) =>
-                                                                                                    i ===
-                                                                                                    index
-                                                                                                        ? {
-                                                                                                              ...item,
-                                                                                                              ewb_number:
-                                                                                                                  e
-                                                                                                                      .target
-                                                                                                                      .value,
-                                                                                                          }
-                                                                                                        : item,
-                                                                                            ),
-                                                                                    )
-                                                                                }
-                                                                                required
-                                                                            />
-                                                                        </td>
-                                                                        <td className="px-2 py-2">
-                                                                            <Input
-                                                                                name={`eway_bills[${index}][ewb_date]`}
-                                                                                type="date"
-                                                                                className={
-                                                                                    dateFieldClass
-                                                                                }
-                                                                                value={
-                                                                                    row.ewb_date
-                                                                                }
-                                                                                onChange={(
-                                                                                    e,
-                                                                                ) =>
-                                                                                    setEwbs(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            current.map(
-                                                                                                (
-                                                                                                    item,
-                                                                                                    i,
-                                                                                                ) =>
-                                                                                                    i ===
-                                                                                                    index
-                                                                                                        ? {
-                                                                                                              ...item,
-                                                                                                              ewb_date:
-                                                                                                                  e
-                                                                                                                      .target
-                                                                                                                      .value,
-                                                                                                          }
-                                                                                                        : item,
-                                                                                            ),
-                                                                                    )
-                                                                                }
-                                                                            />
-                                                                        </td>
-                                                                        <td className="px-2 py-2">
-                                                                            <Input
-                                                                                name={`eway_bills[${index}][valid_until]`}
-                                                                                type="date"
-                                                                                className={
-                                                                                    dateFieldClass
-                                                                                }
-                                                                                value={
-                                                                                    row.valid_until
-                                                                                }
-                                                                                onChange={(
-                                                                                    e,
-                                                                                ) =>
-                                                                                    setEwbs(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            current.map(
-                                                                                                (
-                                                                                                    item,
-                                                                                                    i,
-                                                                                                ) =>
-                                                                                                    i ===
-                                                                                                    index
-                                                                                                        ? {
-                                                                                                              ...item,
-                                                                                                              valid_until:
-                                                                                                                  e
-                                                                                                                      .target
-                                                                                                                      .value,
-                                                                                                          }
-                                                                                                        : item,
-                                                                                            ),
-                                                                                    )
-                                                                                }
-                                                                                required
-                                                                            />
-                                                                        </td>
-                                                                        <td className="px-2 py-2">
-                                                                            <Button
+                                                                        {row.charged_weight !==
+                                                                            row.actual_weight &&
+                                                                        row.actual_weight !==
+                                                                            '' ? (
+                                                                            <button
                                                                                 type="button"
-                                                                                variant="destructive"
-                                                                                size="sm"
-                                                                                className="gap-1.5"
+                                                                                className="text-[11px] font-medium text-[#2A6FDB] underline"
                                                                                 onClick={() =>
-                                                                                    setEwbs(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            current.filter(
-                                                                                                (
-                                                                                                    _,
-                                                                                                    i,
-                                                                                                ) =>
-                                                                                                    i !==
-                                                                                                    index,
-                                                                                            ),
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {},
+                                                                                        'match_actual',
                                                                                     )
                                                                                 }
                                                                             >
-                                                                                <Trash2
-                                                                                    className="size-3.5"
-                                                                                    aria-hidden
-                                                                                />
-                                                                                Remove
-                                                                            </Button>
-                                                                        </td>
-                                                                    </tr>
-                                                                ),
-                                                            )}
-                                                        </tbody>
-                                                    </table>
-                                                </div>
-                                            )}
-                                        </LrfInnerPanel>
-
-                                        <LrfInnerPanel
-                                            title="Additional charges"
-                                            action={
-                                                <Button
-                                                    type="button"
-                                                    variant="secondary"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setCharges(
-                                                            (current) => [
-                                                                ...current,
-                                                                {
-                                                                    description:
-                                                                        '',
-                                                                    amount: '',
-                                                                },
-                                                            ],
-                                                        )
-                                                    }
-                                                >
-                                                    Add charge
-                                                </Button>
-                                            }
-                                        >
-                                            {charges.length === 0 ? (
-                                                <p className="text-sm text-muted-foreground">
-                                                    No additional charges added
-                                                    yet.
-                                                </p>
-                                            ) : (
-                                                <div className="overflow-x-auto">
-                                                    <table className="w-full min-w-[420px] text-left text-sm">
-                                                        <thead className="text-muted-foreground">
-                                                            <tr className="border-b border-border">
-                                                                <th className="px-2 py-2 font-medium">
-                                                                    <Label
+                                                                                Match
+                                                                                Actual
+                                                                            </button>
+                                                                        ) : null}
+                                                                    </div>
+                                                                    {row.id ? (
+                                                                        <input
+                                                                            type="hidden"
+                                                                            name={`goods[${index}][id]`}
+                                                                            value={
+                                                                                row.id
+                                                                            }
+                                                                        />
+                                                                    ) : null}
+                                                                    <input
+                                                                        type="hidden"
+                                                                        name={`goods[${index}][charged_weight]`}
+                                                                        value={mtToKg(
+                                                                            row.charged_weight,
+                                                                        )}
+                                                                    />
+                                                                    <Input
+                                                                        id={`goods_${index}_charged_weight`}
+                                                                        type="number"
+                                                                        min="0"
+                                                                        step="0.001"
                                                                         required
-                                                                    >
-                                                                        Description
-                                                                    </Label>
-                                                                </th>
-                                                                <th className="px-2 py-2 font-medium">
-                                                                    <Label
-                                                                        required
-                                                                    >
-                                                                        Amount
-                                                                    </Label>
-                                                                </th>
-                                                                <th className="px-2 py-2 font-medium">
-                                                                    Remove
-                                                                </th>
-                                                            </tr>
-                                                        </thead>
-                                                        <tbody>
-                                                            {charges.map(
-                                                                (
-                                                                    row,
-                                                                    index,
-                                                                ) => (
-                                                                    <tr
-                                                                        key={
-                                                                            index
+                                                                        className="h-9"
+                                                                        value={
+                                                                            row.charged_weight
                                                                         }
-                                                                        className="border-b border-border/70"
-                                                                    >
-                                                                        <td className="px-2 py-2">
-                                                                            <Input
-                                                                                name={`additional_charges[${index}][description]`}
-                                                                                className="h-9"
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
+                                                                                {
+                                                                                    charged_weight:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'charged_weight',
+                                                                            )
+                                                                        }
+                                                                        aria-label={`Charged weight MT row ${index + 1}`}
+                                                                    />
+                                                                    <InputError
+                                                                        message={
+                                                                            errors[
+                                                                                `goods.${index}.charged_weight`
+                                                                            ]
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-12">
+                                                                {mayViewFreight ? (
+                                                                    <>
+                                                                        <div className="space-y-1 xl:col-span-3">
+                                                                            <Label
+                                                                                htmlFor={`goods_${index}_rate_type`}
+                                                                                className="text-xs"
+                                                                                required
+                                                                            >
+                                                                                Rate
+                                                                                Type
+                                                                            </Label>
+                                                                            <input
+                                                                                type="hidden"
+                                                                                name={`goods[${index}][rate_semantics]`}
                                                                                 value={
-                                                                                    row.description
+                                                                                    row.rate_semantics
+                                                                                }
+                                                                            />
+                                                                            <select
+                                                                                id={`goods_${index}_rate_type`}
+                                                                                name={`goods[${index}][freight_rate_type]`}
+                                                                                className={
+                                                                                    fieldClass
+                                                                                }
+                                                                                value={
+                                                                                    row.freight_rate_type
                                                                                 }
                                                                                 onChange={(
                                                                                     e,
                                                                                 ) =>
-                                                                                    setCharges(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            current.map(
-                                                                                                (
-                                                                                                    item,
-                                                                                                    i,
-                                                                                                ) =>
-                                                                                                    i ===
-                                                                                                    index
-                                                                                                        ? {
-                                                                                                              ...item,
-                                                                                                              description:
-                                                                                                                  e
-                                                                                                                      .target
-                                                                                                                      .value,
-                                                                                                          }
-                                                                                                        : item,
-                                                                                            ),
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            freight_rate_type:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'other',
                                                                                     )
                                                                                 }
                                                                                 required
+                                                                            >
+                                                                                {rateTypeOptionsForRow(
+                                                                                    row,
+                                                                                    formOptions.rateTypeOptions,
+                                                                                    mode ===
+                                                                                        'create' ||
+                                                                                        index >=
+                                                                                            initialGoodsRowCount.current,
+                                                                                ).map(
+                                                                                    (
+                                                                                        option,
+                                                                                    ) => (
+                                                                                        <option
+                                                                                            key={
+                                                                                                option.value
+                                                                                            }
+                                                                                            value={
+                                                                                                option.value
+                                                                                            }
+                                                                                        >
+                                                                                            {
+                                                                                                option.label
+                                                                                            }
+                                                                                        </option>
+                                                                                    ),
+                                                                                )}
+                                                                            </select>
+                                                                            <InputError
+                                                                                message={
+                                                                                    errors[
+                                                                                        `goods.${index}.freight_rate_type`
+                                                                                    ]
+                                                                                }
                                                                             />
-                                                                        </td>
-                                                                        <td className="px-2 py-2">
+                                                                        </div>
+                                                                        <div className="space-y-1 xl:col-span-2">
+                                                                            <Label
+                                                                                htmlFor={`goods_${index}_freight_rate`}
+                                                                                className="text-xs"
+                                                                                required
+                                                                            >
+                                                                                Rate
+                                                                            </Label>
                                                                             <Input
-                                                                                name={`additional_charges[${index}][amount]`}
+                                                                                id={`goods_${index}_freight_rate`}
+                                                                                name={`goods[${index}][freight_rate]`}
                                                                                 type="number"
-                                                                                min="0.01"
+                                                                                min="0"
                                                                                 step="0.01"
                                                                                 className="h-9"
                                                                                 value={
-                                                                                    row.amount
+                                                                                    row.freight_rate
                                                                                 }
                                                                                 onChange={(
                                                                                     e,
                                                                                 ) =>
-                                                                                    setCharges(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            current.map(
-                                                                                                (
-                                                                                                    item,
-                                                                                                    i,
-                                                                                                ) =>
-                                                                                                    i ===
-                                                                                                    index
-                                                                                                        ? {
-                                                                                                              ...item,
-                                                                                                              amount: e
-                                                                                                                  .target
-                                                                                                                  .value,
-                                                                                                          }
-                                                                                                        : item,
-                                                                                            ),
+                                                                                    applyGoodsField(
+                                                                                        index,
+                                                                                        {
+                                                                                            freight_rate:
+                                                                                                e
+                                                                                                    .target
+                                                                                                    .value,
+                                                                                        },
+                                                                                        'other',
                                                                                     )
                                                                                 }
                                                                                 required
                                                                             />
-                                                                        </td>
-                                                                        <td className="px-2 py-2">
-                                                                            <Button
-                                                                                type="button"
-                                                                                variant="destructive"
-                                                                                size="sm"
-                                                                                className="gap-1.5"
-                                                                                onClick={() =>
-                                                                                    setCharges(
-                                                                                        (
-                                                                                            current,
-                                                                                        ) =>
-                                                                                            current.filter(
-                                                                                                (
-                                                                                                    _,
-                                                                                                    i,
-                                                                                                ) =>
-                                                                                                    i !==
-                                                                                                    index,
-                                                                                            ),
-                                                                                    )
+                                                                            <InputError
+                                                                                message={
+                                                                                    errors[
+                                                                                        `goods.${index}.freight_rate`
+                                                                                    ]
                                                                                 }
-                                                                            >
-                                                                                <Trash2
-                                                                                    className="size-3.5"
-                                                                                    aria-hidden
-                                                                                />
-                                                                                Remove
-                                                                            </Button>
-                                                                        </td>
-                                                                    </tr>
-                                                                ),
-                                                            )}
-                                                        </tbody>
-                                                    </table>
+                                                                            />
+                                                                        </div>
+                                                                        <div className="space-y-1 xl:col-span-2">
+                                                                            <Label className="text-xs">
+                                                                                Freight
+                                                                                Amount
+                                                                            </Label>
+                                                                            <span className="flex h-9 items-center text-muted-foreground tabular-nums">
+                                                                                {formatAmount(
+                                                                                    computeFreightPreview(
+                                                                                        row,
+                                                                                    ),
+                                                                                )}
+                                                                            </span>
+                                                                        </div>
+                                                                    </>
+                                                                ) : null}
+                                                                <div className="space-y-1 xl:col-span-2">
+                                                                    <Label className="text-xs">
+                                                                        Goods
+                                                                        Value
+                                                                    </Label>
+                                                                    <Input
+                                                                        name={`goods[${index}][goods_value]`}
+                                                                        type="number"
+                                                                        min="0"
+                                                                        step="0.01"
+                                                                        className="h-9"
+                                                                        value={
+                                                                            row.goods_value
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
+                                                                                {
+                                                                                    goods_value:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'other',
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                    <InputError
+                                                                        message={
+                                                                            errors[
+                                                                                `goods.${index}.goods_value`
+                                                                            ]
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                                <div className="space-y-1 md:col-span-2 xl:col-span-3">
+                                                                    <Label className="flex items-center gap-1 text-xs">
+                                                                        <span>
+                                                                            Goods
+                                                                            Description
+                                                                        </span>
+                                                                        <span className="font-normal text-muted-foreground">
+                                                                            (optional)
+                                                                        </span>
+                                                                    </Label>
+                                                                    <Input
+                                                                        name={`goods[${index}][goods_description]`}
+                                                                        className="h-9"
+                                                                        value={
+                                                                            row.goods_description
+                                                                        }
+                                                                        onChange={(
+                                                                            e,
+                                                                        ) =>
+                                                                            applyGoodsField(
+                                                                                index,
+                                                                                {
+                                                                                    goods_description:
+                                                                                        e
+                                                                                            .target
+                                                                                            .value,
+                                                                                },
+                                                                                'other',
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                    <InputError
+                                                                        message={
+                                                                            errors[
+                                                                                `goods.${index}.goods_description`
+                                                                            ]
+                                                                        }
+                                                                    />
+                                                                </div>
+                                                            </div>
+                                                            <div className="flex justify-end">
+                                                                {goods.length >
+                                                                1 ? (
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="destructive"
+                                                                        size="sm"
+                                                                        className="gap-1.5"
+                                                                        onClick={() =>
+                                                                            setGoods(
+                                                                                (
+                                                                                    current,
+                                                                                ) =>
+                                                                                    current.filter(
+                                                                                        (
+                                                                                            _,
+                                                                                            i,
+                                                                                        ) =>
+                                                                                            i !==
+                                                                                            index,
+                                                                                    ),
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <Trash2
+                                                                            className="size-3.5"
+                                                                            aria-hidden
+                                                                        />
+                                                                        Remove
+                                                                    </Button>
+                                                                ) : null}
+                                                            </div>
+                                                        </div>
+                                                    ))}
                                                 </div>
-                                            )}
-                                        </LrfInnerPanel>
+                                            </LrfInnerPanel>
 
-                                        <LrfSummaryMetrics
-                                            className={
-                                                mayViewFreight
-                                                    ? 'lrf-summary-metrics--4'
-                                                    : undefined
-                                            }
-                                            items={[
-                                                {
-                                                    name: 'Weight',
-                                                    value: formatWeightMt(
-                                                        summary.totalCharged,
-                                                    ),
-                                                },
-                                                {
-                                                    name: 'Units',
-                                                    value: formatQuantity(
-                                                        summary.totalUnits,
-                                                    ),
-                                                },
-                                                ...(mayViewFreight
-                                                    ? [
-                                                          {
-                                                              name: 'Freight',
-                                                              value: formatAmount(
-                                                                  summary.totalFreight,
-                                                              ),
-                                                          },
-                                                          {
-                                                              name: 'Total Amount',
-                                                              value: formatAmount(
-                                                                  summary.totalAmount,
-                                                              ),
-                                                              hero: true,
-                                                          },
-                                                      ]
-                                                    : [
-                                                          {
-                                                              name: 'Goods Value',
-                                                              value: formatAmount(
-                                                                  summary.totalGoodsValue,
-                                                              ),
-                                                              hero: true,
-                                                          },
-                                                      ]),
-                                            ]}
-                                        />
-                                    </div>
-                                </LrfSection>
+                                            <LrfInnerPanel
+                                                title="E-way bills"
+                                                action={
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setEwbs(
+                                                                (current) => [
+                                                                    ...current,
+                                                                    {
+                                                                        ewb_number:
+                                                                            '',
+                                                                        ewb_date:
+                                                                            '',
+                                                                        valid_until:
+                                                                            '',
+                                                                    },
+                                                                ],
+                                                            )
+                                                        }
+                                                    >
+                                                        Add EWB
+                                                    </Button>
+                                                }
+                                            >
+                                                {ewbs.length === 0 ? (
+                                                    <p className="text-sm text-muted-foreground">
+                                                        No e-way bills added
+                                                        yet.
+                                                    </p>
+                                                ) : (
+                                                    <div className="overflow-x-auto">
+                                                        <table className="w-full min-w-[520px] text-left text-sm">
+                                                            <thead className="text-muted-foreground">
+                                                                <tr className="border-b border-border">
+                                                                    <th className="px-2 py-2 font-medium">
+                                                                        <Label
+                                                                            required
+                                                                        >
+                                                                            Number
+                                                                        </Label>
+                                                                    </th>
+                                                                    <th className="px-2 py-2 font-medium">
+                                                                        Date
+                                                                    </th>
+                                                                    <th className="px-2 py-2 font-medium">
+                                                                        <Label
+                                                                            required
+                                                                        >
+                                                                            Valid
+                                                                            until
+                                                                        </Label>
+                                                                    </th>
+                                                                    <th className="px-2 py-2 font-medium">
+                                                                        Remove
+                                                                    </th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {ewbs.map(
+                                                                    (
+                                                                        row,
+                                                                        index,
+                                                                    ) => (
+                                                                        <tr
+                                                                            key={
+                                                                                index
+                                                                            }
+                                                                            className="border-b border-border/70"
+                                                                        >
+                                                                            <td className="px-2 py-2">
+                                                                                <Input
+                                                                                    name={`eway_bills[${index}][ewb_number]`}
+                                                                                    className="h-9"
+                                                                                    value={
+                                                                                        row.ewb_number
+                                                                                    }
+                                                                                    onChange={(
+                                                                                        e,
+                                                                                    ) =>
+                                                                                        setEwbs(
+                                                                                            (
+                                                                                                current,
+                                                                                            ) =>
+                                                                                                current.map(
+                                                                                                    (
+                                                                                                        item,
+                                                                                                        i,
+                                                                                                    ) =>
+                                                                                                        i ===
+                                                                                                        index
+                                                                                                            ? {
+                                                                                                                  ...item,
+                                                                                                                  ewb_number:
+                                                                                                                      e
+                                                                                                                          .target
+                                                                                                                          .value,
+                                                                                                              }
+                                                                                                            : item,
+                                                                                                ),
+                                                                                        )
+                                                                                    }
+                                                                                    required
+                                                                                />
+                                                                            </td>
+                                                                            <td className="px-2 py-2">
+                                                                                <Input
+                                                                                    name={`eway_bills[${index}][ewb_date]`}
+                                                                                    type="date"
+                                                                                    className={
+                                                                                        dateFieldClass
+                                                                                    }
+                                                                                    value={
+                                                                                        row.ewb_date
+                                                                                    }
+                                                                                    onChange={(
+                                                                                        e,
+                                                                                    ) =>
+                                                                                        setEwbs(
+                                                                                            (
+                                                                                                current,
+                                                                                            ) =>
+                                                                                                current.map(
+                                                                                                    (
+                                                                                                        item,
+                                                                                                        i,
+                                                                                                    ) =>
+                                                                                                        i ===
+                                                                                                        index
+                                                                                                            ? {
+                                                                                                                  ...item,
+                                                                                                                  ewb_date:
+                                                                                                                      e
+                                                                                                                          .target
+                                                                                                                          .value,
+                                                                                                              }
+                                                                                                            : item,
+                                                                                                ),
+                                                                                        )
+                                                                                    }
+                                                                                />
+                                                                            </td>
+                                                                            <td className="px-2 py-2">
+                                                                                <Input
+                                                                                    name={`eway_bills[${index}][valid_until]`}
+                                                                                    type="date"
+                                                                                    className={
+                                                                                        dateFieldClass
+                                                                                    }
+                                                                                    value={
+                                                                                        row.valid_until
+                                                                                    }
+                                                                                    onChange={(
+                                                                                        e,
+                                                                                    ) =>
+                                                                                        setEwbs(
+                                                                                            (
+                                                                                                current,
+                                                                                            ) =>
+                                                                                                current.map(
+                                                                                                    (
+                                                                                                        item,
+                                                                                                        i,
+                                                                                                    ) =>
+                                                                                                        i ===
+                                                                                                        index
+                                                                                                            ? {
+                                                                                                                  ...item,
+                                                                                                                  valid_until:
+                                                                                                                      e
+                                                                                                                          .target
+                                                                                                                          .value,
+                                                                                                              }
+                                                                                                            : item,
+                                                                                                ),
+                                                                                        )
+                                                                                    }
+                                                                                    required
+                                                                                />
+                                                                            </td>
+                                                                            <td className="px-2 py-2">
+                                                                                <Button
+                                                                                    type="button"
+                                                                                    variant="destructive"
+                                                                                    size="sm"
+                                                                                    className="gap-1.5"
+                                                                                    onClick={() =>
+                                                                                        setEwbs(
+                                                                                            (
+                                                                                                current,
+                                                                                            ) =>
+                                                                                                current.filter(
+                                                                                                    (
+                                                                                                        _,
+                                                                                                        i,
+                                                                                                    ) =>
+                                                                                                        i !==
+                                                                                                        index,
+                                                                                                ),
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <Trash2
+                                                                                        className="size-3.5"
+                                                                                        aria-hidden
+                                                                                    />
+                                                                                    Remove
+                                                                                </Button>
+                                                                            </td>
+                                                                        </tr>
+                                                                    ),
+                                                                )}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                )}
+                                            </LrfInnerPanel>
 
-                                <LrfSection
-                                    step={optionalStep}
-                                    title="Optional Details"
-                                    description="External GR, client invoice, declared cargo value, and reference. These do not change freight."
-                                    tone="receipt"
-                                >
-                                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                        <div className="space-y-1">
-                                            <Label htmlFor="external_gr_number">
-                                                GR Number
-                                            </Label>
-                                            <Input
-                                                id="external_gr_number"
-                                                name="external_gr_number"
-                                                value={externalGrNumber}
-                                                onChange={(e) =>
-                                                    setExternalGrNumber(
-                                                        e.target.value,
-                                                    )
+                                            <LrfInnerPanel
+                                                title="Additional charges"
+                                                action={
+                                                    <Button
+                                                        type="button"
+                                                        variant="secondary"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setCharges(
+                                                                (current) => [
+                                                                    ...current,
+                                                                    {
+                                                                        description:
+                                                                            '',
+                                                                        amount: '',
+                                                                    },
+                                                                ],
+                                                            )
+                                                        }
+                                                    >
+                                                        Add charge
+                                                    </Button>
                                                 }
-                                                placeholder="External / reference GR"
-                                            />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor="client_invoice_number">
-                                                Invoice Number
-                                            </Label>
-                                            <Input
-                                                id="client_invoice_number"
-                                                name="client_invoice_number"
-                                                value={clientInvoiceNumber}
-                                                onChange={(e) =>
-                                                    setClientInvoiceNumber(
-                                                        e.target.value,
-                                                    )
+                                            >
+                                                {charges.length === 0 ? (
+                                                    <p className="text-sm text-muted-foreground">
+                                                        No additional charges
+                                                        added yet.
+                                                    </p>
+                                                ) : (
+                                                    <div className="overflow-x-auto">
+                                                        <table className="w-full min-w-[420px] text-left text-sm">
+                                                            <thead className="text-muted-foreground">
+                                                                <tr className="border-b border-border">
+                                                                    <th className="px-2 py-2 font-medium">
+                                                                        <Label
+                                                                            required
+                                                                        >
+                                                                            Description
+                                                                        </Label>
+                                                                    </th>
+                                                                    <th className="px-2 py-2 font-medium">
+                                                                        <Label
+                                                                            required
+                                                                        >
+                                                                            Amount
+                                                                        </Label>
+                                                                    </th>
+                                                                    <th className="px-2 py-2 font-medium">
+                                                                        Remove
+                                                                    </th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {charges.map(
+                                                                    (
+                                                                        row,
+                                                                        index,
+                                                                    ) => (
+                                                                        <tr
+                                                                            key={
+                                                                                index
+                                                                            }
+                                                                            className="border-b border-border/70"
+                                                                        >
+                                                                            <td className="px-2 py-2">
+                                                                                <Input
+                                                                                    name={`additional_charges[${index}][description]`}
+                                                                                    className="h-9"
+                                                                                    value={
+                                                                                        row.description
+                                                                                    }
+                                                                                    onChange={(
+                                                                                        e,
+                                                                                    ) =>
+                                                                                        setCharges(
+                                                                                            (
+                                                                                                current,
+                                                                                            ) =>
+                                                                                                current.map(
+                                                                                                    (
+                                                                                                        item,
+                                                                                                        i,
+                                                                                                    ) =>
+                                                                                                        i ===
+                                                                                                        index
+                                                                                                            ? {
+                                                                                                                  ...item,
+                                                                                                                  description:
+                                                                                                                      e
+                                                                                                                          .target
+                                                                                                                          .value,
+                                                                                                              }
+                                                                                                            : item,
+                                                                                                ),
+                                                                                        )
+                                                                                    }
+                                                                                    required
+                                                                                />
+                                                                            </td>
+                                                                            <td className="px-2 py-2">
+                                                                                <Input
+                                                                                    name={`additional_charges[${index}][amount]`}
+                                                                                    type="number"
+                                                                                    min="0.01"
+                                                                                    step="0.01"
+                                                                                    className="h-9"
+                                                                                    value={
+                                                                                        row.amount
+                                                                                    }
+                                                                                    onChange={(
+                                                                                        e,
+                                                                                    ) =>
+                                                                                        setCharges(
+                                                                                            (
+                                                                                                current,
+                                                                                            ) =>
+                                                                                                current.map(
+                                                                                                    (
+                                                                                                        item,
+                                                                                                        i,
+                                                                                                    ) =>
+                                                                                                        i ===
+                                                                                                        index
+                                                                                                            ? {
+                                                                                                                  ...item,
+                                                                                                                  amount: e
+                                                                                                                      .target
+                                                                                                                      .value,
+                                                                                                              }
+                                                                                                            : item,
+                                                                                                ),
+                                                                                        )
+                                                                                    }
+                                                                                    required
+                                                                                />
+                                                                            </td>
+                                                                            <td className="px-2 py-2">
+                                                                                <Button
+                                                                                    type="button"
+                                                                                    variant="destructive"
+                                                                                    size="sm"
+                                                                                    className="gap-1.5"
+                                                                                    onClick={() =>
+                                                                                        setCharges(
+                                                                                            (
+                                                                                                current,
+                                                                                            ) =>
+                                                                                                current.filter(
+                                                                                                    (
+                                                                                                        _,
+                                                                                                        i,
+                                                                                                    ) =>
+                                                                                                        i !==
+                                                                                                        index,
+                                                                                                ),
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    <Trash2
+                                                                                        className="size-3.5"
+                                                                                        aria-hidden
+                                                                                    />
+                                                                                    Remove
+                                                                                </Button>
+                                                                            </td>
+                                                                        </tr>
+                                                                    ),
+                                                                )}
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                )}
+                                            </LrfInnerPanel>
+
+                                            <LrfSummaryMetrics
+                                                className={
+                                                    mayViewFreight
+                                                        ? 'lrf-summary-metrics--4'
+                                                        : undefined
                                                 }
-                                                placeholder="Client material / E-Way invoice"
-                                            />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor="goods_value">
-                                                Goods Value
-                                            </Label>
-                                            <Input
-                                                id="goods_value"
-                                                name="goods_value"
-                                                value={declaredGoodsValue}
-                                                onChange={(e) =>
-                                                    setDeclaredGoodsValue(
-                                                        e.target.value,
-                                                    )
-                                                }
-                                                inputMode="decimal"
-                                                placeholder={
-                                                    summary.totalGoodsValue !==
-                                                    '0.00'
-                                                        ? `Sum of rows ${formatAmount(summary.totalGoodsValue)}`
-                                                        : 'Declared cargo value'
-                                                }
-                                            />
-                                            <p className="text-[11px] text-slate-500">
-                                                Leave blank to use the sum of
-                                                goods-row values. Not freight
-                                                revenue.
-                                            </p>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <SearchablePartySelect
-                                                id="reference_by_party_id"
-                                                name="reference_by_party_id"
-                                                label="Reference By"
-                                                options={
-                                                    lorryReceipt?.reference_by_party_id
+                                                items={[
+                                                    {
+                                                        name: 'Weight',
+                                                        value: formatWeightMt(
+                                                            summary.totalCharged,
+                                                        ),
+                                                    },
+                                                    {
+                                                        name: 'Units',
+                                                        value: formatQuantity(
+                                                            summary.totalUnits,
+                                                        ),
+                                                    },
+                                                    ...(mayViewFreight
                                                         ? [
                                                               {
-                                                                  id: lorryReceipt.reference_by_party_id,
-                                                                  name:
-                                                                      lorryReceipt.reference_by_party_name ??
-                                                                      lorryReceipt.reference_by_party_id,
+                                                                  name: 'Freight',
+                                                                  value: formatAmount(
+                                                                      summary.totalFreight,
+                                                                  ),
+                                                              },
+                                                              {
+                                                                  name: 'Total Amount',
+                                                                  value: formatAmount(
+                                                                      summary.totalAmount,
+                                                                  ),
+                                                                  hero: true,
                                                               },
                                                           ]
-                                                        : []
-                                                }
-                                                value={referenceByPartyId}
-                                                onValueChange={(next) => {
-                                                    setReferenceByPartyId(next);
-                                                    if (next === '') {
-                                                        setReferenceBy('');
-                                                    }
-                                                }}
-                                                searchUrl={urls.parties_options}
-                                                role="general_vendor"
-                                                roles={[
-                                                    'general_vendor',
-                                                    'customer',
-                                                    'transporter',
+                                                        : [
+                                                              {
+                                                                  name: 'Goods Value',
+                                                                  value: formatAmount(
+                                                                      summary.totalGoodsValue,
+                                                                  ),
+                                                                  hero: true,
+                                                              },
+                                                          ]),
                                                 ]}
-                                                createStoreUrl={
-                                                    urls.parties_store
-                                                }
-                                                createHref={urls.parties_create}
-                                                createLabel="Add"
-                                                createRole="customer"
-                                                emptyMessage="No eligible reference parties in this branch."
-                                            />
-                                            {referenceBy &&
-                                            !referenceByPartyId ? (
-                                                <p className="text-[11px] text-muted-foreground">
-                                                    Historical text reference:{' '}
-                                                    {referenceBy}
-                                                </p>
-                                            ) : null}
-                                            <input
-                                                type="hidden"
-                                                name="reference_by"
-                                                value={referenceBy}
                                             />
                                         </div>
-                                    </div>
-                                </LrfSection>
+                                    </LrfSection>
 
-                                <LrfActions>
-                                    <Button
-                                        variant="outline"
-                                        asChild
-                                        className="lrf-btn lrf-btn--outline"
+                                    <LrfSection
+                                        step={optionalStep}
+                                        title="Optional Details"
+                                        description="External GR, client invoice, declared cargo value, and reference. These do not change freight."
+                                        tone="receipt"
                                     >
-                                        <Link href={urls.show ?? urls.index}>
-                                            Cancel
-                                        </Link>
-                                    </Button>
+                                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                            <div className="space-y-1">
+                                                <Label htmlFor="external_gr_number">
+                                                    GR Number
+                                                </Label>
+                                                <Input
+                                                    id="external_gr_number"
+                                                    name="external_gr_number"
+                                                    value={externalGrNumber}
+                                                    onChange={(e) =>
+                                                        setExternalGrNumber(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="External / reference GR"
+                                                />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="client_invoice_number">
+                                                    Invoice Number
+                                                </Label>
+                                                <Input
+                                                    id="client_invoice_number"
+                                                    name="client_invoice_number"
+                                                    value={clientInvoiceNumber}
+                                                    onChange={(e) =>
+                                                        setClientInvoiceNumber(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="Client material / E-Way invoice"
+                                                />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label htmlFor="goods_value">
+                                                    Goods Value
+                                                </Label>
+                                                <Input
+                                                    id="goods_value"
+                                                    name="goods_value"
+                                                    value={declaredGoodsValue}
+                                                    onChange={(e) =>
+                                                        setDeclaredGoodsValue(
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    inputMode="decimal"
+                                                    placeholder={
+                                                        summary.totalGoodsValue !==
+                                                        '0.00'
+                                                            ? `Sum of rows ${formatAmount(summary.totalGoodsValue)}`
+                                                            : 'Declared cargo value'
+                                                    }
+                                                />
+                                                <p className="text-[11px] text-slate-500">
+                                                    Leave blank to use the sum
+                                                    of goods-row values. Not
+                                                    freight revenue.
+                                                </p>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <SearchablePartySelect
+                                                    id="reference_by_party_id"
+                                                    name="reference_by_party_id"
+                                                    label="Reference By"
+                                                    options={
+                                                        lorryReceipt?.reference_by_party_id
+                                                            ? [
+                                                                  {
+                                                                      id: lorryReceipt.reference_by_party_id,
+                                                                      name:
+                                                                          lorryReceipt.reference_by_party_name ??
+                                                                          lorryReceipt.reference_by_party_id,
+                                                                  },
+                                                              ]
+                                                            : []
+                                                    }
+                                                    value={referenceByPartyId}
+                                                    onValueChange={(next) => {
+                                                        setReferenceByPartyId(
+                                                            next,
+                                                        );
+                                                        if (next === '') {
+                                                            setReferenceBy('');
+                                                        }
+                                                    }}
+                                                    searchUrl={
+                                                        urls.parties_options
+                                                    }
+                                                    role="general_vendor"
+                                                    roles={[
+                                                        'general_vendor',
+                                                        'customer',
+                                                        'transporter',
+                                                    ]}
+                                                    createStoreUrl={
+                                                        urls.parties_store
+                                                    }
+                                                    createHref={
+                                                        urls.parties_create
+                                                    }
+                                                    createLabel="Add"
+                                                    createRole="customer"
+                                                    emptyMessage="No eligible reference parties in this branch."
+                                                />
+                                                {referenceBy &&
+                                                !referenceByPartyId ? (
+                                                    <p className="text-[11px] text-muted-foreground">
+                                                        Historical text
+                                                        reference: {referenceBy}
+                                                    </p>
+                                                ) : null}
+                                                <input
+                                                    type="hidden"
+                                                    name="reference_by"
+                                                    value={referenceBy}
+                                                />
+                                            </div>
+                                        </div>
+                                    </LrfSection>
+                                </>
+                            ) : null}
+
+                            <LrfActions>
+                                <Button
+                                    variant="outline"
+                                    asChild
+                                    className="lrf-btn lrf-btn--outline"
+                                >
+                                    <Link href={urls.show ?? urls.index}>
+                                        Cancel
+                                    </Link>
+                                </Button>
+                                {!isTruckFirstGate ? (
                                     <Button
                                         type="submit"
                                         className="lrf-btn lrf-btn--brand"
@@ -4360,11 +4298,11 @@ export default function LrForm({
                                     >
                                         Save Bilty
                                     </Button>
-                                </LrfActions>
-                            </>
-                        )}
-                    </Form>
-                )}
+                                ) : null}
+                            </LrfActions>
+                        </>
+                    )}
+                </Form>
 
                 <Dialog
                     open={pendingVehicleSwitch !== null}

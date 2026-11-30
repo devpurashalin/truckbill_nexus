@@ -276,15 +276,21 @@ export function LrfPayPills({
     onChange,
     disabled,
     ownerUnavailable = false,
+    className,
 }: {
     value: 'owner' | 'agency' | '';
     onChange: (next: 'owner' | 'agency') => void;
     disabled?: boolean;
     /** The vehicle has no Truck Owner, so only Agency can be paid. */
     ownerUnavailable?: boolean;
+    className?: string;
 }) {
     return (
-        <div className="lrf-pay-pills" role="group" aria-label="Pay to">
+        <div
+            className={cn('lrf-pay-pills', className)}
+            role="group"
+            aria-label="Pay to"
+        >
             {(
                 [
                     { id: 'owner' as const, label: 'Truck Owner' },
@@ -379,6 +385,32 @@ export function LrfOwnerDeclarationWarning({ visible }: { visible: boolean }) {
                 The selected Truck Owner has not submitted the TDS declaration.
                 Applicable TDS will be deducted as per the configured TDS rules.
             </p>
+        </div>
+    );
+}
+
+/** Applicable TDS percentage for the selected Payee, highlighted in amber. */
+export function LrfTdsBadge({
+    label,
+    className,
+}: {
+    label: string;
+    className?: string;
+}) {
+    return (
+        <div
+            className={cn(
+                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-amber-400/60 bg-amber-100 px-2.5 text-amber-950',
+                className,
+            )}
+            role="status"
+            aria-label={`Applicable TDS ${label}`}
+            data-testid="payee-tds-badge"
+        >
+            <span className="text-[0.65rem] font-bold tracking-wide text-amber-800 uppercase">
+                TDS
+            </span>
+            <span className="text-sm font-bold">{label}</span>
         </div>
     );
 }
