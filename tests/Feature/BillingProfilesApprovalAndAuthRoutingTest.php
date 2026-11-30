@@ -26,6 +26,7 @@ use App\Models\User;
 use App\Support\Files\StoredFile;
 use App\Support\Tenant\TenantContextHolder;
 use App\Support\Workspace\WorkspaceSession;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -53,6 +54,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    CarbonImmutable::setTestNow();
+    Carbon::setTestNow();
     TenantContextHolder::clear();
 });
 
@@ -242,6 +245,10 @@ test('multiple billing profiles crud, master validation, secure logo storage, ed
 });
 
 test('subscription approval separation, visibility restriction, gst conflict blocking, uniqueness, statutory window and snapshot immutability', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 16:35:00', 'UTC'); // 2026-11-30 22:05:00 IST
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     Mail::fake();
     $geo = bpSeedGeography();
     $superAdmin = User::factory()->internal()->superAdmin()->create(['password' => Hash::make('secret123')]);
@@ -378,7 +385,7 @@ test('subscription approval separation, visibility restriction, gst conflict blo
         'status' => 'paid',
         'verification_status' => 'verified',
         'gateway_payment_id' => 'pay_old_35',
-        'updated_at' => CarbonImmutable::now('Asia/Kolkata')->subDays(35),
+        'updated_at' => CarbonImmutable::now('UTC')->subDays(35),
     ])->save();
     $oldInvoice = $invoices->createPendingApprovalFromPayment($oldIntent);
     expect(fn () => $invoices->approveInvoice($superAdmin, $oldInvoice, $mhProfile18->id, 'TB/2026-27/LATE', $today))
@@ -392,11 +399,13 @@ test('subscription approval separation, visibility restriction, gst conflict blo
         'billing_profile_id' => $mhProfile18->id,
         'invoice_number' => 'MH-26-0001',
         'invoice_date' => $today,
-    ])->assertRedirect();
+    ])->assertSessionHasNoErrors()->assertRedirect();
 
     $approved = $invoice->fresh();
     expect($approved->isApprovedForCustomer())->toBeTrue()
         ->and($approved->approved_number)->toBe('MH-26-0001')
+        ->and($approved->invoice_date?->toDateString())->toBe('2026-11-30')
+        ->and($approved->payment_at?->setTimezone('Asia/Kolkata')->toDateString())->toBe('2026-11-30')
         ->and($approved->billing_profile_id)->toBe($mhProfile18->id)
         ->and((string) $approved->gst_rate_percent)->toBe('18.00')
         ->and($approved->supplier_snapshot['legal_name'])->toBe('TruckBill MH 18% Profile')

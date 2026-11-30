@@ -68,9 +68,10 @@ final class SubscriptionInvoiceService
                 }
 
                 $company = Company::query()->whereKey($intent->company_id)->firstOrFail();
-                $paymentAt = $intent->updated_at !== null
-                    ? CarbonImmutable::instance($intent->updated_at)->setTimezone('Asia/Kolkata')
-                    : CarbonImmutable::now('Asia/Kolkata');
+                $paymentAtUtc = $intent->updated_at !== null
+                    ? CarbonImmutable::instance($intent->updated_at)->utc()
+                    : CarbonImmutable::now('UTC');
+                $paymentAt = $paymentAtUtc->setTimezone('Asia/Kolkata');
                 $fy = $this->financialYear($paymentAt);
 
                 $meta = is_array($intent->meta) ? $intent->meta : [];
@@ -188,7 +189,7 @@ final class SubscriptionInvoiceService
                         'customer_snapshot' => $customerSnapshot,
                         'pricing_snapshot' => $pricingSnapshot,
                         'payment_reference' => $intent->gateway_payment_id ?? $intent->gateway_order_id ?? $intent->id,
-                        'payment_at' => $paymentAt,
+                        'payment_at' => $paymentAtUtc,
                         'approved_at' => null,
                         'issued_at' => null,
                         'approved_by' => null,
@@ -336,6 +337,8 @@ final class SubscriptionInvoiceService
                 }
 
                 $now = CarbonImmutable::now('Asia/Kolkata');
+                $nowUtc = $now->utc();
+                $issuedAtUtc = $parsedDate->setTimeFrom($now)->utc();
                 $supplierSnapshot = $this->buildImmutableSupplierSnapshot($profile, $locked);
                 $customerSnapshot = is_array($locked->customer_snapshot) && $locked->customer_snapshot !== []
                     ? $locked->customer_snapshot
@@ -376,8 +379,8 @@ final class SubscriptionInvoiceService
                         'supplier_snapshot' => $supplierSnapshot,
                         'customer_snapshot' => $customerSnapshot,
                         'pricing_snapshot' => $pricingSnapshot,
-                        'approved_at' => $now,
-                        'issued_at' => $parsedDate->setTimeFrom($now),
+                        'approved_at' => $nowUtc,
+                        'issued_at' => $issuedAtUtc,
                         'approved_by' => $actor->id,
                     ]);
                     $locked->save();
@@ -539,6 +542,7 @@ final class SubscriptionInvoiceService
             }
 
             $now = CarbonImmutable::now('Asia/Kolkata');
+            $nowUtc = $now->utc();
             $fy = $this->financialYear($now);
             $registrationKey = $locked->supplier_registration_key
                 ?? ($locked->billing_profile_id ? 'profile:'.$locked->billing_profile_id : 'company:'.$locked->company_id);
@@ -605,10 +609,12 @@ final class SubscriptionInvoiceService
                         'approved_at' => $now->toIso8601String(),
                     ],
                     'payment_reference' => $locked->payment_reference,
-                    'payment_at' => $locked->payment_at,
+                    'payment_at' => $locked->payment_at !== null
+                        ? CarbonImmutable::instance($locked->payment_at)->utc()
+                        : null,
                     'credit_note_reason' => $trimmedReason,
-                    'approved_at' => $now,
-                    'issued_at' => $now,
+                    'approved_at' => $nowUtc,
+                    'issued_at' => $nowUtc,
                     'approved_by' => $actor->id,
                 ]);
 
@@ -656,7 +662,7 @@ final class SubscriptionInvoiceService
                 $before = $locked->toArray();
                 $locked->email_status = $success ? 'sent' : 'failed';
                 $locked->email_failure_reason = $success ? null : $failureReason;
-                $locked->emailed_at = now();
+                $locked->emailed_at = CarbonImmutable::now('UTC');
                 if ($success) {
                     $locked->status = SubscriptionInvoice::STATUS_EMAILED;
                 }

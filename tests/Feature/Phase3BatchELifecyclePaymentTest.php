@@ -25,6 +25,7 @@ use App\Models\SubscriptionCatalogueVersion;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Support\Facades\Hash;
@@ -36,6 +37,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    CarbonImmutable::setTestNow();
+    Carbon::setTestNow();
     TenantContextHolder::clear();
 });
 
@@ -299,6 +302,10 @@ test('failed payment does not activate subscription', function () {
 });
 
 test('invoice number approval is immutable and email failure does not reverse approval', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 16:35:00', 'UTC'); // 2026-11-30 22:05:00 IST
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     ['company' => $company] = batchEOwnerCompany('Invoice Co');
     $approver = User::factory()->superAdmin()->create();
     $state = State::query()->firstOrCreate(
@@ -339,10 +346,13 @@ test('invoice number approval is immutable and email failure does not reverse ap
         $pending,
         $profile->id,
         'TB/2026-2027/0009',
-        now('Asia/Kolkata')->toDateString(),
+        CarbonImmutable::now('Asia/Kolkata')->toDateString(),
     );
     expect($approved->status)->toBe('approved')
-        ->and($approved->approved_number)->toBe('TB/2026-2027/0009');
+        ->and($approved->approved_number)->toBe('TB/2026-2027/0009')
+        ->and($approved->invoice_date?->toDateString())->toBe('2026-11-30')
+        ->and($approved->payment_at?->setTimezone('UTC')->toIso8601String())->toBe($pending->payment_at?->setTimezone('UTC')->toIso8601String())
+        ->and($invoices->paymentTimestamp($approved)->toDateString())->toBe('2026-11-30');
 
     expect(fn () => $approved->update(['approved_number' => 'HACK']))
         ->toThrow(SubscriptionDomainException::class);

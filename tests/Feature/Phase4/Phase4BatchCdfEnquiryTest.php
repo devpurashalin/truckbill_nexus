@@ -15,6 +15,7 @@ use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyService;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
+use App\Domains\Master\Vehicle\VehicleService;
 use App\Domains\Rbac\Enums\PermissionDomain;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Rbac\RoleAssignmentService;
@@ -41,6 +42,7 @@ use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 beforeEach(function () {
     TenantContextHolder::clear();
@@ -74,11 +76,13 @@ function cdfGrant(string $roleSlug, string $code): void
  *     branch: Branch,
  *     member: User,
  *     customer: Party,
+ *     truckOwner: Party,
  *     transporter: Party,
  *     truck: OwnerCatalogueItem,
  *     goodsType: OwnerCatalogueItem,
  *     packageType: OwnerCatalogueItem,
  *     vehicle: Vehicle,
+ *     enquiry: Enquiry,
  *     otherCompany: Company,
  *     otherBranch: Branch
  * }
@@ -207,13 +211,37 @@ function cdfWorkspace(): array
         remark: 'Create transporter',
     );
 
+    $truckOwner = $parties->create(
+        actor: $owner,
+        company: $company,
+        branch: null,
+        attributes: [
+            'name' => 'CDF Truck Owner',
+            'contact_number' => '9800010003',
+            'pan' => 'OWNER1234A',
+            'state' => 'MH',
+            'city' => 'Pune',
+            'is_gst_applicable' => false,
+        ],
+        roles: [[
+            'role' => PartyRoleType::TruckOwner->value,
+            'attributes' => [
+                'pan' => 'OWNER1234A',
+                'pan_status' => 'active',
+                'declaration' => true,
+                'goods_vehicles_count' => 1,
+            ],
+        ]],
+        remark: 'Create truck owner',
+    );
+
     $vehicle = Vehicle::query()->create([
         'company_id' => $company->id,
         'branch_id' => null,
         'registration_number' => 'MH12CDF001',
         'is_active' => true,
         'ownership' => VehicleOwnership::Market->value,
-        'owner_party_id' => $transporter->id,
+        'owner_party_id' => $truckOwner->id,
         'truck_type_id' => $truck->id,
     ]);
 
@@ -242,6 +270,7 @@ function cdfWorkspace(): array
         'branch' => $branch,
         'member' => $member,
         'customer' => $customer,
+        'truckOwner' => $truckOwner,
         'transporter' => $transporter,
         'truck' => $truck,
         'goodsType' => $goodsType,
@@ -383,6 +412,10 @@ test('option c conversion creates n lrs with reconciliation and idempotency', fu
     $result = $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], $payload);
 
     expect($result['lorry_receipts'])->toHaveCount(2)
+        ->and($result['lorry_receipts'][0]->intended_payee_type)->toBe('agency')
+        ->and($result['lorry_receipts'][0]->intended_payee_party_id)->toBe($ctx['transporter']->id)
+        ->and($result['lorry_receipts'][1]->intended_payee_type)->toBe('agency')
+        ->and($result['lorry_receipts'][1]->intended_payee_party_id)->toBe($ctx['transporter']->id)
         ->and(EnquiryConversion::query()->where('enquiry_id', $ctx['enquiry']->id)->count())->toBe(1)
         ->and($ctx['enquiry']->fresh()->status)->toBe(EnquiryStatus::Converted)
         ->and(LorryReceipt::query()->where('company_id', $ctx['company']->id)->count())->toBe(2)
@@ -391,6 +424,272 @@ test('option c conversion creates n lrs with reconciliation and idempotency', fu
     $again = $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], $payload);
     expect($again['conversion']->id)->toBe($result['conversion']->id)
         ->and(LorryReceipt::query()->where('company_id', $ctx['company']->id)->count())->toBe(2);
+});
+
+test('enquiry conversion using pay to owner resolves the market truck owner and rejects quotation transporter promotion', function () {
+    $ctx = cdfWorkspace();
+    cdfActivate($ctx);
+
+    $quotations = app(EnquiryQuotationService::class);
+    $quote = $quotations->create($ctx['company'], $ctx['branch'], $ctx['enquiry'], $ctx['owner'], [
+        'transporter_party_id' => $ctx['transporter']->id,
+        'quoted_freight' => 22000,
+    ]);
+    $quotations->selectPreferred($ctx['company'], $ctx['branch'], $ctx['enquiry'], $quote, $ctx['owner']);
+
+    $conversion = app(EnquiryConversionService::class);
+    $preview = $conversion->preview($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh());
+    $vehiclesPayload = collect($preview['suggested_vehicles'])
+        ->map(fn (array $vehicle): array => ['goods' => $vehicle['goods']])
+        ->all();
+
+    $result = $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $ctx['vehicle']->id,
+        'intended_payee_type' => 'owner',
+        'idempotency_key' => 'conv-owner-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]);
+
+    expect($result['lorry_receipts'])->toHaveCount(2)
+        ->and($result['lorry_receipts'][0]->intended_payee_type)->toBe('owner')
+        ->and($result['lorry_receipts'][0]->intended_payee_party_id)->toBe($ctx['truckOwner']->id)
+        ->and($result['lorry_receipts'][1]->intended_payee_type)->toBe('owner')
+        ->and($result['lorry_receipts'][1]->intended_payee_party_id)->toBe($ctx['truckOwner']->id);
+});
+
+test('enquiry conversion using agency persists agency pay to type and transporter party', function () {
+    $ctx = cdfWorkspace();
+    cdfActivate($ctx);
+
+    $quotations = app(EnquiryQuotationService::class);
+    $quote = $quotations->create($ctx['company'], $ctx['branch'], $ctx['enquiry'], $ctx['owner'], [
+        'transporter_party_id' => $ctx['transporter']->id,
+        'quoted_freight' => 19500,
+    ]);
+    $quotations->selectPreferred($ctx['company'], $ctx['branch'], $ctx['enquiry'], $quote, $ctx['owner']);
+
+    $conversion = app(EnquiryConversionService::class);
+    $preview = $conversion->preview($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh());
+    $vehiclesPayload = collect($preview['suggested_vehicles'])
+        ->map(fn (array $vehicle): array => ['goods' => $vehicle['goods']])
+        ->all();
+
+    $result = $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $ctx['vehicle']->id,
+        'intended_payee_type' => 'agency',
+        'intended_payee_party_id' => $ctx['transporter']->id,
+        'idempotency_key' => 'conv-agency-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]);
+
+    expect($result['lorry_receipts'])->toHaveCount(2)
+        ->and($result['lorry_receipts'][0]->intended_payee_type)->toBe('agency')
+        ->and($result['lorry_receipts'][0]->intended_payee_party_id)->toBe($ctx['transporter']->id)
+        ->and($result['lorry_receipts'][0]->intended_payee_party_id)->not->toBe($ctx['truckOwner']->id);
+});
+
+test('enquiry conversion supports dual role party as truck owner or agency with single identity', function () {
+    $ctx = cdfWorkspace();
+    cdfActivate($ctx);
+
+    $dualParty = app(PartyService::class)->create(
+        actor: $ctx['owner'],
+        company: $ctx['company'],
+        branch: null,
+        attributes: [
+            'name' => 'CDF Dual Role Partner',
+            'contact_number' => '9800010090',
+            'pan' => 'DUALP1234Z',
+            'state' => 'MH',
+            'city' => 'Pune',
+            'is_gst_applicable' => false,
+        ],
+        roles: [
+            [
+                'role' => PartyRoleType::TruckOwner->value,
+                'attributes' => ['pan' => 'DUALP1234Z', 'pan_status' => 'active', 'declaration' => true, 'goods_vehicles_count' => 2],
+            ],
+            [
+                'role' => PartyRoleType::Transporter->value,
+                'attributes' => ['pan' => 'DUALP1234Z', 'pan_status' => 'active', 'declaration' => true, 'goods_vehicles_count' => 2],
+            ],
+        ],
+        remark: 'Dual role party',
+    );
+
+    $dualVehicle = app(VehicleService::class)->create($ctx['owner'], $ctx['company'], null, [
+        'registration_number' => 'MH12DL1234',
+        'ownership' => VehicleOwnership::Market->value,
+        'owner_party_id' => $dualParty->id,
+        'truck_type_id' => $ctx['truck']->id,
+        'is_active' => true,
+    ], 'Dual market vehicle');
+
+    $quotations = app(EnquiryQuotationService::class);
+    $quote = $quotations->create($ctx['company'], $ctx['branch'], $ctx['enquiry'], $ctx['owner'], [
+        'transporter_party_id' => $dualParty->id,
+        'quoted_freight' => 18000,
+    ]);
+    $quotations->selectPreferred($ctx['company'], $ctx['branch'], $ctx['enquiry'], $quote, $ctx['owner']);
+
+    $conversion = app(EnquiryConversionService::class);
+    $preview = $conversion->preview($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh());
+    $vehiclesPayload = collect($preview['suggested_vehicles'])
+        ->map(fn (array $vehicle): array => ['goods' => $vehicle['goods']])
+        ->all();
+
+    $ownerResult = $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $dualVehicle->id,
+        'intended_payee_type' => 'owner',
+        'idempotency_key' => 'conv-dual-owner-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]);
+    expect($ownerResult['lorry_receipts'][0]->intended_payee_type)->toBe('owner')
+        ->and($ownerResult['lorry_receipts'][0]->intended_payee_party_id)->toBe($dualParty->id);
+
+    $geo = cdfEnquiryGeo();
+    $secondEnquiry = app(EnquiryService::class)->createManual($ctx['company'], $ctx['branch'], $ctx['owner'], [
+        'customer_party_id' => $ctx['customer']->id,
+        'from_state_id' => $geo['state']->id,
+        'from_city_id' => $geo['mumbai']->id,
+        'to_state_id' => $geo['state']->id,
+        'to_city_id' => $geo['pune']->id,
+        'vehicle_type_id' => $ctx['truck']->id,
+        'vehicle_quantity' => 1,
+        'goods_type_id' => $ctx['goodsType']->id,
+        'weight_mt' => 4,
+    ]);
+    $quote2 = $quotations->create($ctx['company'], $ctx['branch'], $secondEnquiry, $ctx['owner'], [
+        'transporter_party_id' => $dualParty->id,
+        'quoted_freight' => 15000,
+    ]);
+    $quotations->selectPreferred($ctx['company'], $ctx['branch'], $secondEnquiry->fresh(), $quote2, $ctx['owner']);
+
+    $preview2 = $conversion->preview($ctx['company'], $ctx['branch'], $secondEnquiry->fresh());
+    $agencyResult = $conversion->convert($ctx['company'], $ctx['branch'], $secondEnquiry->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $dualVehicle->id,
+        'intended_payee_type' => 'agency',
+        'idempotency_key' => 'conv-dual-agency-'.$secondEnquiry->id,
+        'vehicles' => collect($preview2['suggested_vehicles'])
+            ->map(fn (array $vehicle): array => ['goods' => $vehicle['goods']])
+            ->all(),
+    ]);
+    expect($agencyResult['lorry_receipts'][0]->intended_payee_type)->toBe('agency')
+        ->and($agencyResult['lorry_receipts'][0]->intended_payee_party_id)->toBe($dualParty->id);
+});
+
+test('enquiry conversion handles market truck without associated owner by rejecting pay to owner and allowing agency', function () {
+    $ctx = cdfWorkspace();
+    cdfActivate($ctx);
+
+    $ownerlessVehicle = app(VehicleService::class)->create($ctx['owner'], $ctx['company'], null, [
+        'registration_number' => 'MH12NW1234',
+        'ownership' => VehicleOwnership::Market->value,
+        'owner_party_id' => null,
+        'truck_type_id' => $ctx['truck']->id,
+        'is_active' => true,
+    ], 'Ownerless market vehicle');
+
+    $quotations = app(EnquiryQuotationService::class);
+    $quote = $quotations->create($ctx['company'], $ctx['branch'], $ctx['enquiry'], $ctx['owner'], [
+        'transporter_party_id' => $ctx['transporter']->id,
+        'quoted_freight' => 16000,
+    ]);
+    $quotations->selectPreferred($ctx['company'], $ctx['branch'], $ctx['enquiry'], $quote, $ctx['owner']);
+
+    $conversion = app(EnquiryConversionService::class);
+    $preview = $conversion->preview($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh());
+    $vehiclesPayload = collect($preview['suggested_vehicles'])
+        ->map(fn (array $vehicle): array => ['goods' => $vehicle['goods']])
+        ->all();
+
+    expect(fn () => $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $ownerlessVehicle->id,
+        'intended_payee_type' => 'owner',
+        'idempotency_key' => 'conv-ownerless-fail-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]))->toThrow(ValidationException::class, 'no Truck Owner');
+
+    $agencyResult = $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $ownerlessVehicle->id,
+        'idempotency_key' => 'conv-ownerless-agency-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]);
+    expect($agencyResult['lorry_receipts'])->toHaveCount(2)
+        ->and($agencyResult['lorry_receipts'][0]->intended_payee_type)->toBe('agency')
+        ->and($agencyResult['lorry_receipts'][0]->intended_payee_party_id)->toBe($ctx['transporter']->id);
+});
+
+test('enquiry quotations remain transporter only and conversion rejects invalid payee roles without auto granting roles', function () {
+    $ctx = cdfWorkspace();
+    cdfActivate($ctx);
+
+    $quotations = app(EnquiryQuotationService::class);
+
+    // Truck Owner without Transporter role cannot quote on an enquiry.
+    expect(fn () => $quotations->create($ctx['company'], $ctx['branch'], $ctx['enquiry'], $ctx['owner'], [
+        'transporter_party_id' => $ctx['truckOwner']->id,
+        'quoted_freight' => 17000,
+    ]))->toThrow(ValidationException::class, 'active Transporter role');
+
+    $quote = $quotations->create($ctx['company'], $ctx['branch'], $ctx['enquiry'], $ctx['owner'], [
+        'transporter_party_id' => $ctx['transporter']->id,
+        'quoted_freight' => 17500,
+    ]);
+    $quotations->selectPreferred($ctx['company'], $ctx['branch'], $ctx['enquiry'], $quote, $ctx['owner']);
+
+    $conversion = app(EnquiryConversionService::class);
+    $preview = $conversion->preview($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh());
+    $vehiclesPayload = collect($preview['suggested_vehicles'])
+        ->map(fn (array $vehicle): array => ['goods' => $vehicle['goods']])
+        ->all();
+
+    // Passing Transporter-only party as Owner payee must fail without auto-granting TruckOwner.
+    expect(fn () => $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $ctx['vehicle']->id,
+        'intended_payee_type' => 'owner',
+        'intended_payee_party_id' => $ctx['transporter']->id,
+        'idempotency_key' => 'conv-invalid-owner-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]))->toThrow(ValidationException::class);
+
+    // Legacy / misconfigured vehicle with Transporter-only owner must still reject Owner Pay To cleanly.
+    $legacyInvalidVehicle = Vehicle::query()->create([
+        'company_id' => $ctx['company']->id,
+        'branch_id' => null,
+        'registration_number' => 'MH12BADOWN',
+        'is_active' => true,
+        'ownership' => VehicleOwnership::Market->value,
+        'owner_party_id' => $ctx['transporter']->id,
+        'truck_type_id' => $ctx['truck']->id,
+    ]);
+    expect(fn () => $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $legacyInvalidVehicle->id,
+        'intended_payee_type' => 'owner',
+        'idempotency_key' => 'conv-legacy-bad-owner-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]))->toThrow(ValidationException::class, 'active Truck Owner role');
+
+    // Passing TruckOwner-only party as Agency payee must fail without auto-granting Transporter.
+    expect(fn () => $conversion->convert($ctx['company'], $ctx['branch'], $ctx['enquiry']->fresh(), $ctx['owner'], [
+        'workflow_context' => 'broker',
+        'vehicle_id' => $ctx['vehicle']->id,
+        'intended_payee_type' => 'agency',
+        'intended_payee_party_id' => $ctx['truckOwner']->id,
+        'idempotency_key' => 'conv-invalid-agency-'.$ctx['enquiry']->id,
+        'vehicles' => $vehiclesPayload,
+    ]))->toThrow(ValidationException::class, 'active Transporter role');
+
+    expect($ctx['transporter']->roles()->where('role', PartyRoleType::TruckOwner->value)->exists())->toBeFalse()
+        ->and($ctx['truckOwner']->roles()->where('role', PartyRoleType::Transporter->value)->exists())->toBeFalse();
 });
 
 test('tenant isolation blocks cross company conversion preview', function () {

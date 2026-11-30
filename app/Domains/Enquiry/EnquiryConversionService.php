@@ -177,7 +177,9 @@ final class EnquiryConversionService
                     'converted_at' => now(),
                 ]);
 
-                $lrPayloadBase = $this->baseLrPayload($locked, $workflowContext, $payload);
+                $locked->loadMissing('quotations');
+                $preferredQuotation = $this->preferredQuotation($locked);
+                $lrPayloadBase = $this->baseLrPayload($locked, $workflowContext, $payload, $preferredQuotation);
                 $createdLrs = [];
 
                 foreach (array_values($vehicles) as $index => $vehicleAlloc) {
@@ -464,8 +466,12 @@ final class EnquiryConversionService
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
-    private function baseLrPayload(Enquiry $enquiry, LrWorkflowContext $context, array $payload): array
-    {
+    private function baseLrPayload(
+        Enquiry $enquiry,
+        LrWorkflowContext $context,
+        array $payload,
+        ?EnquiryQuotation $preferred = null,
+    ): array {
         $data = [
             'workflow_context' => $context->value,
             'number_mode' => 'auto',
@@ -495,14 +501,8 @@ final class EnquiryConversionService
             }
             $data['vehicle_id'] = $vehicle->id;
 
-            // Market conversion requires Pay To / Payee (PO-LGC-018). Prefer explicit
-            // payload; otherwise default to Truck Owner = vehicle registered owner.
-            $payeeType = strtolower(trim((string) ($payload['intended_payee_type'] ?? 'owner')));
-            $payeePartyId = $payload['intended_payee_party_id'] ?? null;
-            if ($payeePartyId === null || $payeePartyId === '') {
-                $payeePartyId = $vehicle->owner_party_id;
-            }
-            $data['intended_payee_type'] = $payeeType !== '' ? $payeeType : 'owner';
+            [$payeeType, $payeePartyId] = $this->resolveMarketBrokerPayee($vehicle, $preferred, $payload);
+            $data['intended_payee_type'] = $payeeType;
             $data['intended_payee_party_id'] = $payeePartyId;
 
             if (filled($payload['from_station_id'] ?? null)) {
@@ -542,6 +542,51 @@ final class EnquiryConversionService
         }
 
         return $data;
+    }
+
+    /**
+     * Role-separated Pay To resolution: Truck Owner comes from Truck Master;
+     * preferred Enquiry quotation is Transporter-only and maps to Agency.
+     *
+     * @param  array<string, mixed>  $payload
+     * @return array{0: string, 1: string|null}
+     */
+    private function resolveMarketBrokerPayee(
+        Vehicle $vehicle,
+        ?EnquiryQuotation $preferred,
+        array $payload,
+    ): array {
+        $rawPayeeType = $payload['intended_payee_type'] ?? null;
+        $payeeType = is_string($rawPayeeType) ? strtolower(trim($rawPayeeType)) : '';
+        $rawPayeePartyId = $payload['intended_payee_party_id'] ?? null;
+        $explicitPartyId = is_string($rawPayeePartyId) && trim($rawPayeePartyId) !== ''
+            ? trim($rawPayeePartyId)
+            : null;
+
+        if ($payeeType === 'owner') {
+            return ['owner', $explicitPartyId ?? $vehicle->owner_party_id];
+        }
+        if ($payeeType === 'agency') {
+            return ['agency', $explicitPartyId ?? $preferred?->transporter_party_id];
+        }
+        if ($payeeType !== '') {
+            return [$payeeType, $explicitPartyId];
+        }
+        if ($explicitPartyId !== null) {
+            if ($preferred !== null && $explicitPartyId === $preferred->transporter_party_id) {
+                return ['agency', $explicitPartyId];
+            }
+            if ($vehicle->owner_party_id !== null && $explicitPartyId === $vehicle->owner_party_id) {
+                return ['owner', $explicitPartyId];
+            }
+
+            return ['agency', $explicitPartyId];
+        }
+        if ($preferred !== null) {
+            return ['agency', $preferred->transporter_party_id];
+        }
+
+        return ['owner', $vehicle->owner_party_id];
     }
 
     private function preferredQuotation(Enquiry $enquiry): ?EnquiryQuotation

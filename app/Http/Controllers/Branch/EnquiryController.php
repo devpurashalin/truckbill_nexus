@@ -599,6 +599,8 @@ class EnquiryController extends Controller
         $payload = $request->validate([
             'workflow_context' => ['required', 'string', 'in:broker,own_fleet,partload'],
             'vehicle_id' => ['nullable', 'uuid'],
+            'intended_payee_type' => ['nullable', 'string', 'in:owner,agency'],
+            'intended_payee_party_id' => ['nullable', 'uuid'],
             'from_station_id' => ['nullable', 'uuid'],
             'to_station_id' => ['nullable', 'uuid'],
             'idempotency_key' => ['nullable', 'string', 'max:128'],

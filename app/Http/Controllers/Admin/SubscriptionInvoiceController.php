@@ -163,7 +163,7 @@ class SubscriptionInvoiceController extends Controller
                     'amount' => (string) $invoice->amount,
                     'currency' => $invoice->currency,
                     'invoice_date' => $isApproved
-                        ? ($invoice->invoice_date?->toDateString() ?? ($invoice->issued_at ?? $invoice->approved_at)?->toDateString())
+                        ? ($invoice->invoice_date?->toDateString() ?? ($invoice->issued_at ?? $invoice->approved_at)?->setTimezone('Asia/Kolkata')->toDateString())
                         : null,
                     'statutory_deadline' => $deadline->toDateString(),
                     'is_overdue' => ! $isApproved && $todayIst->greaterThan($deadline),

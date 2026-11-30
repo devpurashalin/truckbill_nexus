@@ -32,6 +32,8 @@ use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\Carbon;
+use Carbon\CarbonImmutable;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Support\Facades\Cache;
@@ -54,6 +56,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    CarbonImmutable::setTestNow();
+    Carbon::setTestNow();
     TenantContextHolder::clear();
 });
 
@@ -128,6 +132,10 @@ function sbSeedPlatformProfile(User $admin, string $stateCode = '27', string $st
 // Scenarios 1, 2, 3, 4, 5: Simplified Purchase, Mid-term Prorated Upgrade, Accounting Add-on,
 // Platform Billing Profile, Pending Approval -> Manual Invoice Approval, Immutable CGST/SGST vs IGST Invoices, Credit Notes & Duplicate Callback Idempotency.
 test('simplified subscription purchase, prorated upgrade, accounting add-on, immutable gst invoices and idempotent callbacks', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 16:35:00', 'UTC'); // 2026-11-30 22:05:00 IST
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     $superAdmin = sbCreateSuperAdmin();
     $profile = sbSeedPlatformProfile($superAdmin, '27', 'Maharashtra');
 
@@ -350,14 +358,17 @@ test('simplified subscription purchase, prorated upgrade, accounting add-on, imm
 
     // Super Admin approves Invoice B with Billing Profile + manual invoice number.
     sbLoginAs($superAdmin);
+    $invoiceDate = CarbonImmutable::now('Asia/Kolkata')->toDateString();
     $this->post(route('admin.subscription-invoices.approve', $invoiceB), [
         'billing_profile_id' => $profile->id,
         'invoice_number' => 'TB/2026-27/0002',
-        'invoice_date' => now('Asia/Kolkata')->toDateString(),
-    ])->assertRedirect();
+        'invoice_date' => $invoiceDate,
+    ])->assertSessionHasNoErrors()->assertRedirect();
 
     $invoiceB->refresh();
-    expect(in_array($invoiceB->status, ['approved', 'issued', 'emailed'], true))->toBeTrue()
+    expect($invoiceB->isApprovedForCustomer())->toBeTrue()
+        ->and($invoiceB->invoice_date?->toDateString())->toBe('2026-11-30')
+        ->and(in_array($invoiceB->status, ['approved', 'issued', 'emailed'], true))->toBeTrue()
         ->and($invoiceB->approved_number)->toBe('TB/2026-27/0002')
         ->and($invoiceB->supplier_snapshot['legal_name'])->toBe('TruckBill SaaS Platform Pvt Ltd');
 

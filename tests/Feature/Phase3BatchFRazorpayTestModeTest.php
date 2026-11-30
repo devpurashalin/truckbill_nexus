@@ -24,6 +24,7 @@ use App\Models\SubscriptionInvoice;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -46,6 +47,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    CarbonImmutable::setTestNow();
+    Carbon::setTestNow();
     TenantContextHolder::clear();
     Mockery::close();
 });
@@ -569,6 +572,10 @@ test('verified payment activates subscription and queues pending approval invoic
 });
 
 test('super admin can approve subscription invoice with billing profile and manual invoice number', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 16:35:00', 'UTC'); // 2026-11-30 22:05:00 IST
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     ['company' => $company, 'draft' => $draft] = batchFOwnerDraft();
     $gateway = new FakePaymentGateway;
     $intent = (new PaymentIntentService($gateway))->create($company, 'subscription_activation', '50.00', 'sa-inv', subscription: $draft);
@@ -599,17 +606,25 @@ test('super admin can approve subscription invoice with billing profile and manu
 
     test()->actingAs($sa);
 
+    $invoiceDate = CarbonImmutable::now('Asia/Kolkata')->toDateString();
     $this->post(route('admin.subscription-invoices.approve', $invoice), [
         'billing_profile_id' => $profile->id,
         'invoice_number' => 'TB/2026-27/SA01',
-        'invoice_date' => now('Asia/Kolkata')->toDateString(),
-    ])->assertRedirect();
+        'invoice_date' => $invoiceDate,
+    ])->assertSessionHasNoErrors()->assertRedirect();
 
-    expect($invoice->fresh()->approved_number)->toBe('TB/2026-27/SA01')
-        ->and(in_array($invoice->fresh()->status, ['approved', 'issued', 'emailed'], true))->toBeTrue();
+    $approved = $invoice->fresh();
+    expect($approved->isApprovedForCustomer())->toBeTrue()
+        ->and($approved->approved_number)->toBe('TB/2026-27/SA01')
+        ->and($approved->invoice_date?->toDateString())->toBe('2026-11-30')
+        ->and(in_array($approved->status, ['approved', 'issued', 'emailed'], true))->toBeTrue();
 });
 
 test('owner cannot approve invoice numbers', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 16:35:00', 'UTC');
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     ['owner' => $owner, 'company' => $company, 'draft' => $draft] = batchFOwnerDraft();
     $gateway = new FakePaymentGateway;
     $intent = (new PaymentIntentService($gateway))->create($company, 'subscription_activation', '50.00', 'own-inv', subscription: $draft);
@@ -621,6 +636,6 @@ test('owner cannot approve invoice numbers', function () {
     $this->post(route('admin.subscription-invoices.approve', $invoice), [
         'billing_profile_id' => (string) Str::uuid(),
         'invoice_number' => 'HACKED',
-        'invoice_date' => now('Asia/Kolkata')->toDateString(),
+        'invoice_date' => CarbonImmutable::now('Asia/Kolkata')->toDateString(),
     ])->assertForbidden();
 });

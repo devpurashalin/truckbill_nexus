@@ -89,7 +89,7 @@ final class SubscriptionInvoiceDocumentService
                 'financial_year' => $invoice->financial_year,
                 'invoice_date' => $invoice->invoice_date?->toDateString()
                     ?? ($pricing['invoice_date'] ?? null)
-                    ?? ($isApproved ? ($invoice->issued_at ?? $invoice->approved_at)?->toDateString() : null),
+                    ?? ($isApproved ? ($invoice->issued_at ?? $invoice->approved_at)?->setTimezone('Asia/Kolkata')->toDateString() : null),
                 'purchase_type' => $invoice->purchase_type,
                 'sac_code' => $invoice->sac_code ?? config('subscription.billing.default_sac_code', '998314'),
                 'service_period_start' => $invoice->service_period_start?->toDateString(),
@@ -99,7 +99,7 @@ final class SubscriptionInvoiceDocumentService
                 'is_inter_state' => (bool) $invoice->is_inter_state,
                 'credit_note_reason' => $invoice->credit_note_reason,
                 'issued_at' => $isApproved
-                    ? ($invoice->invoice_date?->toDateString() ?? ($invoice->issued_at ?? $invoice->approved_at)?->toDateString())
+                    ? ($invoice->invoice_date?->toDateString() ?? ($invoice->issued_at ?? $invoice->approved_at)?->setTimezone('Asia/Kolkata')->toDateString())
                     : null,
                 'approved_at' => $invoice->approved_at?->toIso8601String(),
                 'approved_by_name' => $approverName !== '' ? $approverName : null,

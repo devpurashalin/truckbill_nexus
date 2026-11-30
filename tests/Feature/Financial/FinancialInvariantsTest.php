@@ -1,20 +1,30 @@
 <?php
 
+use App\Domains\Accounting\AccountingActivationLifecycleService;
+use App\Domains\Accounting\AccountingWorkspaceService;
+use App\Domains\Accounting\Enums\AccountingPostingStatus;
 use App\Domains\Broker\Adjustment\BrokerAdjustmentService;
 use App\Domains\Broker\Enums\BookBalanceEntryType;
 use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\Invoice\BrokerInvoiceService;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyCombinedPaymentService;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
+use App\Domains\Broker\LorryHire\LorryHireCancellationService;
+use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Broker\Voucher\TransporterBookBalanceService;
 use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
 use App\Domains\OwnFleet\Trip\TripExpenseService;
+use App\Models\AccountingPostingLink;
+use App\Models\BankCashAccount;
 use App\Models\BrokerInvoice;
 use App\Models\OwnerCatalogueItem;
 use App\Models\TransporterBookBalanceEntry;
+use App\Models\TransporterVoucher;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -35,6 +45,7 @@ beforeEach(function () {
     brokerGrantDeliveryAdjustmentPermissions();
     brokerGrantInvoicePermissions();
     brokerGrantVoucherPermissions();
+    brokerGrantLinkedBiltyPermissions();
 });
 
 afterEach(function () {
@@ -127,7 +138,7 @@ test('broker lorry hire net payable reflects freight tds adjustments and voucher
     assertLorryHirePayableInvariant($hire);
     expect(bccomp($calc->summarize($hire)['net_payable'], $before['net_payable'], 2))->toBe(1);
 
-    app(TransporterVoucherService::class)->createForLorryHire($hire->fresh(), $ctx['member'], [
+    $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire->fresh(), $ctx['member'], [
         'amount' => '400.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
@@ -197,4 +208,172 @@ test('adjust in advance voucher book entry reconciles with hire outstanding', fu
 
     assertLorryHirePayableInvariant($hire->fresh());
     expect((string) $hire->fresh()->outstanding_amount)->toBe(bcsub($netPayable, '150.00', 2));
+});
+
+test('immediate voucher deduction and cash or bank accounting postings remain invariant across pending in progress and paid transitions', function () {
+    $ctx = brokerWorkspace(['accounting']);
+    app(AccountingWorkspaceService::class)->bootstrap($ctx['company']);
+    app(AccountingActivationLifecycleService::class)->activateCutover(
+        $ctx['company']->fresh(),
+        $ctx['owner'],
+        null,
+        $ctx['branch'],
+    );
+    tripActivate($ctx['company'], $ctx['branch']);
+
+    $hire = brokerCreateLorryHire($ctx);
+    $account = BankCashAccount::query()->create([
+        'company_id' => $ctx['company']->id,
+        'branch_id' => $ctx['branch']->id,
+        'name' => 'Invariant Operating Bank',
+        'account_kind' => 'bank',
+        'is_active' => true,
+    ]);
+
+    $vouchers = app(TransporterVoucherService::class);
+    $netPayable = (string) $hire->fresh()->outstanding_amount;
+
+    // 1. Pending Bank voucher deducts operational outstanding immediately with zero paid_amount & zero GL posting.
+    $bankVoucher = $vouchers->createForLorryHire($hire->fresh(), $ctx['member'], [
+        'amount' => '2000.00',
+        'payment_type' => VoucherPaymentType::Advance->value,
+        'payment_mode' => VoucherPaymentMode::Bank->value,
+        'bank_cash_account_id' => $account->id,
+    ]);
+    expect($bankVoucher->status)->toBe(VoucherStatus::Pending)
+        ->and((string) $hire->fresh()->paid_amount)->toBe('0.00')
+        ->and((string) $hire->fresh()->outstanding_amount)->toBe(bcsub($netPayable, '2000.00', 2));
+    assertLorryHirePayableInvariant($hire->fresh());
+
+    // 2. In Progress Cash voucher deducts immediately without modifying paid_amount or GL voucher postings.
+    $cashVoucher = $vouchers->createForLorryHire($hire->fresh(), $ctx['member'], [
+        'amount' => '1500.00',
+        'payment_type' => VoucherPaymentType::Partial->value,
+        'payment_mode' => VoucherPaymentMode::Cash->value,
+    ]);
+    $outstandingAfterCreation = (string) $hire->fresh()->outstanding_amount;
+    expect($cashVoucher->status)->toBe(VoucherStatus::InProgress)
+        ->and((string) $hire->fresh()->paid_amount)->toBe('0.00')
+        ->and($outstandingAfterCreation)->toBe(bcsub($netPayable, '3500.00', 2));
+    assertLorryHirePayableInvariant($hire->fresh());
+
+    // 3. Transition Pending -> In Progress must NOT change operational outstanding.
+    $bankVoucher = $vouchers->transitionStatus($bankVoucher, $ctx['member'], VoucherStatus::InProgress);
+    expect((string) $hire->fresh()->outstanding_amount)->toBe($outstandingAfterCreation)
+        ->and((string) $hire->fresh()->paid_amount)->toBe('0.00');
+    assertLorryHirePayableInvariant($hire->fresh());
+
+    // 4. Transition In Progress -> Paid updates paid_amount & posts Cash/Bank GL voucher without shifting outstanding.
+    $vouchers->transitionStatus($bankVoucher, $ctx['member'], VoucherStatus::Paid);
+    expect((string) $hire->fresh()->outstanding_amount)->toBe($outstandingAfterCreation)
+        ->and((string) $hire->fresh()->paid_amount)->toBe('2000.00');
+    assertLorryHirePayableInvariant($hire->fresh());
+
+    $vouchers->transitionStatus($cashVoucher, $ctx['member'], VoucherStatus::Paid);
+    expect((string) $hire->fresh()->outstanding_amount)->toBe($outstandingAfterCreation)
+        ->and((string) $hire->fresh()->paid_amount)->toBe('3500.00')
+        ->and(AccountingPostingLink::query()
+            ->where('company_id', $ctx['company']->id)
+            ->where('source_type', TransporterVoucher::class)
+            ->where('posting_purpose', 'transporter_voucher_paid')
+            ->where('status', AccountingPostingStatus::Posted->value)
+            ->count())->toBe(2);
+    assertLorryHirePayableInvariant($hire->fresh());
+});
+
+test('voucher release on cancellation negative adjusted amount and linked bilty combined payment uphold invariants', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $vouchers = app(TransporterVoucherService::class);
+
+    // A. Voucher cancellation via Lorry Hire cancellation restores unpaid & adjust-in-advance reservations cleanly.
+    $cancelHire = brokerCreateLorryHire($ctx);
+    app(TransporterBookBalanceService::class)->createSignedEntry($ctx['company'], $ctx['branch'], $ctx['member'], [
+        'transporter_party_id' => $cancelHire->transporter_party_id,
+        'amount' => '1000.00',
+        'entry_type' => BookBalanceEntryType::AdvanceAdjustment->value,
+        'source_type' => 'test_seed',
+        'source_id' => (string) Str::uuid(),
+    ]);
+    $paidCash = $vouchers->createForLorryHire($cancelHire->fresh(), $ctx['member'], [
+        'amount' => '1200.00',
+        'payment_type' => VoucherPaymentType::Advance->value,
+        'payment_mode' => VoucherPaymentMode::Cash->value,
+    ]);
+    $vouchers->transitionStatus($paidCash, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->createForLorryHire($cancelHire->fresh(), $ctx['member'], [
+        'amount' => '300.00',
+        'payment_type' => VoucherPaymentType::Partial->value,
+        'payment_mode' => VoucherPaymentMode::AdjustInAdvance->value,
+    ]);
+    assertLorryHirePayableInvariant($cancelHire->fresh());
+
+    app(LorryHireCancellationService::class)->cancel($cancelHire->fresh(), $ctx['member'], [
+        'reason' => 'Cancel with unpaid reservation and paid voucher',
+        'settle_outstanding' => false,
+    ]);
+    assertLorryHirePayableInvariant($cancelHire->fresh());
+
+    // B. Negative Adjusted Amount: shortage after full paid cash voucher reconciles via ExcessPaymentAdjustment.
+    $negHire = brokerCreateLorryHire($ctx);
+    $fullCash = $vouchers->createForLorryHire($negHire->fresh(), $ctx['member'], [
+        'amount' => (string) $negHire->fresh()->outstanding_amount,
+        'payment_type' => VoucherPaymentType::Final->value,
+        'payment_mode' => VoucherPaymentMode::Cash->value,
+    ]);
+    $vouchers->transitionStatus($fullCash, $ctx['member'], VoucherStatus::Paid);
+    assertLorryHirePayableInvariant($negHire->fresh());
+
+    brokerDeliverLr($negHire->lorryReceipt, $ctx, 'MEMO-NEG-1');
+    app(BrokerAdjustmentService::class)->createShortage($negHire->fresh(), $ctx['member'], [
+        'quantity' => '1',
+        'rate' => '350.00',
+        'amount' => '350.00',
+    ]);
+    $negSummary = app(LorryHireCalculationService::class)->summarize($negHire->fresh(['adjustments', 'vouchers', 'bookBalanceEntries', 'customAmounts']));
+    expect($negSummary['negative_adjusted_amount'])->toBe('350.00')
+        ->and((string) $negHire->fresh()->outstanding_amount)->toBe('0.00');
+    assertLorryHirePayableInvariant($negHire->fresh());
+
+    // C. Linked Bilty Combined Payment with negative sibling offset & active Cash voucher transitions.
+    $market = brokerCreateTransporterAndMarketVehicle($ctx);
+    $lrA = brokerCreateBrokerLrOnVehicle($ctx, $market['vehicle']);
+    $lrB = brokerCreateBrokerLrOnVehicle($ctx, $market['vehicle']);
+
+    $hireA = app(LorryHireService::class)->createFromLorryReceipt($lrA, $ctx['member'], brokerHirePayloadFromLr($lrA));
+    $hireB = app(LorryHireService::class)->createFromLorryReceipt($lrB, $ctx['member'], brokerHirePayloadFromLr($lrB));
+
+    $paidB = $vouchers->createForLorryHire($hireB->fresh(), $ctx['member'], [
+        'amount' => (string) $hireB->fresh()->outstanding_amount,
+        'payment_type' => VoucherPaymentType::Final->value,
+        'payment_mode' => VoucherPaymentMode::Cash->value,
+    ]);
+    $vouchers->transitionStatus($paidB, $ctx['member'], VoucherStatus::Paid);
+
+    $group = app(LinkedBiltyGroupService::class)->createGroup($ctx['member'], $ctx['company'], $ctx['branch'], [
+        'vehicle_id' => $market['vehicle']->id,
+        'lorry_receipt_ids' => [$lrA->id, $lrB->id],
+    ]);
+
+    brokerDeliverLr($lrB, $ctx, 'MEMO-LNK-1');
+    app(BrokerAdjustmentService::class)->createShortage($hireB->fresh(), $ctx['member'], [
+        'quantity' => '1',
+        'rate' => '250.00',
+        'amount' => '250.00',
+    ]);
+
+    $combined = app(LinkedBiltyCombinedPaymentService::class);
+    $groupNet = $combined->groupPayable($group->fresh());
+    $combinedPayment = $combined->pay($group->fresh(), $ctx['member'], [
+        'amount' => $groupNet,
+        'payment_type' => VoucherPaymentType::Final->value,
+        'payment_mode' => VoucherPaymentMode::Cash->value,
+    ]);
+
+    assertLorryHirePayableInvariant($hireA->fresh());
+    assertLorryHirePayableInvariant($hireB->fresh());
+
+    $combined->transitionStatus($combinedPayment, $ctx['member'], VoucherStatus::Paid);
+    assertLorryHirePayableInvariant($hireA->fresh());
+    assertLorryHirePayableInvariant($hireB->fresh());
 });

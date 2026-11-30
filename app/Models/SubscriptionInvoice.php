@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Domains\Subscription\Exceptions\SubscriptionDomainException;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -147,6 +148,19 @@ class SubscriptionInvoice extends Model
             'issued_at' => 'datetime',
             'emailed_at' => 'datetime',
         ];
+    }
+
+    public function setAttribute($key, $value): mixed
+    {
+        if (in_array($key, ['payment_at', 'approved_at', 'issued_at', 'emailed_at'], true)) {
+            if ($value instanceof \DateTimeInterface) {
+                $value = CarbonImmutable::instance($value)->utc();
+            } elseif (is_string($value) && trim($value) !== '') {
+                $value = $this->asDateTime($value)->utc();
+            }
+        }
+
+        return parent::setAttribute($key, $value);
     }
 
     protected static function booted(): void

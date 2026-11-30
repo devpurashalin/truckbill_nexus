@@ -23,6 +23,7 @@ use App\Models\SubscriptionPlan;
 use App\Models\TdsRule;
 use App\Models\User;
 use App\Support\Tenant\TenantContextHolder;
+use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -38,6 +39,8 @@ beforeEach(function () {
 });
 
 afterEach(function () {
+    CarbonImmutable::setTestNow();
+    Carbon::setTestNow();
     TenantContextHolder::clear();
 });
 
@@ -139,6 +142,10 @@ test('owner subscription overview exposes capacity storage and quotas from servi
 });
 
 test('scheduled downgrade finalization command is idempotent', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 12:00:00', 'UTC');
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     ['owner' => $owner, 'company' => $company] = batchGOwnerCompany('Downgrade Sched Co');
     $catalogue = SubscriptionCatalogueVersion::query()->where('code', 'v2026-initial')->firstOrFail();
     $plan = SubscriptionPlan::query()->where('catalogue_version_id', $catalogue->id)->where('is_active', true)->firstOrFail();
@@ -176,6 +183,10 @@ test('scheduled downgrade finalization command is idempotent', function () {
 });
 
 test('invoice html preview download and email do not reverse approval', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 16:35:00', 'UTC'); // 2026-11-30 22:05:00 IST
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     Mail::fake();
     ['owner' => $owner, 'company' => $company] = batchGOwnerCompany('Invoice Doc Co');
     $catalogue = SubscriptionCatalogueVersion::query()->where('code', 'v2026-initial')->firstOrFail();
@@ -241,13 +252,16 @@ test('invoice html preview download and email do not reverse approval', function
         ->assertForbidden();
 
     $issuedNumber = 'TB/2026-2027/G001';
+    $invoiceDate = CarbonImmutable::now('Asia/Kolkata')->toDateString();
     $approved = $invoices->approveInvoice(
         $admin,
         $invoice,
         $profile->id,
         $issuedNumber,
-        now('Asia/Kolkata')->toDateString(),
+        $invoiceDate,
     );
+    expect($approved->isApprovedForCustomer())->toBeTrue()
+        ->and($approved->invoice_date?->toDateString())->toBe('2026-11-30');
 
     // Avoid session-policy logout across sequential HTTP calls: exercise document service + one Inertia show.
     $html = app(SubscriptionInvoiceDocumentService::class)->renderHtml($approved);
@@ -269,6 +283,10 @@ test('invoice html preview download and email do not reverse approval', function
 });
 
 test('owner cannot approve invoice numbers', function () {
+    $frozenUtc = CarbonImmutable::parse('2026-11-30 16:35:00', 'UTC');
+    CarbonImmutable::setTestNow($frozenUtc);
+    Carbon::setTestNow($frozenUtc);
+
     ['owner' => $owner, 'company' => $company] = batchGOwnerCompany('No Approve Co');
     $invoice = SubscriptionInvoice::query()->create([
         'company_id' => $company->id,
@@ -282,7 +300,7 @@ test('owner cannot approve invoice numbers', function () {
         ->post(route('admin.subscription-invoices.approve', $invoice), [
             'billing_profile_id' => (string) Str::uuid(),
             'invoice_number' => 'HACKED',
-            'invoice_date' => now('Asia/Kolkata')->toDateString(),
+            'invoice_date' => CarbonImmutable::now('Asia/Kolkata')->toDateString(),
         ])
         ->assertForbidden();
 
