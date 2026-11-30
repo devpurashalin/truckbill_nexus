@@ -1,6 +1,5 @@
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
-import InputError from '@/components/input-error';
 import {
     QuickCreateCatalogueSheet,
     type QuickCreatedCatalogueItem,
@@ -10,21 +9,20 @@ import {
     type QuickCreatedTyreLayout,
 } from '@/components/masters/quick-create-tyre-layout-sheet';
 import {
+    QUICK_ADD_SELECT_CLASS,
+    QuickAddField,
+    QuickAddGrid,
+    QuickAddInlineAction,
+    QuickAddSection,
+    QuickAddSheet,
+} from '@/components/quick-add-sheet';
+import {
     SearchablePartySelect,
     type PartyOption,
 } from '@/components/searchable-party-select';
 import type { VehicleSelectOption } from '@/components/searchable-vehicle-select';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { usePage } from '@inertiajs/react';
 import { getCsrfToken } from '@/lib/csrf';
 import { normalizeVehicleRegistration } from '@/lib/vehicle-registration';
@@ -77,6 +75,11 @@ const EMPTY: Draft = {
     tyre_layout_id: '',
     primary_driver_party_id: '',
 };
+
+const OWNERSHIP_OPTIONS = [
+    { value: 'market', label: 'Market' },
+    { value: 'own', label: 'Own' },
+] as const;
 
 function firstError(
     errors: Record<string, string[] | string> | undefined,
@@ -244,8 +247,20 @@ export function QuickCreateVehicleSheet({
         setDraft((current) => ({ ...current, [key]: value }));
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const changeOwnership = (next: Draft['ownership']) => {
+        setOwnerParty(null);
+        setDriverParty(null);
+        setDraft((current) => ({
+            ...current,
+            ownership: next,
+            owner_party_id: '',
+            truck_type_id: '',
+            tyre_layout_id: '',
+            primary_driver_party_id: '',
+        }));
+    };
+
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         if (
@@ -341,330 +356,206 @@ export function QuickCreateVehicleSheet({
         }
     };
 
+    const truckNumberField = (
+        <QuickAddField
+            label="Truck Number"
+            htmlFor="quick-vehicle-reg"
+            required
+            error={firstError(errors, 'registration_number')}
+        >
+            <Input
+                id="quick-vehicle-reg"
+                value={draft.registration_number}
+                onChange={(event) =>
+                    update('registration_number', event.target.value)
+                }
+                onBlur={() =>
+                    update(
+                        'registration_number',
+                        normalizeVehicleRegistration(draft.registration_number),
+                    )
+                }
+                className="uppercase"
+                required
+                autoFocus
+            />
+        </QuickAddField>
+    );
+
+    const truckTypeField = showTruckType ? (
+        <QuickAddField
+            label="Truck Type"
+            htmlFor="quick-truck-type"
+            required={isOwn}
+            error={firstError(errors, 'truck_type_id')}
+            action={
+                truckTypesStoreUrl ? (
+                    <QuickAddInlineAction
+                        onClick={() => setCatalogueQuickCreate('truck')}
+                    />
+                ) : null
+            }
+        >
+            <select
+                id="quick-truck-type"
+                className={QUICK_ADD_SELECT_CLASS}
+                value={draft.truck_type_id}
+                onChange={(event) =>
+                    update('truck_type_id', event.target.value)
+                }
+                required={isOwn}
+            >
+                <option value="">Select</option>
+                {truckTypes.map((item) => (
+                    <option key={item.id} value={item.id}>
+                        {item.name}
+                    </option>
+                ))}
+            </select>
+        </QuickAddField>
+    ) : null;
+
+    const registrationDateField = (
+        <QuickAddField
+            label="Registration Date"
+            htmlFor="quick-vehicle-registration-date"
+            error={firstError(errors, 'registration_date')}
+        >
+            <Input
+                id="quick-vehicle-registration-date"
+                type="date"
+                value={draft.registration_date}
+                onChange={(event) =>
+                    update('registration_date', event.target.value)
+                }
+            />
+        </QuickAddField>
+    );
+
+    const driverField = showDriver ? (
+        <SearchablePartySelect
+            id="quick-primary-driver"
+            name="quick_primary_driver"
+            label={isMarket ? 'Driver' : 'Primary Driver'}
+            options={
+                driverParty
+                    ? [
+                          driverParty,
+                          ...drivers.filter((d) => d.id !== driverParty.id),
+                      ]
+                    : drivers
+            }
+            searchUrl={partiesOptionsUrl}
+            role="driver"
+            createStoreUrl={partiesStoreUrl}
+            createLabel="Add"
+            createRole="driver"
+            driverModule={isMarket ? 'broker' : 'ownfleet'}
+            value={draft.primary_driver_party_id}
+            onValueChange={(value) => update('primary_driver_party_id', value)}
+            onPartyChange={setDriverParty}
+            emptyMessage="Search eligible Driver parties…"
+            error={firstError(errors, 'primary_driver_party_id')}
+            className="min-w-0"
+        />
+    ) : null;
+
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent
-                    side="right"
-                    className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg"
-                >
-                    <SheetHeader className="border-b border-border p-4 text-left">
-                        <SheetTitle>Add Truck</SheetTitle>
-                        <SheetDescription>
-                            Create a branch-visible vehicle and return to the
-                            current form with it selected.
-                        </SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="flex flex-1 flex-col gap-4 p-4"
-                        onSubmit={openConfirm}
-                        noValidate
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title="Add Truck"
+                description="Create a branch-visible vehicle and return to the current form with it selected."
+                size="truck"
+                onSubmit={openConfirm}
+                submitLabel="Review & Create"
+                processing={processing}
+                formError={formError}
+            >
+                <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
+                    <span
+                        id="quick-vehicle-ownership-label"
+                        className="text-sm font-medium"
                     >
-                        {formError ? (
-                            <p
-                                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                                role="alert"
-                            >
-                                {formError}
-                            </p>
-                        ) : null}
+                        Ownership
+                    </span>
+                    {onlyOneOwnership ? (
+                        <span
+                            id="quick-vehicle-ownership"
+                            className="rounded-md border border-input bg-muted/40 px-2.5 py-1 text-sm font-medium text-foreground"
+                        >
+                            {isOwn ? 'Own' : 'Market'}
+                        </span>
+                    ) : (
+                        <RadioGroup
+                            name="quick-vehicle-ownership"
+                            labelledBy="quick-vehicle-ownership-label"
+                            required
+                            options={OWNERSHIP_OPTIONS.filter(
+                                (option) =>
+                                    (option.value === 'market' &&
+                                        effectiveAllowMarket) ||
+                                    (option.value === 'own' &&
+                                        effectiveAllowOwn),
+                            )}
+                            value={draft.ownership}
+                            onValueChange={(value) =>
+                                changeOwnership(value as Draft['ownership'])
+                            }
+                        />
+                    )}
+                </div>
 
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="quick-vehicle-reg" required>
-                                    Truck Number
-                                </Label>
-                                <Input
-                                    id="quick-vehicle-reg"
-                                    value={draft.registration_number}
-                                    onChange={(event) =>
-                                        update(
-                                            'registration_number',
-                                            event.target.value,
-                                        )
-                                    }
-                                    onBlur={() =>
-                                        update(
-                                            'registration_number',
-                                            normalizeVehicleRegistration(
-                                                draft.registration_number,
-                                            ),
-                                        )
-                                    }
-                                    className="uppercase"
-                                    required
-                                    autoFocus
-                                />
-                                <InputError
-                                    message={firstError(
-                                        errors,
-                                        'registration_number',
-                                    )}
-                                />
-                            </div>
-                            <div className="space-y-1.5 sm:col-span-2">
-                                <Label
-                                    htmlFor="quick-vehicle-ownership"
-                                    required
-                                >
-                                    Ownership
-                                </Label>
-                                {onlyOneOwnership ? (
-                                    <div
-                                        id="quick-vehicle-ownership"
-                                        className="flex h-9 w-full items-center rounded-md border border-input bg-muted/40 px-3 text-sm font-medium text-foreground"
+                {isMarket ? (
+                    <QuickAddGrid cols={2}>
+                        {truckNumberField}
+                        {truckTypeField}
+                        <SearchablePartySelect
+                            id="quick-vehicle-owner"
+                            name="quick_vehicle_owner"
+                            label="Truck Owner"
+                            options={ownerParty ? [ownerParty] : []}
+                            searchUrl={partiesOptionsUrl}
+                            role="truck_owner"
+                            createStoreUrl={partiesStoreUrl}
+                            createLabel="Add"
+                            createRole="truck_owner"
+                            value={draft.owner_party_id}
+                            onValueChange={(value) =>
+                                update('owner_party_id', value)
+                            }
+                            onPartyChange={setOwnerParty}
+                            emptyMessage="Search Truck Owners…"
+                            error={firstError(errors, 'owner_party_id')}
+                            className="min-w-0"
+                        />
+                        {driverField}
+                        {registrationDateField}
+                    </QuickAddGrid>
+                ) : (
+                    <>
+                        <QuickAddSection title="Vehicle Information">
+                            <QuickAddGrid cols={2}>
+                                {truckNumberField}
+                                {truckTypeField}
+                            </QuickAddGrid>
+                        </QuickAddSection>
+                        <div className="grid gap-x-4 gap-y-4 @xl:grid-cols-2">
+                            {driverField ? (
+                                <QuickAddSection title="Driver Assignment">
+                                    {driverField}
+                                </QuickAddSection>
+                            ) : null}
+                            <QuickAddSection title="Registration Details">
+                                {registrationDateField}
+                            </QuickAddSection>
+                            <QuickAddSection title="Vehicle Specifications">
+                                <QuickAddGrid cols={2}>
+                                    <QuickAddField
+                                        label="Vehicle type"
+                                        htmlFor="quick-vehicle-type"
                                     >
-                                        {draft.ownership === 'own'
-                                            ? 'Own'
-                                            : 'Market'}
-                                    </div>
-                                ) : (
-                                    <select
-                                        id="quick-vehicle-ownership"
-                                        required
-                                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                        value={draft.ownership}
-                                        onChange={(event) => {
-                                            const next = event.target.value as
-                                                | 'market'
-                                                | 'own';
-                                            update('ownership', next);
-                                            setOwnerParty(null);
-                                            setDriverParty(null);
-                                            update('owner_party_id', '');
-                                            update('truck_type_id', '');
-                                            update('tyre_layout_id', '');
-                                            update(
-                                                'primary_driver_party_id',
-                                                '',
-                                            );
-                                        }}
-                                    >
-                                        {effectiveAllowMarket ? (
-                                            <option value="market">
-                                                Market
-                                            </option>
-                                        ) : null}
-                                        {effectiveAllowOwn ? (
-                                            <option value="own">Own</option>
-                                        ) : null}
-                                    </select>
-                                )}
-                            </div>
-
-                            {isMarket ? (
-                                <div className="space-y-1.5 sm:col-span-2">
-                                    <SearchablePartySelect
-                                        id="quick-vehicle-owner"
-                                        name="quick_vehicle_owner"
-                                        label="Truck Owner"
-                                        options={ownerParty ? [ownerParty] : []}
-                                        searchUrl={partiesOptionsUrl}
-                                        role="truck_owner"
-                                        createStoreUrl={partiesStoreUrl}
-                                        createLabel="Add"
-                                        createRole="truck_owner"
-                                        value={draft.owner_party_id}
-                                        onValueChange={(value) =>
-                                            update('owner_party_id', value)
-                                        }
-                                        onPartyChange={setOwnerParty}
-                                        emptyMessage="Search Truck Owners…"
-                                        error={firstError(
-                                            errors,
-                                            'owner_party_id',
-                                        )}
-                                    />
-                                </div>
-                            ) : null}
-
-                            {showTruckType ? (
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <Label
-                                            htmlFor="quick-truck-type"
-                                            required={isOwn}
-                                        >
-                                            Truck type
-                                        </Label>
-                                        {truckTypesStoreUrl ? (
-                                            <button
-                                                type="button"
-                                                className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                onClick={() =>
-                                                    setCatalogueQuickCreate(
-                                                        'truck',
-                                                    )
-                                                }
-                                            >
-                                                + Add
-                                            </button>
-                                        ) : null}
-                                    </div>
-                                    <select
-                                        id="quick-truck-type"
-                                        className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                        value={draft.truck_type_id}
-                                        onChange={(event) =>
-                                            update(
-                                                'truck_type_id',
-                                                event.target.value,
-                                            )
-                                        }
-                                        required={isOwn}
-                                    >
-                                        <option value="">Select</option>
-                                        {truckTypes.map((item) => (
-                                            <option
-                                                key={item.id}
-                                                value={item.id}
-                                            >
-                                                {item.name}
-                                            </option>
-                                        ))}
-                                    </select>
-                                    <InputError
-                                        message={firstError(
-                                            errors,
-                                            'truck_type_id',
-                                        )}
-                                    />
-                                </div>
-                            ) : null}
-
-                            {isOwn ? (
-                                <>
-                                    <div className="space-y-1.5">
-                                        <div className="flex items-center justify-between gap-2">
-                                            <Label
-                                                htmlFor="quick-tyre-layout"
-                                                required
-                                            >
-                                                Tyre layout
-                                            </Label>
-                                            {tyreLayoutsStoreUrl ? (
-                                                <button
-                                                    type="button"
-                                                    className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                    onClick={() =>
-                                                        setCatalogueQuickCreate(
-                                                            'tyre',
-                                                        )
-                                                    }
-                                                >
-                                                    + Add
-                                                </button>
-                                            ) : null}
-                                        </div>
-                                        <select
-                                            id="quick-tyre-layout"
-                                            className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                            value={draft.tyre_layout_id}
-                                            onChange={(event) =>
-                                                update(
-                                                    'tyre_layout_id',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                        >
-                                            <option value="">Select</option>
-                                            {tyreLayouts.map((item) => (
-                                                <option
-                                                    key={item.id}
-                                                    value={item.id}
-                                                >
-                                                    {item.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <InputError
-                                            message={firstError(
-                                                errors,
-                                                'tyre_layout_id',
-                                            )}
-                                        />
-                                    </div>
-                                </>
-                            ) : null}
-
-                            {showDriver ? (
-                                <div className="space-y-1.5 sm:col-span-2">
-                                    <SearchablePartySelect
-                                        id="quick-primary-driver"
-                                        name="quick_primary_driver"
-                                        label={
-                                            isMarket
-                                                ? 'Driver'
-                                                : 'Primary Driver'
-                                        }
-                                        options={
-                                            driverParty
-                                                ? [
-                                                      driverParty,
-                                                      ...drivers.filter(
-                                                          (d) =>
-                                                              d.id !==
-                                                              driverParty.id,
-                                                      ),
-                                                  ]
-                                                : drivers
-                                        }
-                                        searchUrl={partiesOptionsUrl}
-                                        role="driver"
-                                        createStoreUrl={partiesStoreUrl}
-                                        createLabel="Add"
-                                        createRole="driver"
-                                        driverModule={
-                                            isMarket ? 'broker' : 'ownfleet'
-                                        }
-                                        value={draft.primary_driver_party_id}
-                                        onValueChange={(value) =>
-                                            update(
-                                                'primary_driver_party_id',
-                                                value,
-                                            )
-                                        }
-                                        onPartyChange={setDriverParty}
-                                        emptyMessage="Search eligible Driver parties…"
-                                        error={firstError(
-                                            errors,
-                                            'primary_driver_party_id',
-                                        )}
-                                    />
-                                </div>
-                            ) : null}
-
-                            <div className="space-y-1.5">
-                                <Label htmlFor="quick-vehicle-registration-date">
-                                    Registration Date
-                                </Label>
-                                <Input
-                                    id="quick-vehicle-registration-date"
-                                    type="date"
-                                    value={draft.registration_date}
-                                    onChange={(event) =>
-                                        update(
-                                            'registration_date',
-                                            event.target.value,
-                                        )
-                                    }
-                                />
-                                <InputError
-                                    message={firstError(
-                                        errors,
-                                        'registration_date',
-                                    )}
-                                />
-                            </div>
-
-                            {isOwn ? (
-                                <>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="quick-vehicle-type">
-                                            Vehicle type
-                                        </Label>
                                         <Input
                                             id="quick-vehicle-type"
                                             value={draft.vehicle_type}
@@ -675,11 +566,11 @@ export function QuickCreateVehicleSheet({
                                                 )
                                             }
                                         />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="quick-vehicle-capacity">
-                                            Capacity (MT)
-                                        </Label>
+                                    </QuickAddField>
+                                    <QuickAddField
+                                        label="Capacity (MT)"
+                                        htmlFor="quick-vehicle-capacity"
+                                    >
                                         <Input
                                             id="quick-vehicle-capacity"
                                             type="number"
@@ -693,26 +584,55 @@ export function QuickCreateVehicleSheet({
                                                 )
                                             }
                                         />
-                                    </div>
-                                </>
-                            ) : null}
+                                    </QuickAddField>
+                                </QuickAddGrid>
+                            </QuickAddSection>
+                            <QuickAddSection title="Tyre Layout">
+                                <QuickAddField
+                                    label="Tyre Layout"
+                                    htmlFor="quick-tyre-layout"
+                                    required
+                                    error={firstError(errors, 'tyre_layout_id')}
+                                    action={
+                                        tyreLayoutsStoreUrl ? (
+                                            <QuickAddInlineAction
+                                                onClick={() =>
+                                                    setCatalogueQuickCreate(
+                                                        'tyre',
+                                                    )
+                                                }
+                                            />
+                                        ) : null
+                                    }
+                                >
+                                    <select
+                                        id="quick-tyre-layout"
+                                        className={QUICK_ADD_SELECT_CLASS}
+                                        value={draft.tyre_layout_id}
+                                        onChange={(event) =>
+                                            update(
+                                                'tyre_layout_id',
+                                                event.target.value,
+                                            )
+                                        }
+                                        required
+                                    >
+                                        <option value="">Select</option>
+                                        {tyreLayouts.map((item) => (
+                                            <option
+                                                key={item.id}
+                                                value={item.id}
+                                            >
+                                                {item.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </QuickAddField>
+                            </QuickAddSection>
                         </div>
-
-                        <SheetFooter className="mt-auto gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={processing}>
-                                Review & create
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+                    </>
+                )}
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

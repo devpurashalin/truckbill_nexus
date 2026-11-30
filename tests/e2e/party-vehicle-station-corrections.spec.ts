@@ -145,7 +145,7 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         ).toHaveCount(0);
         await expect(sheet).toBeVisible();
 
-        await sheet.getByRole('button', { name: 'Review' }).click();
+        await sheet.getByRole('button', { name: 'Create Station' }).click();
         const confirm = page.getByRole('dialog', { name: 'Confirm Station' });
         await expect(confirm).toContainText('Maharashtra');
         await confirm.getByRole('button', { name: 'Create' }).click();
@@ -342,7 +342,7 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         await sheet.locator('#station-name').fill('E2E Vapi Point');
         await pickComboboxOption(sheet, page, 'state_id', 'Gujar', 'Gujarat');
         await pickComboboxOption(sheet, page, 'city_id', 'Surat', 'Surat');
-        await sheet.getByRole('button', { name: 'Review' }).click();
+        await sheet.getByRole('button', { name: 'Create Station' }).click();
         await page
             .getByRole('dialog', { name: 'Confirm Station' })
             .getByRole('button', { name: 'Create' })

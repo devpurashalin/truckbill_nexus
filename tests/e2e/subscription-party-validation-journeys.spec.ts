@@ -540,7 +540,7 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await page.goto('/goods-types');
         await page.getByRole('button', { name: /^Add goods type/i }).click();
         await page.locator('#catalogue-name').fill('General Cargo');
-        await page.getByRole('button', { name: 'Review' }).click();
+        await page.getByRole('button', { name: 'Create Goods Type' }).click();
         await page.getByRole('button', { name: 'Create', exact: true }).click();
         await expect(
             page.getByText(/Catalogue name already exists/i),
@@ -562,7 +562,7 @@ test.describe('Subscription administration, Party Master and validation UX', () 
             .first()
             .click();
         await page.locator('#catalogue-name').fill('General Cargo');
-        await page.getByRole('button', { name: 'Review' }).click();
+        await page.getByRole('button', { name: 'Create Goods Type' }).click();
         await page.getByRole('button', { name: 'Create', exact: true }).click();
         await expect(
             page.getByText(/Catalogue name already exists/i),

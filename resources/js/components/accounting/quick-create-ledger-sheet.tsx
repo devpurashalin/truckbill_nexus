@@ -1,16 +1,11 @@
 import { useState } from 'react';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    QUICK_ADD_SELECT_CLASS,
+    QuickAddField,
+    QuickAddGrid,
+    QuickAddSheet,
+} from '@/components/quick-add-sheet';
+import { Input } from '@/components/ui/input';
 
 type AccountGroup = { id: string; name: string; nature: string };
 
@@ -99,7 +94,7 @@ export function QuickCreateLedgerSheet({
     };
 
     return (
-        <Sheet
+        <QuickAddSheet
             open={open}
             onOpenChange={(next) => {
                 if (!next) {
@@ -107,94 +102,68 @@ export function QuickCreateLedgerSheet({
                 }
                 onOpenChange(next);
             }}
+            title="Add Ledger"
+            description="Create a ledger without leaving the voucher form."
+            size="compact"
+            className="z-[200]"
+            onSubmit={() => void submit()}
+            submitLabel="Create Ledger"
+            processing={processing}
+            submitDisabled={name.trim() === '' || accountGroupId === ''}
+            formError={error}
         >
-            <SheetContent className="sm:max-w-md" style={{ zIndex: 200 }}>
-                <SheetHeader>
-                    <SheetTitle>Add Ledger</SheetTitle>
-                    <SheetDescription>
-                        Create a ledger without leaving the voucher form.
-                    </SheetDescription>
-                </SheetHeader>
-                <div className="space-y-3 py-4">
-                    <div className="space-y-1">
-                        <Label htmlFor="quick-ledger-name" required>
-                            Ledger Name
-                        </Label>
-                        <Input
-                            id="quick-ledger-name"
-                            value={name}
-                            onChange={(event) => setName(event.target.value)}
-                            aria-invalid={fieldErrors.name ? true : undefined}
-                            aria-describedby={
-                                fieldErrors.name
-                                    ? 'quick-ledger-name-error'
-                                    : undefined
-                            }
-                            autoFocus
-                        />
-                        <InputError
-                            id="quick-ledger-name-error"
-                            message={fieldErrors.name}
-                        />
-                    </div>
-                    <div className="space-y-1">
-                        <Label htmlFor="quick-ledger-group" required>
-                            Account Group
-                        </Label>
-                        <select
-                            id="quick-ledger-group"
-                            className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                            value={accountGroupId}
-                            aria-invalid={
-                                fieldErrors.account_group_id ? true : undefined
-                            }
-                            aria-describedby={
-                                fieldErrors.account_group_id
-                                    ? 'quick-ledger-group-error'
-                                    : undefined
-                            }
-                            onChange={(event) =>
-                                setAccountGroupId(event.target.value)
-                            }
-                        >
-                            {accountGroups.map((group) => (
-                                <option key={group.id} value={group.id}>
-                                    {group.name}
-                                </option>
-                            ))}
-                        </select>
-                        <InputError
-                            id="quick-ledger-group-error"
-                            message={fieldErrors.account_group_id}
-                        />
-                    </div>
-                    {error ? (
-                        <p role="alert" className="text-sm text-destructive">
-                            {error}
-                        </p>
-                    ) : null}
-                </div>
-                <SheetFooter>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => onOpenChange(false)}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        type="button"
-                        disabled={
-                            processing ||
-                            name.trim() === '' ||
-                            accountGroupId === ''
+            <QuickAddGrid cols={1}>
+                <QuickAddField
+                    label="Ledger Name"
+                    htmlFor="quick-ledger-name"
+                    required
+                    error={fieldErrors.name}
+                    errorId="quick-ledger-name-error"
+                >
+                    <Input
+                        id="quick-ledger-name"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        aria-invalid={fieldErrors.name ? true : undefined}
+                        aria-describedby={
+                            fieldErrors.name
+                                ? 'quick-ledger-name-error'
+                                : undefined
                         }
-                        onClick={() => void submit()}
+                        autoFocus
+                    />
+                </QuickAddField>
+                <QuickAddField
+                    label="Account Group"
+                    htmlFor="quick-ledger-group"
+                    required
+                    error={fieldErrors.account_group_id}
+                    errorId="quick-ledger-group-error"
+                >
+                    <select
+                        id="quick-ledger-group"
+                        className={QUICK_ADD_SELECT_CLASS}
+                        value={accountGroupId}
+                        aria-invalid={
+                            fieldErrors.account_group_id ? true : undefined
+                        }
+                        aria-describedby={
+                            fieldErrors.account_group_id
+                                ? 'quick-ledger-group-error'
+                                : undefined
+                        }
+                        onChange={(event) =>
+                            setAccountGroupId(event.target.value)
+                        }
                     >
-                        Create
-                    </Button>
-                </SheetFooter>
-            </SheetContent>
-        </Sheet>
+                        {accountGroups.map((group) => (
+                            <option key={group.id} value={group.id}>
+                                {group.name}
+                            </option>
+                        ))}
+                    </select>
+                </QuickAddField>
+            </QuickAddGrid>
+        </QuickAddSheet>
     );
 }

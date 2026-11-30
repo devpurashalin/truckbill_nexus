@@ -4,15 +4,7 @@ import {
     TyreLayoutFormFields,
     type TyreAxleDraft,
 } from '@/components/masters/tyre-layout-form-fields';
-import { Button } from '@/components/ui/button';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+import { QuickAddSheet } from '@/components/quick-add-sheet';
 import { getCsrfToken } from '@/lib/csrf';
 import { useMemo, useState } from 'react';
 
@@ -74,8 +66,7 @@ export function QuickCreateTyreLayoutSheet({
         onOpenChange(next);
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         if (name.trim() === '') {
@@ -151,57 +142,27 @@ export function QuickCreateTyreLayoutSheet({
 
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg">
-                    <SheetHeader className="px-4 pt-4">
-                        <SheetTitle>Add tyre layout</SheetTitle>
-                        <SheetDescription>
-                            Configure axles and spare tyres. Position IDs are
-                            derived automatically.
-                        </SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="mt-4 space-y-4 px-4 pb-4"
-                        onSubmit={openConfirm}
-                    >
-                        {formError ? (
-                            <p
-                                className="text-sm text-destructive"
-                                role="alert"
-                            >
-                                {formError}
-                            </p>
-                        ) : null}
-
-                        <TyreLayoutFormFields
-                            layoutName={name}
-                            spareTyreCount={spareTyreCount}
-                            axles={axles}
-                            errors={errors}
-                            onLayoutNameChange={setName}
-                            onSpareTyreCountChange={setSpareTyreCount}
-                            onAxlesChange={setAxles}
-                        />
-
-                        <SheetFooter className="gap-2 sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                            >
-                                Review
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title="Add Tyre Layout"
+                description="Configure axles and spare tyres. Position IDs are derived automatically."
+                size="standard"
+                onSubmit={openConfirm}
+                submitLabel="Create Tyre Layout"
+                processing={processing}
+                formError={formError}
+            >
+                <TyreLayoutFormFields
+                    layoutName={name}
+                    spareTyreCount={spareTyreCount}
+                    axles={axles}
+                    errors={errors}
+                    onLayoutNameChange={setName}
+                    onSpareTyreCountChange={setSpareTyreCount}
+                    onAxlesChange={setAxles}
+                />
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

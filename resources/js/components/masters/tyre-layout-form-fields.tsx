@@ -74,36 +74,43 @@ export function TyreLayoutFormFields({
 
     return (
         <div className="space-y-4">
-            <div className="space-y-1">
-                <Label htmlFor="tyre-layout-name" required>
-                    Layout name
-                </Label>
-                <Input
-                    id="tyre-layout-name"
-                    value={layoutName}
-                    onChange={(event) => onLayoutNameChange(event.target.value)}
-                />
-                <InputError message={firstError(errors, 'name')} />
-            </div>
+            <div className="grid gap-x-4 gap-y-3 sm:grid-cols-[1fr_9rem]">
+                <div className="min-w-0 space-y-2">
+                    <Label htmlFor="tyre-layout-name" required>
+                        Layout name
+                    </Label>
+                    <Input
+                        id="tyre-layout-name"
+                        value={layoutName}
+                        onChange={(event) =>
+                            onLayoutNameChange(event.target.value)
+                        }
+                    />
+                    <InputError message={firstError(errors, 'name')} />
+                </div>
 
-            <div className="space-y-1">
-                <Label htmlFor="spare-tyre-count">Spare tyre count</Label>
-                <Input
-                    id="spare-tyre-count"
-                    type="number"
-                    min={0}
-                    max={20}
-                    value={spareTyreCount}
-                    onChange={(event) =>
-                        onSpareTyreCountChange(
-                            Math.max(
-                                0,
-                                Number.parseInt(event.target.value, 10) || 0,
-                            ),
-                        )
-                    }
-                />
-                <InputError message={firstError(errors, 'spare_tyre_count')} />
+                <div className="space-y-2">
+                    <Label htmlFor="spare-tyre-count">Spare tyre count</Label>
+                    <Input
+                        id="spare-tyre-count"
+                        type="number"
+                        min={0}
+                        max={20}
+                        value={spareTyreCount}
+                        onChange={(event) =>
+                            onSpareTyreCountChange(
+                                Math.max(
+                                    0,
+                                    Number.parseInt(event.target.value, 10) ||
+                                        0,
+                                ),
+                            )
+                        }
+                    />
+                    <InputError
+                        message={firstError(errors, 'spare_tyre_count')}
+                    />
+                </div>
             </div>
 
             <div className="space-y-2">
@@ -130,7 +137,7 @@ export function TyreLayoutFormFields({
                         {axles.map((axle) => (
                             <div
                                 key={axle.sequence}
-                                className="grid gap-2 rounded-md border border-input p-3 sm:grid-cols-[auto_1fr_auto]"
+                                className="grid gap-2 rounded-md border border-input px-3 py-2 sm:grid-cols-[auto_1fr_auto]"
                             >
                                 <span className="self-center text-sm font-medium text-slate-600">
                                     Axle {axle.sequence}

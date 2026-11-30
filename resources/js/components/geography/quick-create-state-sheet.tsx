@@ -1,17 +1,11 @@
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    QuickAddField,
+    QuickAddGrid,
+    QuickAddSheet,
+} from '@/components/quick-add-sheet';
+import { Input } from '@/components/ui/input';
 import { getCsrfToken } from '@/lib/csrf';
 import { useMemo, useState } from 'react';
 
@@ -145,8 +139,7 @@ export function QuickCreateStateSheet({
         setDraft((current) => ({ ...current, [key]: value }));
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         setConfirmOpen(true);
@@ -217,166 +210,116 @@ export function QuickCreateStateSheet({
         }
     };
 
-    const sheetSurface = nested
-        ? 'z-[80] flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg'
-        : 'flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg';
-
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent side="right" className={sheetSurface}>
-                    <SheetHeader className="border-b border-border p-4 text-left">
-                        <SheetTitle>Add state</SheetTitle>
-                        <SheetDescription>
-                            {catalogueOnly
-                                ? 'Add an approved Indian State or Union Territory. GST jurisdiction codes are assigned from the official catalogue.'
-                                : 'Create a platform state record. It becomes available in geography selectors immediately.'}
-                        </SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="flex flex-1 flex-col gap-4 p-4"
-                        onSubmit={openConfirm}
-                        noValidate
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title="Add State"
+                description={
+                    catalogueOnly
+                        ? 'Add an approved Indian State or Union Territory. GST jurisdiction codes are assigned from the official catalogue.'
+                        : 'Create a platform state record. It becomes available in geography selectors immediately.'
+                }
+                size="compact"
+                className={nested ? 'z-[80]' : undefined}
+                onSubmit={openConfirm}
+                submitLabel="Create State"
+                processing={processing}
+                formError={formError}
+            >
+                <QuickAddGrid cols={2}>
+                    <QuickAddField
+                        label="State name"
+                        htmlFor="quick-state-name"
+                        required
+                        error={firstError(errors, 'name')}
+                        className="col-span-full"
                     >
-                        {formError ? (
-                            <p
-                                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                                role="alert"
+                        <Input
+                            id="quick-state-name"
+                            value={draft.name}
+                            onChange={(event) =>
+                                update('name', event.target.value)
+                            }
+                            required
+                            maxLength={120}
+                            autoFocus
+                        />
+                    </QuickAddField>
+                    {!catalogueOnly ? (
+                        <>
+                            <QuickAddField
+                                label="State code"
+                                htmlFor="quick-state-code"
+                                required
+                                error={firstError(errors, 'code')}
                             >
-                                {formError}
-                            </p>
-                        ) : null}
-
-                        <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="space-y-1.5 sm:col-span-2">
-                                <Label htmlFor="quick-state-name" required>
-                                    State name
-                                </Label>
                                 <Input
-                                    id="quick-state-name"
-                                    value={draft.name}
+                                    id="quick-state-code"
+                                    value={draft.code}
                                     onChange={(event) =>
-                                        update('name', event.target.value)
+                                        update('code', event.target.value)
                                     }
                                     required
-                                    maxLength={120}
-                                    autoFocus
+                                    maxLength={16}
+                                    className="font-mono uppercase"
                                 />
-                                <InputError
-                                    message={firstError(errors, 'name')}
-                                />
-                            </div>
-                            {!catalogueOnly ? (
-                                <>
-                                    <div className="space-y-1.5">
-                                        <Label
-                                            htmlFor="quick-state-code"
-                                            required
-                                        >
-                                            State code
-                                        </Label>
-                                        <Input
-                                            id="quick-state-code"
-                                            value={draft.code}
-                                            onChange={(event) =>
-                                                update(
-                                                    'code',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                            maxLength={16}
-                                            className="font-mono uppercase"
-                                        />
-                                        <InputError
-                                            message={firstError(errors, 'code')}
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <Label
-                                            htmlFor="quick-state-gst"
-                                            required
-                                        >
-                                            GST state code
-                                        </Label>
-                                        <Input
-                                            id="quick-state-gst"
-                                            value={draft.gst_code}
-                                            onChange={(event) =>
-                                                update(
-                                                    'gst_code',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                            maxLength={8}
-                                            className="font-mono"
-                                            placeholder="24"
-                                        />
-                                        <InputError
-                                            message={firstError(
-                                                errors,
-                                                'gst_code',
-                                            )}
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="quick-state-country">
-                                            Country
-                                        </Label>
-                                        <Input
-                                            id="quick-state-country"
-                                            value={draft.country_code}
-                                            onChange={(event) =>
-                                                update(
-                                                    'country_code',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            maxLength={2}
-                                            className="font-mono uppercase"
-                                        />
-                                        <InputError
-                                            message={firstError(
-                                                errors,
-                                                'country_code',
-                                            )}
-                                        />
-                                    </div>
-                                    <label className="flex items-center gap-2 text-sm sm:col-span-2">
-                                        <input
-                                            type="checkbox"
-                                            checked={draft.is_active}
-                                            onChange={(event) =>
-                                                update(
-                                                    'is_active',
-                                                    event.target.checked,
-                                                )
-                                            }
-                                            className="size-4 rounded border border-input"
-                                        />
-                                        Active
-                                    </label>
-                                </>
-                            ) : null}
-                        </div>
-
-                        <SheetFooter className="mt-auto gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
+                            </QuickAddField>
+                            <QuickAddField
+                                label="GST state code"
+                                htmlFor="quick-state-gst"
+                                required
+                                error={firstError(errors, 'gst_code')}
                             >
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={processing}>
-                                Review & create
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+                                <Input
+                                    id="quick-state-gst"
+                                    value={draft.gst_code}
+                                    onChange={(event) =>
+                                        update('gst_code', event.target.value)
+                                    }
+                                    required
+                                    maxLength={8}
+                                    className="font-mono"
+                                    placeholder="24"
+                                />
+                            </QuickAddField>
+                            <QuickAddField
+                                label="Country"
+                                htmlFor="quick-state-country"
+                                error={firstError(errors, 'country_code')}
+                            >
+                                <Input
+                                    id="quick-state-country"
+                                    value={draft.country_code}
+                                    onChange={(event) =>
+                                        update(
+                                            'country_code',
+                                            event.target.value,
+                                        )
+                                    }
+                                    maxLength={2}
+                                    className="font-mono uppercase"
+                                />
+                            </QuickAddField>
+                            <label className="flex items-center gap-2 self-end pb-2 text-sm">
+                                <input
+                                    type="checkbox"
+                                    checked={draft.is_active}
+                                    onChange={(event) =>
+                                        update(
+                                            'is_active',
+                                            event.target.checked,
+                                        )
+                                    }
+                                    className="size-4 rounded border border-input"
+                                />
+                                Active
+                            </label>
+                        </>
+                    ) : null}
+                </QuickAddGrid>
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

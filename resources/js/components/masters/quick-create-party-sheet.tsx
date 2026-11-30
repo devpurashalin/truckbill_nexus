@@ -13,16 +13,8 @@ import {
     type PartyBasicValues,
     type TransporterAttrs,
 } from '@/components/masters/party-master/party-master-types';
+import { QuickAddSheet } from '@/components/quick-add-sheet';
 import type { PartyOption } from '@/components/searchable-party-select';
-import { Button } from '@/components/ui/button';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import type { DriverModule } from '@/lib/driver-type';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { getCsrfToken } from '@/lib/csrf';
@@ -199,8 +191,7 @@ export function QuickCreatePartySheet({
         onOpenChange(next);
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         setConfirmOpen(true);
@@ -289,91 +280,60 @@ export function QuickCreatePartySheet({
         }
     };
 
+    const isDriver = role === 'driver';
+
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent
-                    side="right"
-                    className="flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg"
-                >
-                    <SheetHeader className="border-b border-border p-4 text-left">
-                        <SheetTitle>Add {title}</SheetTitle>
-                        <SheetDescription>
-                            Create a branch-visible {title.toLowerCase()} and
-                            return to the current form with it selected.
-                        </SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="flex flex-1 flex-col gap-4 p-4"
-                        onSubmit={openConfirm}
-                        noValidate
-                    >
-                        {formError ? (
-                            <p
-                                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                                role="alert"
-                            >
-                                {formError}
-                            </p>
-                        ) : null}
-
-                        <PartyMasterFormFields
-                            idPrefix="quick-party-"
-                            variant="sheet"
-                            nativeForm={false}
-                            errors={errors}
-                            roleOptions={roleOptions}
-                            selectedRoles={selectedRoles}
-                            rolesLocked
-                            basic={basic}
-                            onBasicChange={(patch) =>
-                                setBasic((current) => ({
-                                    ...current,
-                                    ...patch,
-                                }))
-                            }
-                            stateId={stateId}
-                            cityId={cityId}
-                            state={state}
-                            city={city}
-                            onGeographyChange={(next) => {
-                                setStateId(next.state_id);
-                                setCityId(next.city_id);
-                                setState(next.state);
-                                setCity(next.city);
-                            }}
-                            canQuickCreateGeography={canQuickCreateGeography}
-                            roleIndex={roleIndex}
-                            pan={pan}
-                            setPan={setPan}
-                            transporter={transporter}
-                            setTransporter={setTransporter}
-                            driver={driver}
-                            setDriver={setDriver}
-                            driverTypeSelectable={driverTypeSelectable}
-                            tdsPreview={
-                                fieldModel.needsTransporter
-                                    ? tdsPreview
-                                    : undefined
-                            }
-                        />
-
-                        <SheetFooter className="mt-auto gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button type="submit" disabled={processing}>
-                                Review & create
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title={`Add ${title}`}
+                description={`Create a branch-visible ${title.toLowerCase()} and return to the current form with it selected.`}
+                size={isDriver ? 'driver' : 'party'}
+                onSubmit={openConfirm}
+                submitLabel="Review & Create"
+                processing={processing}
+                formError={formError}
+            >
+                <PartyMasterFormFields
+                    idPrefix="quick-party-"
+                    variant="sheet"
+                    nativeForm={false}
+                    errors={errors}
+                    roleOptions={roleOptions}
+                    selectedRoles={selectedRoles}
+                    rolesLocked
+                    basic={basic}
+                    onBasicChange={(patch) =>
+                        setBasic((current) => ({
+                            ...current,
+                            ...patch,
+                        }))
+                    }
+                    stateId={stateId}
+                    cityId={cityId}
+                    state={state}
+                    city={city}
+                    onGeographyChange={(next) => {
+                        setStateId(next.state_id);
+                        setCityId(next.city_id);
+                        setState(next.state);
+                        setCity(next.city);
+                    }}
+                    canQuickCreateGeography={canQuickCreateGeography}
+                    roleIndex={roleIndex}
+                    pan={pan}
+                    setPan={setPan}
+                    transporter={transporter}
+                    setTransporter={setTransporter}
+                    driver={driver}
+                    setDriver={setDriver}
+                    driverTypeSelectable={driverTypeSelectable}
+                    tdsPreview={
+                        fieldModel.needsTransporter ? tdsPreview : undefined
+                    }
+                />
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

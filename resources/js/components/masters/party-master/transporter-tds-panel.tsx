@@ -1,8 +1,8 @@
 import { router } from '@inertiajs/react';
 import { useState } from 'react';
 import { AppFormGrid, AppFormSection } from '@/components/app-form-page';
-import { FormSection } from '@/components/form-section';
 import InputError from '@/components/input-error';
+import { QuickAddGrid } from '@/components/quick-add-sheet';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -13,6 +13,7 @@ import {
     type TransporterTdsPreview,
 } from '@/components/masters/party-master/use-transporter-tds-preview';
 import { formatPercent } from '@/lib/display-format';
+import { cn } from '@/lib/utils';
 
 const PAN_STATUS_OPTIONS = [
     { value: 'active', label: 'Active' },
@@ -48,7 +49,7 @@ export type TransporterTdsPanelProps = {
     idPrefix?: string;
     /** When true, render hidden `name` inputs for full-page Inertia form POST. */
     nativeForm?: boolean;
-    /** Compact sheet uses FormSection styling instead of AppFormSection. */
+    /** Quick Add sheet: bare three-column grid inside the sheet's Tax and Compliance section. */
     variant?: 'page' | 'sheet';
 };
 
@@ -84,8 +85,12 @@ export function TransporterTdsPanel({
                   ))
             : null;
 
+    const isSheet = variant === 'sheet';
+    const fullRow = isSheet ? 'col-span-full' : 'sm:col-span-2';
+    const Grid = isSheet ? QuickAddGrid : AppFormGrid;
+
     const body = (
-        <AppFormGrid cols={2}>
+        <Grid cols={isSheet ? 3 : 2}>
             {nativeForm ? (
                 <input type="hidden" name={attrName('pan')} value={pan} />
             ) : null}
@@ -184,7 +189,10 @@ export function TransporterTdsPanel({
 
             {preview ? (
                 <div
-                    className="space-y-2 rounded-md border border-dashed border-info/40 bg-info/5 p-3 sm:col-span-2"
+                    className={cn(
+                        'space-y-2 rounded-md border border-dashed border-info/40 bg-info/5 p-3',
+                        isSheet ? 'col-span-full @xl:col-span-2' : fullRow,
+                    )}
                     data-testid="tds-preview-panel"
                     aria-live="polite"
                 >
@@ -237,7 +245,10 @@ export function TransporterTdsPanel({
 
             {tdsRefresh?.has_mismatch && refreshTdsUrl ? (
                 <div
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 p-3 sm:col-span-2"
+                    className={cn(
+                        'flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 p-3',
+                        fullRow,
+                    )}
                     data-testid="tds-refresh-banner"
                 >
                     <div className="space-y-1 text-sm">
@@ -275,7 +286,7 @@ export function TransporterTdsPanel({
                 </div>
             ) : null}
 
-            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+            <label className={cn('flex items-center gap-2 text-sm', fullRow)}>
                 <input
                     type="checkbox"
                     checked={transporter.tds_override}
@@ -333,7 +344,12 @@ export function TransporterTdsPanel({
                             message={errors['roles.attributes.tds_percentage']}
                         />
                     </div>
-                    <div className="space-y-2 sm:col-span-2">
+                    <div
+                        className={cn(
+                            'space-y-2',
+                            isSheet ? '@xl:col-span-2' : fullRow,
+                        )}
+                    >
                         <Label
                             htmlFor={`${idPrefix}tds_adjustment_remark`}
                             required
@@ -379,20 +395,11 @@ export function TransporterTdsPanel({
                     {mirrorInputs('tds_percentage', transporter.tds_percentage)}
                 </>
             ) : null}
-        </AppFormGrid>
+        </Grid>
     );
 
-    if (variant === 'sheet') {
-        return (
-            <FormSection
-                title="Payee TDS"
-                description="PAN and TDS declaration details required for hire settlement."
-                className="border-info/20"
-                data-testid="transporter-tds-panel"
-            >
-                {body}
-            </FormSection>
-        );
+    if (isSheet) {
+        return <div data-testid="transporter-tds-panel">{body}</div>;
     }
 
     return (

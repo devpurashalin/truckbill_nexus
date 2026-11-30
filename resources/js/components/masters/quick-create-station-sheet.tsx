@@ -1,18 +1,13 @@
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
 import { StateCityFields } from '@/components/geography/state-city-fields';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    QUICK_ADD_SELECT_CLASS,
+    QuickAddField,
+    QuickAddGrid,
+    QuickAddSheet,
+} from '@/components/quick-add-sheet';
+import { Input } from '@/components/ui/input';
 import { getCsrfToken } from '@/lib/csrf';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { usePage } from '@inertiajs/react';
@@ -102,7 +97,7 @@ export function QuickCreateStationSheet({
 
     const reviewFields = useMemo<FieldReview[]>(
         () => [
-            { label: 'Name', value: draft.name },
+            { label: 'Station Name', value: draft.name },
             { label: 'State', value: draft.state || '—' },
             { label: 'City', value: draft.city || '—' },
             ...(transporterOptions.length > 0
@@ -145,8 +140,7 @@ export function QuickCreateStationSheet({
         onOpenChange(next);
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         if (draft.name.trim() === '') {
@@ -237,136 +231,102 @@ export function QuickCreateStationSheet({
 
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent className="sm:max-w-md">
-                    <SheetHeader>
-                        <SheetTitle>Add Station</SheetTitle>
-                        <SheetDescription>
-                            Create a station with name and geography. Station ID
-                            is assigned automatically.
-                        </SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="mt-4 space-y-4 px-1"
-                        onSubmit={openConfirm}
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title="Add Station"
+                description="Create a station with its State and City."
+                size="compact"
+                onSubmit={openConfirm}
+                submitLabel="Create Station"
+                processing={processing}
+                formError={formError}
+            >
+                <QuickAddGrid cols={1}>
+                    <QuickAddField
+                        label="Station Name"
+                        htmlFor="station-name"
+                        required
+                        error={firstError('name')}
                     >
-                        {formError ? (
-                            <p
-                                className="text-sm text-destructive"
-                                role="alert"
-                            >
-                                {formError}
-                            </p>
-                        ) : null}
+                        <Input
+                            id="station-name"
+                            value={draft.name}
+                            onChange={(event) =>
+                                setDraft((current) => ({
+                                    ...current,
+                                    name: event.target.value,
+                                }))
+                            }
+                            autoFocus
+                        />
+                    </QuickAddField>
 
-                        <div className="space-y-1">
-                            <Label htmlFor="station-name" required>
-                                Name
-                            </Label>
-                            <Input
-                                id="station-name"
-                                value={draft.name}
+                    <StateCityFields
+                        required
+                        canQuickCreate={canQuickCreateGeography}
+                        stateId={draft.state_id}
+                        cityId={draft.city_id}
+                        stateName={draft.state}
+                        cityName={draft.city}
+                        stateError={firstError('state_id')}
+                        cityError={firstError('city_id')}
+                        onChange={(next) =>
+                            setDraft((current) => ({
+                                ...current,
+                                state_id: next.state_id,
+                                city_id: next.city_id,
+                                state: next.state,
+                                city: next.city,
+                            }))
+                        }
+                    />
+
+                    {transporterOptions.length > 0 ? (
+                        <QuickAddField
+                            label="Default transporter"
+                            htmlFor="station-default-transporter"
+                            error={firstError('default_transporter_party_id')}
+                        >
+                            <select
+                                id="station-default-transporter"
+                                value={draft.default_transporter_party_id}
                                 onChange={(event) =>
                                     setDraft((current) => ({
                                         ...current,
-                                        name: event.target.value,
+                                        default_transporter_party_id:
+                                            event.target.value,
                                     }))
                                 }
-                                autoFocus
+                                className={QUICK_ADD_SELECT_CLASS}
+                            >
+                                <option value="">None</option>
+                                {transporterOptions.map((option) => (
+                                    <option key={option.id} value={option.id}>
+                                        {option.name}
+                                    </option>
+                                ))}
+                            </select>
+                        </QuickAddField>
+                    ) : null}
+
+                    {showActiveToggle ? (
+                        <label className="flex items-center gap-2 text-sm">
+                            <input
+                                type="checkbox"
+                                checked={draft.is_active}
+                                onChange={(event) =>
+                                    setDraft((current) => ({
+                                        ...current,
+                                        is_active: event.target.checked,
+                                    }))
+                                }
                             />
-                            <InputError message={firstError('name')} />
-                        </div>
-
-                        <StateCityFields
-                            required
-                            canQuickCreate={canQuickCreateGeography}
-                            stateId={draft.state_id}
-                            cityId={draft.city_id}
-                            stateName={draft.state}
-                            cityName={draft.city}
-                            stateError={firstError('state_id')}
-                            cityError={firstError('city_id')}
-                            onChange={(next) =>
-                                setDraft((current) => ({
-                                    ...current,
-                                    state_id: next.state_id,
-                                    city_id: next.city_id,
-                                    state: next.state,
-                                    city: next.city,
-                                }))
-                            }
-                        />
-
-                        {transporterOptions.length > 0 ? (
-                            <div className="space-y-1">
-                                <Label htmlFor="station-default-transporter">
-                                    Default transporter
-                                </Label>
-                                <select
-                                    id="station-default-transporter"
-                                    value={draft.default_transporter_party_id}
-                                    onChange={(event) =>
-                                        setDraft((current) => ({
-                                            ...current,
-                                            default_transporter_party_id:
-                                                event.target.value,
-                                        }))
-                                    }
-                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                >
-                                    <option value="">None</option>
-                                    {transporterOptions.map((option) => (
-                                        <option
-                                            key={option.id}
-                                            value={option.id}
-                                        >
-                                            {option.name}
-                                        </option>
-                                    ))}
-                                </select>
-                                <InputError
-                                    message={firstError(
-                                        'default_transporter_party_id',
-                                    )}
-                                />
-                            </div>
-                        ) : null}
-
-                        {showActiveToggle ? (
-                            <label className="flex items-center gap-2 text-sm">
-                                <input
-                                    type="checkbox"
-                                    checked={draft.is_active}
-                                    onChange={(event) =>
-                                        setDraft((current) => ({
-                                            ...current,
-                                            is_active: event.target.checked,
-                                        }))
-                                    }
-                                />
-                                Active
-                            </label>
-                        ) : null}
-
-                        <SheetFooter className="gap-2 sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                            >
-                                Review
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+                            Active
+                        </label>
+                    ) : null}
+                </QuickAddGrid>
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

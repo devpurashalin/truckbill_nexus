@@ -1,21 +1,15 @@
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
-import InputError from '@/components/input-error';
+import {
+    QuickAddField,
+    QuickAddGrid,
+    QuickAddSheet,
+} from '@/components/quick-add-sheet';
 import {
     SearchableCombobox,
     type ComboboxOption,
 } from '@/components/searchable-combobox';
-import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
 import { getCsrfToken } from '@/lib/csrf';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -160,8 +154,7 @@ export function QuickCreateCitySheet({
         onOpenChange(next);
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         setConfirmOpen(true);
@@ -227,101 +220,65 @@ export function QuickCreateCitySheet({
         }
     };
 
-    const sheetSurface = nested
-        ? 'z-[80] flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg'
-        : 'flex w-full flex-col gap-0 overflow-y-auto p-0 sm:max-w-lg';
-
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent side="right" className={sheetSurface}>
-                    <SheetHeader className="border-b border-border p-4 text-left">
-                        <SheetTitle>Add city</SheetTitle>
-                        <SheetDescription>
-                            Create a city under the selected state. It becomes
-                            available in geography selectors immediately.
-                        </SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="flex flex-1 flex-col gap-4 p-4"
-                        onSubmit={openConfirm}
-                        noValidate
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title="Add City"
+                description="Create a city under the selected state. It becomes available in geography selectors immediately."
+                size="compact"
+                className={nested ? 'z-[80]' : undefined}
+                onSubmit={openConfirm}
+                submitLabel="Create City"
+                processing={processing}
+                submitDisabled={
+                    draft.state_id === '' || draft.name.trim() === ''
+                }
+                formError={formError}
+            >
+                <QuickAddGrid cols={2}>
+                    <SearchableCombobox
+                        id="quick-city-state_id"
+                        name="state_id"
+                        label="State"
+                        options={stateOptions}
+                        value={draft.state_id}
+                        required
+                        error={firstError(errors, 'state_id')}
+                        searchUrl={statesSearchUrl}
+                        mapResponse={mapStates}
+                        emptyMessage="No states found."
+                        placeholder="Search state…"
+                        onValueChange={(id, option) => {
+                            setDraft((current) => ({
+                                ...current,
+                                state_id: id,
+                                state_name: option?.label ?? '',
+                            }));
+                        }}
+                    />
+                    <QuickAddField
+                        label="City name"
+                        htmlFor="quick-city-name"
+                        required
+                        error={firstError(errors, 'name')}
                     >
-                        {formError ? (
-                            <p
-                                className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                                role="alert"
-                            >
-                                {formError}
-                            </p>
-                        ) : null}
-
-                        <div className="grid gap-3">
-                            <SearchableCombobox
-                                id="quick-city-state_id"
-                                name="state_id"
-                                label="State"
-                                options={stateOptions}
-                                value={draft.state_id}
-                                required
-                                error={firstError(errors, 'state_id')}
-                                searchUrl={statesSearchUrl}
-                                mapResponse={mapStates}
-                                emptyMessage="No states found."
-                                placeholder="Search state…"
-                                onValueChange={(id, option) => {
-                                    setDraft((current) => ({
-                                        ...current,
-                                        state_id: id,
-                                        state_name: option?.label ?? '',
-                                    }));
-                                }}
-                            />
-                            <div className="space-y-1.5">
-                                <Label htmlFor="quick-city-name" required>
-                                    City name
-                                </Label>
-                                <Input
-                                    id="quick-city-name"
-                                    value={draft.name}
-                                    onChange={(event) =>
-                                        setDraft((current) => ({
-                                            ...current,
-                                            name: event.target.value,
-                                        }))
-                                    }
-                                    required
-                                    maxLength={120}
-                                />
-                                <InputError
-                                    message={firstError(errors, 'name')}
-                                />
-                            </div>
-                        </div>
-
-                        <SheetFooter className="mt-auto gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                disabled={
-                                    processing ||
-                                    draft.state_id === '' ||
-                                    draft.name.trim() === ''
-                                }
-                            >
-                                Review & create
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+                        <Input
+                            id="quick-city-name"
+                            value={draft.name}
+                            onChange={(event) =>
+                                setDraft((current) => ({
+                                    ...current,
+                                    name: event.target.value,
+                                }))
+                            }
+                            required
+                            maxLength={120}
+                        />
+                    </QuickAddField>
+                </QuickAddGrid>
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

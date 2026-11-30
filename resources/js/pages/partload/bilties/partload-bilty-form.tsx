@@ -2249,8 +2249,8 @@ export default function PartloadBiltyForm({
                     }}
                     title={
                         catalogueSheetTarget.type === 'goods_type'
-                            ? 'Add Goods Type'
-                            : 'Add Package Type'
+                            ? 'Goods Type'
+                            : 'Package Type'
                     }
                     storeUrl={
                         catalogueSheetTarget.type === 'goods_type'

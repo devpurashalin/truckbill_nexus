@@ -511,7 +511,7 @@ export default function BranchEnquiryCreate({
                 <QuickCreateCatalogueSheet
                     open={goodsQuickCreateOpen}
                     onOpenChange={setGoodsQuickCreateOpen}
-                    title="Quick add goods type"
+                    title="Goods Type"
                     storeUrl={urls.goods_types_store}
                     onCreated={(item) => {
                         const option = { id: item.id, label: item.name };
@@ -525,7 +525,7 @@ export default function BranchEnquiryCreate({
                 <QuickCreateCatalogueSheet
                     open={vehicleQuickCreateOpen}
                     onOpenChange={setVehicleQuickCreateOpen}
-                    title="Quick add vehicle type"
+                    title="Vehicle Type"
                     storeUrl={urls.truck_types_store}
                     onCreated={(item) => {
                         const option = { id: item.id, label: item.name };

@@ -1,17 +1,13 @@
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    QUICK_ADD_SELECT_CLASS,
+    QuickAddField,
+    QuickAddGrid,
+    QuickAddSection,
+    QuickAddSheet,
+} from '@/components/quick-add-sheet';
+import { Input } from '@/components/ui/input';
 import { getCsrfToken } from '@/lib/csrf';
 import { useMemo, useState } from 'react';
 
@@ -83,14 +79,14 @@ export function QuickCreateBankCashSheet({
     const reviewFields = useMemo<FieldReview[]>(
         () => [
             {
-                label: 'Kind',
+                label: 'Account Type',
                 value: draft.account_kind === 'bank' ? 'Bank' : 'Cash',
             },
-            { label: 'Name', value: draft.name },
+            { label: 'Account Name', value: draft.name },
             ...(draft.account_kind === 'bank'
                 ? [
                       {
-                          label: 'Bank name',
+                          label: 'Bank Name',
                           value:
                               draft.bank_name.trim() !== ''
                                   ? draft.bank_name
@@ -121,8 +117,7 @@ export function QuickCreateBankCashSheet({
         setDraft((current) => ({ ...current, [key]: value }));
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         if (draft.name.trim() === '') {
@@ -224,38 +219,32 @@ export function QuickCreateBankCashSheet({
         return typeof value === 'string' ? value : undefined;
     };
 
+    const isBank = draft.account_kind === 'bank';
+
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent className="sm:max-w-md">
-                    <SheetHeader>
-                        <SheetTitle>Add Bank / Cash account</SheetTitle>
-                        <SheetDescription>
-                            Create an account without leaving this form. Full
-                            account numbers are masked after save.
-                        </SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="mt-4 space-y-4 px-1"
-                        onSubmit={openConfirm}
-                    >
-                        {formError ? (
-                            <p
-                                className="text-sm text-destructive"
-                                role="alert"
-                            >
-                                {formError}
-                            </p>
-                        ) : null}
-
-                        <div className="space-y-1">
-                            <Label htmlFor="bank-cash-kind" required>
-                                Kind
-                            </Label>
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title="Add Bank / Cash Account"
+                description="Create an account without leaving this form. Full account numbers are masked after save."
+                size="standard"
+                onSubmit={openConfirm}
+                submitLabel="Create Account"
+                processing={processing}
+                formError={formError}
+            >
+                <QuickAddSection title="Account Information">
+                    <QuickAddGrid cols={2}>
+                        <QuickAddField
+                            label="Account Type"
+                            htmlFor="bank-cash-kind"
+                            required
+                            error={firstError('account_kind')}
+                        >
                             <select
                                 id="bank-cash-kind"
-                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                className={QUICK_ADD_SELECT_CLASS}
                                 value={draft.account_kind}
                                 onChange={(event) =>
                                     update(
@@ -267,13 +256,13 @@ export function QuickCreateBankCashSheet({
                                 <option value="bank">Bank</option>
                                 <option value="cash">Cash</option>
                             </select>
-                            <InputError message={firstError('account_kind')} />
-                        </div>
-
-                        <div className="space-y-1">
-                            <Label htmlFor="bank-cash-name" required>
-                                Name
-                            </Label>
+                        </QuickAddField>
+                        <QuickAddField
+                            label="Account Name"
+                            htmlFor="bank-cash-name"
+                            required
+                            error={firstError('name')}
+                        >
                             <Input
                                 id="bank-cash-name"
                                 value={draft.name}
@@ -282,15 +271,15 @@ export function QuickCreateBankCashSheet({
                                 }
                                 autoFocus
                             />
-                            <InputError message={firstError('name')} />
-                        </div>
+                        </QuickAddField>
 
-                        {draft.account_kind === 'bank' ? (
+                        {isBank ? (
                             <>
-                                <div className="space-y-1">
-                                    <Label htmlFor="bank-cash-bank-name">
-                                        Bank name
-                                    </Label>
+                                <QuickAddField
+                                    label="Bank Name"
+                                    htmlFor="bank-cash-bank-name"
+                                    error={firstError('bank_name')}
+                                >
                                     <Input
                                         id="bank-cash-bank-name"
                                         value={draft.bank_name}
@@ -301,46 +290,12 @@ export function QuickCreateBankCashSheet({
                                             )
                                         }
                                     />
-                                    <InputError
-                                        message={firstError('bank_name')}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label
-                                        htmlFor="bank-cash-account-number"
-                                        required
-                                    >
-                                        Account number
-                                    </Label>
-                                    <Input
-                                        id="bank-cash-account-number"
-                                        value={draft.account_number}
-                                        onChange={(event) =>
-                                            update(
-                                                'account_number',
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                    <InputError
-                                        message={firstError('account_number')}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="bank-cash-ifsc">IFSC</Label>
-                                    <Input
-                                        id="bank-cash-ifsc"
-                                        value={draft.ifsc}
-                                        onChange={(event) =>
-                                            update('ifsc', event.target.value)
-                                        }
-                                    />
-                                    <InputError message={firstError('ifsc')} />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label htmlFor="bank-cash-holder">
-                                        Account holder
-                                    </Label>
+                                </QuickAddField>
+                                <QuickAddField
+                                    label="Account Holder"
+                                    htmlFor="bank-cash-holder"
+                                    error={firstError('account_holder_name')}
+                                >
                                     <Input
                                         id="bank-cash-holder"
                                         value={draft.account_holder_name}
@@ -351,33 +306,43 @@ export function QuickCreateBankCashSheet({
                                             )
                                         }
                                     />
-                                    <InputError
-                                        message={firstError(
-                                            'account_holder_name',
-                                        )}
+                                </QuickAddField>
+                                <QuickAddField
+                                    label="Account Number"
+                                    htmlFor="bank-cash-account-number"
+                                    required
+                                    error={firstError('account_number')}
+                                >
+                                    <Input
+                                        id="bank-cash-account-number"
+                                        value={draft.account_number}
+                                        autoComplete="off"
+                                        onChange={(event) =>
+                                            update(
+                                                'account_number',
+                                                event.target.value,
+                                            )
+                                        }
                                     />
-                                </div>
+                                </QuickAddField>
+                                <QuickAddField
+                                    label="IFSC"
+                                    htmlFor="bank-cash-ifsc"
+                                    error={firstError('ifsc')}
+                                >
+                                    <Input
+                                        id="bank-cash-ifsc"
+                                        value={draft.ifsc}
+                                        onChange={(event) =>
+                                            update('ifsc', event.target.value)
+                                        }
+                                    />
+                                </QuickAddField>
                             </>
                         ) : null}
-
-                        <SheetFooter className="gap-2 sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                            >
-                                Review
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+                    </QuickAddGrid>
+                </QuickAddSection>
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

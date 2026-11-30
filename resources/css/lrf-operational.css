@@ -1584,6 +1584,11 @@
     padding-right: 3.2rem;
 }
 
+/* Untitled cards: the first field's label row (with its Add action) stays clear of the badge. */
+.lrf-party-card__badge + :not(.lrf-party-card__title) > :first-child {
+    padding-right: 3.2rem;
+}
+
 .lrf-party-card--from .lrf-party-card__title .bi {
     color: #0d6efd;
 }

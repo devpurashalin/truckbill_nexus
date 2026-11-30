@@ -582,6 +582,8 @@ export function SearchableCombobox({
                     onClick={() => {
                         setOpen(false);
                         setQuery('');
+                        // The Quick Add sheet restores focus to the element focused when it opened.
+                        triggerRef.current?.focus();
                         addAction.onClick?.();
                     }}
                 >
@@ -728,7 +730,7 @@ export function SearchableCombobox({
 
     return (
         <div className={cn('space-y-2', className)} ref={rootRef}>
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex min-h-5 items-center justify-between gap-2">
                 <Label htmlFor={id} required={required}>
                     {label}
                 </Label>

@@ -32,6 +32,15 @@ Business rules: `Rules.md` §49. Every confirmation is built from the shared fou
 
 Layouts are workflow-specific rather than generic field lists. The Bilty reference (`resources/js/components/lorry-receipts/bilty-confirmation-dialog.tsx`) gives Broker a Vehicle & Payee panel (Pay To, Payee, TDS, PAN, declaration) and OwnFleet a Vehicle & Driver panel plus a Trip Planning section badged **Planned — not posted to accounts**. Both use a three-column summary row, a goods table and summary cards that fit the standard viewports without scrolling.
 
+### Quick Add Form Standard
+
+Business rules: `Rules.md` §50. Every Quick Add sheet is built from `resources/js/components/quick-add-sheet.tsx`:
+
+- **Shell** `QuickAddSheet`: right-side sheet with a compact header (title and one-line description), a scrollable field area with the form error at the top, and a sticky footer with **Cancel** and the operation-specific action. It blocks duplicate submits while processing, never submits the parent form, and returns focus to the element that opened it.
+- **Widths** (`size`): `compact` 440px for simple masters (State, City, Station, catalogue items, Ledger); `standard` 600px for Bank / Cash Account and Tyre Layout; `driver` 680px; `truck` 720px; `party` 860px. Small screens use the full width.
+- **Layout primitives:** `QuickAddSection` (small uppercase heading), `QuickAddGrid` (1–3 columns sized by the sheet's own width through container queries, so a narrow sheet never squeezes three columns) and `QuickAddField` (label with required asterisk and optional inline **+ Add** action, the control, then its error). Long fields use `col-span-full`. Native selects use `QUICK_ADD_SELECT_CLASS` to match the input height.
+- Verified without overflow at 1280×800, 1366×768 and 1440×900 (`tests/e2e/broker/quick-add-form-layout.spec.ts`).
+
 ## 4. Form standards
 
 Group by business meaning; required labels; searchable dropdowns; conditional workflow fields; preserve values on validation error; formula and inputs visible for calculated values; server validation authoritative; duplicate-submit prevention; financial preview before posting. Date/time fields use company timezone and explain defaults.  

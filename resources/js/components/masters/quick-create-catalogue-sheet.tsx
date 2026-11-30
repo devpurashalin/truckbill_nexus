@@ -1,17 +1,11 @@
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { FieldReview } from '@/components/form-confirmation/types';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import {
-    Sheet,
-    SheetContent,
-    SheetDescription,
-    SheetFooter,
-    SheetHeader,
-    SheetTitle,
-} from '@/components/ui/sheet';
+    QuickAddField,
+    QuickAddGrid,
+    QuickAddSheet,
+} from '@/components/quick-add-sheet';
+import { Input } from '@/components/ui/input';
 import { getCsrfToken } from '@/lib/csrf';
 import { useMemo, useState } from 'react';
 
@@ -107,8 +101,7 @@ export function QuickCreateCatalogueSheet({
         setDraft((current) => ({ ...current, [key]: value }));
     };
 
-    const openConfirm = (event: React.FormEvent) => {
-        event.preventDefault();
+    const openConfirm = () => {
         setFormError(null);
         setErrors({});
         if (draft.name.trim() === '') {
@@ -207,75 +200,55 @@ export function QuickCreateCatalogueSheet({
 
     return (
         <>
-            <Sheet open={open} onOpenChange={handleOpenChange}>
-                <SheetContent className="sm:max-w-md">
-                    <SheetHeader>
-                        <SheetTitle>Add {title}</SheetTitle>
-                        <SheetDescription>{sheetDescription}</SheetDescription>
-                    </SheetHeader>
-
-                    <form
-                        className="mt-4 space-y-4 px-1"
-                        onSubmit={openConfirm}
+            <QuickAddSheet
+                open={open}
+                onOpenChange={handleOpenChange}
+                title={`Add ${title}`}
+                description={sheetDescription}
+                size="compact"
+                onSubmit={openConfirm}
+                submitLabel={`Create ${title}`}
+                processing={processing}
+                formError={formError}
+            >
+                <QuickAddGrid
+                    cols={usesCode ? 2 : 1}
+                    className={usesCode ? '@sm:grid-cols-[1fr_9rem]' : ''}
+                >
+                    <QuickAddField
+                        label="Name"
+                        htmlFor="catalogue-name"
+                        required
+                        error={firstError('name')}
                     >
-                        {formError ? (
-                            <p
-                                className="text-sm text-destructive"
-                                role="alert"
-                            >
-                                {formError}
-                            </p>
-                        ) : null}
+                        <Input
+                            id="catalogue-name"
+                            value={draft.name}
+                            onChange={(event) =>
+                                update('name', event.target.value)
+                            }
+                            autoFocus
+                        />
+                    </QuickAddField>
 
-                        <div className="space-y-1">
-                            <Label htmlFor="catalogue-name" required>
-                                Name
-                            </Label>
+                    {usesCode ? (
+                        <QuickAddField
+                            label="Code"
+                            htmlFor="catalogue-code"
+                            required
+                            error={firstError('code')}
+                        >
                             <Input
-                                id="catalogue-name"
-                                value={draft.name}
+                                id="catalogue-code"
+                                value={draft.code}
                                 onChange={(event) =>
-                                    update('name', event.target.value)
+                                    update('code', event.target.value)
                                 }
-                                autoFocus
                             />
-                            <InputError message={firstError('name')} />
-                        </div>
-
-                        {usesCode ? (
-                            <div className="space-y-1">
-                                <Label htmlFor="catalogue-code" required>
-                                    Code
-                                </Label>
-                                <Input
-                                    id="catalogue-code"
-                                    value={draft.code}
-                                    onChange={(event) =>
-                                        update('code', event.target.value)
-                                    }
-                                />
-                                <InputError message={firstError('code')} />
-                            </div>
-                        ) : null}
-
-                        <SheetFooter className="gap-2 sm:justify-end">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => handleOpenChange(false)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                            >
-                                Review
-                            </Button>
-                        </SheetFooter>
-                    </form>
-                </SheetContent>
-            </Sheet>
+                        </QuickAddField>
+                    ) : null}
+                </QuickAddGrid>
+            </QuickAddSheet>
 
             <FormConfirmationDialog
                 open={confirmOpen}

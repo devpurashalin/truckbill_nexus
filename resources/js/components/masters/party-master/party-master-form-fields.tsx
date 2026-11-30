@@ -23,6 +23,11 @@ import {
     type TdsRefreshInfo,
 } from '@/components/masters/party-master/transporter-tds-panel';
 import type { TransporterTdsPreview } from '@/components/masters/party-master/use-transporter-tds-preview';
+import {
+    QUICK_ADD_SELECT_CLASS,
+    QuickAddGrid,
+    QuickAddSection,
+} from '@/components/quick-add-sheet';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { DRIVER_TYPE_OPTIONS, isDriverType } from '@/lib/driver-type';
@@ -71,6 +76,25 @@ export type PartyMasterFormFieldsProps = {
     /** Stored account number (masked) shown as a hint on edit. */
     maskedAccountNumber?: string | null;
 };
+
+type PermanentDriverKey =
+    | 'joining_date'
+    | 'aadhaar'
+    | 'pan'
+    | 'emergency_contact_name'
+    | 'emergency_contact_mobile'
+    | 'monthly_payment_base';
+
+const PERMANENT_DRIVER_FIELDS: ReadonlyArray<
+    readonly [PermanentDriverKey, string, 'date' | 'text']
+> = [
+    ['joining_date', 'Joining date', 'date'],
+    ['aadhaar', 'Aadhaar', 'text'],
+    ['pan', 'Driver PAN', 'text'],
+    ['emergency_contact_name', 'Emergency contact name', 'text'],
+    ['emergency_contact_mobile', 'Emergency contact mobile', 'text'],
+    ['monthly_payment_base', 'Monthly payment base', 'text'],
+];
 
 function payeeRoleIndexes(
     selectedRoles: string[],
@@ -132,26 +156,12 @@ export function PartyMasterFormFields({
     maskedAccountNumber,
 }: PartyMasterFormFieldsProps) {
     const model = derivePartyFieldModel(selectedRoles);
-    const sectionWrapper =
-        variant === 'page'
-            ? (title: string, description: string, children: ReactNode) => (
-                  <AppFormCard>
-                      <AppFormSection title={title} description={description}>
-                          {children}
-                      </AppFormSection>
-                  </AppFormCard>
-              )
-            : (title: string, description: string, children: ReactNode) => (
-                  <div className="space-y-3 rounded-md border border-border p-3">
-                      <div className="space-y-1">
-                          <h3 className="text-sm font-semibold">{title}</h3>
-                          <p className="text-sm text-muted-foreground">
-                              {description}
-                          </p>
-                      </div>
-                      {children}
-                  </div>
-              );
+    const isSheet = variant === 'sheet';
+    const roleLabel = (role: string): string =>
+        partyRoleDisplayLabel(
+            role,
+            roleOptions.find((o) => o.value === role)?.label ?? role,
+        );
 
     const gstSelectValue =
         basic.is_gst_applicable !== ''
@@ -162,6 +172,543 @@ export function PartyMasterFormFields({
                 ? '1'
                 : '';
 
+    const nameField = (
+        <div className="space-y-2">
+            <Label htmlFor={`${idPrefix}name`} required>
+                {isSheet && model.driverOnly ? 'Driver Name' : 'Party Name'}
+            </Label>
+            <Input
+                id={`${idPrefix}name`}
+                name={nativeForm ? 'name' : undefined}
+                required
+                value={basic.name}
+                onChange={(event) =>
+                    onBasicChange(nameChangePatch(basic, event.target.value))
+                }
+            />
+            <InputError message={errors.name} />
+        </div>
+    );
+
+    const shortNameField = (
+        <div className="space-y-2">
+            <Label htmlFor={`${idPrefix}short_name`}>
+                {isSheet ? 'Short Name' : 'Party Short Name'}
+            </Label>
+            <Input
+                id={`${idPrefix}short_name`}
+                name={nativeForm ? 'short_name' : undefined}
+                value={basic.short_name}
+                aria-describedby={`${idPrefix}short_name-hint`}
+                onChange={(event) =>
+                    onBasicChange({
+                        short_name: event.target.value,
+                    })
+                }
+            />
+            <p
+                id={`${idPrefix}short_name-hint`}
+                className="text-xs text-muted-foreground"
+            >
+                {isSheet
+                    ? 'Follows the name until changed. Used for search.'
+                    : 'Follows the Party Name until you change it. Used for search; documents keep the full name.'}
+            </p>
+            <InputError message={errors.short_name} />
+        </div>
+    );
+
+    const contactPersonField = model.showBusinessContact ? (
+        <div className="space-y-2">
+            <Label
+                htmlFor={`${idPrefix}contact_person`}
+                required={model.contactPersonRequired}
+            >
+                Contact person
+            </Label>
+            <Input
+                id={`${idPrefix}contact_person`}
+                name={nativeForm ? 'contact_person' : undefined}
+                required={model.contactPersonRequired}
+                value={basic.contact_person}
+                onChange={(event) =>
+                    onBasicChange({
+                        contact_person: event.target.value,
+                    })
+                }
+            />
+            <InputError message={errors.contact_person} />
+        </div>
+    ) : null;
+
+    const contactNumberField = (
+        <div className="space-y-2">
+            <Label
+                htmlFor={`${idPrefix}contact_number`}
+                required={model.contactNumberRequired}
+            >
+                {model.driverOnly ? 'Mobile number' : 'Contact number'}
+            </Label>
+            <MobileNumberInput
+                id={`${idPrefix}contact_number`}
+                name={nativeForm ? 'contact_number' : undefined}
+                required={model.contactNumberRequired}
+                value={basic.contact_number}
+                onChange={(event) =>
+                    onBasicChange({
+                        contact_number: event.target.value,
+                    })
+                }
+            />
+            <InputError message={errors.contact_number} />
+        </div>
+    );
+
+    const emailField = model.showBusinessContact ? (
+        <div className="space-y-2">
+            <Label htmlFor={`${idPrefix}email`}>Email</Label>
+            <Input
+                id={`${idPrefix}email`}
+                name={nativeForm ? 'email' : undefined}
+                type="email"
+                value={basic.email}
+                onChange={(event) =>
+                    onBasicChange({
+                        email: event.target.value,
+                    })
+                }
+            />
+            <InputError message={errors.email} />
+        </div>
+    ) : null;
+
+    const geographyFields = (
+        <StateCityFields
+            canQuickCreate={canQuickCreateGeography}
+            stateId={stateId}
+            cityId={cityId}
+            stateName={state}
+            cityName={city}
+            required={model.stateCityRequired}
+            stateError={errors.state_id ?? errors.state}
+            cityError={errors.city_id ?? errors.city}
+            onChange={onGeographyChange}
+        />
+    );
+
+    const addressField = (
+        <div className="col-span-full space-y-2">
+            <Label htmlFor={`${idPrefix}address`}>Address</Label>
+            <Input
+                id={`${idPrefix}address`}
+                name={nativeForm ? 'address' : undefined}
+                value={basic.address}
+                onChange={(event) =>
+                    onBasicChange({ address: event.target.value })
+                }
+            />
+        </div>
+    );
+
+    const driverTypeField = model.needsDriver ? (
+        <>
+            {driverTypeSelectable ? (
+                <div className="space-y-2">
+                    <Label htmlFor={`${idPrefix}driver_type`} required>
+                        Driver type
+                    </Label>
+                    <select
+                        id={`${idPrefix}driver_type`}
+                        className={
+                            isSheet
+                                ? QUICK_ADD_SELECT_CLASS
+                                : 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm'
+                        }
+                        value={driver.driver_type}
+                        required
+                        onChange={(event) =>
+                            setDriver((current) => ({
+                                ...current,
+                                driver_type: isDriverType(event.target.value)
+                                    ? event.target.value
+                                    : current.driver_type,
+                            }))
+                        }
+                    >
+                        {DRIVER_TYPE_OPTIONS.map((option) => (
+                            <option key={option.value} value={option.value}>
+                                {option.label}
+                            </option>
+                        ))}
+                    </select>
+                    <InputError
+                        message={errors['roles.attributes.driver_type']}
+                    />
+                </div>
+            ) : null}
+            {nativeForm ? (
+                <input
+                    type="hidden"
+                    name={`roles[${roleIndex.driver}][attributes][driver_type]`}
+                    value={driver.driver_type}
+                />
+            ) : null}
+        </>
+    ) : null;
+
+    const licenseNumberField = (
+        <div className="space-y-2">
+            <Label
+                htmlFor={`${idPrefix}license_number`}
+                required={driver.driver_type === 'permanent'}
+            >
+                License number
+            </Label>
+            <Input
+                id={`${idPrefix}license_number`}
+                required={driver.driver_type === 'permanent'}
+                value={driver.license_number}
+                onChange={(event) =>
+                    setDriver((current) => ({
+                        ...current,
+                        license_number: event.target.value,
+                    }))
+                }
+            />
+            {nativeForm && driver.license_number !== '' ? (
+                <input
+                    type="hidden"
+                    name={`roles[${roleIndex.driver}][attributes][license_number]`}
+                    value={driver.license_number}
+                />
+            ) : null}
+            <InputError message={errors['roles.attributes.license_number']} />
+        </div>
+    );
+
+    const licenseExpiryField = (
+        <div className="space-y-2">
+            <Label htmlFor={`${idPrefix}license_expiry`}>License expiry</Label>
+            <Input
+                id={`${idPrefix}license_expiry`}
+                type="date"
+                value={driver.license_expiry}
+                onChange={(event) =>
+                    setDriver((current) => ({
+                        ...current,
+                        license_expiry: event.target.value,
+                    }))
+                }
+            />
+            {nativeForm && driver.license_expiry !== '' ? (
+                <input
+                    type="hidden"
+                    name={`roles[${roleIndex.driver}][attributes][license_expiry]`}
+                    value={driver.license_expiry}
+                />
+            ) : null}
+        </div>
+    );
+
+    const isPermanentDriver = driver.driver_type === 'permanent';
+    const permanentDriverField = (
+        key: PermanentDriverKey,
+        label: string,
+        type: 'date' | 'text',
+    ) => (
+        <div key={key} className="space-y-2">
+            <Label htmlFor={`${idPrefix}driver_${key}`}>{label}</Label>
+            <Input
+                id={`${idPrefix}driver_${key}`}
+                type={type}
+                value={driver[key]}
+                onChange={(event) =>
+                    setDriver((current) => ({
+                        ...current,
+                        [key]:
+                            key === 'pan'
+                                ? event.target.value.toUpperCase()
+                                : event.target.value,
+                    }))
+                }
+                className={key === 'pan' ? 'uppercase' : undefined}
+            />
+            {nativeForm && driver[key] !== '' ? (
+                <input
+                    type="hidden"
+                    name={`roles[${roleIndex.driver}][attributes][${key}]`}
+                    value={driver[key]}
+                />
+            ) : null}
+        </div>
+    );
+    const permanentDriverFields = (keys: PermanentDriverKey[]) =>
+        isPermanentDriver
+            ? PERMANENT_DRIVER_FIELDS.filter(([key]) => keys.includes(key)).map(
+                  ([key, label, type]) =>
+                      permanentDriverField(key, label, type),
+              )
+            : null;
+
+    const gstTaxFields = model.showGstBusinessTax ? (
+        <>
+            {model.showPartyPanField ? (
+                <div className="space-y-2">
+                    <Label htmlFor={`${idPrefix}pan`}>PAN</Label>
+                    <Input
+                        id={`${idPrefix}pan`}
+                        name={nativeForm ? 'pan' : undefined}
+                        value={basic.pan}
+                        onChange={(event) =>
+                            onBasicChange({
+                                pan: event.target.value.toUpperCase(),
+                            })
+                        }
+                        className="uppercase"
+                        maxLength={10}
+                        autoComplete="off"
+                    />
+                    <InputError message={errors.pan} />
+                </div>
+            ) : null}
+            <div className="space-y-2">
+                <Label htmlFor={`${idPrefix}gstin`}>GSTIN</Label>
+                <Input
+                    id={`${idPrefix}gstin`}
+                    name={nativeForm ? 'gstin' : undefined}
+                    value={basic.gstin}
+                    onChange={(event) =>
+                        onBasicChange({
+                            gstin: event.target.value.toUpperCase(),
+                        })
+                    }
+                    className="uppercase"
+                />
+                <InputError message={errors.gstin} />
+            </div>
+            <div className="space-y-2">
+                <Label htmlFor={`${idPrefix}is_gst_applicable`}>
+                    GST applicable
+                </Label>
+                <select
+                    id={`${idPrefix}is_gst_applicable`}
+                    name={nativeForm ? 'is_gst_applicable' : undefined}
+                    className={
+                        isSheet
+                            ? QUICK_ADD_SELECT_CLASS
+                            : 'h-9 w-full rounded-md border border-input bg-background px-3 text-sm'
+                    }
+                    value={gstSelectValue}
+                    onChange={(event) =>
+                        onBasicChange({
+                            is_gst_applicable: event.target
+                                .value as PartyBasicValues['is_gst_applicable'],
+                        })
+                    }
+                >
+                    <option value="">Not specified</option>
+                    <option value="1">Yes</option>
+                    <option value="0">No</option>
+                </select>
+                <InputError message={errors.is_gst_applicable} />
+            </div>
+        </>
+    ) : null;
+
+    const tdsPanel = model.needsTransporter ? (
+        <TransporterTdsPanel
+            roleIndexes={payeeRoleIndexes(selectedRoles, roleIndex)}
+            pan={pan}
+            setPan={setPan}
+            transporter={transporter}
+            setTransporter={setTransporter}
+            errors={errors}
+            preview={tdsPreview}
+            tdsRefresh={tdsRefresh}
+            refreshTdsUrl={refreshTdsUrl}
+            idPrefix={idPrefix}
+            nativeForm={nativeForm}
+            variant={variant}
+        />
+    ) : null;
+
+    const bankFields = model.showBankDetails
+        ? PARTY_BANK_FIELDS.map(([key, label]) => (
+              <div key={key} className="space-y-2">
+                  <Label htmlFor={`${idPrefix}${key}`}>{label}</Label>
+                  <Input
+                      id={`${idPrefix}${key}`}
+                      name={nativeForm ? key : undefined}
+                      value={basic[key]}
+                      autoComplete="off"
+                      inputMode={
+                          key === 'bank_account_number' ? 'numeric' : undefined
+                      }
+                      placeholder={
+                          key === 'bank_account_number' && maskedAccountNumber
+                              ? `${maskedAccountNumber} (leave blank to keep)`
+                              : undefined
+                      }
+                      className={key === 'bank_ifsc' ? 'uppercase' : undefined}
+                      onChange={(event) =>
+                          onBasicChange({
+                              [key]:
+                                  key === 'bank_ifsc'
+                                      ? event.target.value.toUpperCase()
+                                      : event.target.value,
+                          })
+                      }
+                  />
+                  <InputError message={errors[key]} />
+              </div>
+          ))
+        : null;
+
+    const roleErrors = (
+        <>
+            <InputError message={errors.roles} />
+            <InputError
+                message={errors['roles.attributes'] as string | undefined}
+            />
+        </>
+    );
+
+    if (isSheet) {
+        const roleField = (
+            <div className="space-y-2">
+                <Label id={`${idPrefix}role_label`}>Party Role</Label>
+                <div
+                    aria-labelledby={`${idPrefix}role_label`}
+                    className="flex min-h-9 flex-wrap items-center gap-1.5"
+                    data-testid="party-role-options"
+                >
+                    {selectedRoles.map((role) => (
+                        <span
+                            key={role}
+                            className="rounded-md border border-primary bg-accent px-2.5 py-1 text-sm font-medium whitespace-nowrap text-accent-foreground"
+                        >
+                            {roleLabel(role)}
+                        </span>
+                    ))}
+                </div>
+                {roleErrors}
+            </div>
+        );
+        const addressSection = (cols: 2 | 3) => (
+            <QuickAddSection title="Address">
+                <QuickAddGrid cols={cols}>
+                    <div
+                        className={
+                            cols === 3
+                                ? 'col-span-full @xl:col-span-2'
+                                : 'col-span-full'
+                        }
+                    >
+                        {geographyFields}
+                    </div>
+                    {addressField}
+                </QuickAddGrid>
+            </QuickAddSection>
+        );
+        const bankSection = bankFields ? (
+            <QuickAddSection title="Bank Details">
+                <QuickAddGrid cols={3}>{bankFields}</QuickAddGrid>
+            </QuickAddSection>
+        ) : null;
+
+        if (model.driverOnly) {
+            // Columns follow the visible field count so Temporary drivers get full rows.
+            return (
+                <div className="space-y-4">
+                    {roleErrors}
+                    <QuickAddSection title="Personal Information">
+                        <QuickAddGrid cols={driverTypeSelectable ? 3 : 2}>
+                            {nameField}
+                            {shortNameField}
+                            {driverTypeField}
+                            {permanentDriverFields([
+                                'joining_date',
+                                'aadhaar',
+                                'pan',
+                                'monthly_payment_base',
+                            ])}
+                        </QuickAddGrid>
+                    </QuickAddSection>
+                    <QuickAddSection title="Contact Information">
+                        <QuickAddGrid cols={isPermanentDriver ? 3 : 2}>
+                            {contactNumberField}
+                            {permanentDriverFields([
+                                'emergency_contact_name',
+                                'emergency_contact_mobile',
+                            ])}
+                        </QuickAddGrid>
+                    </QuickAddSection>
+                    <QuickAddSection title="Driving Licence">
+                        <QuickAddGrid cols={2}>
+                            {licenseNumberField}
+                            {licenseExpiryField}
+                        </QuickAddGrid>
+                    </QuickAddSection>
+                    {addressSection(2)}
+                    {bankSection}
+                </div>
+            );
+        }
+
+        return (
+            <div className="space-y-4">
+                <QuickAddSection title="General Information">
+                    <QuickAddGrid cols={3}>
+                        {nameField}
+                        {shortNameField}
+                        {roleField}
+                    </QuickAddGrid>
+                </QuickAddSection>
+                <QuickAddSection title="Contact Information">
+                    <QuickAddGrid cols={3}>
+                        {contactPersonField}
+                        {contactNumberField}
+                        {emailField}
+                    </QuickAddGrid>
+                </QuickAddSection>
+                {addressSection(3)}
+                {gstTaxFields || tdsPanel ? (
+                    <QuickAddSection title="Tax and Compliance">
+                        {gstTaxFields ? (
+                            <QuickAddGrid cols={3}>{gstTaxFields}</QuickAddGrid>
+                        ) : null}
+                        {tdsPanel}
+                    </QuickAddSection>
+                ) : null}
+                {model.needsDriver ? (
+                    <QuickAddSection title="Driver Details">
+                        <QuickAddGrid cols={3}>
+                            {driverTypeField}
+                            {licenseNumberField}
+                            {licenseExpiryField}
+                            {permanentDriverFields(
+                                PERMANENT_DRIVER_FIELDS.map(([key]) => key),
+                            )}
+                        </QuickAddGrid>
+                    </QuickAddSection>
+                ) : null}
+                {bankSection}
+            </div>
+        );
+    }
+
+    const sectionWrapper = (
+        title: string,
+        description: string,
+        children: ReactNode,
+    ) => (
+        <AppFormCard>
+            <AppFormSection title={title} description={description}>
+                {children}
+            </AppFormSection>
+        </AppFormCard>
+    );
+
     return (
         <div className="space-y-6">
             {sectionWrapper(
@@ -170,12 +717,7 @@ export function PartyMasterFormFields({
                     ? 'Role is fixed for this quick add.'
                     : 'Select every capacity this party serves. Panels below unlock for the selected roles.',
                 <>
-                    <InputError message={errors.roles} />
-                    <InputError
-                        message={
-                            errors['roles.attributes'] as string | undefined
-                        }
-                    />
+                    {roleErrors}
                     {rolesLocked ? (
                         <div
                             className="flex flex-wrap gap-1.5 lg:flex-nowrap"
@@ -186,12 +728,7 @@ export function PartyMasterFormFields({
                                     key={role}
                                     className="shrink-0 rounded-md border border-primary bg-accent px-2.5 py-1.5 text-sm font-medium whitespace-nowrap text-accent-foreground"
                                 >
-                                    {partyRoleDisplayLabel(
-                                        role,
-                                        roleOptions.find(
-                                            (o) => o.value === role,
-                                        )?.label ?? role,
-                                    )}
+                                    {roleLabel(role)}
                                 </span>
                             ))}
                             {selectedRoles.map((role) =>
@@ -262,119 +799,13 @@ export function PartyMasterFormFields({
                     : 'Legal or trading identity and reachable contact.',
                 <div className="space-y-4">
                     <AppFormGrid cols={2}>
-                        <div className="space-y-2">
-                            <Label htmlFor={`${idPrefix}name`} required>
-                                Party Name
-                            </Label>
-                            <Input
-                                id={`${idPrefix}name`}
-                                name={nativeForm ? 'name' : undefined}
-                                required
-                                value={basic.name}
-                                onChange={(event) =>
-                                    onBasicChange(
-                                        nameChangePatch(
-                                            basic,
-                                            event.target.value,
-                                        ),
-                                    )
-                                }
-                            />
-                            <InputError message={errors.name} />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor={`${idPrefix}short_name`}>
-                                Party Short Name
-                            </Label>
-                            <Input
-                                id={`${idPrefix}short_name`}
-                                name={nativeForm ? 'short_name' : undefined}
-                                value={basic.short_name}
-                                aria-describedby={`${idPrefix}short_name-hint`}
-                                onChange={(event) =>
-                                    onBasicChange({
-                                        short_name: event.target.value,
-                                    })
-                                }
-                            />
-                            <p
-                                id={`${idPrefix}short_name-hint`}
-                                className="text-xs text-muted-foreground"
-                            >
-                                Follows the Party Name until you change it. Used
-                                for search; documents keep the full name.
-                            </p>
-                            <InputError message={errors.short_name} />
-                        </div>
+                        {nameField}
+                        {shortNameField}
                     </AppFormGrid>
                     <AppFormGrid cols={3}>
-                        {model.showBusinessContact ? (
-                            <div className="space-y-2">
-                                <Label
-                                    htmlFor={`${idPrefix}contact_person`}
-                                    required={model.contactPersonRequired}
-                                >
-                                    Contact person
-                                </Label>
-                                <Input
-                                    id={`${idPrefix}contact_person`}
-                                    name={
-                                        nativeForm
-                                            ? 'contact_person'
-                                            : undefined
-                                    }
-                                    required={model.contactPersonRequired}
-                                    value={basic.contact_person}
-                                    onChange={(event) =>
-                                        onBasicChange({
-                                            contact_person: event.target.value,
-                                        })
-                                    }
-                                />
-                                <InputError message={errors.contact_person} />
-                            </div>
-                        ) : null}
-                        <div className="space-y-2">
-                            <Label
-                                htmlFor={`${idPrefix}contact_number`}
-                                required={model.contactNumberRequired}
-                            >
-                                {model.driverOnly
-                                    ? 'Mobile number'
-                                    : 'Contact number'}
-                            </Label>
-                            <MobileNumberInput
-                                id={`${idPrefix}contact_number`}
-                                name={nativeForm ? 'contact_number' : undefined}
-                                required={model.contactNumberRequired}
-                                value={basic.contact_number}
-                                onChange={(event) =>
-                                    onBasicChange({
-                                        contact_number: event.target.value,
-                                    })
-                                }
-                            />
-                            <InputError message={errors.contact_number} />
-                        </div>
-                        {model.showBusinessContact ? (
-                            <div className="space-y-2">
-                                <Label htmlFor={`${idPrefix}email`}>
-                                    Email
-                                </Label>
-                                <Input
-                                    id={`${idPrefix}email`}
-                                    name={nativeForm ? 'email' : undefined}
-                                    type="email"
-                                    value={basic.email}
-                                    onChange={(event) =>
-                                        onBasicChange({
-                                            email: event.target.value,
-                                        })
-                                    }
-                                />
-                                <InputError message={errors.email} />
-                            </div>
-                        ) : null}
+                        {contactPersonField}
+                        {contactNumberField}
+                        {emailField}
                     </AppFormGrid>
                 </div>,
             )}
@@ -383,30 +814,8 @@ export function PartyMasterFormFields({
                 'Address',
                 'Location used on LR and invoice documents.',
                 <AppFormGrid cols={2}>
-                    <div className="sm:col-span-2">
-                        <StateCityFields
-                            canQuickCreate={canQuickCreateGeography}
-                            stateId={stateId}
-                            cityId={cityId}
-                            stateName={state}
-                            cityName={city}
-                            required={model.stateCityRequired}
-                            stateError={errors.state_id ?? errors.state}
-                            cityError={errors.city_id ?? errors.city}
-                            onChange={onGeographyChange}
-                        />
-                    </div>
-                    <div className="space-y-2 sm:col-span-2">
-                        <Label htmlFor={`${idPrefix}address`}>Address</Label>
-                        <Input
-                            id={`${idPrefix}address`}
-                            name={nativeForm ? 'address' : undefined}
-                            value={basic.address}
-                            onChange={(event) =>
-                                onBasicChange({ address: event.target.value })
-                            }
-                        />
-                    </div>
+                    <div className="sm:col-span-2">{geographyFields}</div>
+                    {addressField}
                 </AppFormGrid>,
             )}
 
@@ -415,172 +824,12 @@ export function PartyMasterFormFields({
                       'Driver details',
                       'Shown when the driver role is selected.',
                       <AppFormGrid cols={2}>
-                          {driverTypeSelectable ? (
-                              <div className="space-y-2">
-                                  <Label
-                                      htmlFor={`${idPrefix}driver_type`}
-                                      required
-                                  >
-                                      Driver type
-                                  </Label>
-                                  <select
-                                      id={`${idPrefix}driver_type`}
-                                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                      value={driver.driver_type}
-                                      required
-                                      onChange={(event) =>
-                                          setDriver((current) => ({
-                                              ...current,
-                                              driver_type: isDriverType(
-                                                  event.target.value,
-                                              )
-                                                  ? event.target.value
-                                                  : current.driver_type,
-                                          }))
-                                      }
-                                  >
-                                      {DRIVER_TYPE_OPTIONS.map((option) => (
-                                          <option
-                                              key={option.value}
-                                              value={option.value}
-                                          >
-                                              {option.label}
-                                          </option>
-                                      ))}
-                                  </select>
-                                  <InputError
-                                      message={
-                                          errors['roles.attributes.driver_type']
-                                      }
-                                  />
-                              </div>
-                          ) : null}
-                          {nativeForm ? (
-                              <input
-                                  type="hidden"
-                                  name={`roles[${roleIndex.driver}][attributes][driver_type]`}
-                                  value={driver.driver_type}
-                              />
-                          ) : null}
-                          <div className="space-y-2">
-                              <Label
-                                  htmlFor={`${idPrefix}license_number`}
-                                  required={driver.driver_type === 'permanent'}
-                              >
-                                  License number
-                              </Label>
-                              <Input
-                                  id={`${idPrefix}license_number`}
-                                  required={driver.driver_type === 'permanent'}
-                                  value={driver.license_number}
-                                  onChange={(event) =>
-                                      setDriver((current) => ({
-                                          ...current,
-                                          license_number: event.target.value,
-                                      }))
-                                  }
-                              />
-                              {nativeForm && driver.license_number !== '' ? (
-                                  <input
-                                      type="hidden"
-                                      name={`roles[${roleIndex.driver}][attributes][license_number]`}
-                                      value={driver.license_number}
-                                  />
-                              ) : null}
-                              <InputError
-                                  message={
-                                      errors['roles.attributes.license_number']
-                                  }
-                              />
-                          </div>
-                          <div className="space-y-2">
-                              <Label htmlFor={`${idPrefix}license_expiry`}>
-                                  License expiry
-                              </Label>
-                              <Input
-                                  id={`${idPrefix}license_expiry`}
-                                  type="date"
-                                  value={driver.license_expiry}
-                                  onChange={(event) =>
-                                      setDriver((current) => ({
-                                          ...current,
-                                          license_expiry: event.target.value,
-                                      }))
-                                  }
-                              />
-                              {nativeForm && driver.license_expiry !== '' ? (
-                                  <input
-                                      type="hidden"
-                                      name={`roles[${roleIndex.driver}][attributes][license_expiry]`}
-                                      value={driver.license_expiry}
-                                  />
-                              ) : null}
-                          </div>
-                          {driver.driver_type === 'permanent' ? (
-                              <>
-                                  {(
-                                      [
-                                          [
-                                              'joining_date',
-                                              'Joining date',
-                                              'date',
-                                          ],
-                                          ['aadhaar', 'Aadhaar', 'text'],
-                                          ['pan', 'Driver PAN', 'text'],
-                                          [
-                                              'emergency_contact_name',
-                                              'Emergency contact name',
-                                              'text',
-                                          ],
-                                          [
-                                              'emergency_contact_mobile',
-                                              'Emergency contact mobile',
-                                              'text',
-                                          ],
-                                          [
-                                              'monthly_payment_base',
-                                              'Monthly payment base',
-                                              'text',
-                                          ],
-                                      ] as const
-                                  ).map(([key, label, type]) => (
-                                      <div key={key} className="space-y-2">
-                                          <Label
-                                              htmlFor={`${idPrefix}driver_${key}`}
-                                          >
-                                              {label}
-                                          </Label>
-                                          <Input
-                                              id={`${idPrefix}driver_${key}`}
-                                              type={type}
-                                              value={driver[key]}
-                                              onChange={(event) =>
-                                                  setDriver((current) => ({
-                                                      ...current,
-                                                      [key]:
-                                                          key === 'pan'
-                                                              ? event.target.value.toUpperCase()
-                                                              : event.target
-                                                                    .value,
-                                                  }))
-                                              }
-                                              className={
-                                                  key === 'pan'
-                                                      ? 'uppercase'
-                                                      : undefined
-                                              }
-                                          />
-                                          {nativeForm && driver[key] !== '' ? (
-                                              <input
-                                                  type="hidden"
-                                                  name={`roles[${roleIndex.driver}][attributes][${key}]`}
-                                                  value={driver[key]}
-                                              />
-                                          ) : null}
-                                      </div>
-                                  ))}
-                              </>
-                          ) : null}
+                          {driverTypeField}
+                          {licenseNumberField}
+                          {licenseExpiryField}
+                          {permanentDriverFields(
+                              PERMANENT_DRIVER_FIELDS.map(([key]) => key),
+                          )}
                       </AppFormGrid>,
                   )
                 : null}
@@ -589,134 +838,17 @@ export function PartyMasterFormFields({
                 ? sectionWrapper(
                       'Business & tax',
                       'GST registration for customers, consignors, consignees and vendors.',
-                      <AppFormGrid cols={3}>
-                          {model.showPartyPanField ? (
-                              <div className="space-y-2">
-                                  <Label htmlFor={`${idPrefix}pan`}>PAN</Label>
-                                  <Input
-                                      id={`${idPrefix}pan`}
-                                      name={nativeForm ? 'pan' : undefined}
-                                      value={basic.pan}
-                                      onChange={(event) =>
-                                          onBasicChange({
-                                              pan: event.target.value.toUpperCase(),
-                                          })
-                                      }
-                                      className="uppercase"
-                                      maxLength={10}
-                                      autoComplete="off"
-                                  />
-                                  <InputError message={errors.pan} />
-                              </div>
-                          ) : null}
-                          <div className="space-y-2">
-                              <Label htmlFor={`${idPrefix}gstin`}>GSTIN</Label>
-                              <Input
-                                  id={`${idPrefix}gstin`}
-                                  name={nativeForm ? 'gstin' : undefined}
-                                  value={basic.gstin}
-                                  onChange={(event) =>
-                                      onBasicChange({
-                                          gstin: event.target.value.toUpperCase(),
-                                      })
-                                  }
-                                  className="uppercase"
-                              />
-                              <InputError message={errors.gstin} />
-                          </div>
-                          <div className="space-y-2">
-                              <Label htmlFor={`${idPrefix}is_gst_applicable`}>
-                                  GST applicable
-                              </Label>
-                              <select
-                                  id={`${idPrefix}is_gst_applicable`}
-                                  name={
-                                      nativeForm
-                                          ? 'is_gst_applicable'
-                                          : undefined
-                                  }
-                                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                  value={gstSelectValue}
-                                  onChange={(event) =>
-                                      onBasicChange({
-                                          is_gst_applicable: event.target
-                                              .value as PartyBasicValues['is_gst_applicable'],
-                                      })
-                                  }
-                              >
-                                  <option value="">Not specified</option>
-                                  <option value="1">Yes</option>
-                                  <option value="0">No</option>
-                              </select>
-                              <InputError message={errors.is_gst_applicable} />
-                          </div>
-                      </AppFormGrid>,
+                      <AppFormGrid cols={3}>{gstTaxFields}</AppFormGrid>,
                   )
                 : null}
 
-            {model.needsTransporter ? (
-                <AppFormCard>
-                    <TransporterTdsPanel
-                        roleIndexes={payeeRoleIndexes(selectedRoles, roleIndex)}
-                        pan={pan}
-                        setPan={setPan}
-                        transporter={transporter}
-                        setTransporter={setTransporter}
-                        errors={errors}
-                        preview={tdsPreview}
-                        tdsRefresh={tdsRefresh}
-                        refreshTdsUrl={refreshTdsUrl}
-                        idPrefix={idPrefix}
-                        nativeForm={nativeForm}
-                        variant={variant}
-                    />
-                </AppFormCard>
-            ) : null}
+            {tdsPanel ? <AppFormCard>{tdsPanel}</AppFormCard> : null}
 
-            {model.showBankDetails
+            {bankFields
                 ? sectionWrapper(
                       'Bank Details',
                       "The Party's beneficiary account for payouts and settlements. Optional.",
-                      <AppFormGrid cols={3}>
-                          {PARTY_BANK_FIELDS.map(([key, label]) => (
-                              <div key={key} className="space-y-2">
-                                  <Label htmlFor={`${idPrefix}${key}`}>
-                                      {label}
-                                  </Label>
-                                  <Input
-                                      id={`${idPrefix}${key}`}
-                                      name={nativeForm ? key : undefined}
-                                      value={basic[key]}
-                                      autoComplete="off"
-                                      inputMode={
-                                          key === 'bank_account_number'
-                                              ? 'numeric'
-                                              : undefined
-                                      }
-                                      placeholder={
-                                          key === 'bank_account_number' &&
-                                          maskedAccountNumber
-                                              ? `${maskedAccountNumber} (leave blank to keep)`
-                                              : undefined
-                                      }
-                                      className={
-                                          key === 'bank_ifsc'
-                                              ? 'uppercase'
-                                              : undefined
-                                      }
-                                      onChange={(event) =>
-                                          onBasicChange({
-                                              [key]:
-                                                  key === 'bank_ifsc'
-                                                      ? event.target.value.toUpperCase()
-                                                      : event.target.value,
-                                          })
-                                      }
-                                  />
-                                  <InputError message={errors[key]} />
-                              </div>
-                          ))}
-                      </AppFormGrid>,
+                      <AppFormGrid cols={3}>{bankFields}</AppFormGrid>,
                   )
                 : null}
         </div>
