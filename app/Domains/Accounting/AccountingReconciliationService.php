@@ -3,6 +3,7 @@
 namespace App\Domains\Accounting;
 
 use App\Domains\Accounting\Enums\AccountingPostingStatus;
+use App\Domains\Broker\Enums\BrokerAdjustmentType;
 use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Broker\Enums\LorryHireStatus;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
@@ -21,6 +22,7 @@ use App\Models\Company;
 use App\Models\DriverAdvanceEntry;
 use App\Models\GlLedger;
 use App\Models\LorryHire;
+use App\Models\LorryHireCustomAmount;
 use App\Models\LorryReceipt;
 use App\Models\PartloadChallan;
 use App\Models\PartloadDeliveryReceipt;
@@ -125,61 +127,8 @@ final class AccountingReconciliationService
 
         $pnl = $this->workspace->profitAndLoss($company, $fromDate, $toDate, $branch);
 
-        $brokerRev = $this->money(BrokerInvoice::query()
-            ->where('company_id', $company->id)
-            ->where('status', '!=', BrokerInvoiceStatus::Cancelled->value)
-            ->whereNull('deleted_at')
-            ->sum('taxable_total'));
-        $tripRev = $this->money(TripInvoice::query()
-            ->where('company_id', $company->id)
-            ->where('status', TripInvoiceStatus::Pending->value)
-            ->whereNull('deleted_at')
-            ->sum('taxable_total'));
-        $partloadInvRev = $this->money(PartloadInvoice::query()
-            ->where('company_id', $company->id)
-            ->where('status', 'issued')
-            ->whereNull('deleted_at')
-            ->sum('taxable_total'));
-        $partloadPaidRev = $this->money(LorryReceipt::query()
-            ->where('company_id', $company->id)
-            ->where('workflow_context', 'partload')
-            ->where('freight_payment_term', PartloadFreightPaymentTerm::Paid->value)
-            ->where('status', '!=', 'cancelled')
-            ->whereNull('deleted_at')
-            ->sum('freight_total'));
-        $partloadDirectDrRev = $this->money(PartloadDeliveryReceipt::query()
-            ->where('company_id', $company->id)
-            ->where('payment_mode', '!=', PartloadDeliveryPaymentMode::Due->value)
-            ->whereNull('deleted_at')
-            ->sum('final_amount'));
-
-        $operationalRevenue = bcadd(
-            bcadd($brokerRev, $tripRev, 2),
-            bcadd($partloadInvRev, bcadd($partloadPaidRev, $partloadDirectDrRev, 2), 2),
-            2,
-        );
-
-        $hireCost = $this->money(LorryHire::query()
-            ->where('company_id', $company->id)
-            ->where('status', '!=', LorryHireStatus::Cancelled->value)
-            ->whereNull('deleted_at')
-            ->sum('freight_total'));
-        $tripCost = $this->money(TripExpense::query()
-            ->where('company_id', $company->id)
-            ->whereNull('deleted_at')
-            ->sum('amount'));
-        $challanCost = $this->money(PartloadChallan::query()
-            ->where('company_id', $company->id)
-            ->whereIn('status', [PartloadChallanStatus::Dispatched->value, PartloadChallanStatus::Received->value])
-            ->whereNull('deleted_at')
-            ->sum('total_amount'));
-        $mainChallanCost = $this->money(PartloadMainChallan::query()
-            ->where('company_id', $company->id)
-            ->where('status', PartloadMainChallanStatus::Dispatched->value)
-            ->whereNull('deleted_at')
-            ->sum('total_amount'));
-
-        $operationalExpenses = bcadd(bcadd($hireCost, $tripCost, 2), bcadd($challanCost, $mainChallanCost, 2), 2);
+        $operationalRevenue = $this->computeOperationalRevenue($company);
+        $operationalExpenses = $this->computeOperationalExpenses($company);
         $operationalProfit = bcsub($operationalRevenue, $operationalExpenses, 2);
         $glProfit = $this->money($pnl['net_profit']);
         $profitVariance = bcsub($operationalProfit, $glProfit, 2);
@@ -376,6 +325,279 @@ final class AccountingReconciliationService
         $stmt = $this->workspace->ledgerStatement($company, $ledger, '1970-01-01', null, null);
 
         return bcsub($stmt['closing_credit'], $stmt['closing_debit'], 2);
+    }
+
+    /**
+     * @return numeric-string
+     */
+    private function computeOperationalRevenue(Company $company): string
+    {
+        $brokerRev = $this->money(BrokerInvoice::query()
+            ->where('company_id', $company->id)
+            ->where('status', '!=', BrokerInvoiceStatus::Cancelled->value)
+            ->whereNull('deleted_at')
+            ->sum('taxable_total'));
+
+        $tripRev = $this->money(TripInvoice::query()
+            ->where('company_id', $company->id)
+            ->where('status', TripInvoiceStatus::Pending->value)
+            ->whereNull('deleted_at')
+            ->sum('taxable_total'));
+
+        $partloadPaidRev = $this->money(LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('workflow_context', 'partload')
+            ->where('freight_payment_term', PartloadFreightPaymentTerm::Paid->value)
+            ->where('status', '!=', 'cancelled')
+            ->whereNull('deleted_at')
+            ->sum('freight_total'));
+
+        $partloadDrRev = '0.00';
+        PartloadDeliveryReceipt::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->get(['final_amount', 'gst_amount'])
+            ->each(function (PartloadDeliveryReceipt $dr) use (&$partloadDrRev): void {
+                $final = $this->money($dr->final_amount);
+                $gst = $this->money($dr->gst_amount);
+                $taxable = bccomp($final, $gst, 2) === 1 ? bcsub($final, $gst, 2) : $final;
+                $partloadDrRev = bcadd($partloadDrRev, $taxable, 2);
+            });
+
+        $partloadInvRev = '0.00';
+        PartloadInvoice::query()
+            ->where('company_id', $company->id)
+            ->where('status', 'issued')
+            ->whereNull('deleted_at')
+            ->with(['lines.deliveryReceipt', 'lines.lorryReceipt'])
+            ->get()
+            ->each(function (PartloadInvoice $invoice) use (&$partloadInvRev): void {
+                $alreadyRecognized = '0.00';
+                foreach ($invoice->lines as $line) {
+                    if ($line->partload_delivery_receipt_id !== null
+                        && $line->deliveryReceipt !== null
+                        && $line->deliveryReceipt->payment_mode === PartloadDeliveryPaymentMode::Due) {
+                        $alreadyRecognized = bcadd($alreadyRecognized, $this->money($line->deliveryReceipt->final_amount), 2);
+                    } elseif ($line->lorry_receipt_id !== null
+                        && $line->lorryReceipt !== null
+                        && $line->lorryReceipt->freight_payment_term === PartloadFreightPaymentTerm::Paid) {
+                        $alreadyRecognized = bcadd($alreadyRecognized, $this->money($line->line_total), 2);
+                    }
+                }
+                $incremental = bcsub($this->money($invoice->invoice_total), $alreadyRecognized, 2);
+                if (bccomp($incremental, '0.00', 2) !== 1) {
+                    return;
+                }
+                $gst = $this->money($invoice->gst_amount);
+                $taxable = bccomp($incremental, $gst, 2) >= 0 ? bcsub($incremental, $gst, 2) : $incremental;
+                $partloadInvRev = bcadd($partloadInvRev, $taxable, 2);
+            });
+
+        $agentChallanRev = '0.00';
+        PartloadChallan::query()
+            ->where('company_id', $company->id)
+            ->whereIn('status', [PartloadChallanStatus::Dispatched->value, PartloadChallanStatus::Received->value])
+            ->whereNotNull('to_account_party_id')
+            ->whereNull('deleted_at')
+            ->get(['to_pay_amount', 'crossing_freight'])
+            ->each(function (PartloadChallan $challan) use (&$agentChallanRev): void {
+                $agentChallanRev = bcadd(
+                    $agentChallanRev,
+                    bcadd($this->money($challan->to_pay_amount), $this->money($challan->crossing_freight), 2),
+                    2,
+                );
+            });
+        PartloadMainChallan::query()
+            ->where('company_id', $company->id)
+            ->where('status', PartloadMainChallanStatus::Dispatched->value)
+            ->whereNotNull('to_account_party_id')
+            ->whereNull('deleted_at')
+            ->get(['to_pay_amount', 'crossing_freight'])
+            ->each(function (PartloadMainChallan $main) use (&$agentChallanRev): void {
+                $agentChallanRev = bcadd(
+                    $agentChallanRev,
+                    bcadd($this->money($main->to_pay_amount), $this->money($main->crossing_freight), 2),
+                    2,
+                );
+            });
+
+        $tripPaymentDeductions = bcadd(
+            $this->money(TripInvoicePayment::query()
+                ->where('company_id', $company->id)
+                ->whereHas('invoice', fn ($q) => $q->where('status', '!=', TripInvoiceStatus::Cancelled->value)->whereNull('deleted_at'))
+                ->sum('shortage_damage')),
+            $this->money(TripInvoicePayment::query()
+                ->where('company_id', $company->id)
+                ->whereHas('invoice', fn ($q) => $q->where('status', '!=', TripInvoiceStatus::Cancelled->value)->whereNull('deleted_at'))
+                ->sum('discount')),
+            2,
+        );
+
+        $deductions = bcadd(
+            bcadd(
+                $this->money(BrokerInvoicePayment::query()->where('company_id', $company->id)->whereNull('deleted_at')->sum('deduction_amount')),
+                $tripPaymentDeductions,
+                2,
+            ),
+            $this->money(PartloadInvoicePayment::query()->where('company_id', $company->id)->whereNull('deleted_at')->sum('deduction_amount')),
+            2,
+        );
+
+        $grossRevenue = bcadd(
+            bcadd($brokerRev, $tripRev, 2),
+            bcadd(
+                bcadd($partloadInvRev, bcadd($partloadPaidRev, $partloadDrRev, 2), 2),
+                $agentChallanRev,
+                2,
+            ),
+            2,
+        );
+
+        return bcsub($grossRevenue, $deductions, 2);
+    }
+
+    /**
+     * @return numeric-string
+     */
+    private function computeOperationalExpenses(Company $company): string
+    {
+        $hireCost = $this->money(LorryHire::query()
+            ->where('company_id', $company->id)
+            ->where('status', '!=', LorryHireStatus::Cancelled->value)
+            ->whereNull('deleted_at')
+            ->sum('freight_total'));
+
+        $hireCustomCost = $this->money(LorryHireCustomAmount::query()
+            ->where('company_id', $company->id)
+            ->whereHas('lorryHire', fn ($q) => $q->where('status', '!=', LorryHireStatus::Cancelled->value)->whereNull('deleted_at'))
+            ->sum('amount'));
+
+        $adjustmentCost = '0.00';
+        BrokerAdjustment::query()
+            ->where('company_id', $company->id)
+            ->where('type', '!=', BrokerAdjustmentType::UnloadingWeight->value)
+            ->whereNull('deleted_at')
+            ->whereHas('lorryHire', fn ($q) => $q->where('status', '!=', LorryHireStatus::Cancelled->value)->whereNull('deleted_at'))
+            ->get(['type', 'amount'])
+            ->each(function (BrokerAdjustment $adj) use (&$adjustmentCost): void {
+                $amt = $this->money($adj->amount);
+                $isExpenseIncrease = in_array($adj->type, [BrokerAdjustmentType::Detention, BrokerAdjustmentType::Deviation], true);
+                $adjustmentCost = $isExpenseIncrease
+                    ? bcadd($adjustmentCost, $amt, 2)
+                    : bcsub($adjustmentCost, $amt, 2);
+            });
+
+        $tripCost = $this->money(TripExpense::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->sum('amount'));
+
+        $challanCost = '0.00';
+        PartloadChallan::query()
+            ->where('company_id', $company->id)
+            ->whereIn('status', [PartloadChallanStatus::Dispatched->value, PartloadChallanStatus::Received->value])
+            ->whereNull('deleted_at')
+            ->get([
+                'to_account_party_id',
+                'truck_freight',
+                'labour_charge',
+                'kat',
+                'home_delivery_charge',
+                'crossing_freight',
+                'cartage_dalali_pf',
+                'cash_payment',
+            ])
+            ->each(function (PartloadChallan $challan) use (&$challanCost): void {
+                $challanCost = bcadd(
+                    $challanCost,
+                    $this->recognizedMovementCost(
+                        $challan->to_account_party_id,
+                        $challan->truck_freight,
+                        $challan->labour_charge,
+                        $challan->kat,
+                        $challan->home_delivery_charge,
+                        '0.00',
+                        $challan->crossing_freight,
+                        $challan->cartage_dalali_pf,
+                        $challan->cash_payment,
+                    ),
+                    2,
+                );
+            });
+
+        $mainChallanCost = '0.00';
+        PartloadMainChallan::query()
+            ->where('company_id', $company->id)
+            ->where('status', PartloadMainChallanStatus::Dispatched->value)
+            ->whereNull('deleted_at')
+            ->get([
+                'to_account_party_id',
+                'truck_freight',
+                'labour_charge',
+                'kat',
+                'home_delivery_charge',
+                'other_charge',
+                'crossing_freight',
+                'cartage_dalali_pf',
+                'cash_paid',
+            ])
+            ->each(function (PartloadMainChallan $main) use (&$mainChallanCost): void {
+                $mainChallanCost = bcadd(
+                    $mainChallanCost,
+                    $this->recognizedMovementCost(
+                        $main->to_account_party_id,
+                        $main->truck_freight,
+                        $main->labour_charge,
+                        $main->kat,
+                        $main->home_delivery_charge,
+                        $main->other_charge,
+                        $main->crossing_freight,
+                        $main->cartage_dalali_pf,
+                        $main->cash_paid,
+                    ),
+                    2,
+                );
+            });
+
+        return bcadd(
+            bcadd(bcadd($hireCost, $hireCustomCost, 2), $adjustmentCost, 2),
+            bcadd($tripCost, bcadd($challanCost, $mainChallanCost, 2), 2),
+            2,
+        );
+    }
+
+    /**
+     * @return numeric-string
+     */
+    private function recognizedMovementCost(
+        mixed $toAccountPartyId,
+        mixed $truckFreight,
+        mixed $labourCharge,
+        mixed $kat,
+        mixed $homeDeliveryCharge,
+        mixed $otherCharge,
+        mixed $crossingFreight,
+        mixed $cartageDalaliPf,
+        mixed $cashFallback,
+    ): string {
+        $extras = bcadd(
+            bcadd($this->money($labourCharge), $this->money($kat), 2),
+            bcadd(
+                bcadd($this->money($homeDeliveryCharge), $this->money($otherCharge), 2),
+                bcadd($this->money($crossingFreight), $this->money($cartageDalaliPf), 2),
+                2,
+            ),
+            2,
+        );
+        $freightPlusExtras = bcadd($this->money($truckFreight), $extras, 2);
+
+        if (filled($toAccountPartyId) || bccomp($freightPlusExtras, '0.00', 2) === 1) {
+            return $freightPlusExtras;
+        }
+
+        return bccomp($this->money($cashFallback), '0.00', 2) === 1
+            ? $this->money($cashFallback)
+            : '0.00';
     }
 
     /**

@@ -202,9 +202,30 @@ export async function createAndDispatchPartloadChallan(
     }
 
     const rowCount = await eligibleRows.count();
-    const selectCount = Math.min(Math.max(lrNumbers.length, 1), rowCount);
-    for (let index = 0; index < selectCount; index++) {
-        await eligibleRows.nth(index).check();
+    if (lrNumbers.length > 0) {
+        let checked = 0;
+        for (const lrNumber of lrNumbers) {
+            const matchingCheckbox = page
+                .locator('table tbody tr')
+                .filter({ hasText: lrNumber })
+                .locator('input[type="checkbox"][aria-label^="Select"]')
+                .first();
+            if ((await matchingCheckbox.count()) > 0) {
+                await matchingCheckbox.check();
+                checked++;
+            }
+        }
+        if (checked === 0) {
+            const selectCount = Math.min(lrNumbers.length, rowCount);
+            for (let index = 0; index < selectCount; index++) {
+                await eligibleRows.nth(index).check();
+            }
+        }
+    } else {
+        const selectCount = Math.min(1, rowCount);
+        for (let index = 0; index < selectCount; index++) {
+            await eligibleRows.nth(index).check();
+        }
     }
 
     const truckFreight = page.locator(

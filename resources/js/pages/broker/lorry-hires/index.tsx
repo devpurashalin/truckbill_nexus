@@ -543,7 +543,7 @@ export default function LorryHiresIndex({
                     >
                         <table
                             id="freightBookingsTable"
-                            className="app-index-table min-w-full"
+                            className="app-index-table min-w-full [&_td]:px-2 [&_th]:px-2"
                         >
                             <thead>
                                 <tr>
@@ -660,39 +660,61 @@ export default function LorryHiresIndex({
                                                     </Link>
                                                 ) : null}
                                             </td>
-                                            <td>
-                                                {row.billing_customer_name ??
-                                                    '—'}
+                                            <td className="max-w-[84px]">
+                                                <div
+                                                    className="truncate"
+                                                    title={
+                                                        row.billing_customer_name ??
+                                                        '—'
+                                                    }
+                                                >
+                                                    {row.billing_customer_name ??
+                                                        '—'}
+                                                </div>
                                                 {row.memo_number ? (
                                                     <span className="mt-0.5 block w-fit rounded bg-emerald-50 px-1.5 text-xs font-medium text-emerald-700">
                                                         Memo {row.memo_number}
                                                     </span>
                                                 ) : null}
                                             </td>
-                                            <td>
+                                            <td
+                                                className="max-w-[84px] truncate"
+                                                title={
+                                                    row.transporter_name ?? '—'
+                                                }
+                                            >
                                                 {row.transporter_name ?? '—'}
                                             </td>
-                                            <td>
+                                            <td
+                                                className="max-w-[88px] truncate whitespace-nowrap"
+                                                title={
+                                                    row.vehicle_registration ??
+                                                    '—'
+                                                }
+                                            >
                                                 {row.vehicle_registration ??
                                                     '—'}
                                             </td>
-                                            <td className="text-slate-500">
+                                            <td
+                                                className="max-w-[88px] truncate text-slate-500"
+                                                title={`${row.from_station_name ?? '—'} → ${row.to_station_name ?? '—'}`}
+                                            >
                                                 {row.from_station_name ?? '—'} →{' '}
                                                 {row.to_station_name ?? '—'}
                                             </td>
-                                            <td>
+                                            <td className="whitespace-nowrap">
                                                 {row.weight_mt
                                                     ? formatWeightMt(
                                                           row.weight_mt,
                                                       )
                                                     : '—'}
                                             </td>
-                                            <td>
+                                            <td className="whitespace-nowrap">
                                                 {row.rate
                                                     ? formatRate(row.rate)
                                                     : '—'}
                                             </td>
-                                            <td>
+                                            <td className="whitespace-nowrap">
                                                 {row.freight_total
                                                     ? formatRate(
                                                           row.freight_total,

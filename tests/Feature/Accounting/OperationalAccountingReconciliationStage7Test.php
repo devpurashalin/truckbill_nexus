@@ -6,9 +6,11 @@ use App\Domains\Accounting\AccountingActivationLifecycleService;
 use App\Domains\Accounting\AccountingReconciliationService;
 use App\Domains\Accounting\AccountingWorkspaceService;
 use App\Domains\Accounting\Enums\AccountingPostingStatus;
+use App\Domains\Broker\Adjustment\BrokerAdjustmentService;
 use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Enums\VoucherStatus;
+use App\Domains\Broker\LorryHire\LorryHireRevisionService;
 use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
@@ -290,4 +292,97 @@ test('STAGE7-ACCT-003 reconstructed broker, ownfleet, and partload operations po
 
     expect(AccountingVoucher::query()->where('company_id', $ctx['company']->id)->count())->toBe(0)
         ->and(LorryReceipt::query()->where('company_id', $ctx['company']->id)->count())->toBe(2);
+});
+
+test('STAGE7-ACCT-004 paid advance vouchers, custom amounts, freight adjustments, partload challans, and due delivery receipts reconcile at zero variance', function (): void {
+    // 1. Broker: Paid Advance voucher + Custom Amount revision + Detention/Shortage adjustments
+    $brokerCtx = brokerWorkspace(['accounting']);
+    brokerGrantDeliveryAdjustmentPermissions();
+    app(AccountingWorkspaceService::class)->bootstrap($brokerCtx['company']);
+    app(AccountingActivationLifecycleService::class)->activateCutover($brokerCtx['company']->fresh(), $brokerCtx['owner'], null, $brokerCtx['branch']);
+
+    $hire = brokerCreateLorryHire($brokerCtx); // freight = 7500.00, net_payable = 7500.00
+    $advVoucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $brokerCtx['member'], [
+        'amount' => '2000.00',
+        'payment_type' => VoucherPaymentType::Advance->value,
+        'payment_mode' => VoucherPaymentMode::Cash->value,
+        'voucher_date' => now()->toDateString(),
+    ]);
+    $advVoucher = app(TransporterVoucherService::class)->transitionStatus($advVoucher, $brokerCtx['member'], VoucherStatus::InProgress);
+    app(TransporterVoucherService::class)->transitionStatus($advVoucher, $brokerCtx['member'], VoucherStatus::Paid);
+
+    $hire->load('goodsLines');
+    app(LorryHireRevisionService::class)->revise(
+        $hire,
+        $brokerCtx['member'],
+        [
+            'goods_lines' => $hire->goodsLines->map(fn ($line): array => [
+                'lr_goods_row_id' => $line->lr_goods_row_id,
+                'rate_type' => $line->rate_type->value,
+                'rate' => (string) $line->rate,
+                'fixed_amount' => (string) $line->freight_amount,
+            ])->values()->all(),
+            'custom_amounts' => [
+                ['description' => 'Surcharge', 'amount' => '500.00'],
+            ],
+            'edit_remark' => 'Add surcharge for reconciliation',
+        ],
+    );
+
+    brokerDeliverLr($hire->lorryReceipt()->firstOrFail(), $brokerCtx);
+    app(BrokerAdjustmentService::class)->createDetention($hire->fresh(), $brokerCtx['member'], [
+        'amount' => '350.00',
+        'reason' => 'Loading detention',
+        'occurred_at' => now()->toDateString(),
+    ]);
+    app(BrokerAdjustmentService::class)->createShortage($hire->fresh(), $brokerCtx['member'], [
+        'quantity' => 1,
+        'rate' => '150.00',
+        'reason' => 'Minor shortage',
+        'occurred_at' => now()->toDateString(),
+    ]);
+
+    $brokerRecon = app(AccountingReconciliationService::class)->reconcile($brokerCtx['company']);
+    $brokerByKey = collect($brokerRecon['balances'])->keyBy('key');
+    expect($brokerByKey['transporter_payables']['reconciled'])->toBeTrue()
+        ->and($brokerByKey['transporter_payables']['variance'])->toBe('0.00')
+        ->and((float) $brokerRecon['profitability']['profit_variance'])->toBe(0.0);
+
+    // 2. Partload: Market Challan truck freight + To-Pay Due Delivery Receipt
+    $partloadCtx = partloadWorkspace(['accounting']);
+    app(AccountingWorkspaceService::class)->bootstrap($partloadCtx['company']);
+    app(AccountingActivationLifecycleService::class)->activateCutover($partloadCtx['company']->fresh(), $partloadCtx['owner'], null, $partloadCtx['branch']);
+
+    $toPay = partloadCreateBilty($partloadCtx, PartloadFreightPaymentTerm::ToPay);
+    $challan = app(PartloadChallanService::class)->create($partloadCtx['company'], $partloadCtx['branch'], $partloadCtx['member'], [
+        'challan_date' => now()->toDateString(),
+        'from_station_id' => $partloadCtx['fromStation']->id,
+        'to_station_id' => $partloadCtx['toStation']->id,
+        'vehicle_id' => $partloadCtx['vehicle']->id,
+        'driver_party_id' => $partloadCtx['primaryDriver']->id,
+        'lorry_receipt_ids' => [$toPay->id],
+        'truck_freight' => 1500,
+        'dispatch' => true,
+    ]);
+    $inward = app(PartloadInwardService::class)->createFromChallan($partloadCtx['company'], $partloadCtx['branch'], $partloadCtx['member'], [
+        'partload_challan_id' => $challan->id,
+    ]);
+    app(PartloadDeliveryReceiptService::class)->create($partloadCtx['company'], $partloadCtx['branch'], $partloadCtx['member'], [
+        'lorry_receipt_id' => $toPay->id,
+        'partload_inward_line_id' => $inward->lines()->firstOrFail()->id,
+        'dr_date' => now()->toDateString(),
+        'payment_mode' => PartloadDeliveryPaymentMode::Due->value,
+        'payment_due_from_party_id' => $partloadCtx['customer']->id,
+        'freight' => 1800,
+        'handling_charge' => 0,
+        'gst_amount' => 0,
+    ]);
+
+    $partloadRecon = app(AccountingReconciliationService::class)->reconcile($partloadCtx['company']);
+    $partloadByKey = collect($partloadRecon['balances'])->keyBy('key');
+    expect($partloadByKey['customer_receivables']['reconciled'])->toBeTrue()
+        ->and($partloadByKey['transporter_payables']['reconciled'])->toBeTrue()
+        ->and($partloadByKey['transporter_payables']['operational_amount'])->toBe('1500.00')
+        ->and($partloadByKey['transporter_payables']['gl_amount'])->toBe('1500.00')
+        ->and((float) $partloadRecon['profitability']['profit_variance'])->toBe(0.0);
 });

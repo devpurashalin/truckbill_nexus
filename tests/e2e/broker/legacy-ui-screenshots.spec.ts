@@ -125,13 +125,26 @@ test.describe('Broker legacy UI screenshots (Nexus)', () => {
             ),
             fullPage: false,
         });
-        await voucherModal.getByRole('button', { name: /^Close$/i }).click();
+        await voucherModal
+            .getByRole('button', { name: /^Close$/i })
+            .first()
+            .click();
         await voucherModal.waitFor({ state: 'hidden' });
 
-        const memoCheckbox = page
+        await checkbox.uncheck();
+        const pendingMemoFilter = page.getByLabel('Pending Memo / POD');
+        if (await pendingMemoFilter.isVisible()) {
+            await pendingMemoFilter.check();
+            await page
+                .getByRole('button', { name: 'Filter', exact: true })
+                .click();
+            await page.waitForLoadState('networkidle');
+        }
+
+        const memoTarget = page
             .getByRole('checkbox', { name: /^Select hire / })
-            .filter({ hasNot: page.locator(':disabled') });
-        const memoTarget = memoCheckbox.first();
+            .filter({ hasNot: page.locator(':disabled') })
+            .first();
         if (await memoTarget.count()) {
             await memoTarget.check();
             await page

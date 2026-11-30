@@ -8,10 +8,12 @@ use App\Domains\Accounting\Exceptions\AccountingDomainException;
 use App\Domains\Broker\Enums\BookBalanceEntryType;
 use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Broker\Enums\LorryHireStatus;
+use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Domains\Partload\Enums\PartloadChallanStatus;
 use App\Domains\Partload\Enums\PartloadDeliveryPaymentMode;
@@ -199,13 +201,46 @@ final class AccountingActivationLifecycleService
             ->whereHas('lorryHire', fn ($q) => $q->where('status', '!=', LorryHireStatus::Cancelled->value)->whereNull('deleted_at'))
             ->sum('amount');
 
+        $paidAdvanceVoucherTotal = TransporterVoucher::query()
+            ->where('company_id', $company->id)
+            ->where('status', VoucherStatus::Paid->value)
+            ->where('payment_type', VoucherPaymentType::Advance->value)
+            ->where('payment_mode', '!=', VoucherPaymentMode::AdjustInAdvance->value)
+            ->whereNull('deleted_at')
+            ->whereHas('lorryHire', fn ($q) => $q->where('status', '!=', LorryHireStatus::Cancelled->value)->whereNull('deleted_at'))
+            ->sum('amount');
+
+        $partloadChallanPayables = PartloadChallan::query()
+            ->where('company_id', $company->id)
+            ->whereIn('status', [PartloadChallanStatus::Dispatched->value, PartloadChallanStatus::Received->value])
+            ->where('ownership_mode', VehicleOwnership::Market->value)
+            ->whereNull('to_account_party_id')
+            ->whereNull('deleted_at')
+            ->sum('truck_freight');
+
+        $partloadMainChallanPayables = PartloadMainChallan::query()
+            ->where('company_id', $company->id)
+            ->where('status', PartloadMainChallanStatus::Dispatched->value)
+            ->where('ownership_mode', VehicleOwnership::Market->value)
+            ->whereNull('to_account_party_id')
+            ->whereNull('deleted_at')
+            ->sum('truck_freight');
+
         $transporterPayable = bcadd(
-            $this->money(LorryHire::query()
-                ->where('company_id', $company->id)
-                ->where('status', '!=', LorryHireStatus::Cancelled->value)
-                ->whereNull('deleted_at')
-                ->sum('outstanding_amount')),
-            $this->money($unpaidActiveVoucherTotal),
+            bcadd(
+                $this->money(LorryHire::query()
+                    ->where('company_id', $company->id)
+                    ->where('status', '!=', LorryHireStatus::Cancelled->value)
+                    ->whereNull('deleted_at')
+                    ->sum('outstanding_amount')),
+                $this->money($unpaidActiveVoucherTotal),
+                2,
+            ),
+            bcadd(
+                $this->money($paidAdvanceVoucherTotal),
+                bcadd($this->money($partloadChallanPayables), $this->money($partloadMainChallanPayables), 2),
+                2,
+            ),
             2,
         );
 

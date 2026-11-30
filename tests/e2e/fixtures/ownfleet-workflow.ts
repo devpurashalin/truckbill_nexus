@@ -36,7 +36,7 @@ function todayIsoDate(): string {
  * Prefer free Own demo vehicles (DEMO/FREE). Skip PEND — that plate is reserved
  * for the seeded active Pending-trip fixture and must stay locked for overlap tests.
  */
-async function selectFirstOwnVehicle(page: Page): Promise<void> {
+export async function selectFirstOwnVehicle(page: Page): Promise<void> {
     const vehicle = page.locator('#vehicle_id');
     await expect(page.locator('#vehicle_id-trigger')).toBeVisible();
     const options = vehicle.locator('option[value]:not([value=""])');
@@ -465,7 +465,9 @@ export async function recordTripInvoicePayments(
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     });
-    await expect(page.getByText(formattedAmount).first()).toBeVisible({
+    await expect(
+        page.getByText(`Received ₹${formattedAmount}`).first(),
+    ).toBeVisible({
         timeout: 15_000,
     });
 

@@ -88,7 +88,7 @@ async function confirmPayeeIfPrompted(page: Page): Promise<void> {
     }
 }
 
-async function selectMarketVehicle(
+export async function selectMarketVehicle(
     page: Page,
     vehicleId?: string,
     vehicleMatch?: RegExp,

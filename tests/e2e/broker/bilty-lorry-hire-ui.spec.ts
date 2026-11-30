@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
     createBrokerLrViaUi,
     loginAndEnterBrokerBranch,
+    selectMarketVehicle,
 } from '../fixtures/broker-workflow';
 
 const VIEWPORTS = [
@@ -90,6 +91,10 @@ test.describe('Bilty UI + Lorry Hire financial workflow', () => {
                 name: /Add New Good Receipt \(Bilty\)|Create Bilty/i,
             }),
         ).toBeVisible();
+        await expect(page.getByText('Goods Description')).toHaveCount(0);
+        await capture(page, 'bilty-create-truck-first', VIEWPORTS[0]);
+
+        await selectMarketVehicle(page);
         await expect(page.getByText('Goods Description').first()).toBeVisible();
         await expect(page.getByText('(optional)').first()).toBeVisible();
         await expect(page.getByText('Wt./Unit (MT)').first()).toBeVisible();
