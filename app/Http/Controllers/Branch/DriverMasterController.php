@@ -7,12 +7,13 @@ use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Document\DocumentParentTypes;
 use App\Domains\Document\DocumentTypeCatalog;
 use App\Domains\Master\Exceptions\MasterDomainException;
+use App\Domains\Master\Party\DriverTypePolicy;
+use App\Domains\Master\Party\Enums\DriverType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\Exceptions\PartyDomainException;
 use App\Domains\Master\Party\PartyService;
 use App\Domains\Master\Support\MasterAccess;
 use App\Domains\Rbac\PermissionAuthorizer;
-use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
@@ -61,6 +62,7 @@ class DriverMasterController extends Controller
             'state_id' => ['nullable', 'uuid'],
             'city' => ['nullable', 'string', 'max:120'],
             'status' => ['nullable', Rule::in(['active', 'deleted'])],
+            'driver_type' => ['nullable', Rule::enum(DriverType::class)],
             'expiring_within_days' => ['nullable', 'integer', 'min:0', 'max:3650'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
         ]);
@@ -79,6 +81,7 @@ class DriverMasterController extends Controller
                 city: $filters['city'] ?? null,
                 deleted: $status === 'deleted',
                 licenseExpiringWithinDays: $expiringWithinDays,
+                driverType: isset($filters['driver_type']) ? DriverType::from((string) $filters['driver_type']) : null,
             );
         } catch (PartyDomainException $e) {
             abort(403, $e->getMessage());
@@ -100,6 +103,7 @@ class DriverMasterController extends Controller
                 'state_id' => $filters['state_id'] ?? '',
                 'city' => $filters['city'] ?? '',
                 'status' => $status,
+                'driver_type' => $filters['driver_type'] ?? '',
                 'expiring_within_days' => $expiringWithinDays !== null ? (string) $expiringWithinDays : '',
             ],
             'stateOptions' => State::query()
@@ -147,9 +151,8 @@ class DriverMasterController extends Controller
             'dataVisibility' => $this->dataVisibilityPresentation($company),
             'roleOptions' => $this->partyRoleOptions($company),
             'defaultRoles' => [PartyRoleType::Driver->value],
-            'defaultDriverType' => $this->capabilities()->allowsRead($company, CompanyCapabilities::OWNFLEET_VEHICLE_DRIVERS)
-                ? 'permanent'
-                : 'market',
+            'defaultDriverType' => app(DriverTypePolicy::class)->defaultType($company)->value,
+            'driverTypeSelectable' => app(DriverTypePolicy::class)->isSelectable($company),
             'driverMasterContext' => true,
             'returnTo' => 'drivers',
             'links' => array_merge($this->branchMasterNavLinks(), [
@@ -229,6 +232,7 @@ class DriverMasterController extends Controller
             'branch' => $this->branchPayload($branch),
             'permissions' => $permissions,
             'mode' => 'edit',
+            'driverTypeSelectable' => app(DriverTypePolicy::class)->isSelectable($company),
             'party' => [
                 'id' => $party->id,
                 'name' => $party->name,

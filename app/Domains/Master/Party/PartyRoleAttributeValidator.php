@@ -3,6 +3,7 @@
 namespace App\Domains\Master\Party;
 
 use App\Domains\Company\CompanyProfileValidator;
+use App\Domains\Master\Party\Enums\DriverType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Tax\Enums\PanStatus;
 use Illuminate\Validation\ValidationException;
@@ -221,16 +222,17 @@ final class PartyRoleAttributeValidator
             ]);
         }
 
-        $type = strtolower(trim((string) ($attributes['driver_type'] ?? '')));
-        if (! in_array($type, ['permanent', 'market'], true)) {
+        $driverType = DriverType::tryFrom(strtolower(trim((string) ($attributes['driver_type'] ?? ''))));
+        if ($driverType === null) {
             throw ValidationException::withMessages([
-                'roles.attributes.driver_type' => 'Driver type must be permanent or market.',
+                'roles.attributes.driver_type' => 'Driver type must be permanent or temporary.',
             ]);
         }
+        $type = $driverType->value;
 
         $normalized = ['driver_type' => $type];
 
-        if ($type === 'permanent') {
+        if ($driverType === DriverType::Permanent) {
             if (! filled($attributes['license_number'] ?? null)) {
                 throw ValidationException::withMessages([
                     'roles.attributes.license_number' => 'Permanent drivers require a license number.',
@@ -251,7 +253,7 @@ final class PartyRoleAttributeValidator
             $normalized['license_expiry'] = $expiry;
         }
 
-        if ($type === 'permanent') {
+        if ($driverType === DriverType::Permanent) {
             foreach ([
                 'joining_date',
                 'aadhaar',

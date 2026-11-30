@@ -616,6 +616,9 @@ export function QuickCreateVehicleSheet({
                                         createStoreUrl={partiesStoreUrl}
                                         createLabel="Add"
                                         createRole="driver"
+                                        driverModule={
+                                            isMarket ? 'broker' : 'ownfleet'
+                                        }
                                         value={draft.primary_driver_party_id}
                                         onValueChange={(value) =>
                                             update(

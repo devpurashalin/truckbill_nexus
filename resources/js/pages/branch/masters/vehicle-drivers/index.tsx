@@ -1025,6 +1025,7 @@ export default function VehicleDriversIndex({
                                     }
                                     createLabel="Add"
                                     createRole="driver"
+                                    driverModule="ownfleet"
                                     value={substituteDriverId}
                                     onValueChange={setSubstituteDriverId}
                                     emptyMessage="No available substitute drivers."

@@ -34,6 +34,7 @@ import type { TdsRefreshInfo } from '@/components/masters/party-master/transport
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import type { DriverType } from '@/lib/driver-type';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 
 type Party = {
@@ -73,7 +74,8 @@ type Props = {
     canEditDefaultCharges?: boolean;
     roleOptions: { value: string; label: string }[];
     defaultRoles?: string[] | null;
-    defaultDriverType?: 'permanent' | 'market';
+    defaultDriverType?: DriverType;
+    driverTypeSelectable?: boolean;
     driverMasterContext?: boolean;
     returnTo?: string | null;
     tdsRefresh?: TdsRefreshInfo | null;
@@ -145,6 +147,7 @@ export default function PartyForm({
     roleOptions,
     defaultRoles,
     defaultDriverType = 'permanent',
+    driverTypeSelectable = true,
     driverMasterContext = false,
     returnTo = null,
     tdsRefresh = null,
@@ -168,8 +171,8 @@ export default function PartyForm({
     );
     const [driver, setDriver] = useState<DriverAttrs>(() => {
         const initial = initialDriver(party?.roles);
-        if (mode === 'create' && defaultDriverType === 'market') {
-            return { ...initial, driver_type: 'market' };
+        if (mode === 'create') {
+            return { ...initial, driver_type: defaultDriverType };
         }
         return initial;
     });
@@ -357,6 +360,7 @@ export default function PartyForm({
                                 setTransporter={setTransporter}
                                 driver={driver}
                                 setDriver={setDriver}
+                                driverTypeSelectable={driverTypeSelectable}
                                 tdsPreview={tdsPreview}
                                 tdsRefresh={tdsRefresh}
                                 refreshTdsUrl={links.refresh_tds ?? null}

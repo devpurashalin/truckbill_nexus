@@ -797,14 +797,14 @@ test('[LEG-BRO-00260] drivers search returns company scoped options', function (
         'contact_number' => '9000000001',
         'state_id' => $geo['state']->id,
         'city_id' => $geo['city']->id,
-    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'market']]], 'Init');
+    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'temporary']]], 'Init');
 
     app(PartyService::class)->create($ctxB['owner'], $ctxB['company'], null, [
         'name' => 'Alpha Other',
         'contact_number' => '9000000002',
         'state_id' => $geo['state']->id,
         'city_id' => $geo['city']->id,
-    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'market']]], 'Init');
+    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'temporary']]], 'Init');
 
     masterCatalogActAs($ctxA, 'member');
 

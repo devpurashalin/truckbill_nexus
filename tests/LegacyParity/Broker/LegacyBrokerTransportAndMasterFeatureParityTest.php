@@ -195,7 +195,7 @@ test('[LEG-BRO-00078] store creates driver party with company scope', function (
         'roles' => [[
             'role' => PartyRoleType::Driver->value,
             'attributes' => [
-                'driver_type' => 'market',
+                'driver_type' => 'temporary',
                 'license_number' => 'LIC12345',
             ],
         ]],
@@ -224,7 +224,7 @@ test('[LEG-BRO-00079] [SUPERSEDED_APPROVED NX-01] duplicate mobile is permitted 
         'contact_number' => '9876543210',
         'state_id' => $geo['state_id'],
         'city_id' => $geo['city_id'],
-    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'market']]], 'Existing');
+    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'temporary']]], 'Existing');
 
     transportParityActAs($ctx, 'member');
 
@@ -235,7 +235,7 @@ test('[LEG-BRO-00079] [SUPERSEDED_APPROVED NX-01] duplicate mobile is permitted 
         'state_id' => $geo['state_id'],
         'city_id' => $geo['city_id'],
         'return_to' => 'drivers',
-        'roles' => [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'market']]],
+        'roles' => [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'temporary']]],
     ])->assertRedirect();
 
     expect(Party::query()->where('company_id', $ctx['company']->id)->where('contact_number', '9876543210')->count())->toBe(2);
@@ -251,7 +251,7 @@ test('[LEG-BRO-00080] update changes driver name mobile licence number and addre
         'city_id' => $geo['city_id'],
     ], [[
         'role' => PartyRoleType::Driver->value,
-        'attributes' => ['driver_type' => 'market', 'license_number' => 'LIC123'],
+        'attributes' => ['driver_type' => 'temporary', 'license_number' => 'LIC123'],
     ]], 'Init driver');
 
     transportParityActAs($ctx, 'member');
@@ -266,7 +266,7 @@ test('[LEG-BRO-00080] update changes driver name mobile licence number and addre
         'remark' => 'Updated driver details',
         'roles' => [[
             'role' => PartyRoleType::Driver->value,
-            'attributes' => ['driver_type' => 'market', 'license_number' => 'LIC999'],
+            'attributes' => ['driver_type' => 'temporary', 'license_number' => 'LIC999'],
         ]],
     ])->assertRedirect(route('branch.drivers.show', [$driver], false));
 
@@ -288,7 +288,7 @@ test('[LEG-BRO-00081] destroy soft deletes driver with audit remark', function (
         'contact_number' => '9990001111',
         'state_id' => $geo['state_id'],
         'city_id' => $geo['city_id'],
-    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'market']]], 'Init driver');
+    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'temporary']]], 'Init driver');
 
     transportParityActAs($ctx, 'member');
 
@@ -312,14 +312,14 @@ test('[LEG-BRO-00082] drivers options api returns company scoped list without cr
         'contact_number' => '9000000001',
         'state_id' => $geo['state_id'],
         'city_id' => $geo['city_id'],
-    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'market']]], 'In co');
+    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'temporary']]], 'In co');
 
     app(PartyService::class)->create($ctxB['owner'], $ctxB['company'], null, [
         'name' => 'Other Company Driver',
         'contact_number' => '9000000002',
         'state_id' => $geo['state_id'],
         'city_id' => $geo['city_id'],
-    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'market']]], 'Other co');
+    ], [['role' => PartyRoleType::Driver->value, 'attributes' => ['driver_type' => 'temporary']]], 'Other co');
 
     transportParityActAs($ctxA, 'member');
 

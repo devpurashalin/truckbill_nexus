@@ -11,6 +11,7 @@ import {
     type PartyBasicValues,
     type TransporterAttrs,
 } from '@/components/masters/party-master/party-master-types';
+import { driverTypeLabel } from '@/lib/driver-type';
 import { formatTdsPercent } from '@/components/masters/party-master/use-transporter-tds-preview';
 
 export type PartyReviewInput = {
@@ -211,7 +212,10 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
         sections.push({
             title: 'Driver Information',
             fields: [
-                { label: 'Driver Type', value: titleCase(driver.driver_type) },
+                {
+                    label: 'Driver Type',
+                    value: driverTypeLabel(driver.driver_type),
+                },
                 {
                     label: 'Licence Number',
                     value: driver.license_number.trim(),

@@ -167,6 +167,7 @@ trait PresentsBiltyForm
             'drivers' => array_values(collect($drivers)->map(fn (array $driver): array => [
                 'id' => (string) $driver['id'],
                 'name' => (string) $driver['name'],
+                'driver_type' => $driver['driver_type'] ?? null,
             ])->all()),
             'truckTypesStoreUrl' => $capabilities->allowsMutate($company, CompanyCapabilities::OWNFLEET_TRUCK_TYPES)
                 ? route('branch.truck-types.store', absolute: false)

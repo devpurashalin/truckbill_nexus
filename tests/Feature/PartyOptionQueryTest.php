@@ -128,7 +128,7 @@ test('party option query includes only active matching roles visible in branch',
     ], [[
         'role' => PartyRoleType::Driver->value,
         'attributes' => [
-            'driver_type' => 'market',
+            'driver_type' => 'temporary',
         ],
     ]], 'd');
 

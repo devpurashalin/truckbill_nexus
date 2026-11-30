@@ -11,6 +11,8 @@ use App\Domains\Company\MasterDataVisibilityResolver;
 use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Geography\Concerns\ResolvesAddressGeography;
 use App\Domains\Master\Exceptions\MasterDomainException;
+use App\Domains\Master\Party\DriverTypePolicy;
+use App\Domains\Master\Party\Enums\DriverType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\Exceptions\PartyDomainException;
 use App\Domains\Master\Party\PartyOptionQuery;
@@ -20,6 +22,7 @@ use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
+use App\Domains\Subscription\Enums\SubscriptionModule;
 use App\Domains\Tax\Enums\PanStatus;
 use App\Domains\Tax\Exceptions\TaxDomainException;
 use App\Domains\Tax\TransporterTdsCalculationService;
@@ -54,6 +57,9 @@ class PartyController extends Controller
     use AuthorizesBranchPanel;
     use PresentsDocumentDrawer;
     use ResolvesAddressGeography;
+
+    /** Operation scope a Quick Add may declare so module-specific Driver Type rules apply. */
+    private const MODULE_CONTEXTS = ['broker', 'ownfleet'];
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -241,6 +247,7 @@ class PartyController extends Controller
             'q' => ['nullable', 'string', 'max:120'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
             'selected_id' => ['nullable', 'uuid'],
+            'driver_type' => ['nullable', Rule::enum(DriverType::class)],
         ]);
 
         $roleInputs = $validated['roles'] ?? [$validated['role']];
@@ -266,6 +273,9 @@ class PartyController extends Controller
             limit: (int) ($validated['limit'] ?? 50),
             query: $validated['q'] ?? null,
             selectedId: $validated['selected_id'] ?? null,
+            driverType: isset($validated['driver_type'])
+                ? DriverType::from((string) $validated['driver_type'])
+                : null,
         );
 
         return response()->json([
@@ -365,9 +375,8 @@ class PartyController extends Controller
             'dataVisibility' => $this->dataVisibilityPresentation($company),
             'roleOptions' => $roleOptions,
             'defaultRoles' => $defaultRoles,
-            'defaultDriverType' => $this->capabilities()->allowsRead($company, CompanyCapabilities::OWNFLEET_VEHICLE_DRIVERS)
-                ? 'permanent'
-                : 'market',
+            'defaultDriverType' => app(DriverTypePolicy::class)->defaultType($company)->value,
+            'driverTypeSelectable' => app(DriverTypePolicy::class)->isSelectable($company),
             'links' => array_merge($this->branchMasterNavLinks(), [
                 'index' => route('branch.parties.index', absolute: false),
                 'store' => route('branch.parties.store', absolute: false),
@@ -468,6 +477,7 @@ class PartyController extends Controller
             'roles.*.attributes' => ['nullable', 'array'],
             'remark' => ['nullable', 'string', 'max:1000'],
             'return_to' => ['nullable', 'string', Rule::in(['drivers'])],
+            'module_context' => ['nullable', Rule::in(self::MODULE_CONTEXTS)],
         ]);
 
         $roles = $this->normalizeIncomingRoles($validated['roles']);
@@ -487,6 +497,7 @@ class PartyController extends Controller
                 roles: $roles,
                 remark: $validated['remark'] ?? 'Create party',
                 contextBranch: $branch,
+                module: $this->moduleContext($validated),
             );
         } catch (PartyDomainException $e) {
             abort(403, $e->getMessage());
@@ -642,6 +653,7 @@ class PartyController extends Controller
             'permissions' => $permissions,
             'canEditDefaultCharges' => $this->parties->canManagePartloadDefaultCharges($actor, $company, $branch),
             'mode' => 'edit',
+            'driverTypeSelectable' => app(DriverTypePolicy::class)->isSelectable($company),
             'party' => $this->partyDetailPayload($party),
             'roleOptions' => $this->partyRoleOptions($company),
             'tdsRefresh' => $tdsMismatch === null ? null : [
@@ -752,6 +764,7 @@ class PartyController extends Controller
             'roles.*.attributes' => ['nullable', 'array'],
             'remark' => ['required', 'string', 'max:1000'],
             'return_to' => ['nullable', 'string', Rule::in(['drivers'])],
+            'module_context' => ['nullable', Rule::in(self::MODULE_CONTEXTS)],
         ]);
 
         $roles = array_key_exists('roles', $validated)
@@ -774,6 +787,7 @@ class PartyController extends Controller
                 $validated['remark'],
                 $roles,
                 $branch,
+                $this->moduleContext($validated),
             );
         } catch (PartyDomainException $e) {
             abort(403, $e->getMessage());
@@ -853,7 +867,29 @@ class PartyController extends Controller
             'scope' => $party->branch_id === null ? 'shared' : 'branch',
             'status' => $party->trashed() ? 'deleted' : 'active',
             'roles' => $party->roles->pluck('role')->values()->all(),
+            'driver_type' => $this->driverTypeOf($party),
         ];
+    }
+
+    private function driverTypeOf(Party $party): ?string
+    {
+        $driverRole = $party->roles->first(
+            static fn (PartyRole $role): bool => (string) $role->role === PartyRoleType::Driver->value
+                && $role->deactivated_at === null,
+        );
+        $attributes = $driverRole !== null && is_array($driverRole->role_attributes) ? $driverRole->role_attributes : [];
+
+        return isset($attributes['driver_type']) ? (string) $attributes['driver_type'] : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    private function moduleContext(array $validated): ?SubscriptionModule
+    {
+        return isset($validated['module_context'])
+            ? SubscriptionModule::from((string) $validated['module_context'])
+            : null;
     }
 
     /**

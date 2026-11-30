@@ -542,7 +542,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 [
                     'role' => PartyRoleType::Driver->value,
                     'attributes' => [
-                        'driver_type' => 'market',
+                        'driver_type' => 'temporary',
                         'license_number' => 'MH12S5'.substr((string) abs(crc32($company->id.'sub')), 0, 6),
                         'license_expiry' => CarbonImmutable::now()->addYears(2)->toDateString(),
                     ],
@@ -989,7 +989,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
             [[
                 'role' => PartyRoleType::Driver->value,
                 'attributes' => [
-                    'driver_type' => 'market',
+                    'driver_type' => 'temporary',
                     'license_number' => 'MH14EXP20261',
                     'license_expiry' => CarbonImmutable::now()->addYears(3)->toDateString(),
                 ],
@@ -1828,12 +1828,12 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $company,
             $branch,
             'demo-party:'.$company->id.':driver-market',
-            'Alpha Market Driver',
+            'Alpha Temporary Driver',
             [
                 [
                     'role' => PartyRoleType::Driver->value,
                     'attributes' => [
-                        'driver_type' => 'market',
+                        'driver_type' => 'temporary',
                     ],
                 ],
             ],
@@ -2538,9 +2538,9 @@ class LocalDemoWorkspaceSeeder extends Seeder
             ->where('name', 'Alpha Substitute Driver')
             ->first();
 
-        $marketDriver = Party::query()
+        $temporaryDriver = Party::query()
             ->where('company_id', $company->id)
-            ->where('name', 'Alpha Market Driver')
+            ->where('name', 'Alpha Temporary Driver')
             ->whereNull('deleted_at')
             ->first();
 
@@ -2549,7 +2549,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $branch,
             'MH12BRKOWN'.substr((string) crc32($company->id.'broker-owner'), 0, 2),
             ownership: VehicleOwnership::Market,
-            primaryDriverPartyId: $marketDriver?->id,
+            primaryDriverPartyId: $temporaryDriver?->id,
             ownerPartyId: $ownerTransporter->id,
         );
 

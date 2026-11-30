@@ -271,7 +271,8 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         const sheet = page.getByRole('dialog');
         await sheet.locator('#quick-party-name').fill('E2E Market Driver');
         await sheet.locator('#quick-party-contact_number').fill('9000000088');
-        await sheet.locator('#quick-party-driver_type').selectOption('market');
+        // Broker (Market vehicle) drivers are always Temporary — no Driver Type choice.
+        await expect(sheet.locator('#quick-party-driver_type')).toHaveCount(0);
         await sheet.getByRole('button', { name: 'Review & create' }).click();
         await page
             .getByRole('dialog', { name: /Confirm create/ })

@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DRIVER_TYPE_OPTIONS, driverTypeLabel } from '@/lib/driver-type';
 
 type DriverRow = {
     id: string;
@@ -39,6 +40,7 @@ type Filters = {
     state_id: string;
     city: string;
     status: 'active' | 'deleted';
+    driver_type: string;
 };
 
 type Props = {
@@ -74,6 +76,7 @@ function activeQuery(filters: Filters): Record<string, string | undefined> {
         state_id: filters.state_id || undefined,
         city: filters.city || undefined,
         status: filters.status === 'deleted' ? 'deleted' : undefined,
+        driver_type: filters.driver_type || undefined,
     };
 }
 
@@ -142,6 +145,7 @@ export default function DriversIndex({
                                         read('status') === 'deleted'
                                             ? 'deleted'
                                             : 'active',
+                                    driver_type: read('driver_type'),
                                 }),
                                 { preserveState: true, replace: true },
                             );
@@ -187,6 +191,25 @@ export default function DriversIndex({
                             />
                         </div>
                         <div className="space-y-1">
+                            <Label htmlFor="driver-type">Driver Type</Label>
+                            <select
+                                id="driver-type"
+                                name="driver_type"
+                                defaultValue={filters.driver_type}
+                                className={SELECT_CLASS}
+                            >
+                                <option value="">All types</option>
+                                {DRIVER_TYPE_OPTIONS.map((option) => (
+                                    <option
+                                        key={option.value}
+                                        value={option.value}
+                                    >
+                                        {option.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="space-y-1">
                             <Label htmlFor="driver-status">Status</Label>
                             <select
                                 id="driver-status"
@@ -213,6 +236,7 @@ export default function DriversIndex({
                                     <th>Driver Name</th>
                                     <th>Short Name</th>
                                     <th>Mobile Number</th>
+                                    <th>Driver Type</th>
                                     <th>Driving Licence Number</th>
                                     <th>Licence Expiry</th>
                                     <th>City and State</th>
@@ -223,7 +247,7 @@ export default function DriversIndex({
                             <tbody>
                                 {drivers.data.length === 0 ? (
                                     <tr>
-                                        <td colSpan={8}>
+                                        <td colSpan={9}>
                                             <p className="app-index-empty">
                                                 No drivers found. Add a driver
                                                 or adjust filters.
@@ -241,6 +265,24 @@ export default function DriversIndex({
                                             </td>
                                             <td className="text-slate-600 tabular-nums">
                                                 {row.contact_number || '—'}
+                                            </td>
+                                            <td data-testid="driver-type-cell">
+                                                {row.driver_type ? (
+                                                    <Badge
+                                                        variant={
+                                                            row.driver_type ===
+                                                            'permanent'
+                                                                ? 'outline'
+                                                                : 'secondary'
+                                                        }
+                                                    >
+                                                        {driverTypeLabel(
+                                                            row.driver_type,
+                                                        )}
+                                                    </Badge>
+                                                ) : (
+                                                    '—'
+                                                )}
                                             </td>
                                             <td className="font-mono text-xs text-slate-700">
                                                 {row.license_number || '—'}

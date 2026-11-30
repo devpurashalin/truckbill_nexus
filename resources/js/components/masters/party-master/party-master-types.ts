@@ -20,7 +20,7 @@ export type TransporterAttrs = {
 };
 
 export type DriverAttrs = {
-    driver_type: 'permanent' | 'market';
+    driver_type: DriverType;
     license_number: string;
     license_expiry: string;
     joining_date: string;
@@ -31,6 +31,7 @@ export type DriverAttrs = {
     monthly_payment_base: string;
 };
 
+import type { DriverType } from '@/lib/driver-type';
 import type { PartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
 
 export type PartyBasicValues = {
@@ -188,7 +189,7 @@ export function initialDriver(roles: RolePayload[] | undefined): DriverAttrs {
     const type = attrString(attrs, 'driver_type', 'permanent');
 
     return {
-        driver_type: type === 'market' ? 'market' : 'permanent',
+        driver_type: type === 'permanent' ? 'permanent' : 'temporary',
         license_number: attrString(attrs, 'license_number'),
         license_expiry: attrString(attrs, 'license_expiry'),
         joining_date: attrString(attrs, 'joining_date'),

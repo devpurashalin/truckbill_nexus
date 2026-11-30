@@ -23,6 +23,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
+import type { DriverModule } from '@/lib/driver-type';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { getCsrfToken } from '@/lib/csrf';
 import type { WorkspaceShare } from '@/types/workspace';
@@ -45,6 +46,8 @@ type Props = {
     role: QuickCreatePartyRole;
     onCreated: (party: PartyOption) => void;
     tdsPreviewUrl?: string;
+    /** Operation creating the driver; Broker drivers are always Temporary. */
+    driverModule?: DriverModule;
 };
 
 const DEFAULT_TDS_PREVIEW_URL = '/parties/tds-preview';
@@ -85,18 +88,18 @@ export function QuickCreatePartySheet({
     role,
     onCreated,
     tdsPreviewUrl = DEFAULT_TDS_PREVIEW_URL,
+    driverModule,
 }: Props) {
     const pageProps = usePage<{ workspace?: WorkspaceShare }>().props;
     const canQuickCreateGeography = readCanQuickCreateGeography(pageProps);
     const ownFleetDriversEnabled =
         pageProps.workspace?.capabilities?.ownfleet_drivers_enabled ?? true;
-    const defaultDriverAttrs = (): DriverAttrs => {
-        const base = initialDriver(undefined);
-        if (role === 'driver' && !ownFleetDriversEnabled) {
-            return { ...base, driver_type: 'market' };
-        }
-        return base;
-    };
+    const driverTypeSelectable =
+        ownFleetDriversEnabled && driverModule !== 'broker';
+    const defaultDriverAttrs = (): DriverAttrs => ({
+        ...initialDriver(undefined),
+        driver_type: driverTypeSelectable ? 'permanent' : 'temporary',
+    });
     const title = ROLE_TITLES[role];
     const selectedRoles = useMemo(() => [role], [role]);
     const roleIndex = useMemo(
@@ -109,7 +112,16 @@ export function QuickCreatePartySheet({
     const [transporter, setTransporter] = useState<TransporterAttrs>(() =>
         initialTransporter(undefined),
     );
-    const [driver, setDriver] = useState<DriverAttrs>(defaultDriverAttrs);
+    const [selectedDriver, setDriver] =
+        useState<DriverAttrs>(defaultDriverAttrs);
+    // The module can change after mount (e.g. Vehicle ownership), so a hidden type is derived, not stored.
+    const driver = useMemo<DriverAttrs>(
+        () =>
+            driverTypeSelectable
+                ? selectedDriver
+                : { ...selectedDriver, driver_type: 'temporary' },
+        [driverTypeSelectable, selectedDriver],
+    );
     const [pan, setPan] = useState('');
     const [stateId, setStateId] = useState('');
     const [cityId, setCityId] = useState('');
@@ -223,7 +235,12 @@ export function QuickCreatePartySheet({
                     'X-XSRF-TOKEN': getCsrfToken(),
                 },
                 credentials: 'same-origin',
-                body: JSON.stringify(payload),
+                body: JSON.stringify({
+                    ...payload,
+                    ...(role === 'driver' && driverModule
+                        ? { module_context: driverModule }
+                        : {}),
+                }),
             });
 
             const json = (await response.json().catch(() => null)) as {
@@ -332,6 +349,7 @@ export function QuickCreatePartySheet({
                             setTransporter={setTransporter}
                             driver={driver}
                             setDriver={setDriver}
+                            driverTypeSelectable={driverTypeSelectable}
                             tdsPreview={
                                 fieldModel.needsTransporter
                                     ? tdsPreview

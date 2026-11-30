@@ -415,6 +415,11 @@ export default function VehicleForm({
                                                 }
                                                 createLabel="Add"
                                                 createRole="driver"
+                                                driverModule={
+                                                    isMarket
+                                                        ? 'broker'
+                                                        : 'ownfleet'
+                                                }
                                                 value={primaryDriverPartyId}
                                                 onValueChange={
                                                     setPrimaryDriverPartyId

@@ -2,6 +2,7 @@
 
 namespace App\Domains\Master\Party;
 
+use App\Domains\Master\Party\Enums\DriverType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Models\Branch;
 use App\Models\Company;
@@ -18,7 +19,7 @@ final class PartyOptionQuery
 
     /**
      * @param  PartyRoleType|list<PartyRoleType>  $roles
-     * @return list<array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, transporter_declaration_received?: bool|null}>
+     * @return list<array{id: string, name: string, short_name: string, city: string|null, state: string|null, city_id: string|null, state_id: string|null, contact_number: string|null, transporter_declaration_received?: bool|null, driver_type?: string|null}>
      */
     public function forRoles(
         Company $company,
@@ -27,24 +28,26 @@ final class PartyOptionQuery
         int $limit = 200,
         ?string $query = null,
         ?string $selectedId = null,
+        ?DriverType $driverType = null,
     ): array {
         $roleValues = $this->roleValues($roles);
+        // Driver Type narrows only the Driver role (Broker selectors pass Temporary).
+        $constrainRole = function ($roleQuery) use ($roleValues, $driverType): void {
+            $roleQuery->whereIn('role', $roleValues)
+                ->whereNull('deleted_at')
+                ->whereNull('deactivated_at');
+            if ($driverType !== null && $roleValues === [PartyRoleType::Driver->value]) {
+                $roleQuery->where('role_attributes->driver_type', $driverType->value);
+            }
+        };
         // Initial SSR hydrate may request up to 300; remote search endpoints cap lower.
         $limit = max(1, min(300, $limit));
 
         $builder = Party::query()
             ->visibleInBranch($company->id, $branch->id)
             ->whereNull('deleted_at')
-            ->whereHas('roles', function ($roleQuery) use ($roleValues): void {
-                $roleQuery->whereIn('role', $roleValues)
-                    ->whereNull('deleted_at')
-                    ->whereNull('deactivated_at');
-            })
-            ->with(['roles' => function ($roleQuery) use ($roleValues): void {
-                $roleQuery->whereIn('role', $roleValues)
-                    ->whereNull('deleted_at')
-                    ->whereNull('deactivated_at');
-            }])
+            ->whereHas('roles', $constrainRole)
+            ->with(['roles' => $constrainRole])
             ->limit($limit);
 
         $parties = $this->search->apply($builder, $query ?? '')
@@ -77,16 +80,8 @@ final class PartyOptionQuery
                 ->visibleInBranch($company->id, $branch->id)
                 ->whereNull('deleted_at')
                 ->whereKey($selectedId)
-                ->whereHas('roles', function ($roleQuery) use ($roleValues): void {
-                    $roleQuery->whereIn('role', $roleValues)
-                        ->whereNull('deleted_at')
-                        ->whereNull('deactivated_at');
-                })
-                ->with(['roles' => function ($roleQuery) use ($roleValues): void {
-                    $roleQuery->whereIn('role', $roleValues)
-                        ->whereNull('deleted_at')
-                        ->whereNull('deactivated_at');
-                }])
+                ->whereHas('roles', $constrainRole)
+                ->with(['roles' => $constrainRole])
                 ->first([
                     'id',
                     'name',
@@ -154,6 +149,11 @@ final class PartyOptionQuery
             $payload['transporter_declaration_received'] = $declaration === null
                 ? null
                 : filter_var($declaration, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) ?? (bool) $declaration;
+        }
+
+        if ($roleValues === [PartyRoleType::Driver->value]) {
+            $attrs = $party->roles->first()?->role_attributes;
+            $payload['driver_type'] = is_array($attrs) ? ($attrs['driver_type'] ?? null) : null;
         }
 
         return $payload;

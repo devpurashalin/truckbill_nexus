@@ -4,6 +4,7 @@ namespace App\Domains\Master\Vehicle;
 
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Exceptions\MasterDomainException;
+use App\Domains\Master\Party\Enums\DriverType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Support\MasterAccess;
 use App\Domains\Master\TyreLayout\TyreLayoutService;
@@ -163,7 +164,7 @@ final class VehicleService
         $panelBranch = $visibilityBranch
             ?? $branch
             ?? Branch::query()->where('company_id', $company->id)->orderBy('created_at')->first();
-        $normalized = $this->normalizeOwnershipAttributes($company, $panelBranch, $merged, requireOwnership: array_key_exists('ownership', $attributes) || $vehicle->ownership !== null);
+        $normalized = $this->normalizeOwnershipAttributes($company, $panelBranch, $merged, requireOwnership: array_key_exists('ownership', $attributes) || $vehicle->ownership !== null, unchangedDriverId: $vehicle->primary_driver_party_id);
 
         return $this->auditedTransaction->run(function () use ($actor, $company, $branch, $panelBranch, $vehicle, $attributes, $normalized, $remark): Vehicle {
             return $this->access->withTenant($actor, $company, $branch, function () use ($actor, $company, $panelBranch, $vehicle, $attributes, $normalized, $remark): Vehicle {
@@ -307,6 +308,7 @@ final class VehicleService
         ?Branch $branch,
         array $attributes,
         bool $requireOwnership = true,
+        ?string $unchangedDriverId = null,
     ): array {
         $rawOwnership = $attributes['ownership'] ?? null;
         $ownership = null;
@@ -370,7 +372,12 @@ final class VehicleService
         }
 
         if ($primaryDriverId !== null) {
-            $this->assertDriverParty($company, $branch, $primaryDriverId);
+            $this->assertDriverParty(
+                $company,
+                $branch,
+                $primaryDriverId,
+                temporaryOnly: $ownership === VehicleOwnership::Market && $primaryDriverId !== $unchangedDriverId,
+            );
         }
 
         return [
@@ -440,7 +447,10 @@ final class VehicleService
         }
     }
 
-    private function assertDriverParty(Company $company, ?Branch $branch, string $partyId): void
+    /**
+     * @param  bool  $temporaryOnly  Market vehicles are Broker operations, so only Temporary drivers may be assigned.
+     */
+    private function assertDriverParty(Company $company, ?Branch $branch, string $partyId, bool $temporaryOnly = false): void
     {
         $party = Party::query()
             ->where('company_id', $company->id)
@@ -462,17 +472,24 @@ final class VehicleService
             'Primary driver is not available in this branch.',
         );
 
-        $hasRole = PartyRole::query()
+        $driverRole = PartyRole::query()
             ->where('company_id', $company->id)
             ->where('party_id', $party->id)
             ->where('role', PartyRoleType::Driver->value)
             ->whereNull('deleted_at')
             ->whereNull('deactivated_at')
-            ->exists();
+            ->first();
 
-        if (! $hasRole) {
+        if ($driverRole === null) {
             throw ValidationException::withMessages([
                 'primary_driver_party_id' => 'Selected party must have an active Driver role.',
+            ]);
+        }
+
+        $driverType = is_array($driverRole->role_attributes) ? ($driverRole->role_attributes['driver_type'] ?? null) : null;
+        if ($temporaryOnly && $driverType !== DriverType::Temporary->value) {
+            throw ValidationException::withMessages([
+                'primary_driver_party_id' => 'Market vehicles can only be assigned a Temporary driver.',
             ]);
         }
     }

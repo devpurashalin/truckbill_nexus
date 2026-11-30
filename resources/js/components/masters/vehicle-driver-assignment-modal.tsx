@@ -182,6 +182,7 @@ export function VehicleDriverAssignmentModal({
                             }
                             createLabel="Add"
                             createRole="driver"
+                            driverModule="ownfleet"
                             value={driverPartyId}
                             onValueChange={setDriverPartyId}
                             required

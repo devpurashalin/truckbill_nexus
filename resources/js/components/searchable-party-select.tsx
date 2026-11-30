@@ -2,6 +2,7 @@ import {
     QuickCreatePartySheet,
     type QuickCreatePartyRole,
 } from '@/components/masters/quick-create-party-sheet';
+import type { DriverModule } from '@/lib/driver-type';
 import {
     SearchableCombobox,
     type ComboboxOption,
@@ -17,6 +18,8 @@ export type PartyOption = {
     city_id?: string | null;
     state_id?: string | null;
     contact_number?: string | null;
+    /** Present on driver-role options. */
+    driver_type?: string | null;
 };
 
 type Props = {
@@ -46,6 +49,8 @@ type Props = {
     error?: string;
     className?: string;
     disabled?: boolean;
+    /** Operation using this driver selector. Broker lists Temporary drivers only; OwnFleet lists both. */
+    driverModule?: DriverModule;
 };
 
 function partyOptionLabel(option: PartyOption): string {
@@ -97,22 +102,27 @@ export function SearchablePartySelect({
     error,
     className,
     disabled = false,
+    driverModule,
 }: Props) {
     const partyByIdRef = useRef<Map<string, PartyOption>>(new Map());
     const [extraOptions, setExtraOptions] = useState<PartyOption[]>([]);
     const [quickCreateOpen, setQuickCreateOpen] = useState(false);
 
+    const currentValue = value ?? defaultValue;
     const mergedOptions = useMemo(() => {
         const map = new Map<string, PartyOption>();
-        for (const option of options) {
-            map.set(option.id, option);
-        }
-        for (const option of extraOptions) {
-            map.set(option.id, option);
+        for (const option of [...options, ...extraOptions]) {
+            const brokerExcluded =
+                driverModule === 'broker' &&
+                option.driver_type === 'permanent' &&
+                option.id !== currentValue;
+            if (!brokerExcluded) {
+                map.set(option.id, option);
+            }
         }
         partyByIdRef.current = map;
         return [...map.values()];
-    }, [options, extraOptions]);
+    }, [options, extraOptions, driverModule, currentValue]);
 
     const comboboxOptions = useMemo(
         () => mergedOptions.map(toComboboxOption),
@@ -149,13 +159,16 @@ export function SearchablePartySelect({
             if (query.trim() !== '') {
                 params.set('q', query.trim());
             }
+            if (driverModule === 'broker') {
+                params.set('driver_type', 'temporary');
+            }
             params.set('limit', '50');
             if (selectedId !== '') {
                 params.set('selected_id', selectedId);
             }
             return params;
         },
-        [role, roles],
+        [role, roles, driverModule],
     );
 
     const mapResponse = useCallback((json: unknown): ComboboxOption[] => {
@@ -227,6 +240,7 @@ export function SearchablePartySelect({
                     onOpenChange={setQuickCreateOpen}
                     storeUrl={createStoreUrl}
                     role={quickCreateRole}
+                    driverModule={driverModule}
                     onCreated={(party) => {
                         setExtraOptions((current) => {
                             if (current.some((item) => item.id === party.id)) {

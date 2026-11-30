@@ -7,6 +7,7 @@ use App\Domains\Consignment\Enums\PartloadChargeType;
 use App\Domains\Document\DocumentParentTypes;
 use App\Domains\Document\DocumentTypeCatalog;
 use App\Domains\Geography\Concerns\ResolvesAddressGeography;
+use App\Domains\Master\Party\Enums\DriverType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\Exceptions\PartyDomainException;
 use App\Domains\Rbac\PermissionAuthorizer;
@@ -100,6 +101,7 @@ final class PartyService
         private readonly PartyRoleDependencyGuard $roleDependencies = new PartyRoleDependencyGuard,
         private readonly PartySearch $search = new PartySearch,
         private readonly CoreModuleEntitlementResolver $entitlements = new CoreModuleEntitlementResolver,
+        private readonly DriverTypePolicy $driverTypes = new DriverTypePolicy,
     ) {}
 
     /**
@@ -114,6 +116,7 @@ final class PartyService
         array $roles,
         string $remark = 'Create party',
         ?Branch $contextBranch = null,
+        ?SubscriptionModule $module = null,
     ): Party {
         $this->assertSubscriptionWritable($company);
 
@@ -144,7 +147,7 @@ final class PartyService
             $attributes,
             $this->submittedRoleValues($roles),
         );
-        $normalizedRoles = $this->normalizeRolePayloads($roles, $attributes);
+        $normalizedRoles = $this->normalizeRolePayloads($roles, $attributes, $company, $module);
         $this->roleAttributes->validatePartyAttributes(
             $attributes,
             array_column($normalizedRoles, 'role'),
@@ -198,6 +201,7 @@ final class PartyService
         string $remark,
         ?array $roles = null,
         ?Branch $contextBranch = null,
+        ?SubscriptionModule $module = null,
     ): Party {
         $company = $party->company()->firstOrFail();
         $this->assertSubscriptionWritable($company);
@@ -225,7 +229,14 @@ final class PartyService
             if ($roles === []) {
                 throw ValidationException::withMessages(['roles' => 'At least one party role is required.']);
             }
-            $normalizedRoles = $this->normalizeRolePayloads($roles, $mergedPartyAttributes, $this->activeRoleValues($party));
+            $normalizedRoles = $this->normalizeRolePayloads(
+                $roles,
+                $mergedPartyAttributes,
+                $company,
+                $module,
+                $this->activeRoleValues($party),
+                $this->storedDriverType($party),
+            );
             $submittedRoles = array_column($normalizedRoles, 'role');
             $this->roleAttributes->validatePartyAttributes($mergedPartyAttributes, $submittedRoles);
             $this->roleDependencies->assertRemovable(
@@ -354,6 +365,7 @@ final class PartyService
         ?string $city = null,
         bool $deleted = false,
         ?int $licenseExpiringWithinDays = null,
+        ?DriverType $driverType = null,
     ): LengthAwarePaginator {
         $this->assertCanView($actor, $company, $branch);
 
@@ -365,8 +377,11 @@ final class PartyService
         $this->search->apply($builder, $query ?? '');
 
         if ($role !== null && $role !== '') {
-            $builder->whereHas('roles', function ($q) use ($role): void {
+            $builder->whereHas('roles', function ($q) use ($role, $driverType): void {
                 $q->where('role', $role)->whereNull('deactivated_at');
+                if ($driverType !== null && $role === PartyRoleType::Driver->value) {
+                    $q->where('role_attributes->driver_type', $driverType->value);
+                }
             });
         }
 
@@ -667,8 +682,14 @@ final class PartyService
      * @param  list<string>  $existingRoleValues
      * @return list<array{role: string, attributes: array<string, mixed>}>
      */
-    private function normalizeRolePayloads(array $roles, array $partyAttributes, array $existingRoleValues = []): array
-    {
+    private function normalizeRolePayloads(
+        array $roles,
+        array $partyAttributes,
+        Company $company,
+        ?SubscriptionModule $module,
+        array $existingRoleValues = [],
+        ?DriverType $existingDriverType = null,
+    ): array {
         $seen = [];
         $normalized = [];
 
@@ -692,6 +713,14 @@ final class PartyService
             ) {
                 $submittedAttributes['goods_vehicles_count'] = 0;
             }
+            if ($roleType === PartyRoleType::Driver) {
+                $submittedAttributes['driver_type'] = $this->driverTypes->resolve(
+                    $company,
+                    $submittedAttributes['driver_type'] ?? null,
+                    $module,
+                    $existingDriverType,
+                )->value;
+            }
             $attributes = $this->roleAttributes->validateAndNormalize(
                 $roleType,
                 $submittedAttributes,
@@ -706,6 +735,18 @@ final class PartyService
         }
 
         return $normalized;
+    }
+
+    private function storedDriverType(Party $party): ?DriverType
+    {
+        $role = $party->roles()
+            ->where('role', PartyRoleType::Driver->value)
+            ->whereNull('deleted_at')
+            ->whereNull('deactivated_at')
+            ->first();
+        $attributes = $role !== null && is_array($role->role_attributes) ? $role->role_attributes : [];
+
+        return DriverType::tryFrom((string) ($attributes['driver_type'] ?? ''));
     }
 
     /**

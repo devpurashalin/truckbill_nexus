@@ -189,6 +189,7 @@ export default function TripCreate({
                                             options={drivers}
                                             searchUrl={urls.parties_options}
                                             role="driver"
+                                            driverModule="ownfleet"
                                             createHref={urls.parties_create}
                                             createLabel="Create Driver"
                                             required

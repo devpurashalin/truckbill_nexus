@@ -80,7 +80,7 @@ test('enquiry create options include only active customers visible in the branch
     ], [[
         'role' => PartyRoleType::Driver->value,
         'attributes' => [
-            'driver_type' => 'market',
+            'driver_type' => 'temporary',
         ],
     ]], 'dnc');
 

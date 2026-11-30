@@ -22,6 +22,7 @@ import {
 import type { TransporterTdsPreview } from '@/components/masters/party-master/use-transporter-tds-preview';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { DRIVER_TYPE_OPTIONS, isDriverType } from '@/lib/driver-type';
 import { MobileNumberInput } from '@/components/ui/mobile-number-input';
 import { cn } from '@/lib/utils';
 
@@ -56,6 +57,8 @@ export type PartyMasterFormFieldsProps = {
     ) => void;
     driver: DriverAttrs;
     setDriver: (updater: (current: DriverAttrs) => DriverAttrs) => void;
+    /** Driver Type is chosen only where both types apply (OwnFleet); otherwise it is implied Temporary. */
+    driverTypeSelectable?: boolean;
     /** Shared TDS engine preview owned by the page so the confirmation dialog can reuse it. */
     tdsPreview?: TransporterTdsPreview;
     tdsRefresh?: TdsRefreshInfo | null;
@@ -109,6 +112,7 @@ export function PartyMasterFormFields({
     setTransporter,
     driver,
     setDriver,
+    driverTypeSelectable = true,
     tdsPreview,
     tdsRefresh = null,
     refreshTdsUrl = null,
@@ -399,43 +403,53 @@ export function PartyMasterFormFields({
                       'Driver details',
                       'Shown when the driver role is selected.',
                       <AppFormGrid cols={2}>
-                          <div className="space-y-2">
-                              <Label
-                                  htmlFor={`${idPrefix}driver_type`}
-                                  required
-                              >
-                                  Driver type
-                              </Label>
-                              <select
-                                  id={`${idPrefix}driver_type`}
-                                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                  value={driver.driver_type}
-                                  onChange={(event) =>
-                                      setDriver((current) => ({
-                                          ...current,
-                                          driver_type:
-                                              event.target.value === 'market'
-                                                  ? 'market'
-                                                  : 'permanent',
-                                      }))
-                                  }
-                              >
-                                  <option value="permanent">Permanent</option>
-                                  <option value="market">Market</option>
-                              </select>
-                              {nativeForm ? (
-                                  <input
-                                      type="hidden"
-                                      name={`roles[${roleIndex.driver}][attributes][driver_type]`}
+                          {driverTypeSelectable ? (
+                              <div className="space-y-2">
+                                  <Label
+                                      htmlFor={`${idPrefix}driver_type`}
+                                      required
+                                  >
+                                      Driver type
+                                  </Label>
+                                  <select
+                                      id={`${idPrefix}driver_type`}
+                                      className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                                       value={driver.driver_type}
+                                      required
+                                      onChange={(event) =>
+                                          setDriver((current) => ({
+                                              ...current,
+                                              driver_type: isDriverType(
+                                                  event.target.value,
+                                              )
+                                                  ? event.target.value
+                                                  : current.driver_type,
+                                          }))
+                                      }
+                                  >
+                                      {DRIVER_TYPE_OPTIONS.map((option) => (
+                                          <option
+                                              key={option.value}
+                                              value={option.value}
+                                          >
+                                              {option.label}
+                                          </option>
+                                      ))}
+                                  </select>
+                                  <InputError
+                                      message={
+                                          errors['roles.attributes.driver_type']
+                                      }
                                   />
-                              ) : null}
-                              <InputError
-                                  message={
-                                      errors['roles.attributes.driver_type']
-                                  }
+                              </div>
+                          ) : null}
+                          {nativeForm ? (
+                              <input
+                                  type="hidden"
+                                  name={`roles[${roleIndex.driver}][attributes][driver_type]`}
+                                  value={driver.driver_type}
                               />
-                          </div>
+                          ) : null}
                           <div className="space-y-2">
                               <Label
                                   htmlFor={`${idPrefix}license_number`}

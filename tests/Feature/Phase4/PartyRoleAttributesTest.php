@@ -150,11 +150,11 @@ test('permanent driver requires license while market does not', function () {
         ],
         roles: [[
             'role' => PartyRoleType::Driver->value,
-            'attributes' => ['driver_type' => 'market'],
+            'attributes' => ['driver_type' => 'temporary'],
         ]],
     );
 
-    expect($market->roles->first()->role_attributes['driver_type'])->toBe('market');
+    expect($market->roles->first()->role_attributes['driver_type'])->toBe('temporary');
 
     $permanent = $service->create(
         actor: $owner,

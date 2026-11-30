@@ -69,7 +69,7 @@ test('broker-only subscriber gets driver master and party quick add while ownfle
         ->assertInertia(fn ($page) => $page
             ->component('branch/masters/parties/form')
             ->where('defaultRoles', ['driver'])
-            ->where('defaultDriverType', 'market')
+            ->where('defaultDriverType', 'temporary')->where('driverTypeSelectable', false)
             ->where('driverMasterContext', true)
             ->where('returnTo', 'drivers'));
 
@@ -87,7 +87,7 @@ test('broker-only subscriber gets driver master and party quick add while ownfle
         'roles' => [[
             'role' => PartyRoleType::Driver->value,
             'attributes' => [
-                'driver_type' => 'market',
+                'driver_type' => 'temporary',
                 'license_number' => 'MH14DL202699',
                 'license_expiry' => '2030-12-31',
             ],
@@ -137,7 +137,7 @@ test('broker-only subscriber gets driver master and party quick add while ownfle
         'roles' => [[
             'role' => PartyRoleType::Driver->value,
             'attributes' => [
-                'driver_type' => 'market',
+                'driver_type' => 'temporary',
                 'license_number' => 'MH14DL202699',
                 'license_expiry' => '2031-06-30',
             ],
@@ -154,7 +154,7 @@ test('broker-only subscriber gets driver master and party quick add while ownfle
         'roles' => [[
             'role' => PartyRoleType::Driver->value,
             'attributes' => [
-                'driver_type' => 'market',
+                'driver_type' => 'temporary',
             ],
         ]],
     ])->assertCreated()

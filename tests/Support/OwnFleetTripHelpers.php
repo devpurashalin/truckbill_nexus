@@ -8,6 +8,7 @@ use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
+use App\Domains\Master\Party\DriverTypePolicy;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyService;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
@@ -188,7 +189,7 @@ if (! function_exists('tripWorkspace')) {
             roles: [[
                 'role' => PartyRoleType::Driver->value,
                 'attributes' => [
-                    'driver_type' => 'permanent',
+                    'driver_type' => app(DriverTypePolicy::class)->defaultType($company)->value,
                     'license_number' => 'MH12TRIP1001',
                     'joining_date' => '2024-01-01',
                 ],
@@ -209,7 +210,7 @@ if (! function_exists('tripWorkspace')) {
             roles: [[
                 'role' => PartyRoleType::Driver->value,
                 'attributes' => [
-                    'driver_type' => 'market',
+                    'driver_type' => 'temporary',
                 ],
             ]],
             remark: 'Create substitute driver',
