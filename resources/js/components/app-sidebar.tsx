@@ -249,6 +249,15 @@ export function AppSidebar() {
                   },
               ]
             : []),
+        ...(nav?.broker_reports
+            ? [
+                  {
+                      title: 'Broker Reports',
+                      href: '/broker/reports',
+                      icon: FileSearch,
+                  },
+              ]
+            : []),
         ...(nav?.enquiries
             ? [
                   {

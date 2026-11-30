@@ -22,8 +22,11 @@ type Props = {
         id: string;
         voucher_number: string;
         status: string;
+        status_label?: string | null;
         payment_mode: string | null;
+        payment_mode_label?: string | null;
         payment_type: string;
+        payment_type_label?: string | null;
         amount: string | null;
         voucher_date: string | null;
         bank_cash_account_name: string | null;
@@ -162,11 +165,17 @@ export default function VoucherShow({
                                     />
                                     <FbInfoItem
                                         label="Payment type"
-                                        value={voucher.payment_type}
+                                        value={
+                                            voucher.payment_type_label ??
+                                            voucher.payment_type
+                                        }
                                     />
                                     <FbInfoItem
                                         label="Payment mode"
-                                        value={voucher.payment_mode}
+                                        value={
+                                            voucher.payment_mode_label ??
+                                            voucher.payment_mode
+                                        }
                                     />
                                     <FbInfoItem
                                         label="Date"

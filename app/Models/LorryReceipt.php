@@ -203,4 +203,10 @@ class LorryReceipt extends Model
     {
         return $this->hasOne(PartloadDeliveryReceipt::class);
     }
+
+    /** @return HasMany<BrokerInvoiceLine, $this> */
+    public function brokerInvoiceLines(): HasMany
+    {
+        return $this->hasMany(BrokerInvoiceLine::class);
+    }
 }

@@ -125,7 +125,8 @@
 
 .voucher-register-index .broker-filter-field,
 .voucher-payments-index .broker-filter-field,
-.daily-payments-index .broker-filter-field {
+.daily-payments-index .broker-filter-field,
+.broker-reports-index .broker-filter-field {
     display: flex;
     min-width: 0;
     flex-direction: column;
@@ -134,7 +135,8 @@
 
 .voucher-register-index .broker-filter-control,
 .voucher-payments-index .broker-filter-control,
-.daily-payments-index .broker-filter-control {
+.daily-payments-index .broker-filter-control,
+.broker-reports-index .broker-filter-control {
     height: 30px;
     min-width: 7.5rem;
     border-radius: 6px;

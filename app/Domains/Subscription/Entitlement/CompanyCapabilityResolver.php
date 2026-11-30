@@ -408,6 +408,12 @@ final class CompanyCapabilityResolver
             'broker_daily_payments' => $capRead(CompanyCapabilities::BROKER_DAILY_PAYMENTS) && $perm(PermissionCodes::BROKER_VOUCHER_VIEW),
             'broker_linked_bilties' => $capRead(CompanyCapabilities::BROKER_LINKED_BILTIES) && $perm(PermissionCodes::BROKER_LINKED_BILTY_VIEW),
             'broker_transporter_balances' => $capRead(CompanyCapabilities::BROKER_BOOK_BALANCE) && $perm(PermissionCodes::BROKER_BOOK_BALANCE_VIEW),
+            'broker_reports' => $canBrokerLr && (
+                $perm(PermissionCodes::BROKER_LORRY_HIRE_VIEW)
+                || $perm(PermissionCodes::BROKER_VOUCHER_VIEW)
+                || $perm(PermissionCodes::BROKER_INVOICE_VIEW)
+                || $perm(PermissionCodes::LR_VIEW)
+            ),
             'customer_invoices' => $capRead(CompanyCapabilities::CUSTOMER_INVOICES)
                 && (($canOwnFleet && $perm(PermissionCodes::INVOICE_VIEW))
                     || ($canBrokerLr && $perm(PermissionCodes::BROKER_INVOICE_VIEW))

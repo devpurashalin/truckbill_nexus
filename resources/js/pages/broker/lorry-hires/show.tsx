@@ -229,6 +229,17 @@ type Props = {
     };
 };
 
+function formatStatusLabel(value: string | null | undefined): string {
+    if (!value) {
+        return '—';
+    }
+
+    return value
+        .trim()
+        .replace(/_/g, ' ')
+        .replace(/\b\w/g, (char) => char.toUpperCase());
+}
+
 export default function LorryHireShow({
     lorryHire,
     cancelPreview,
@@ -533,11 +544,11 @@ export default function LorryHireShow({
                                     />
                                     <FbInfoItem
                                         label="Delivery"
-                                        value={
+                                        value={formatStatusLabel(
                                             delivery.status ??
-                                            delivery.lr_status ??
-                                            'Pending'
-                                        }
+                                                delivery.lr_status ??
+                                                'pending',
+                                        )}
                                     />
                                     <FbInfoItem
                                         label="Consignor"
@@ -960,7 +971,9 @@ export default function LorryHireShow({
                                 <FbInfoGrid>
                                     <FbInfoItem
                                         label="LR status"
-                                        value={delivery.lr_status}
+                                        value={formatStatusLabel(
+                                            delivery.lr_status,
+                                        )}
                                     />
                                     <FbInfoItem
                                         label="Delivered"
@@ -1436,19 +1449,35 @@ export default function LorryHireShow({
                                 <FbInfoGrid>
                                     <FbInfoItem
                                         label="Created"
-                                        value={lorryHire.created_at}
+                                        span2
+                                        value={
+                                            <span className="whitespace-nowrap">
+                                                {lorryHire.created_at ?? '—'}
+                                            </span>
+                                        }
                                     />
                                     <FbInfoItem
                                         label="Hire date"
-                                        value={lorryHire.hire_date}
+                                        span2
+                                        value={
+                                            <span className="whitespace-nowrap">
+                                                {lorryHire.hire_date ?? '—'}
+                                            </span>
+                                        }
                                     />
                                     <FbInfoItem
                                         label="Hire #"
+                                        span2
                                         value={lorryHire.hire_number}
                                     />
                                     <FbInfoItem
                                         label="Status"
-                                        value={lorryHire.status}
+                                        span2
+                                        value={
+                                            <WorkspaceStatusBadge
+                                                status={lorryHire.status}
+                                            />
+                                        }
                                     />
                                 </FbInfoGrid>
                             </FbDetailCard>

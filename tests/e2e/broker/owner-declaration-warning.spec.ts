@@ -14,7 +14,22 @@ async function pickTruck(page: Page, owner: RegExp): Promise<void> {
         .first();
     await expect(option).toBeVisible({ timeout: 10_000 });
     await option.click();
+    await confirmSwitchTruckIfShown(page);
     await confirmPayeeDialogIfShown(page);
+}
+
+async function confirmSwitchTruckIfShown(page: Page): Promise<void> {
+    const switchBtn = page.getByRole('button', {
+        name: 'Switch Truck',
+        exact: true,
+    });
+    try {
+        await switchBtn.waitFor({ state: 'visible', timeout: 1_500 });
+        await switchBtn.click();
+        await expect(switchBtn).toBeHidden();
+    } catch {
+        // No vehicle-switch confirmation required when no incompatible data is present.
+    }
 }
 
 async function confirmPayeeDialogIfShown(page: Page): Promise<void> {

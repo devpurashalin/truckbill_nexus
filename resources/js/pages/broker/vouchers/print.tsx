@@ -8,8 +8,11 @@ type Props = {
         voucher_number: string;
         voucher_date: string | null;
         status: string;
+        status_label?: string | null;
         payment_type: string;
+        payment_type_label?: string | null;
         payment_mode: string | null;
+        payment_mode_label?: string | null;
         amount: string | null;
         payee_name: string | null;
         remark: string | null;
@@ -50,7 +53,7 @@ export default function VoucherPaymentPrint({
                             Voucher {voucher.voucher_number}
                         </p>
                         <p>Date: {voucher.voucher_date ?? '—'}</p>
-                        <p>Status: {voucher.status}</p>
+                        <p>Status: {voucher.status_label ?? voucher.status}</p>
                     </div>
                 </header>
 
@@ -73,9 +76,16 @@ export default function VoucherPaymentPrint({
                         </tr>
                         <tr>
                             <th>Payment Type</th>
-                            <td>{voucher.payment_type}</td>
+                            <td>
+                                {voucher.payment_type_label ??
+                                    voucher.payment_type}
+                            </td>
                             <th>Payment Mode</th>
-                            <td>{voucher.payment_mode ?? '—'}</td>
+                            <td>
+                                {voucher.payment_mode_label ??
+                                    voucher.payment_mode ??
+                                    '—'}
+                            </td>
                         </tr>
                         <tr>
                             <th>Bank / Cash</th>

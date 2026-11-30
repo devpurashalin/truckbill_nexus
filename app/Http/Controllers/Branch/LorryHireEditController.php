@@ -201,7 +201,7 @@ class LorryHireEditController extends Controller
 
     private function plainDecimal(mixed $value): string
     {
-        $formatted = number_format((float) $value, 4, '.', '');
+        $formatted = number_format((float) $value, 2, '.', '');
 
         return rtrim(rtrim($formatted, '0'), '.');
     }

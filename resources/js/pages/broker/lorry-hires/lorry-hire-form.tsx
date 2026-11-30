@@ -1041,7 +1041,7 @@ export default function LorryHireForm({
                                 description={
                                     isEdit
                                         ? 'Optional note and mandatory audit reason for edit'
-                                        : 'E-way bill and remarks'
+                                        : 'Optional booking remarks'
                                 }
                                 tone="optional"
                                 collapsible={!isEdit}

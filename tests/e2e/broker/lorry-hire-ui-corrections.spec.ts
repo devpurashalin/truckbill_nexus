@@ -2,7 +2,6 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import {
     createBrokerLrViaUi,
     loginAndEnterBrokerBranch,
-    openGoodHiresRegister,
 } from '../fixtures/broker-workflow';
 
 const SHOTS = 'storage/visual-certification/lorry-hire-ui-corrections';
@@ -199,7 +198,10 @@ test.describe('Lorry Hire UI corrections and display formatting', () => {
         await page.setViewportSize(LAPTOP);
         await loginAndEnterBrokerBranch(page);
         // Demo fixture: the pending Bilty's hire carries two goods rows.
-        await openGoodHiresRegister(page);
+        await page.goto('/broker/lorry-hires?per_page=50');
+        await expect(page.getByTestId('good-hires-register')).toBeVisible({
+            timeout: 20_000,
+        });
         const editHrefs = await page
             .getByTestId('good-hires-register')
             .locator('a[href$="/edit"]')

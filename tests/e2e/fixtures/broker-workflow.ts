@@ -91,6 +91,7 @@ async function confirmPayeeIfPrompted(page: Page): Promise<void> {
 async function selectMarketVehicle(
     page: Page,
     vehicleId?: string,
+    vehicleMatch?: RegExp,
 ): Promise<string> {
     const vehicle = page.locator('#vehicle_id');
     await expect(page.locator('#vehicle_id-trigger')).toBeVisible();
@@ -101,11 +102,14 @@ async function selectMarketVehicle(
     // Market trucks are the listbox options not marked "Own vehicle" (Rules §32);
     // the hidden native options carry only the truck number.
     await page.locator('#vehicle_id-trigger').click();
-    const marketOption = page
+    let marketOptions = page
         .getByRole('listbox')
         .getByRole('option')
-        .filter({ hasNotText: /\bOwn vehicle\b/i })
-        .first();
+        .filter({ hasNotText: /\bOwn vehicle\b/i });
+    if (vehicleMatch) {
+        marketOptions = marketOptions.filter({ hasText: vehicleMatch });
+    }
+    const marketOption = marketOptions.first();
     await expect(marketOption).toBeVisible({ timeout: 10_000 });
     const label = (await marketOption.innerText()).trim();
     await marketOption.click();
@@ -213,12 +217,17 @@ export async function createBrokerLrViaUi(
 export async function createBrokerLrAndContinueToHire(
     page: Page,
     goodsDescription: string,
+    options?: { vehicleId?: string; vehicleMatch?: RegExp },
 ): Promise<BrokerLrContext> {
     await page.goto('/lorry-receipts');
     await page.getByTestId('create-lr-direct').click();
     await expect(page).toHaveURL(/\/lorry-receipts\/create/);
 
-    const vehicleId = await selectMarketVehicle(page);
+    const vehicleId = await selectMarketVehicle(
+        page,
+        options?.vehicleId,
+        options?.vehicleMatch,
+    );
 
     const ownerPill = page.getByRole('button', { name: 'Truck Owner' });
     if (await ownerPill.isVisible().catch(() => false)) {
@@ -666,9 +675,11 @@ export async function createLinkedBiltyViaUi(
     await page.getByTestId('create-linked-bilty').click();
     await expect(page).toHaveURL(/\/broker\/linked-bilties\/create/);
     await expect(page.getByTestId('linked-bilty-form')).toBeVisible();
+    await expect(page.locator('#lr_date')).toBeHidden();
 
-    await page.locator('#lr_date').fill(todayIsoDate());
     await selectMarketVehicle(page);
+    await expect(page.locator('#lr_date')).toBeVisible();
+    await page.locator('#lr_date').fill(todayIsoDate());
     const ownerPill = page.getByRole('button', { name: 'Truck Owner' });
     await expect(ownerPill).toBeVisible();
     if (await ownerPill.isDisabled()) {

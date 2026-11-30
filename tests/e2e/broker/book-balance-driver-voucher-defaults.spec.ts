@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { demoCredentials, loginAs } from '../fixtures/auth';
+import { enterBranchPanelFromOwnerBranches } from '../fixtures/branch-entry';
 import {
     createBrokerLrAndContinueToHire,
     createBrokerLrViaUi,
@@ -20,27 +21,7 @@ async function capture(page: Page, name: string): Promise<void> {
 async function enterBrokerOnlyWorkspace(page: Page): Promise<void> {
     const { password } = demoCredentials();
     await loginAs(page, 'owner.broker@demo.test', password);
-    await page.goto('/management/branches');
-    await expect(page.getByRole('heading', { name: 'Branches' })).toBeVisible({
-        timeout: 20_000,
-    });
-
-    await page
-        .locator('#company')
-        .selectOption({ label: 'Demo Broker Express' });
-    await page.getByRole('button', { name: /apply/i }).click();
-
-    await page
-        .locator('table tbody tr')
-        .filter({ hasText: 'Demo Broker Express' })
-        .first()
-        .getByRole('button', { name: 'Enter Branch Panel' })
-        .click();
-
-    await expect(page).toHaveURL(/\/operations\/?$/, { timeout: 20_000 });
-    await expect(page.getByText(/Demo Broker Express/i).first()).toBeVisible({
-        timeout: 20_000,
-    });
+    await enterBranchPanelFromOwnerBranches(page, 'Demo Broker Express');
 }
 
 test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defaults', () => {
@@ -60,8 +41,8 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
 
         await loginAndEnterBrokerBranch(page);
 
-        // 1. Party Master Register -> Book Balance modal -> blank initial amount -> independent advance
-        await page.goto('/parties?role=transporter');
+        // 1. Party Master Register (Truck Owner role) -> Book Balance modal -> blank initial amount -> independent advance
+        await page.goto('/parties?role=truck_owner');
         await expect(
             page.getByRole('heading', { name: 'Parties' }),
         ).toBeVisible({ timeout: 15_000 });
@@ -161,6 +142,7 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await createBrokerLrAndContinueToHire(
             page,
             `E2E Book Balance Adjust ${runId}`,
+            { vehicleMatch: /Demo Broker Owner Transporter/i },
         );
         await page.locator('#rate_type_0').selectOption('per_charged_weight');
         await page.locator('#rate_0').fill('7500');
@@ -195,7 +177,7 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await payDialog
             .locator('#voucher_remark')
             .fill('E2E Adjust in Advance');
-        await payDialog.getByRole('button', { name: 'Review payment' }).click();
+        await payDialog.getByRole('button', { name: 'Submit Payment' }).click();
         await page
             .getByRole('button', { name: 'Record payment', exact: true })
             .click();
@@ -415,14 +397,17 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         // Fill only row 1; leave row 2 blank -> reject with explicit per-row error
         await input1.fill('1000');
         await expect(dialog.getByText('₹1,000.00').last()).toBeVisible();
-        await dialog.getByRole('button', { name: 'Review payment' }).click();
+        await dialog.getByRole('button', { name: 'Submit Payment' }).click();
         await expect(
             dialog.getByText('Enter the payment amount.').first(),
         ).toBeVisible();
         await capture(page, '06-bulk-voucher-blank-row-error');
 
         // Close and reopen -> row 1 resets to blank
-        await dialog.getByRole('button', { name: 'Cancel' }).click();
+        await dialog
+            .getByRole('button', { name: 'Close', exact: true })
+            .first()
+            .click();
         await expect(dialog).toBeHidden({ timeout: 10_000 });
         await page.getByRole('button', { name: 'Voucher Payment' }).click();
         await expect(input1).toHaveValue('');
@@ -433,7 +418,14 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await input2.fill('500');
         await expect(dialog.getByText('₹1,500.00').last()).toBeVisible();
         await dialog.locator('#voucher_payment_mode').selectOption('cash');
-        await dialog.getByRole('button', { name: 'Review payment' }).click();
+        await dialog.locator('#voucher_bank_cash_account_id-trigger').click();
+        const firstCashAccount = page
+            .getByRole('listbox')
+            .getByRole('option')
+            .first();
+        await expect(firstCashAccount).toBeVisible({ timeout: 10_000 });
+        await firstCashAccount.click();
+        await dialog.getByRole('button', { name: 'Submit Payment' }).click();
         await page
             .getByRole('button', { name: 'Record payment', exact: true })
             .click();

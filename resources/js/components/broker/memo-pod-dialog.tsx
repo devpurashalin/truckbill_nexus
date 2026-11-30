@@ -76,12 +76,16 @@ export function MemoPodDialog({
         setLoadError(null);
         setAttempted(false);
         form.clearErrors();
+        let active = true;
         const query = new URLSearchParams();
         for (const id of idsKey.split(',')) {
             query.append('lorry_receipt_ids[]', id);
         }
         void contextRequest.get(`${urls.memo_context}?${query}`, {
             onSuccess: (payload) => {
+                if (!active) {
+                    return;
+                }
                 setContext(payload);
                 form.setData({
                     lorry_receipt_ids: payload.receipts.map((row) => row.id),
@@ -91,22 +95,34 @@ export function MemoPodDialog({
                 });
             },
             onError: (errors) => {
+                if (!active) {
+                    return;
+                }
                 setLoadError(
                     Object.values(errors)[0] ??
                         'These Bilties cannot share a Memo / POD.',
                 );
             },
             onHttpException: () => {
+                if (!active) {
+                    return false;
+                }
                 setLoadError('Unable to load the selected Bilties. Try again.');
 
                 return false;
             },
             onNetworkError: () => {
+                if (!active) {
+                    return false;
+                }
                 setLoadError('Network error while loading Bilties. Try again.');
 
                 return false;
             },
         });
+        return () => {
+            active = false;
+        };
         // Reload only when the dialog opens for a different selection.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, idsKey]);

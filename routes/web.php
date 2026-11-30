@@ -42,6 +42,7 @@ use App\Http\Controllers\Branch\BrokerAdjustmentController;
 use App\Http\Controllers\Branch\BrokerDailyPaymentsController;
 use App\Http\Controllers\Branch\BrokerDeliveryController;
 use App\Http\Controllers\Branch\BrokerInvoiceController;
+use App\Http\Controllers\Branch\BrokerReportController;
 use App\Http\Controllers\Branch\CatalogueController;
 use App\Http\Controllers\Branch\CustomerInvoiceController;
 use App\Http\Controllers\Branch\DocumentAttachmentController;
@@ -319,6 +320,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::middleware('company.capability:broker.lorry_hire')->group(function () {
             Route::get('/lorry-receipts/{lorryReceipt}/create-lorry-hire', [LorryHireController::class, 'createFromLorryReceipt'])->name('branch.broker.lorry-hires.create-from-lr');
             Route::post('/lorry-receipts/{lorryReceipt}/lorry-hires', [LorryHireController::class, 'storeFromLorryReceipt'])->name('branch.broker.lorry-hires.store-from-lr');
+        });
+
+        Route::middleware('company.capability:broker.lr')->group(function () {
+            Route::get('/broker/reports', [BrokerReportController::class, 'index'])->name('branch.broker.reports.index');
+            Route::get('/broker/reports/export', [BrokerReportController::class, 'export'])->name('branch.broker.reports.export');
         });
 
         Route::middleware('company.capability:broker.lorry_hire')->group(function () {

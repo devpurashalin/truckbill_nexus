@@ -195,8 +195,12 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
             form.clearErrors();
             return;
         }
+        let active = true;
         void contextRequest.get(urls.pay_context, {
             onSuccess: (payload) => {
+                if (!active) {
+                    return;
+                }
                 setContext(payload);
                 setBankAccounts(payload.bank_cash_accounts);
                 form.setData((current) => ({
@@ -207,17 +211,26 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                 }));
             },
             onError: (errors) => {
+                if (!active) {
+                    return;
+                }
                 setLoadError(
                     Object.values(errors)[0] ??
                         'This Linked Bilty cannot be paid together yet.',
                 );
             },
             onHttpException: () => {
+                if (!active) {
+                    return false;
+                }
                 setLoadError('Unable to load payment details. Try again.');
 
                 return false;
             },
             onNetworkError: () => {
+                if (!active) {
+                    return false;
+                }
                 setLoadError(
                     'Network error while loading payment details. Try again.',
                 );
@@ -225,6 +238,9 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                 return false;
             },
         });
+        return () => {
+            active = false;
+        };
         // Reload only when the dialog opens.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, urls.pay_context]);

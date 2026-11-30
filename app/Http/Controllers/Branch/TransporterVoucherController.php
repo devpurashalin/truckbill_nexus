@@ -627,8 +627,15 @@ class TransporterVoucherController extends Controller
             'id' => $voucher->id,
             'voucher_number' => $voucher->voucher_number,
             'status' => $voucher->status->value,
+            'status_label' => match ($voucher->status) {
+                VoucherStatus::Pending => 'Pending',
+                VoucherStatus::InProgress => 'In Progress',
+                VoucherStatus::Paid => 'Paid',
+            },
             'payment_mode' => $voucher->payment_mode?->value,
+            'payment_mode_label' => $voucher->payment_mode?->label(),
             'payment_type' => $voucher->payment_type->value,
+            'payment_type_label' => $voucher->payment_type->label(),
             'amount' => $this->freightPresentation->presentAmount($voucher->amount, $maySeeFreight),
             'voucher_date' => $voucher->voucher_date?->format('d-m-Y'),
             'bank_cash_account_name' => $voucher->bankCashAccount?->name,
@@ -664,18 +671,18 @@ class TransporterVoucherController extends Controller
                     ])->values()->all()
                     : [],
                 'voucher_history' => $hire->relationLoaded('vouchers')
-                    ? $hire->vouchers->map(fn (TransporterVoucher $row): array => [
-                        'id' => $row->id,
-                        'voucher_number' => $row->voucher_number,
-                        'payment_type' => $row->payment_type->value,
-                        'amount' => $this->freightPresentation->presentAmount($row->amount, $maySeeFreight),
-                        'status' => $row->status->value,
-                        'is_current' => $row->id === $voucher->id,
-                        'urls' => [
-                            'show' => route('branch.broker.vouchers.show', [$row], absolute: false),
-                        ],
-                    ])->values()->all()
-                    : [],
+                ? $hire->vouchers->map(fn (TransporterVoucher $row): array => [
+                    'id' => $row->id,
+                    'voucher_number' => $row->voucher_number,
+                    'payment_type' => $row->payment_type->label(),
+                    'amount' => $this->freightPresentation->presentAmount($row->amount, $maySeeFreight),
+                    'status' => $row->status->value,
+                    'is_current' => $row->id === $voucher->id,
+                    'urls' => [
+                        'show' => route('branch.broker.vouchers.show', [$row], absolute: false),
+                    ],
+                ])->values()->all()
+                : [],
                 'paid_voucher_amount' => $this->freightPresentation->presentAmount($summary['paid_voucher_amount'], $maySeeFreight),
                 'in_progress_voucher_amount' => $this->freightPresentation->presentAmount($summary['in_progress_voucher_amount'], $maySeeFreight),
             ] : null,

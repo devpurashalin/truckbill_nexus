@@ -15,6 +15,10 @@ import {
     type QuickCreatedCatalogueItem,
 } from '@/components/masters/quick-create-catalogue-sheet';
 import {
+    QuickCreateStationSheet,
+    type QuickCreatedStation,
+} from '@/components/masters/quick-create-station-sheet';
+import {
     SearchableCombobox,
     type ComboboxOption,
 } from '@/components/searchable-combobox';
@@ -69,12 +73,21 @@ import {
 type NamedOption = { id: string; name: string };
 type PayeeType = 'owner' | 'agency' | '';
 
+type StationOption = {
+    id: string;
+    name: string;
+    city?: string | null;
+    state?: string | null;
+};
+
 type MemberValues = {
     lorry_receipt_id: string | null;
     lr_number: string | null;
     billing_customer_party_id: string | null;
     consignor_party_id: string | null;
     consignee_party_id: string | null;
+    from_station_id?: string | null;
+    to_station_id?: string | null;
     from_text: string | null;
     to_text: string | null;
     external_gr_number: string | null;
@@ -91,6 +104,7 @@ export type LinkedBiltyFormValues = {
         ownership: string;
         owner_party_id: string | null;
         owner_name: string | null;
+        primary_driver_name?: string | null;
     } | null;
     payee_party: {
         id: string;
@@ -101,6 +115,7 @@ export type LinkedBiltyFormValues = {
     intended_payee_party_id: string | null;
     reference_by_party_id: string | null;
     reference_by: string | null;
+    driver_name?: string | null;
     remarks: string | null;
     lrs: MemberValues[];
 };
@@ -111,6 +126,7 @@ export type LinkedBiltyFormProps = {
         consignors: PartyOption[];
         consignees: PartyOption[];
         billingCustomers?: PartyOption[];
+        stations?: StationOption[];
         goodsTypes: NamedOption[];
         vehicles?: VehicleSelectOption[];
     };
@@ -140,6 +156,7 @@ export type LinkedBiltyFormProps = {
         vehicles_create?: string | null;
         vehicles_store?: string | null;
         goods_types_store?: string | null;
+        stations_store?: string | null;
     };
 };
 
@@ -152,6 +169,8 @@ type CardState = {
     billing_customer_party_id: string;
     consignor_party_id: string;
     consignee_party_id: string;
+    from_station_id: string;
+    to_station_id: string;
     from_text: string;
     to_text: string;
     goods: BiltyGoodsRow[];
@@ -179,6 +198,8 @@ function emptyCard(): CardState {
         billing_customer_party_id: '',
         consignor_party_id: '',
         consignee_party_id: '',
+        from_station_id: '',
+        to_station_id: '',
         from_text: '',
         to_text: '',
         goods: [emptyBiltyGoods()],
@@ -198,6 +219,8 @@ function cardFromValues(member: MemberValues): CardState {
         billing_customer_party_id: member.billing_customer_party_id ?? '',
         consignor_party_id: member.consignor_party_id ?? '',
         consignee_party_id: member.consignee_party_id ?? '',
+        from_station_id: member.from_station_id ?? '',
+        to_station_id: member.to_station_id ?? '',
         from_text: member.from_text ?? '',
         to_text: member.to_text ?? '',
         goods,
@@ -314,6 +337,17 @@ export function LinkedBiltyForm({
     const [editRemark, setEditRemark] = useState('');
     const [cards, setCards] = useState<CardState[]>(initialCards);
     const [goodsTypes, setGoodsTypes] = useState(formOptions.goodsTypes);
+    const [stations, setStations] = useState<StationOption[]>(
+        formOptions.stations ?? [],
+    );
+    const [stationTarget, setStationTarget] = useState<{
+        card: number;
+        field: 'from_station_id' | 'to_station_id';
+    } | null>(null);
+    const [pendingVehicleSwitch, setPendingVehicleSwitch] = useState<{
+        nextId: string;
+        option: VehicleSelectOption | null;
+    } | null>(null);
     const [partyNames, setPartyNames] = useState<Record<string, string>>(() => {
         const names: Record<string, string> = {};
         for (const party of [
@@ -555,6 +589,13 @@ export function LinkedBiltyForm({
 
     const partyName = (id: string): string =>
         id === '' ? '—' : (partyNames[id] ?? '—');
+    const stationName = (id: string): string => {
+        if (id === '') {
+            return '';
+        }
+
+        return stations.find((station) => station.id === id)?.name ?? '';
+    };
     const referenceLabel =
         referenceByPartyId !== ''
             ? partyName(referenceByPartyId)
@@ -711,6 +752,20 @@ export function LinkedBiltyForm({
             );
             pushChange(
                 changes,
+                'Loading Station',
+                stationName(original.from_station_id ?? ''),
+                stationName(card.from_station_id),
+                section,
+            );
+            pushChange(
+                changes,
+                'Unloading Station',
+                stationName(original.to_station_id ?? ''),
+                stationName(card.to_station_id),
+                section,
+            );
+            pushChange(
+                changes,
                 'From',
                 original.from_text ?? '',
                 card.from_text,
@@ -770,6 +825,60 @@ export function LinkedBiltyForm({
         setConfirmOpen(true);
     };
 
+    const truckSelected = isEdit || vehicleId !== '';
+
+    const applyVehicleSelection = (
+        next: string,
+        option: VehicleSelectOption | null,
+    ) => {
+        setVehicleId(next);
+        setVehicle(option);
+        setPayeeType('');
+        setPayeePartyId('');
+        setAgencyParty(null);
+        setConfirmedPayeeKey(null);
+    };
+
+    const hasMeaningfulDraft = () =>
+        referenceByPartyId !== '' ||
+        referenceBy.trim() !== '' ||
+        remarks.trim() !== '' ||
+        cards.some(
+            (card) =>
+                card.lr_number.trim() !== '' ||
+                card.external_gr_number.trim() !== '' ||
+                card.client_invoice_number.trim() !== '' ||
+                card.billing_customer_party_id !== '' ||
+                card.consignor_party_id !== '' ||
+                card.consignee_party_id !== '' ||
+                card.from_station_id !== '' ||
+                card.to_station_id !== '' ||
+                card.from_text.trim() !== '' ||
+                card.to_text.trim() !== '' ||
+                card.goods.some(
+                    (row) =>
+                        row.goods_type_id !== '' ||
+                        row.goods_description.trim() !== '' ||
+                        row.actual_weight !== '' ||
+                        row.charged_weight !== '' ||
+                        (parseNumeric(row.freight_rate) ?? 0) > 0,
+                ),
+        );
+
+    const handleVehicleSelection = (
+        next: string,
+        option: VehicleSelectOption | null,
+    ) => {
+        if (next === vehicleId) {
+            return;
+        }
+        if (!isEdit && vehicleId !== '' && hasMeaningfulDraft()) {
+            setPendingVehicleSwitch({ nextId: next, option });
+            return;
+        }
+        applyVehicleSelection(next, option);
+    };
+
     const submit = () => {
         const payload = {
             lr_date: lrDate,
@@ -786,6 +895,8 @@ export function LinkedBiltyForm({
                 referenceByPartyId !== ''
                     ? partyName(referenceByPartyId)
                     : referenceBy,
+            driver_name:
+                vehicle?.primary_driver_name ?? values?.driver_name ?? '',
             remarks,
             lrs: cards.map((card) => ({
                 ...(isEdit
@@ -796,6 +907,8 @@ export function LinkedBiltyForm({
                 billing_customer_party_id: card.billing_customer_party_id,
                 consignor_party_id: card.consignor_party_id,
                 consignee_party_id: card.consignee_party_id,
+                from_station_id: card.from_station_id || null,
+                to_station_id: card.to_station_id || null,
                 from_text: card.from_text,
                 to_text: card.to_text,
                 external_gr_number: card.external_gr_number,
@@ -822,6 +935,10 @@ export function LinkedBiltyForm({
         id: option.id,
         label: option.name,
     }));
+    const stationOptions: ComboboxOption[] = stations.map((option) => ({
+        id: option.id,
+        label: option.name,
+    }));
     const canAddCard = !isEdit && cards.length < limits.max_members;
 
     if (isEdit && editBlockReason) {
@@ -845,7 +962,11 @@ export function LinkedBiltyForm({
             <Head title={title} />
             <LrfPage
                 title={title}
-                subtitle="Shared transport details apply to every Linked Bilty; each card keeps its own customer, parties and goods."
+                subtitle={
+                    truckSelected
+                        ? 'Shared transport details apply to every Linked Bilty; each card keeps its own customer, parties and goods.'
+                        : 'Select a Market Vehicle to start creating Linked Bilties.'
+                }
                 backHref={urls.cancel}
             >
                 <form
@@ -856,431 +977,563 @@ export function LinkedBiltyForm({
                         openReview();
                     }}
                 >
-                    <LrfSection
-                        step={1}
-                        title="Shared Transport Details"
-                        description="Bilty date, Market vehicle and payee shared by all Linked Bilties"
-                        tone="receipt"
-                    >
-                        <div className="grid gap-3 lg:grid-cols-2">
-                            <LrfReceiptCard title="Bilty Information">
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <div className="space-y-1.5">
-                                        <Label htmlFor="lr_date" required>
-                                            Bilty Date
-                                        </Label>
-                                        <Input
-                                            id="lr_date"
-                                            type="date"
-                                            required
-                                            value={lrDate}
-                                            onChange={(event) =>
-                                                setLrDate(event.target.value)
-                                            }
-                                        />
-                                        <InputError
-                                            message={errorFor('lr_date')}
-                                        />
-                                    </div>
-                                    <div className="space-y-1.5">
-                                        <SearchablePartySelect
-                                            id="reference_by_party_id"
-                                            name="reference_by_party_id"
-                                            label="Reference By"
-                                            options={[]}
-                                            value={referenceByPartyId}
-                                            onValueChange={(next) => {
-                                                setReferenceByPartyId(next);
-                                                if (next === '') {
-                                                    setReferenceBy('');
-                                                }
-                                            }}
-                                            onPartyChange={rememberParty}
-                                            searchUrl={urls.parties_options}
-                                            role="general_vendor"
-                                            roles={[
-                                                'general_vendor',
-                                                'customer',
-                                                'transporter',
-                                            ]}
-                                            createStoreUrl={urls.parties_store}
-                                            createHref={urls.parties_create}
-                                            createLabel="Add"
-                                            createRole="customer"
-                                            emptyMessage="No eligible reference parties in this branch."
-                                        />
-                                        {referenceBy && !referenceByPartyId ? (
-                                            <p className="text-[11px] text-muted-foreground">
-                                                Historical text reference:{' '}
-                                                {referenceBy}
-                                            </p>
-                                        ) : null}
-                                    </div>
-                                </div>
-                                <div className="space-y-1.5">
-                                    <Label htmlFor="linked_remarks">
-                                        Remarks
-                                    </Label>
-                                    <Input
-                                        id="linked_remarks"
-                                        value={remarks}
-                                        maxLength={2000}
-                                        onChange={(event) =>
-                                            setRemarks(event.target.value)
-                                        }
+                    {!truckSelected ? (
+                        <>
+                            <LrfSection
+                                step={1}
+                                title="Select Market Vehicle"
+                                description="Choose the Market Vehicle carrying these Linked Bilties."
+                                tone="receipt"
+                            >
+                                <div className="max-w-md space-y-2">
+                                    <SearchableVehicleSelect
+                                        id="vehicle_id"
+                                        name="vehicle_id"
+                                        label="Market Vehicle"
+                                        options={formOptions.vehicles ?? []}
+                                        searchUrl={urls.vehicles_options}
+                                        ownership="market"
+                                        value={vehicleId}
+                                        onValueChange={handleVehicleSelection}
+                                        required
+                                        createStoreUrl={urls.vehicles_store}
+                                        createHref={urls.vehicles_create}
+                                        createLabel="Add"
+                                        partiesOptionsUrl={urls.parties_options}
+                                        partiesStoreUrl={urls.parties_store}
+                                        defaultOwnership="market"
+                                        allowOwnQuickCreate={false}
+                                        allowMarketQuickCreate
+                                        emptyMessage="No Market vehicles in this branch."
+                                        error={errorFor('vehicle_id')}
                                     />
+                                    <p className="text-xs text-muted-foreground">
+                                        Shared Transport Details, Pay To and
+                                        Linked Bilty cards appear once a Market
+                                        Vehicle is selected.
+                                    </p>
                                 </div>
-                            </LrfReceiptCard>
-
-                            <LrfReceiptCard title="Vehicle & Payee">
-                                <div className="lrf-receipt-card__row space-y-3">
-                                    <div className="grid gap-3 sm:grid-cols-2">
-                                        <div className="space-y-1.5">
-                                            <SearchableVehicleSelect
-                                                id="vehicle_id"
-                                                name="vehicle_id"
-                                                label="Market Vehicle"
-                                                options={
-                                                    initialVehicle
-                                                        ? [initialVehicle]
-                                                        : (formOptions.vehicles ??
-                                                          [])
-                                                }
-                                                searchUrl={
-                                                    urls.vehicles_options
-                                                }
-                                                ownership="market"
-                                                value={vehicleId}
-                                                onValueChange={(
-                                                    next,
-                                                    option,
-                                                ) => {
-                                                    setVehicleId(next);
-                                                    setVehicle(option);
-                                                    setPayeeType('');
-                                                    setPayeePartyId('');
-                                                    setAgencyParty(null);
-                                                    setConfirmedPayeeKey(null);
-                                                }}
-                                                required={!isEdit}
-                                                disabled={isEdit}
-                                                createStoreUrl={
-                                                    urls.vehicles_store
-                                                }
-                                                createHref={
-                                                    urls.vehicles_create
-                                                }
-                                                createLabel="Add"
-                                                partiesOptionsUrl={
-                                                    urls.parties_options
-                                                }
-                                                partiesStoreUrl={
-                                                    urls.parties_store
-                                                }
-                                                defaultOwnership="market"
-                                                allowOwnQuickCreate={false}
-                                                allowMarketQuickCreate
-                                                emptyMessage="No Market vehicles in this branch."
-                                                error={errorFor('vehicle_id')}
-                                            />
-                                        </div>
-                                        {vehicleId !== '' ? (
+                            </LrfSection>
+                            <LrfActions>
+                                <Button
+                                    variant="outline"
+                                    asChild
+                                    className="lrf-btn lrf-btn--outline"
+                                >
+                                    <Link href={urls.cancel}>Cancel</Link>
+                                </Button>
+                            </LrfActions>
+                        </>
+                    ) : (
+                        <>
+                            <LrfSection
+                                step={1}
+                                title="Shared Transport Details"
+                                description="Bilty date, Market vehicle and payee shared by all Linked Bilties"
+                                tone="receipt"
+                            >
+                                <div className="grid gap-3 lg:grid-cols-2">
+                                    <LrfReceiptCard title="Bilty Information">
+                                        <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="space-y-1.5">
-                                                <Label required={!payeeLocked}>
-                                                    Pay To
+                                                <Label
+                                                    htmlFor="lr_date"
+                                                    required
+                                                >
+                                                    Bilty Date
                                                 </Label>
-                                                <LrfPayPills
-                                                    value={payeeType}
-                                                    disabled={payeeLocked}
-                                                    ownerUnavailable={
-                                                        ownerPartyId === ''
+                                                <Input
+                                                    id="lr_date"
+                                                    type="date"
+                                                    required
+                                                    value={lrDate}
+                                                    onChange={(event) =>
+                                                        setLrDate(
+                                                            event.target.value,
+                                                        )
                                                     }
-                                                    onChange={(next) => {
-                                                        setConfirmedPayeeKey(
-                                                            null,
-                                                        );
-                                                        setPayeeType(next);
-                                                        if (next === 'agency') {
-                                                            setPayeePartyId('');
-                                                            setAgencyParty(
-                                                                null,
-                                                            );
-                                                        }
-                                                    }}
                                                 />
-                                                {ownerPartyId === '' ? (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        This truck has no owner
-                                                        on record, so payment
-                                                        goes to an Agency.
-                                                    </p>
-                                                ) : null}
-                                                {payeeLocked ? (
-                                                    <p className="text-xs text-muted-foreground">
-                                                        {
-                                                            group?.payee_locked_reason
-                                                        }
-                                                    </p>
-                                                ) : null}
                                                 <InputError
                                                     message={errorFor(
-                                                        'intended_payee_type',
+                                                        'lr_date',
                                                     )}
                                                 />
                                             </div>
-                                        ) : null}
-                                    </div>
-
-                                    {vehicleId !== '' && payeeType !== '' ? (
-                                        <div className="grid gap-3 sm:grid-cols-2">
                                             <div className="space-y-1.5">
-                                                {payeeType === 'owner' ? (
-                                                    <>
-                                                        <Label>
-                                                            Truck Owner
-                                                        </Label>
-                                                        <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
-                                                            {vehicle?.owner_name ??
-                                                                '—'}
-                                                        </div>
-                                                    </>
-                                                ) : (
-                                                    <SearchablePartySelect
-                                                        id="intended_payee_party_id"
-                                                        name="intended_payee_party_id"
-                                                        label="Agency"
-                                                        options={
-                                                            agencyParty
-                                                                ? [agencyParty]
-                                                                : []
-                                                        }
-                                                        searchUrl={
-                                                            urls.parties_options
-                                                        }
-                                                        role="transporter"
-                                                        createStoreUrl={
-                                                            urls.parties_store
-                                                        }
-                                                        createHref={
-                                                            urls.parties_create
-                                                        }
-                                                        createLabel="Add"
-                                                        createRole="transporter"
-                                                        value={payeePartyId}
-                                                        onValueChange={(
+                                                <SearchablePartySelect
+                                                    id="reference_by_party_id"
+                                                    name="reference_by_party_id"
+                                                    label="Reference By"
+                                                    options={[]}
+                                                    value={referenceByPartyId}
+                                                    onValueChange={(next) => {
+                                                        setReferenceByPartyId(
                                                             next,
-                                                        ) => {
-                                                            setConfirmedPayeeKey(
-                                                                null,
-                                                            );
-                                                            setPayeePartyId(
-                                                                next,
-                                                            );
-                                                        }}
-                                                        onPartyChange={(
-                                                            party,
-                                                        ) => {
-                                                            setAgencyParty(
-                                                                party,
-                                                            );
-                                                            rememberParty(
-                                                                party,
-                                                            );
-                                                        }}
-                                                        required
-                                                        disabled={payeeLocked}
-                                                        emptyMessage="Search transporter agency…"
-                                                        error={errorFor(
-                                                            'intended_payee_party_id',
-                                                        )}
-                                                    />
-                                                )}
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label>Driver / TDS</Label>
-                                                <LrfDriverTdsSummary
-                                                    driverName={
-                                                        vehicle?.primary_driver_name
+                                                        );
+                                                        if (next === '') {
+                                                            setReferenceBy('');
+                                                        }
+                                                    }}
+                                                    onPartyChange={
+                                                        rememberParty
                                                     }
-                                                    tdsLabel={tdsLabel}
+                                                    searchUrl={
+                                                        urls.parties_options
+                                                    }
+                                                    role="general_vendor"
+                                                    roles={[
+                                                        'general_vendor',
+                                                        'customer',
+                                                        'transporter',
+                                                    ]}
+                                                    createStoreUrl={
+                                                        urls.parties_store
+                                                    }
+                                                    createHref={
+                                                        urls.parties_create
+                                                    }
+                                                    createLabel="Add"
+                                                    createRole="customer"
+                                                    emptyMessage="No eligible reference parties in this branch."
                                                 />
+                                                {referenceBy &&
+                                                !referenceByPartyId ? (
+                                                    <p className="text-[11px] text-muted-foreground">
+                                                        Historical text
+                                                        reference: {referenceBy}
+                                                    </p>
+                                                ) : null}
                                             </div>
                                         </div>
-                                    ) : null}
+                                        <div className="space-y-1.5">
+                                            <Label htmlFor="linked_remarks">
+                                                Remarks
+                                            </Label>
+                                            <Input
+                                                id="linked_remarks"
+                                                value={remarks}
+                                                maxLength={2000}
+                                                onChange={(event) =>
+                                                    setRemarks(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            />
+                                        </div>
+                                    </LrfReceiptCard>
 
-                                    <LrfOwnerDeclarationWarning
-                                        visible={isOwnerDeclarationNotSubmitted(
-                                            {
-                                                payeeType,
-                                                ownerPartyId,
-                                                vehicleFlag:
-                                                    vehicle?.owner_declaration_missing,
-                                                meta: tdsMeta,
-                                            },
-                                        )}
-                                    />
+                                    <LrfReceiptCard title="Vehicle & Payee">
+                                        <div className="lrf-receipt-card__row space-y-3">
+                                            <div className="grid gap-3 sm:grid-cols-2">
+                                                <div className="space-y-1.5">
+                                                    <SearchableVehicleSelect
+                                                        id="vehicle_id"
+                                                        name="vehicle_id"
+                                                        label="Market Vehicle"
+                                                        options={
+                                                            initialVehicle
+                                                                ? [
+                                                                      initialVehicle,
+                                                                  ]
+                                                                : (formOptions.vehicles ??
+                                                                  [])
+                                                        }
+                                                        searchUrl={
+                                                            urls.vehicles_options
+                                                        }
+                                                        ownership="market"
+                                                        value={vehicleId}
+                                                        onValueChange={
+                                                            handleVehicleSelection
+                                                        }
+                                                        required={!isEdit}
+                                                        disabled={isEdit}
+                                                        createStoreUrl={
+                                                            urls.vehicles_store
+                                                        }
+                                                        createHref={
+                                                            urls.vehicles_create
+                                                        }
+                                                        createLabel="Add"
+                                                        partiesOptionsUrl={
+                                                            urls.parties_options
+                                                        }
+                                                        partiesStoreUrl={
+                                                            urls.parties_store
+                                                        }
+                                                        defaultOwnership="market"
+                                                        allowOwnQuickCreate={
+                                                            false
+                                                        }
+                                                        allowMarketQuickCreate
+                                                        emptyMessage="No Market vehicles in this branch."
+                                                        error={errorFor(
+                                                            'vehicle_id',
+                                                        )}
+                                                    />
+                                                </div>
+                                                {vehicleId !== '' ? (
+                                                    <div className="space-y-1.5">
+                                                        <Label
+                                                            required={
+                                                                !payeeLocked
+                                                            }
+                                                        >
+                                                            Pay To
+                                                        </Label>
+                                                        <LrfPayPills
+                                                            value={payeeType}
+                                                            disabled={
+                                                                payeeLocked
+                                                            }
+                                                            ownerUnavailable={
+                                                                ownerPartyId ===
+                                                                ''
+                                                            }
+                                                            onChange={(
+                                                                next,
+                                                            ) => {
+                                                                setConfirmedPayeeKey(
+                                                                    null,
+                                                                );
+                                                                setPayeeType(
+                                                                    next,
+                                                                );
+                                                                if (
+                                                                    next ===
+                                                                    'agency'
+                                                                ) {
+                                                                    setPayeePartyId(
+                                                                        '',
+                                                                    );
+                                                                    setAgencyParty(
+                                                                        null,
+                                                                    );
+                                                                }
+                                                            }}
+                                                        />
+                                                        {ownerPartyId === '' ? (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                This truck has
+                                                                no owner on
+                                                                record, so
+                                                                payment goes to
+                                                                an Agency.
+                                                            </p>
+                                                        ) : null}
+                                                        {payeeLocked ? (
+                                                            <p className="text-xs text-muted-foreground">
+                                                                {
+                                                                    group?.payee_locked_reason
+                                                                }
+                                                            </p>
+                                                        ) : null}
+                                                        <InputError
+                                                            message={errorFor(
+                                                                'intended_payee_type',
+                                                            )}
+                                                        />
+                                                    </div>
+                                                ) : null}
+                                            </div>
+
+                                            {vehicleId !== '' &&
+                                            payeeType !== '' ? (
+                                                <div className="grid gap-3 sm:grid-cols-2">
+                                                    <div className="space-y-1.5">
+                                                        {payeeType ===
+                                                        'owner' ? (
+                                                            <>
+                                                                <Label>
+                                                                    Truck Owner
+                                                                </Label>
+                                                                <div className="flex min-h-9 items-center rounded-md border border-input bg-muted/20 px-3 text-sm font-medium">
+                                                                    {vehicle?.owner_name ??
+                                                                        '—'}
+                                                                </div>
+                                                            </>
+                                                        ) : (
+                                                            <SearchablePartySelect
+                                                                id="intended_payee_party_id"
+                                                                name="intended_payee_party_id"
+                                                                label="Agency"
+                                                                options={
+                                                                    agencyParty
+                                                                        ? [
+                                                                              agencyParty,
+                                                                          ]
+                                                                        : []
+                                                                }
+                                                                searchUrl={
+                                                                    urls.parties_options
+                                                                }
+                                                                role="transporter"
+                                                                createStoreUrl={
+                                                                    urls.parties_store
+                                                                }
+                                                                createHref={
+                                                                    urls.parties_create
+                                                                }
+                                                                createLabel="Add"
+                                                                createRole="transporter"
+                                                                value={
+                                                                    payeePartyId
+                                                                }
+                                                                onValueChange={(
+                                                                    next,
+                                                                ) => {
+                                                                    setConfirmedPayeeKey(
+                                                                        null,
+                                                                    );
+                                                                    setPayeePartyId(
+                                                                        next,
+                                                                    );
+                                                                }}
+                                                                onPartyChange={(
+                                                                    party,
+                                                                ) => {
+                                                                    setAgencyParty(
+                                                                        party,
+                                                                    );
+                                                                    rememberParty(
+                                                                        party,
+                                                                    );
+                                                                }}
+                                                                required
+                                                                disabled={
+                                                                    payeeLocked
+                                                                }
+                                                                emptyMessage="Search transporter agency…"
+                                                                error={errorFor(
+                                                                    'intended_payee_party_id',
+                                                                )}
+                                                            />
+                                                        )}
+                                                    </div>
+                                                    <div className="space-y-1.5">
+                                                        <Label>
+                                                            Driver / TDS
+                                                        </Label>
+                                                        <LrfDriverTdsSummary
+                                                            driverName={
+                                                                vehicle?.primary_driver_name
+                                                            }
+                                                            tdsLabel={tdsLabel}
+                                                        />
+                                                    </div>
+                                                </div>
+                                            ) : null}
+
+                                            <LrfOwnerDeclarationWarning
+                                                visible={isOwnerDeclarationNotSubmitted(
+                                                    {
+                                                        payeeType,
+                                                        ownerPartyId,
+                                                        vehicleFlag:
+                                                            vehicle?.owner_declaration_missing,
+                                                        meta: tdsMeta,
+                                                    },
+                                                )}
+                                            />
+                                        </div>
+                                    </LrfReceiptCard>
                                 </div>
-                            </LrfReceiptCard>
-                        </div>
-                    </LrfSection>
+                            </LrfSection>
 
-                    <LrfSection
-                        step={2}
-                        title="Linked Bilties"
-                        description={`Each Linked Bilty keeps its own customer, consignor, consignee and goods (minimum ${limits.min_members}).`}
-                        tone="route"
-                        headRight={
-                            canAddCard ? (
-                                <Button
-                                    type="button"
-                                    variant="secondary"
-                                    size="sm"
-                                    data-testid="linked-bilty-add-card"
-                                    onClick={() =>
-                                        setCards((current) => [
-                                            ...current,
-                                            emptyCard(),
-                                        ])
-                                    }
-                                >
-                                    <Plus className="size-4" aria-hidden />
-                                    Add Linked Bilty
-                                </Button>
-                            ) : null
-                        }
-                    >
-                        <InputError message={errorFor('lrs')} />
-                        <div className="space-y-4">
-                            {cards.map((card, cardIndex) => (
-                                <LinkedBiltyCard
-                                    key={card.key}
-                                    index={cardIndex}
-                                    card={card}
-                                    isEdit={isEdit}
-                                    hasErrors={cardHasErrors(cardIndex)}
-                                    canRemove={
-                                        !isEdit &&
-                                        cards.length > limits.min_members
-                                    }
-                                    mayViewFreight={
-                                        permissions.can_view_freight
-                                    }
-                                    formOptions={formOptions}
-                                    goodsTypeOptions={goodsTypeOptions}
-                                    canQuickCreateGoods={Boolean(
-                                        permissions.can_quick_create_catalogues &&
-                                        urls.goods_types_store,
-                                    )}
-                                    urls={urls}
-                                    errorFor={errorFor}
-                                    onChange={(patch) =>
-                                        updateCard(cardIndex, patch)
-                                    }
-                                    onPartyChange={rememberParty}
-                                    onRemove={() =>
-                                        setCards((current) =>
-                                            current.filter(
-                                                (_, position) =>
-                                                    position !== cardIndex,
+                            <LrfSection
+                                step={2}
+                                title="Linked Bilties"
+                                description={`Each Linked Bilty keeps its own customer, consignor, consignee and goods (minimum ${limits.min_members}).`}
+                                tone="route"
+                                headRight={
+                                    canAddCard ? (
+                                        <Button
+                                            type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            data-testid="linked-bilty-add-card"
+                                            onClick={() =>
+                                                setCards((current) => [
+                                                    ...current,
+                                                    emptyCard(),
+                                                ])
+                                            }
+                                        >
+                                            <Plus
+                                                className="size-4"
+                                                aria-hidden
+                                            />
+                                            Add Linked Bilty
+                                        </Button>
+                                    ) : null
+                                }
+                            >
+                                <InputError message={errorFor('lrs')} />
+                                <div className="space-y-4">
+                                    {cards.map((card, cardIndex) => (
+                                        <LinkedBiltyCard
+                                            key={card.key}
+                                            index={cardIndex}
+                                            card={card}
+                                            isEdit={isEdit}
+                                            hasErrors={cardHasErrors(cardIndex)}
+                                            canRemove={
+                                                !isEdit &&
+                                                cards.length >
+                                                    limits.min_members
+                                            }
+                                            mayViewFreight={
+                                                permissions.can_view_freight
+                                            }
+                                            formOptions={formOptions}
+                                            goodsTypeOptions={goodsTypeOptions}
+                                            stationOptions={stationOptions}
+                                            canQuickCreateGoods={Boolean(
+                                                permissions.can_quick_create_catalogues &&
+                                                urls.goods_types_store,
+                                            )}
+                                            canQuickCreateStation={Boolean(
+                                                permissions.can_quick_create_catalogues &&
+                                                urls.stations_store,
+                                            )}
+                                            urls={urls}
+                                            errorFor={errorFor}
+                                            onChange={(patch) =>
+                                                updateCard(cardIndex, patch)
+                                            }
+                                            onPartyChange={rememberParty}
+                                            onRemove={() =>
+                                                setCards((current) =>
+                                                    current.filter(
+                                                        (_, position) =>
+                                                            position !==
+                                                            cardIndex,
+                                                    ),
+                                                )
+                                            }
+                                            onGoodsField={(
+                                                rowIndex,
+                                                patch,
+                                                source,
+                                            ) =>
+                                                applyGoodsField(
+                                                    cardIndex,
+                                                    rowIndex,
+                                                    patch,
+                                                    source,
+                                                )
+                                            }
+                                            onAddGoods={() =>
+                                                addGoodsRow(cardIndex)
+                                            }
+                                            onRemoveGoods={(rowIndex) =>
+                                                removeGoodsRow(
+                                                    cardIndex,
+                                                    rowIndex,
+                                                )
+                                            }
+                                            onQuickCreateGoods={(rowIndex) =>
+                                                setCatalogueTarget({
+                                                    card: cardIndex,
+                                                    row: rowIndex,
+                                                })
+                                            }
+                                            onQuickCreateStation={(field) =>
+                                                setStationTarget({
+                                                    card: cardIndex,
+                                                    field,
+                                                })
+                                            }
+                                        />
+                                    ))}
+                                </div>
+                            </LrfSection>
+
+                            <LrfSection
+                                step={3}
+                                title="Consolidated Summary"
+                                description="Totals across all Linked Bilties; the server recalculates freight on save"
+                                tone="goods"
+                            >
+                                <LrfSummaryMetrics
+                                    items={[
+                                        {
+                                            name: 'Linked Bilties',
+                                            value: String(cards.length),
+                                        },
+                                        {
+                                            name: 'Total Units',
+                                            value: formatQuantity(totals.units),
+                                        },
+                                        {
+                                            name: 'Actual Weight',
+                                            value: formatWeightMt(
+                                                totals.actual,
                                             ),
-                                        )
-                                    }
-                                    onGoodsField={(rowIndex, patch, source) =>
-                                        applyGoodsField(
-                                            cardIndex,
-                                            rowIndex,
-                                            patch,
-                                            source,
-                                        )
-                                    }
-                                    onAddGoods={() => addGoodsRow(cardIndex)}
-                                    onRemoveGoods={(rowIndex) =>
-                                        removeGoodsRow(cardIndex, rowIndex)
-                                    }
-                                    onQuickCreateGoods={(rowIndex) =>
-                                        setCatalogueTarget({
-                                            card: cardIndex,
-                                            row: rowIndex,
-                                        })
-                                    }
+                                        },
+                                        {
+                                            name: 'Charged Weight',
+                                            value: formatWeightMt(
+                                                totals.charged,
+                                            ),
+                                        },
+                                        ...(permissions.can_view_freight
+                                            ? [
+                                                  {
+                                                      name: 'Total Freight',
+                                                      value: formatInr(
+                                                          totals.freight,
+                                                      ),
+                                                      hero: true,
+                                                  },
+                                              ]
+                                            : []),
+                                    ]}
                                 />
-                            ))}
-                        </div>
-                    </LrfSection>
+                                {isEdit ? (
+                                    <div className="mt-4 space-y-1.5">
+                                        <Label htmlFor="edit_remark" required>
+                                            Edit Remark
+                                        </Label>
+                                        <Input
+                                            id="edit_remark"
+                                            required
+                                            maxLength={500}
+                                            value={editRemark}
+                                            placeholder="Why are these Linked Bilties being changed?"
+                                            onChange={(event) =>
+                                                setEditRemark(
+                                                    event.target.value,
+                                                )
+                                            }
+                                        />
+                                        <InputError
+                                            message={errorFor('edit_remark')}
+                                        />
+                                    </div>
+                                ) : null}
+                            </LrfSection>
 
-                    <LrfSection
-                        step={3}
-                        title="Consolidated Summary"
-                        description="Totals across all Linked Bilties; the server recalculates freight on save"
-                        tone="goods"
-                    >
-                        <LrfSummaryMetrics
-                            items={[
-                                {
-                                    name: 'Linked Bilties',
-                                    value: String(cards.length),
-                                },
-                                {
-                                    name: 'Total Units',
-                                    value: formatQuantity(totals.units),
-                                },
-                                {
-                                    name: 'Actual Weight',
-                                    value: formatWeightMt(totals.actual),
-                                },
-                                {
-                                    name: 'Charged Weight',
-                                    value: formatWeightMt(totals.charged),
-                                },
-                                ...(permissions.can_view_freight
-                                    ? [
-                                          {
-                                              name: 'Total Freight',
-                                              value: formatInr(totals.freight),
-                                              hero: true,
-                                          },
-                                      ]
-                                    : []),
-                            ]}
-                        />
-                        {isEdit ? (
-                            <div className="mt-4 space-y-1.5">
-                                <Label htmlFor="edit_remark" required>
-                                    Edit Remark
-                                </Label>
-                                <Input
-                                    id="edit_remark"
-                                    required
-                                    maxLength={500}
-                                    value={editRemark}
-                                    placeholder="Why are these Linked Bilties being changed?"
-                                    onChange={(event) =>
-                                        setEditRemark(event.target.value)
-                                    }
-                                />
-                                <InputError message={errorFor('edit_remark')} />
-                            </div>
-                        ) : null}
-                    </LrfSection>
-
-                    <LrfActions>
-                        <Button
-                            variant="outline"
-                            asChild
-                            className="lrf-btn lrf-btn--outline"
-                        >
-                            <Link href={urls.cancel}>Cancel</Link>
-                        </Button>
-                        <Button
-                            type="submit"
-                            className="lrf-btn lrf-btn--brand"
-                            disabled={processing}
-                        >
-                            {isEdit
-                                ? 'Save Linked Bilties'
-                                : 'Save Linked Bilty'}
-                        </Button>
-                    </LrfActions>
+                            <LrfActions>
+                                <Button
+                                    variant="outline"
+                                    asChild
+                                    className="lrf-btn lrf-btn--outline"
+                                >
+                                    <Link href={urls.cancel}>Cancel</Link>
+                                </Button>
+                                <Button
+                                    type="submit"
+                                    className="lrf-btn lrf-btn--brand"
+                                    disabled={processing}
+                                >
+                                    {isEdit
+                                        ? 'Save Linked Bilties'
+                                        : 'Save Linked Bilty'}
+                                </Button>
+                            </LrfActions>
+                        </>
+                    )}
                 </form>
 
                 {payeeKey !== null &&
@@ -1367,6 +1620,53 @@ export function LinkedBiltyForm({
                         }}
                     />
                 ) : null}
+                {stationTarget && urls.stations_store ? (
+                    <QuickCreateStationSheet
+                        open
+                        onOpenChange={(open) => {
+                            if (!open) {
+                                setStationTarget(null);
+                            }
+                        }}
+                        storeUrl={urls.stations_store}
+                        onCreated={(item: QuickCreatedStation) => {
+                            setStations((current) =>
+                                current.some((entry) => entry.id === item.id)
+                                    ? current
+                                    : [
+                                          ...current,
+                                          { id: item.id, name: item.name },
+                                      ],
+                            );
+                            updateCard(stationTarget.card, {
+                                [stationTarget.field]: item.id,
+                            });
+                            setStationTarget(null);
+                        }}
+                    />
+                ) : null}
+
+                <FormConfirmationDialog
+                    open={pendingVehicleSwitch !== null}
+                    onOpenChange={(open) => {
+                        if (!open) {
+                            setPendingVehicleSwitch(null);
+                        }
+                    }}
+                    mode="edit"
+                    title="Change Market Vehicle?"
+                    description="Changing the Market Vehicle clears the selected Pay To / Payee confirmation while keeping your entered Linked Bilties."
+                    confirmLabel="Change vehicle"
+                    onConfirm={() => {
+                        if (pendingVehicleSwitch) {
+                            applyVehicleSelection(
+                                pendingVehicleSwitch.nextId,
+                                pendingVehicleSwitch.option,
+                            );
+                        }
+                        setPendingVehicleSwitch(null);
+                    }}
+                />
             </LrfPage>
         </>
     );
@@ -1381,7 +1681,9 @@ type LinkedBiltyCardProps = {
     mayViewFreight: boolean;
     formOptions: LinkedBiltyFormProps['formOptions'];
     goodsTypeOptions: ComboboxOption[];
+    stationOptions: ComboboxOption[];
     canQuickCreateGoods: boolean;
+    canQuickCreateStation: boolean;
     urls: LinkedBiltyFormProps['urls'];
     errorFor: (key: string) => string | undefined;
     onChange: (patch: Partial<CardState>) => void;
@@ -1395,6 +1697,7 @@ type LinkedBiltyCardProps = {
     onAddGoods: () => void;
     onRemoveGoods: (rowIndex: number) => void;
     onQuickCreateGoods: (rowIndex: number) => void;
+    onQuickCreateStation: (field: 'from_station_id' | 'to_station_id') => void;
 };
 
 function LinkedBiltyCard({
@@ -1406,7 +1709,9 @@ function LinkedBiltyCard({
     mayViewFreight,
     formOptions,
     goodsTypeOptions,
+    stationOptions,
     canQuickCreateGoods,
+    canQuickCreateStation,
     urls,
     errorFor,
     onChange,
@@ -1416,6 +1721,7 @@ function LinkedBiltyCard({
     onAddGoods,
     onRemoveGoods,
     onQuickCreateGoods,
+    onQuickCreateStation,
 }: LinkedBiltyCardProps) {
     const prefix = `lrs.${index}`;
     const idPrefix = `lrs_${index}`;
@@ -1637,6 +1943,56 @@ function LinkedBiltyCard({
                                     message={errorFor(`${prefix}.to_text`)}
                                 />
                             </div>
+                        </div>
+                        <div className="mt-3 grid gap-3 md:grid-cols-2">
+                            <SearchableCombobox
+                                id={`${idPrefix}_from_station_id`}
+                                name={`${prefix}.from_station_id`}
+                                label="Loading Station (Optional)"
+                                options={stationOptions}
+                                value={card.from_station_id}
+                                onValueChange={(next) =>
+                                    onChange({ from_station_id: next })
+                                }
+                                placeholder="Select loading station..."
+                                emptyMessage="No matching stations."
+                                addAction={
+                                    canQuickCreateStation
+                                        ? {
+                                              label: 'Add',
+                                              onClick: () =>
+                                                  onQuickCreateStation(
+                                                      'from_station_id',
+                                                  ),
+                                          }
+                                        : undefined
+                                }
+                                error={errorFor(`${prefix}.from_station_id`)}
+                            />
+                            <SearchableCombobox
+                                id={`${idPrefix}_to_station_id`}
+                                name={`${prefix}.to_station_id`}
+                                label="Unloading Station (Optional)"
+                                options={stationOptions}
+                                value={card.to_station_id}
+                                onValueChange={(next) =>
+                                    onChange({ to_station_id: next })
+                                }
+                                placeholder="Select unloading station..."
+                                emptyMessage="No matching stations."
+                                addAction={
+                                    canQuickCreateStation
+                                        ? {
+                                              label: 'Add',
+                                              onClick: () =>
+                                                  onQuickCreateStation(
+                                                      'to_station_id',
+                                                  ),
+                                          }
+                                        : undefined
+                                }
+                                error={errorFor(`${prefix}.to_station_id`)}
+                            />
                         </div>
                     </div>
 

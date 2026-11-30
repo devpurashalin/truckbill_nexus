@@ -180,12 +180,16 @@ export function VoucherPaymentDialog({
         setTypeTouched(false);
         setShowClientErrors(false);
         form.clearErrors();
+        let active = true;
         const query = new URLSearchParams();
         for (const id of hireKey.split(',')) {
             query.append('hire_ids[]', id);
         }
         void contextRequest.get(`${urls.payment_context}?${query}`, {
             onSuccess: (payload) => {
+                if (!active) {
+                    return;
+                }
                 setContext(payload);
                 setBankAccounts(payload.bank_cash_accounts);
                 form.setData({
@@ -203,17 +207,26 @@ export function VoucherPaymentDialog({
                 });
             },
             onError: (errors) => {
+                if (!active) {
+                    return;
+                }
                 setLoadError(
                     Object.values(errors)[0] ??
                         'These Lorry Hires cannot be paid together.',
                 );
             },
             onHttpException: () => {
+                if (!active) {
+                    return false;
+                }
                 setLoadError('Unable to load payment details. Try again.');
 
                 return false;
             },
             onNetworkError: () => {
+                if (!active) {
+                    return false;
+                }
                 setLoadError(
                     'Network error while loading payment details. Try again.',
                 );
@@ -221,6 +234,9 @@ export function VoucherPaymentDialog({
                 return false;
             },
         });
+        return () => {
+            active = false;
+        };
         // Reload only when the dialog opens for a different hire selection.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, hireKey]);
