@@ -95,6 +95,9 @@ test('[LEG-BRO-00236] admin can create voucher payment and updates lorry hire re
         ->and($voucher->company_id)->toBe($ctx['company']->id)
         ->and($voucher->status)->toBe(VoucherStatus::InProgress);
 
+    $freshHire = $hire->fresh();
+    expect((float) $freshHire->outstanding_amount)->toBe(round($outstandingBefore - 2000.0, 2));
+
     app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
 
     $freshHire = $hire->fresh();

@@ -554,7 +554,7 @@ class TransporterVoucherController extends Controller
                     'lr_number' => $hire->lorryReceipt?->lr_number,
                     'freight_total' => $amount($summary['freight_total']),
                     'paid_amount' => $amount($hire->paid_amount ?? '0'),
-                    'reserved_amount' => $amount($summary['reserved_voucher_amount']),
+                    'active_voucher_amount' => $amount($summary['active_voucher_amount']),
                     'remaining_payable' => $amount($summary['remaining_payable']),
                     'shortage_damage_amount' => $amount($hire->adjustments
                         ->filter(fn ($row): bool => in_array($row->type, [BrokerAdjustmentType::Shortage, BrokerAdjustmentType::Damage], true))
@@ -653,8 +653,8 @@ class TransporterVoucherController extends Controller
                 'outstanding_amount' => $this->freightPresentation->presentAmount($summary['outstanding_amount'], $maySeeFreight),
                 'balance_due' => $this->freightPresentation->presentAmount($summary['balance_due'], $maySeeFreight),
                 'negative_adjusted_amount' => $this->freightPresentation->presentAmount($summary['negative_adjusted_amount'], $maySeeFreight),
+                'active_voucher_amount' => $this->freightPresentation->presentAmount($summary['active_voucher_amount'], $maySeeFreight),
                 'remaining_payable' => $this->freightPresentation->presentAmount($summary['remaining_payable'], $maySeeFreight),
-                'reserved_voucher_amount' => $this->freightPresentation->presentAmount($summary['reserved_voucher_amount'], $maySeeFreight),
                 'paid_amount' => $this->freightPresentation->presentAmount($hire->paid_amount, $maySeeFreight),
                 'adjustments' => $hire->relationLoaded('adjustments')
                     ? $hire->adjustments->map(fn ($row): array => [

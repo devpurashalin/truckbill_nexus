@@ -7,6 +7,7 @@ use App\Domains\Broker\Adjustment\BrokerAdjustmentService;
 use App\Domains\Broker\Enums\LorryHireStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
+use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupLookup;
 use App\Domains\Consignment\Enums\FreightRateSemantics;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Rbac\PermissionAuthorizer;
@@ -79,6 +80,7 @@ final class LorryHireRevisionService
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
         private readonly BrokerAdjustmentService $adjustments = new BrokerAdjustmentService,
         private readonly LorryHireNegativeBalanceService $negativeBalance = new LorryHireNegativeBalanceService,
+        private readonly LinkedBiltyGroupLookup $linkedGroups = new LinkedBiltyGroupLookup,
     ) {}
 
     public function canEdit(User $actor, Company $company, Branch $branch, LorryHire $hire): bool
@@ -310,8 +312,8 @@ final class LorryHireRevisionService
             );
             $newOutstanding = $this->calculations->outstandingAmount($newNet, $locked->vouchers, $locked->bookBalanceEntries);
 
-            $shortfall = bcsub($summary['reserved_voucher_amount'], $newOutstanding, 2);
-            if (bccomp($shortfall, '0', 2) > 0) {
+            if (bccomp($newOutstanding, '0', 2) < 0
+                && ! $this->linkedGroups->isHireInOpenGroup($locked)) {
                 return null;
             }
 
@@ -505,8 +507,9 @@ final class LorryHireRevisionService
         $settled = bcsub($summary['net_payable'], $summary['outstanding_amount'], 2);
 
         $netReduced = bccomp($netAfter, $summary['net_payable'], 2) < 0;
-        $shortfall = bcsub($summary['reserved_voucher_amount'], $outstandingAfter, 2);
-        if ($netReduced && bccomp($shortfall, '0', 2) > 0 && ! $fixedChanged) {
+        if ($netReduced && bccomp($outstandingAfter, '0', 2) < 0 && ! $fixedChanged
+            && ! $this->linkedGroups->isHireInOpenGroup($hire)) {
+            $shortfall = bcmul($outstandingAfter, '-1', 2);
             throw ValidationException::withMessages([
                 'goods_lines' => 'This change reduces Net Payable ₹'.$shortfall.' below the amount already paid, adjusted or reserved. Record a recovery through Freight Adjustments instead.',
             ]);
@@ -553,7 +556,7 @@ final class LorryHireRevisionService
             'before' => $before,
             'after' => $after,
             'settled_amount' => $settled,
-            'reserved_voucher_amount' => $summary['reserved_voucher_amount'],
+            'reserved_voucher_amount' => $summary['active_voucher_amount'],
             'tds_locked_reason' => $tdsLockedReason,
             'changed' => $changed,
         ], $built];

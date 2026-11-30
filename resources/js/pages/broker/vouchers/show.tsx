@@ -46,6 +46,7 @@ type Props = {
             balance_due?: string | null;
             negative_adjusted_amount?: string | null;
             remaining_payable?: string | null;
+            active_voucher_amount?: string | null;
             reserved_voucher_amount?: string | null;
             paid_amount: string | null;
             adjustments: Array<{
@@ -243,40 +244,21 @@ export default function VoucherShow({
                                             )}
                                         />
                                         <FbInfoItem
-                                            label="Paid amount"
+                                            label="Total Voucher Amount"
                                             value={formatAmount(
-                                                hire.paid_voucher_amount ??
+                                                hire.active_voucher_amount ??
+                                                    hire.paid_voucher_amount ??
                                                     hire.paid_amount,
                                             )}
                                         />
                                         <FbInfoItem
-                                            label="In Progress amount"
+                                            label="Balance Due"
                                             value={formatAmount(
-                                                hire.in_progress_voucher_amount ??
-                                                    '0.00',
-                                            )}
-                                        />
-                                        <FbInfoItem
-                                            label="Available balance"
-                                            value={formatAmount(
-                                                hire.remaining_payable ??
+                                                hire.balance_due ??
+                                                    hire.remaining_payable ??
                                                     hire.outstanding_amount,
                                             )}
                                             accent
-                                        />
-                                        <FbInfoItem
-                                            label="Reserved (pending + in progress)"
-                                            value={formatAmount(
-                                                hire.reserved_voucher_amount ??
-                                                    '0.00',
-                                            )}
-                                        />
-                                        <FbInfoItem
-                                            label="Remaining payable"
-                                            value={formatAmount(
-                                                hire.remaining_payable ??
-                                                    hire.outstanding_amount,
-                                            )}
                                         />
                                         <FbInfoItem
                                             label="Negative Adjusted Amount"

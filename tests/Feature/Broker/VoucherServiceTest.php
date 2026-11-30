@@ -5,6 +5,7 @@ use App\Domains\Broker\Enums\VoucherPaymentMode;
 use App\Domains\Broker\Enums\VoucherPaymentType;
 use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
+use App\Domains\Broker\LorryHire\LorryHireCalculationService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Broker\Voucher\TransporterBookBalanceService;
 use App\Domains\Broker\Voucher\TransporterVoucherService;
@@ -102,6 +103,48 @@ test('bank voucher starts pending and follows pending to in progress to paid', f
 
     $voucher = $service->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
     expect($voucher->status)->toBe(VoucherStatus::Paid);
+});
+
+test('voucher amount reduces balance due on creation for every active payment status', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $hire = brokerCreateLorryHire($ctx);
+    $calc = app(LorryHireCalculationService::class);
+    $before = $calc->summarize($hire->fresh(['vouchers', 'adjustments', 'bookBalanceEntries', 'customAmounts']));
+
+    $account = BankCashAccount::query()->create([
+        'company_id' => $ctx['company']->id,
+        'branch_id' => $ctx['branch']->id,
+        'name' => 'Immediate Deduct Bank',
+        'account_kind' => 'bank',
+        'is_active' => true,
+    ]);
+
+    $payment = '2000.00';
+    $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $ctx['member'], [
+        'amount' => $payment,
+        'payment_type' => VoucherPaymentType::Advance->value,
+        'payment_mode' => VoucherPaymentMode::Bank->value,
+        'bank_cash_account_id' => $account->id,
+    ]);
+
+    expect($voucher->status)->toBe(VoucherStatus::Pending);
+
+    $afterCreate = $calc->summarize($hire->fresh(['vouchers', 'adjustments', 'bookBalanceEntries', 'customAmounts']));
+    expect($afterCreate['active_voucher_amount'])->toBe($payment)
+        ->and($afterCreate['balance_due'])->toBe(bcsub($before['balance_due'], $payment, 2))
+        ->and($afterCreate['remaining_payable'])->toBe($afterCreate['balance_due']);
+
+    $paid = app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::InProgress);
+    $afterInProgress = $calc->summarize($hire->fresh(['vouchers', 'adjustments', 'bookBalanceEntries', 'customAmounts']));
+    expect($afterInProgress['balance_due'])->toBe($afterCreate['balance_due'])
+        ->and($afterInProgress['remaining_payable'])->toBe($afterCreate['remaining_payable']);
+
+    app(TransporterVoucherService::class)->transitionStatus($paid, $ctx['member'], VoucherStatus::Paid);
+    $afterPaid = $calc->summarize($hire->fresh(['vouchers', 'adjustments', 'bookBalanceEntries', 'customAmounts']));
+    expect($afterPaid['balance_due'])->toBe($afterCreate['balance_due'])
+        ->and($afterPaid['remaining_payable'])->toBe($afterCreate['remaining_payable'])
+        ->and($afterPaid['paid_voucher_amount'])->toBe($payment);
 });
 
 test('overpayment against lorry hire is rejected', function () {

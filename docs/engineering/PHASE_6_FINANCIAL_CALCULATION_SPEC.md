@@ -40,9 +40,12 @@ Snapshot fields: freight_basis, calculated_rate, applicable_rate, tds_amount, ru
 ## Net payable / outstanding
 
 ```
-NetPayable   = FreightTotal + Detention + Deviation − Misc − Shortage − Damage − TDS
-Outstanding  = NetPayable − Σ(PaidVoucherAmounts) + Σ(ApplicableBookBalanceSignedAmounts)
+NetPayable        = FreightTotal + Detention + Deviation − Misc − Shortage − Damage − TDS
+ActiveVouchers    = Σ(Pending + In Progress + Paid voucher amounts on the hire)
+BalanceDue        = max(0, NetPayable − ActiveVouchers + Σ(ApplicableBookBalanceSignedAmounts))
 ```
+
+Active vouchers reduce Balance Due on creation; voucher status transitions alone do not change Balance Due.
 
 Unloading weight adjustments recalculate freight lines; they are not additive “amount” credits.
 

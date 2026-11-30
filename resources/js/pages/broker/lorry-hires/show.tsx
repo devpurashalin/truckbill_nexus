@@ -107,6 +107,7 @@ type Props = {
         balance_due?: string | null;
         negative_adjusted_amount?: string | null;
         remaining_payable?: string | null;
+        active_voucher_amount?: string | null;
         reserved_voucher_amount?: string | null;
         paid_voucher_amount?: string | null;
         in_progress_voucher_amount?: string | null;
@@ -1399,6 +1400,19 @@ export default function LorryHireShow({
                                               : undefined,
                                     },
                                     {
+                                        label: 'Total Voucher Amount',
+                                        value: formatAmount(
+                                            lorryHire.active_voucher_amount ??
+                                                lorryHire.paid_voucher_amount ??
+                                                0,
+                                        ),
+                                        tone: toneWhenNonZero(
+                                            lorryHire.active_voucher_amount ??
+                                                lorryHire.paid_voucher_amount,
+                                            'warning',
+                                        ),
+                                    },
+                                    {
                                         label: 'Negative Adjusted Amount',
                                         value: formatAmount(
                                             lorryHire.negative_adjusted_amount ??
@@ -1407,41 +1421,6 @@ export default function LorryHireShow({
                                         tone: toneWhenNonZero(
                                             lorryHire.negative_adjusted_amount,
                                             'negative',
-                                        ),
-                                    },
-                                    {
-                                        label: 'Paid amount',
-                                        value: formatAmount(
-                                            lorryHire.paid_voucher_amount,
-                                        ),
-                                        tone: toneWhenNonZero(
-                                            lorryHire.paid_voucher_amount,
-                                            'positive',
-                                        ),
-                                    },
-                                    {
-                                        label: 'In Progress amount',
-                                        value: formatAmount(
-                                            lorryHire.in_progress_voucher_amount ??
-                                                0,
-                                        ),
-                                    },
-                                    {
-                                        label: 'Reserved (pending + in progress)',
-                                        value: formatAmount(
-                                            lorryHire.reserved_voucher_amount ??
-                                                0,
-                                        ),
-                                        tone: toneWhenNonZero(
-                                            lorryHire.reserved_voucher_amount,
-                                            'warning',
-                                        ),
-                                    },
-                                    {
-                                        label: 'Available balance',
-                                        value: formatAmount(
-                                            lorryHire.remaining_payable ??
-                                                lorryHire.outstanding_amount,
                                         ),
                                     },
                                     {

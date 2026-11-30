@@ -28,7 +28,7 @@ type ContextHire = {
     lr_number: string | null;
     freight_total: string | null;
     paid_amount: string | null;
-    reserved_amount: string | null;
+    active_voucher_amount: string | null;
     remaining_payable: string | null;
     shortage_damage_amount: string | null;
 };

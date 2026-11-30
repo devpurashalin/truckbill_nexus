@@ -675,11 +675,7 @@ export default function LorryHireForm({
             title: 'Payments',
             fields: [
                 {
-                    label: 'Paid / adjusted so far',
-                    value: formatAmount(revision.settled_amount),
-                },
-                {
-                    label: 'Reserved in pending vouchers',
+                    label: 'Total Voucher Amount',
                     value: formatAmount(revision.reserved_voucher_amount),
                 },
                 {

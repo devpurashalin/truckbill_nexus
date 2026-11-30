@@ -715,6 +715,7 @@ class LorryHireController extends Controller
             'outstanding_amount' => $this->freightPresentation->presentAmount($summary['outstanding_amount'], $maySeeFreight),
             'balance_due' => $this->freightPresentation->presentAmount($summary['balance_due'], $maySeeFreight),
             'negative_adjusted_amount' => $this->freightPresentation->presentAmount($summary['negative_adjusted_amount'], $maySeeFreight),
+            'active_voucher_amount' => $this->freightPresentation->presentAmount($summary['active_voucher_amount'], $maySeeFreight),
             'remaining_payable' => $this->freightPresentation->presentAmount($summary['remaining_payable'], $maySeeFreight),
             'reserved_voucher_amount' => $this->freightPresentation->presentAmount($summary['reserved_voucher_amount'], $maySeeFreight),
             'paid_voucher_amount' => $this->freightPresentation->presentAmount($summary['paid_voucher_amount'], $maySeeFreight),

@@ -73,10 +73,10 @@ trait PresentsLinkedBiltyGroup
 
             $balance = null;
             if ($summary !== null) {
-                $balance = bcsub($summary['outstanding_amount'], $summary['reserved_voucher_amount'], 2);
+                $balance = $summary['outstanding_amount'];
                 $totals['net_payable'] = bcadd($totals['net_payable'], $summary['net_payable'], 2);
                 $totals['paid'] = bcadd($totals['paid'], $summary['paid_voucher_amount'], 2);
-                $totals['reserved'] = bcadd($totals['reserved'], $summary['reserved_voucher_amount'], 2);
+                $totals['reserved'] = bcadd($totals['reserved'], $summary['active_voucher_amount'], 2);
                 $totals['balance'] = bcadd($totals['balance'], $balance, 2);
                 $totals['remaining'] = bcadd($totals['remaining'], $summary['remaining_payable'], 2);
             }
@@ -118,7 +118,7 @@ trait PresentsLinkedBiltyGroup
                     'status' => $hire->status->value,
                     'net_payable' => $amount($summary['net_payable']),
                     'paid' => $amount($summary['paid_voucher_amount']),
-                    'reserved' => $amount($summary['reserved_voucher_amount']),
+                    'reserved' => $amount($summary['active_voucher_amount']),
                     'balance' => $amount($balance),
                     'show_url' => route('branch.broker.lorry-hires.show', [$hire], absolute: false),
                 ],

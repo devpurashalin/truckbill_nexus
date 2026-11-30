@@ -738,7 +738,7 @@ final class TransporterVoucherService
     }
 
     /**
-     * Pending and In Progress vouchers reserve capacity, so the cap is the summary's remaining payable.
+     * Active vouchers (all statuses) reduce balance on creation; the cap is the summary's remaining payable.
      *
      * @param  numeric-string  $amount
      */

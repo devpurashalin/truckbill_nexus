@@ -97,7 +97,7 @@ final class LinkedBiltyCombinedPaymentService
                 'member' => $member,
                 'receipt' => $receipt,
                 'hire' => $hire,
-                'balance' => bcsub($summary['outstanding_amount'], $summary['reserved_voucher_amount'], 2),
+                'balance' => $summary['outstanding_amount'],
             ];
         }
 

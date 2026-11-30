@@ -343,7 +343,9 @@ final class LorryHireCalculationService
     }
 
     /**
-     * Outstanding = Net Payable − settled voucher amounts + applicable book-balance entries.
+     * Outstanding = Net Payable − Σ(active voucher amounts) + applicable book-balance entries.
+     *
+     * Active vouchers (Pending, In Progress and Paid) reduce balance on creation; status transitions do not.
      *
      * @param  numeric-string  $netPayable
      * @param  Collection<int, TransporterVoucher>  $vouchers
@@ -355,12 +357,7 @@ final class LorryHireCalculationService
         Collection $vouchers,
         Collection $bookEntries,
     ): string {
-        $paid = '0.00';
-        foreach ($vouchers as $voucher) {
-            if ($voucher->status === VoucherStatus::Paid) {
-                $paid = bcadd($paid, $this->money($voucher->amount), 2);
-            }
-        }
+        $active = $this->activeVoucherAmount($vouchers);
 
         // An Adjust in Advance voucher already settles the hire; its Book Balance debit only moves the transporter advance.
         $bookDelta = '0.00';
@@ -371,7 +368,7 @@ final class LorryHireCalculationService
             $bookDelta = bcadd($bookDelta, $this->money($entry->amount), 2);
         }
 
-        return bcadd(bcsub($this->money($netPayable), $paid, 2), $bookDelta, 2);
+        return bcadd(bcsub($this->money($netPayable), $active, 2), $bookDelta, 2);
     }
 
     /**
@@ -382,6 +379,7 @@ final class LorryHireCalculationService
      *     outstanding_amount: numeric-string,
      *     balance_due: numeric-string,
      *     negative_adjusted_amount: numeric-string,
+     *     active_voucher_amount: numeric-string,
      *     reserved_voucher_amount: numeric-string,
      *     remaining_payable: numeric-string,
      *     paid_voucher_amount: numeric-string,
@@ -401,11 +399,9 @@ final class LorryHireCalculationService
         $paid = $this->paidVoucherAmount($hire->vouchers);
         $inProgress = $this->inProgressVoucherAmount($hire->vouchers);
         $pending = $this->pendingVoucherAmount($hire->vouchers);
+        $active = $this->activeVoucherAmount($hire->vouchers);
         $reserved = $this->reservedVoucherAmount($hire->vouchers);
-        $remainingPayable = bcsub($outstanding, $reserved, 2);
-        if (bccomp($remainingPayable, '0.00', 2) < 0) {
-            $remainingPayable = '0.00';
-        }
+        $remainingPayable = bccomp($outstanding, '0.00', 2) >= 0 ? $outstanding : '0.00';
 
         $balanceDue = bccomp($outstanding, '0.00', 2) >= 0 ? $outstanding : '0.00';
         $excessAdjusted = $this->excessPaymentAdjustedAmount($hire->bookBalanceEntries);
@@ -426,6 +422,7 @@ final class LorryHireCalculationService
             'outstanding_amount' => $outstanding,
             'balance_due' => $balanceDue,
             'negative_adjusted_amount' => $negativeAdjusted,
+            'active_voucher_amount' => $active,
             'reserved_voucher_amount' => $reserved,
             'remaining_payable' => $remainingPayable,
             'paid_voucher_amount' => $paid,
@@ -589,6 +586,24 @@ final class LorryHireCalculationService
         }
 
         return $paid;
+    }
+
+    /**
+     * Σ voucher amounts in Pending, In Progress or Paid — deducted from balance on creation, not on status change.
+     *
+     * @param  Collection<int, TransporterVoucher>  $vouchers
+     * @return numeric-string
+     */
+    public function activeVoucherAmount(Collection $vouchers): string
+    {
+        $total = '0.00';
+        foreach ($vouchers as $voucher) {
+            if (in_array($voucher->status, [VoucherStatus::Pending, VoucherStatus::InProgress, VoucherStatus::Paid], true)) {
+                $total = bcadd($total, $this->money($voucher->amount), 2);
+            }
+        }
+
+        return $total;
     }
 
     /**
