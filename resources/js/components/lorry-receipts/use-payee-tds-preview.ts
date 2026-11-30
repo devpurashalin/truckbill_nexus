@@ -9,6 +9,7 @@ export type PayeeProfile = {
     short_name: string | null;
     contact_person: string | null;
     contact_number: string | null;
+    address: string | null;
     city: string | null;
     state: string | null;
     pan: string | null;

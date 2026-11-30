@@ -1,7 +1,16 @@
 import { Head, Link, useForm } from '@inertiajs/react';
+import { ReceiptText } from 'lucide-react';
 import { useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import { ConfirmationSummaryCards } from '@/components/form-confirmation/confirmation-financials';
+import {
+    ConfirmationEditRemark,
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +19,7 @@ import {
     LrfPage,
     LrfSection,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/display-format';
 
 type Props = {
@@ -46,7 +56,7 @@ export default function VoucherEdit({
     urls,
 }: Props) {
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const form = useForm({
         amount: voucher.amount,
@@ -58,17 +68,103 @@ export default function VoucherEdit({
         remark: voucher.remark,
     });
 
+    const optionLabel =
+        (options: Array<{ value: string; label: string }>) =>
+        (value: unknown): string =>
+            options.find((option) => option.value === value)?.label ?? '';
+    const accountName = (value: unknown): string =>
+        bankCashAccounts.find((account) => account.id === value)?.name ?? '';
+    const reviewedFields = {
+        amount: voucher.amount,
+        voucher_date: voucher.voucher_date,
+        payment_type: voucher.payment_type,
+        payment_mode: voucher.payment_mode,
+        bank_cash_account_id: voucher.bank_cash_account_id,
+        pump_reference: voucher.pump_reference,
+    };
+    const changes = diffScalarFields(
+        reviewedFields,
+        {
+            amount: form.data.amount,
+            voucher_date: form.data.voucher_date,
+            payment_type: form.data.payment_type,
+            payment_mode: form.data.payment_mode,
+            bank_cash_account_id:
+                form.data.payment_mode === 'bank'
+                    ? form.data.bank_cash_account_id
+                    : '',
+            pump_reference:
+                form.data.payment_mode === 'paid_to_pump'
+                    ? form.data.pump_reference
+                    : '',
+        },
+        [
+            {
+                key: 'amount',
+                label: 'Payment Amount',
+                format: (value) => formatAmount(value as string),
+            },
+            {
+                key: 'voucher_date',
+                label: 'Voucher Date',
+                format: (value) => formatDisplayDate(value as string),
+            },
+            {
+                key: 'payment_type',
+                label: 'Payment Type',
+                format: optionLabel(paymentTypeOptions),
+            },
+            {
+                key: 'payment_mode',
+                label: 'Payment Mode',
+                format: optionLabel(paymentModeOptions),
+            },
+            {
+                key: 'bank_cash_account_id',
+                label: 'Bank / Cash Account',
+                format: accountName,
+            },
+            { key: 'pump_reference', label: 'Pump Name / Reference' },
+        ],
+    );
+    const outstandingCards =
+        voucher.max_amount === null
+            ? []
+            : [
+                  {
+                      label: 'Outstanding Before Edit',
+                      value: (
+                          Number(voucher.max_amount) - Number(voucher.amount)
+                      ).toFixed(2),
+                      role: 'outstanding' as const,
+                  },
+                  {
+                      label: 'Revised Payment',
+                      value: form.data.amount,
+                      role: 'payment' as const,
+                  },
+                  {
+                      label: 'Remaining Outstanding',
+                      value: (
+                          Number(voucher.max_amount) -
+                          Number(form.data.amount || 0)
+                      ).toFixed(2),
+                      role: 'outstanding' as const,
+                  },
+              ];
+
     const openConfirmation = (event: React.FormEvent) => {
         event.preventDefault();
-        setReviewFields([
-            { label: 'Voucher #', value: voucher.voucher_number },
-            { label: 'Amount', value: form.data.amount },
-            { label: 'Payment type', value: form.data.payment_type },
-            { label: 'Payment mode', value: form.data.payment_mode },
-            { label: 'Date', value: form.data.voucher_date },
-            { label: 'Remark', value: form.data.remark },
-        ]);
+        setConfirmErrors([]);
         setConfirmOpen(true);
+    };
+
+    const submitUpdate = () => {
+        form.put(urls.update, {
+            onSuccess: () => setConfirmOpen(false),
+            onError: (errors) =>
+                setConfirmErrors([...new Set(Object.values(errors))]),
+        });
     };
 
     return (
@@ -283,20 +379,63 @@ export default function VoucherEdit({
                     </div>
                 </form>
 
-                <FormConfirmationDialog
-                    mode="edit"
+                <ConfirmationDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
-                    title="Confirm Voucher Update"
-                    description="Verify the updated payment details."
-                    fields={reviewFields}
-                    confirmLabel="Save changes"
+                    tone="update"
+                    size="medium"
+                    title={`Confirm Voucher Update — ${voucher.voucher_number}`}
                     processing={form.processing}
-                    onConfirm={() => {
-                        setConfirmOpen(false);
-                        form.put(urls.update);
-                    }}
-                />
+                    error={
+                        confirmErrors.length > 0 ? (
+                            <ConfirmationErrorSummary
+                                subject="The voucher"
+                                errors={confirmErrors}
+                            />
+                        ) : undefined
+                    }
+                    onConfirm={submitUpdate}
+                >
+                    <ConfirmationSection
+                        title="Voucher"
+                        icon={ReceiptText}
+                        tone="financial"
+                    >
+                        <ConfirmationInfoGrid
+                            columns={2}
+                            items={[
+                                {
+                                    label: 'Voucher No.',
+                                    value: voucher.voucher_number,
+                                },
+                                {
+                                    label: 'Payee',
+                                    value: voucher.transporter_name,
+                                },
+                                {
+                                    label: 'Lorry Hire No.',
+                                    value: voucher.hire_number,
+                                },
+                                {
+                                    label: 'Bilty No.',
+                                    value: voucher.lr_number,
+                                },
+                            ]}
+                        />
+                    </ConfirmationSection>
+                    {changes.length > 0 ? (
+                        <ChangeComparisonTable changes={changes} />
+                    ) : (
+                        <p className="text-sm text-muted-foreground">
+                            No field changes detected.
+                        </p>
+                    )}
+                    <ConfirmationSummaryCards
+                        items={outstandingCards}
+                        testId="voucher-edit-summary"
+                    />
+                    <ConfirmationEditRemark remark={form.data.remark} />
+                </ConfirmationDialog>
             </LrfPage>
         </>
     );

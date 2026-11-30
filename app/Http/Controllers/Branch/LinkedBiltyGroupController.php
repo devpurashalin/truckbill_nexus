@@ -269,7 +269,7 @@ class LinkedBiltyGroupController extends Controller
             ], $members),
             'previous_payments' => $this->combinedPaymentPayloads($group, $maySeeFreight, $this->freightPresentation, false),
             'payment_type_options' => $this->enumOptions(VoucherPaymentType::cases()),
-            'payment_mode_options' => $this->enumOptions(VoucherPaymentMode::cases()),
+            'payment_mode_options' => $this->vouchers->paymentModeOptions(),
             'bank_cash_accounts' => BankCashAccount::query()
                 ->where('company_id', $company->id)
                 ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))

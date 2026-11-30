@@ -11,10 +11,12 @@ use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Database\Seeders\TdsReferenceRulesSeeder;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 
 require_once __DIR__.'/../Support/BrokerLorryHireHelpers.php';
+require_once __DIR__.'/../Support/RbacPersonaHelpers.php';
 
 beforeEach(function (): void {
     TenantContextHolder::clear();
@@ -128,4 +130,40 @@ test('issued broker invoice retains supplier gst snapshot after branch gst chang
     $invoice->refresh();
     expect($invoice->gst_rate_snapshot)->toEqual($originalSnapshot)
         ->and(data_get($invoice->gst_rate_snapshot, 'supplier_gstin'))->toBe('27COMPANY0002Z2');
+});
+
+test('invoice preview carries supplier and billing customer gst details for the confirmation', function (): void {
+    brokerGrantInvoicePermissions();
+    $ctx = brokerWorkspace();
+    $rate = GstRate::query()->create([
+        'id' => (string) Str::uuid(),
+        'rate_percent' => '18.000',
+        'version' => 1,
+        'is_active' => true,
+        'effective_from' => now()->toDateString(),
+    ]);
+    $ctx['company']->forceFill([
+        'gst_registration_type' => GstRegistrationType::Regular,
+        'tax_liability' => TaxLiability::Fcm,
+        'gstin' => '27COMPANY0003Z3',
+        'gst_rate_id' => $rate->id,
+        'gst_rate_snapshot' => $rate->toSnapshot(),
+        'state' => 'Maharashtra',
+    ])->save();
+    $ctx['branch']->forceFill(['gst_mode' => BranchGstMode::InheritCompany, 'state' => 'Maharashtra'])->save();
+
+    $hire = brokerCreateLorryHire($ctx);
+    $lr = brokerDeliverLr(LorryReceipt::query()->whereKey($hire->lorry_receipt_id)->firstOrFail(), $ctx, 'MEMO-GST-2');
+    $lr->billingCustomer->forceFill(['gstin' => '27CUSTOMER001Z5', 'address' => '7 Market Road'])->save();
+
+    $this->withoutMiddleware(PreventRequestForgery::class);
+    rbacHttpAs($ctx['member'], $ctx);
+
+    $this->postJson(route('branch.broker.invoices.preview'), ['lorry_receipt_ids' => [$lr->id]])
+        ->assertOk()
+        ->assertJsonPath('supplier_gstin', '27COMPANY0003Z3')
+        ->assertJsonPath('billing_customer.name', $lr->billingCustomer->name)
+        ->assertJsonPath('billing_customer.gstin', '27CUSTOMER001Z5')
+        ->assertJsonPath('billing_customer.address', '7 Market Road')
+        ->assertJsonPath('lines.0.lr_number', $lr->lr_number);
 });

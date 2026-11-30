@@ -1,11 +1,15 @@
 import { useForm, useHttp } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import {
+    PaymentConfirmationDialog,
+    type PaymentConfirmationReview,
+} from '@/components/broker/payment-confirmation-dialog';
+import {
     Fact,
     FieldError,
     LegacyPayPanel,
+    type PaymentModeOption,
 } from '@/components/broker/voucher-payment-dialog';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import { QuickCreateBankCashSheet } from '@/components/masters/quick-create-bank-cash-sheet';
 import {
     SearchableCombobox,
@@ -88,7 +92,7 @@ type PayContext = {
     }>;
     previous_payments: CombinedPaymentHistoryRow[];
     payment_type_options: Option[];
-    payment_mode_options: Option[];
+    payment_mode_options: PaymentModeOption[];
     bank_cash_accounts: Array<{ id: string; name: string }>;
     today: string;
     bank_cash_store_url: string;
@@ -162,6 +166,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
     const [previewError, setPreviewError] = useState<string | null>(null);
     const [showClientErrors, setShowClientErrors] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
     const [quickBankOpen, setQuickBankOpen] = useState(false);
     const [bankAccounts, setBankAccounts] = useState<
         Array<{ id: string; name: string }>
@@ -338,19 +343,89 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
     const review = () => {
         setShowClientErrors(true);
         if (Object.keys(clientErrors).length === 0 && preview !== null) {
+            setConfirmErrors([]);
             setConfirmOpen(true);
         }
     };
 
     const submit = () => {
+        setConfirmErrors([]);
         form.post(urls.pay, {
             preserveScroll: true,
             onSuccess: () => {
                 setConfirmOpen(false);
                 onOpenChange(false);
             },
-            onError: () => setConfirmOpen(false),
+            onError: (errors) => {
+                const { confirm_duplicate: _duplicate, ...others } = errors;
+                setConfirmErrors([...new Set(Object.values(others))]);
+            },
         });
+    };
+
+    const paymentReview = (
+        payment: PayContext,
+        allocation: Preview,
+    ): PaymentConfirmationReview => {
+        const mode = form.data.payment_mode;
+
+        return {
+            title: `Confirm Combined Payment — Linked Bilty ${payment.group.group_number}`,
+            payee: {
+                name: payment.payee.name,
+                mobile: payment.payee.mobile,
+                shortName: payment.payee.short_name,
+                beneficiaryId: payment.payee.beneficiary_id,
+                tdsPercent: payment.payee.tds_percent,
+                truck: payment.group.vehicle_registration,
+                bank: payment.payee.bank_name
+                    ? {
+                          name: payment.payee.bank_name,
+                          account: payment.payee.bank_account_masked,
+                          ifsc: payment.payee.bank_ifsc,
+                      }
+                    : null,
+            },
+            details: {
+                date: form.data.voucher_date,
+                paymentType: label(
+                    payment.payment_type_options,
+                    form.data.payment_type,
+                ),
+                paymentMode: label(payment.payment_mode_options, mode),
+                accountLabel: mode === 'cash' ? 'Cash Account' : 'Bank Account',
+                account:
+                    bankAccounts.find(
+                        (account) =>
+                            account.id === form.data.bank_cash_account_id,
+                    )?.name ?? null,
+                pumpReference:
+                    mode === 'paid_to_pump'
+                        ? form.data.pump_reference.trim()
+                        : null,
+                initialStatus:
+                    payment.payment_mode_options.find(
+                        (option) => option.value === mode,
+                    )?.initial_status_label ?? null,
+                remark: form.data.remark.trim() || null,
+            },
+            rows: allocation.lines.map((line) => {
+                const existing = toNumber(line.balance);
+                const allocated = toNumber(line.allocation) ?? 0;
+
+                return {
+                    key: line.lorry_hire_id,
+                    biltyNumber: line.lr_number,
+                    hireNumber: line.hire_number ?? '—',
+                    existingBalance: existing,
+                    allocated: toNumber(line.cash) ?? 0,
+                    adjustment: toNumber(line.offset) ?? 0,
+                    remaining: existing === null ? null : existing - allocated,
+                };
+            }),
+            showAdjustments: hasOffsets,
+            bookBalance: isAdjustment ? bookBalance : null,
+        };
     };
 
     const accountOptions: ComboboxOption[] = bankAccounts.map((account) => ({
@@ -971,119 +1046,26 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
             </Dialog>
 
             {context && preview ? (
-                <FormConfirmationDialog
+                <PaymentConfirmationDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
-                    mode="create"
-                    size="extraWide"
-                    title="Record this Combined Payment?"
-                    description="One voucher is created per Lorry Hire with a payment amount. Review the allocation carefully."
+                    review={paymentReview(context, preview)}
                     processing={form.processing}
-                    confirmLabel="Record Combined Payment"
+                    errors={confirmErrors}
+                    duplicate={
+                        form.errors.confirm_duplicate
+                            ? {
+                                  message: form.errors.confirm_duplicate,
+                                  confirmed: form.data.confirm_duplicate,
+                                  onConfirmedChange: (confirmed) =>
+                                      form.setData(
+                                          'confirm_duplicate',
+                                          confirmed,
+                                      ),
+                              }
+                            : null
+                    }
                     onConfirm={submit}
-                    sections={[
-                        {
-                            title: 'Payment',
-                            tone: 'financial',
-                            fields: [
-                                {
-                                    label: 'Linked Bilty',
-                                    value: context.group.group_number,
-                                },
-                                {
-                                    label: 'Payee',
-                                    value: context.payee.name ?? '—',
-                                },
-                                {
-                                    label: 'Truck',
-                                    value:
-                                        context.group.vehicle_registration ??
-                                        '—',
-                                },
-                                {
-                                    label: 'Payment Type',
-                                    value: label(
-                                        context.payment_type_options,
-                                        form.data.payment_type,
-                                    ),
-                                },
-                                {
-                                    label: 'Payment Mode',
-                                    value: label(
-                                        context.payment_mode_options,
-                                        form.data.payment_mode,
-                                    ),
-                                },
-                                {
-                                    label: 'Payment Date',
-                                    value: form.data.voucher_date,
-                                },
-                                ...(form.data.bank_cash_account_id !== ''
-                                    ? [
-                                          {
-                                              label: 'Account',
-                                              value:
-                                                  bankAccounts.find(
-                                                      (account) =>
-                                                          account.id ===
-                                                          form.data
-                                                              .bank_cash_account_id,
-                                                  )?.name ?? '—',
-                                          },
-                                      ]
-                                    : []),
-                                ...(form.data.payment_mode === 'paid_to_pump'
-                                    ? [
-                                          {
-                                              label: 'Pump Name',
-                                              value: form.data.pump_reference,
-                                          },
-                                      ]
-                                    : []),
-                                ...(form.data.remark
-                                    ? [
-                                          {
-                                              label: 'Remarks',
-                                              value: form.data.remark,
-                                          },
-                                      ]
-                                    : []),
-                            ],
-                        },
-                        {
-                            title: 'Allocation',
-                            layout: 'full',
-                            table: {
-                                headers: [
-                                    'Hire No',
-                                    'LR No',
-                                    'Balance',
-                                    'Allocation',
-                                    ...(hasOffsets
-                                        ? ['Negative Adjusted']
-                                        : []),
-                                    'Payment Amount',
-                                ],
-                                rows: preview.lines.map((line) => [
-                                    line.hire_number ?? '—',
-                                    line.lr_number ?? '—',
-                                    formatAmount(line.balance),
-                                    formatAmount(line.allocation),
-                                    ...(hasOffsets
-                                        ? [formatAmount(line.offset)]
-                                        : []),
-                                    formatAmount(line.cash),
-                                ]),
-                            },
-                            fields: [
-                                {
-                                    label: 'Total Payment Amount',
-                                    value: formatAmount(preview.payment_amount),
-                                    emphasis: 'total',
-                                },
-                            ],
-                        },
-                    ]}
                 />
             ) : null}
 

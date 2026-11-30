@@ -7,6 +7,7 @@ import {
     loginAndEnterBrokerBranch,
     recordCombinedPaymentFromGoodHires,
 } from '../fixtures/broker-workflow';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 
 test.describe('Broker Linked Bilty', () => {
     test.beforeEach(() => {
@@ -39,5 +40,24 @@ test.describe('Broker Linked Bilty', () => {
 
         await createLinkedBiltyHires(page, linked, 2);
         await recordCombinedPaymentFromGoodHires(page, linked, '1500');
+
+        const paymentRow = page.getByTestId('linked-bilty-payment-row').first();
+        await paymentRow.getByRole('button', { name: /^Mark / }).click();
+        const statusDialog = await certifyConfirmation(
+            page,
+            'b-payments',
+            'combined-payment-status',
+        );
+        await expect(statusDialog).toHaveAttribute(
+            'data-confirmation-tone',
+            'status',
+        );
+        await expect(
+            statusDialog.getByTestId('voucher-status-vouchers'),
+        ).toBeVisible();
+        await statusDialog
+            .getByRole('button', { name: 'Confirm Status Change' })
+            .click();
+        await expect(statusDialog).toBeHidden({ timeout: 20_000 });
     });
 });

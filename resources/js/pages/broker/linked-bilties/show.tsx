@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, IndianRupee, Pencil } from 'lucide-react';
 import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
@@ -14,9 +14,10 @@ import {
     FbInfoGrid,
     FbInfoItem,
 } from '@/components/fb-detail';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { VoucherStatusDialog } from '@/components/broker/voucher-status-dialog';
 import { Button } from '@/components/ui/button';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { FinancialValue } from '@/components/form-confirmation/confirmation-financials';
 import { formatKgAsMt } from '@/lib/display-format';
 import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
@@ -146,25 +147,6 @@ export default function LinkedBiltyShow({
     const [transition, setTransition] = useState<PendingTransition | null>(
         null,
     );
-    const [transitionProcessing, setTransitionProcessing] = useState(false);
-
-    const confirmTransition = () => {
-        if (!transition) {
-            return;
-        }
-        router.post(
-            transition.url,
-            { status: transition.status },
-            {
-                preserveScroll: true,
-                onStart: () => setTransitionProcessing(true),
-                onFinish: () => {
-                    setTransitionProcessing(false);
-                    setTransition(null);
-                },
-            },
-        );
-    };
 
     return (
         <>
@@ -570,40 +552,47 @@ export default function LinkedBiltyShow({
                 />
             ) : null}
 
-            <FormConfirmationDialog
-                open={transition !== null}
-                onOpenChange={(open) => {
-                    if (!open && !transitionProcessing) {
-                        setTransition(null);
-                    }
-                }}
-                mode="edit"
-                title={`Mark Combined Payment ${transition?.label ?? ''}?`}
-                description="Every voucher of this Combined Payment moves together. Paid vouchers post to accounting and cannot be reverted here."
-                processing={transitionProcessing}
-                confirmLabel={`Mark ${transition?.label ?? ''}`}
-                onConfirm={confirmTransition}
-                fields={
-                    transition
-                        ? [
-                              {
-                                  label: 'Payment Date',
-                                  value: transition.payment.payment_date ?? '—',
-                              },
-                              {
-                                  label: 'Amount',
-                                  value: money(transition.payment.amount),
-                              },
-                              {
-                                  label: 'Vouchers',
-                                  value: transition.payment.vouchers
-                                      .map((voucher) => voucher.voucher_number)
-                                      .join(', '),
-                              },
-                          ]
-                        : []
-                }
-            />
+            {transition ? (
+                <VoucherStatusDialog
+                    title={`Mark Combined Payment ${transition.label}?`}
+                    identification={[
+                        { label: 'Linked Bilty', value: group.group_number },
+                        {
+                            label: 'Payment Date',
+                            value: transition.payment.payment_date,
+                        },
+                        {
+                            label: 'Payment Mode',
+                            value: transition.payment.payment_mode,
+                        },
+                        {
+                            label: 'Amount',
+                            value: (
+                                <FinancialValue
+                                    value={transition.payment.amount}
+                                    role="payment"
+                                />
+                            ),
+                        },
+                        {
+                            label: 'Account',
+                            value: transition.payment.account,
+                        },
+                    ]}
+                    vouchers={transition.payment.vouchers.map((voucher) => ({
+                        id: voucher.id,
+                        voucherNumber: voucher.voucher_number,
+                        hireNumber: voucher.hire_number,
+                        biltyNumber: voucher.lr_number,
+                        amount: voucher.amount,
+                        statusLabel: voucher.status_label,
+                    }))}
+                    currentStatusLabel={transition.payment.status_label ?? '—'}
+                    nextStatus={transition.status}
+                    url={transition.url}
+                    onClose={() => setTransition(null)}
+                />
+            ) : null}
         </>
     );
 }

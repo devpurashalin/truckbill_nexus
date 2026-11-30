@@ -1,4 +1,4 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import {
     ArrowLeft,
@@ -27,6 +27,11 @@ import {
     DocumentSectionList,
     type DocumentDrawerProps,
 } from '@/components/masters/document-drawer';
+import {
+    BiltyRemovalDialog,
+    BiltyStatusChangeDialog,
+    type BiltyActionSubject,
+} from '@/components/lorry-receipts/bilty-action-dialogs';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import {
     formatAmount,
@@ -36,16 +41,6 @@ import {
 import { formatDisplayDate } from '@/lib/dates';
 import { workflowContextLabel } from '@/lib/workflow-context-label';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 type LorryReceipt = {
     id: string;
@@ -231,17 +226,14 @@ export default function LorryReceiptShow({
     urls,
     documentDrawer = null,
 }: Props) {
-    const { flash, errors } = usePage<{
+    const { flash } = usePage<{
         flash?: { success?: string | null };
-        errors?: Record<string, string>;
     }>().props;
-    const [confirmDelete, setConfirmDelete] = useState(false);
-    const [deleteRemark, setDeleteRemark] = useState('');
+    const [removalAction, setRemovalAction] = useState<
+        'cancel' | 'delete' | null
+    >(null);
     const [docsOpen, setDocsOpen] = useState(false);
     const [statusModalOpen, setStatusModalOpen] = useState(false);
-    const [statusRemark, setStatusRemark] = useState('');
-    const [startingOdometer, setStartingOdometer] = useState('');
-    const [endingOdometer, setEndingOdometer] = useState('');
     const isPending = lorryReceipt.status === 'pending';
     const mayViewFreight = permissions.can_view_freight !== false;
 
@@ -257,6 +249,20 @@ export default function LorryReceiptShow({
             ),
         [lorryReceipt.freight_total, lorryReceipt.additional_charges_total],
     );
+
+    const actionSubject: BiltyActionSubject = {
+        lrNumber: lorryReceipt.lr_number,
+        lrDate: lorryReceipt.lr_date,
+        workflow: workflowContextLabel(lorryReceipt.workflow_context),
+        isOwnFleet: lorryReceipt.workflow_context === 'own_fleet',
+        customer: lorryReceipt.billing_customer_name ?? null,
+        from: fromLabel,
+        to: toLabel,
+        vehicle: lorryReceipt.vehicle_registration ?? null,
+        statusLabel: lorryReceipt.status_label ?? lorryReceipt.status,
+        freightTotal: mayViewFreight ? lorryReceipt.freight_total : null,
+        linkedGroupNumber: null,
+    };
 
     const tripManageUrl = linkedTrip
         ? (linkedTrip.expenses_url ?? `${linkedTrip.show_url}#expenses`)
@@ -330,16 +336,9 @@ export default function LorryReceiptShow({
                                             <AppIconAction
                                                 icon={ArrowRightLeft}
                                                 label="Change Status"
-                                                onClick={() => {
-                                                    setStatusRemark('');
-                                                    setStartingOdometer(
-                                                        primaryOperation.default_starting_odometer ??
-                                                            linkedTrip?.planned_starting_odometer ??
-                                                            '',
-                                                    );
-                                                    setEndingOdometer('');
-                                                    setStatusModalOpen(true);
-                                                }}
+                                                onClick={() =>
+                                                    setStatusModalOpen(true)
+                                                }
                                                 variant="primary"
                                                 size="sm"
                                             />
@@ -423,7 +422,7 @@ export default function LorryReceiptShow({
                                                 icon={Trash2}
                                                 label="Delete pending bilty"
                                                 onClick={() =>
-                                                    setConfirmDelete(true)
+                                                    setRemovalAction('delete')
                                                 }
                                                 variant="destructive"
                                                 size="sm"
@@ -967,132 +966,40 @@ export default function LorryReceiptShow({
                             lorryReceipt.status !== 'delivered' &&
                             lorryReceipt.status !== 'invoiced' ? (
                                 <FbDetailCard title="Cancel bilty">
-                                    <Form
-                                        action={urls.cancel}
-                                        method="post"
-                                        className="grid max-w-xl gap-3 px-4 py-3"
-                                    >
-                                        {({ processing }) => (
-                                            <>
-                                                <div className="space-y-2">
-                                                    <Label htmlFor="remark">
-                                                        Remark
-                                                    </Label>
-                                                    <Input
-                                                        id="remark"
-                                                        name="remark"
-                                                        required
-                                                    />
-                                                    {errors?.remark ? (
-                                                        <p className="text-sm text-destructive">
-                                                            {errors.remark}
-                                                        </p>
-                                                    ) : null}
-                                                </div>
-                                                <Button
-                                                    type="submit"
-                                                    variant="destructive"
-                                                    disabled={processing}
-                                                >
-                                                    Cancel lorry receipt
-                                                </Button>
-                                            </>
-                                        )}
-                                    </Form>
+                                    <div className="space-y-3 px-4 py-3">
+                                        <p className="text-sm text-muted-foreground">
+                                            Cancellation requires a remark and
+                                            cannot be undone.
+                                        </p>
+                                        <Button
+                                            type="button"
+                                            variant="destructive"
+                                            onClick={() =>
+                                                setRemovalAction('cancel')
+                                            }
+                                        >
+                                            Cancel Bilty
+                                        </Button>
+                                    </div>
                                 </FbDetailCard>
                             ) : null}
 
                             {permissions.can_delete && isPending ? (
                                 <FbDetailCard title="Delete bilty">
                                     <div className="space-y-3 px-4 py-3">
+                                        <p className="text-sm text-muted-foreground">
+                                            Pending Bilties can be deleted with
+                                            a remark. This cannot be undone.
+                                        </p>
                                         <Button
                                             type="button"
                                             variant="destructive"
                                             onClick={() =>
-                                                setConfirmDelete(
-                                                    (value) => !value,
-                                                )
+                                                setRemovalAction('delete')
                                             }
                                         >
-                                            {confirmDelete
-                                                ? 'Hide delete form'
-                                                : 'Delete pending bilty'}
+                                            Delete Pending Bilty
                                         </Button>
-                                        {confirmDelete ? (
-                                            <Form
-                                                action={urls.destroy}
-                                                method="delete"
-                                                className="space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4"
-                                            >
-                                                {({ processing }) => (
-                                                    <>
-                                                        <p className="text-sm">
-                                                            Soft-delete this
-                                                            pending bilty? This
-                                                            cannot be undone
-                                                            from the UI.
-                                                        </p>
-                                                        <div className="space-y-1">
-                                                            <Label
-                                                                htmlFor="delete-remark"
-                                                                required
-                                                            >
-                                                                Deletion remark
-                                                            </Label>
-                                                            <Input
-                                                                id="delete-remark"
-                                                                name="remark"
-                                                                value={
-                                                                    deleteRemark
-                                                                }
-                                                                onChange={(e) =>
-                                                                    setDeleteRemark(
-                                                                        e.target
-                                                                            .value,
-                                                                    )
-                                                                }
-                                                                required
-                                                                minLength={3}
-                                                                placeholder="Reason for deletion"
-                                                            />
-                                                        </div>
-                                                        <div className="flex gap-2">
-                                                            <Button
-                                                                type="button"
-                                                                variant="secondary"
-                                                                onClick={() => {
-                                                                    setConfirmDelete(
-                                                                        false,
-                                                                    );
-                                                                    setDeleteRemark(
-                                                                        '',
-                                                                    );
-                                                                }}
-                                                            >
-                                                                Keep
-                                                            </Button>
-                                                            <Button
-                                                                type="submit"
-                                                                variant="destructive"
-                                                                disabled={
-                                                                    processing ||
-                                                                    deleteRemark.trim()
-                                                                        .length <
-                                                                        3
-                                                                }
-                                                            >
-                                                                Confirm delete
-                                                            </Button>
-                                                        </div>
-                                                        {errors?.delete ? (
-                                                            <p className="text-sm text-destructive">
-                                                                {errors.delete}
-                                                            </p>
-                                                        ) : null}
-                                                    </>
-                                                )}
-                                            </Form>
-                                        ) : null}
                                     </div>
                                 </FbDetailCard>
                             ) : null}
@@ -1236,118 +1143,30 @@ export default function LorryReceiptShow({
                 />
             ) : null}
 
-            <Dialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>
-                            Change Status →{' '}
-                            {primaryOperation?.next_status === 'in_progress'
-                                ? 'In Progress'
-                                : primaryOperation?.next_status === 'delivered'
-                                  ? 'Delivered'
-                                  : (primaryOperation?.next_status ?? '')}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Current status: {lorryReceipt.status}. Associated
-                            Trip state will update with this change.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-3">
-                        {primaryOperation?.next_status === 'in_progress' ? (
-                            <div className="space-y-1">
-                                <Label htmlFor="show-starting-odo">
-                                    Starting odometer
-                                </Label>
-                                <Input
-                                    id="show-starting-odo"
-                                    value={startingOdometer}
-                                    onChange={(e) =>
-                                        setStartingOdometer(e.target.value)
-                                    }
-                                    inputMode="decimal"
-                                />
-                            </div>
-                        ) : null}
-                        {primaryOperation?.next_status === 'delivered' ? (
-                            <div className="space-y-1">
-                                <Label htmlFor="show-ending-odo">
-                                    Ending odometer
-                                </Label>
-                                <Input
-                                    id="show-ending-odo"
-                                    value={endingOdometer}
-                                    onChange={(e) =>
-                                        setEndingOdometer(e.target.value)
-                                    }
-                                    inputMode="decimal"
-                                />
-                            </div>
-                        ) : null}
-                        <div className="space-y-1">
-                            <Label htmlFor="show-status-remark">Remark</Label>
-                            <Input
-                                id="show-status-remark"
-                                value={statusRemark}
-                                onChange={(e) =>
-                                    setStatusRemark(e.target.value)
-                                }
-                                placeholder="Optional remark"
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setStatusModalOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            onClick={() => {
-                                if (
-                                    !primaryOperation?.change_status_url ||
-                                    !primaryOperation?.next_status
-                                ) {
-                                    return;
-                                }
-                                const payload: Record<string, string> = {
-                                    status: primaryOperation.next_status,
-                                    remark: statusRemark.trim(),
-                                };
-                                if (
-                                    primaryOperation.next_status ===
-                                        'in_progress' &&
-                                    startingOdometer.trim() !== ''
-                                ) {
-                                    payload.starting_odometer =
-                                        startingOdometer.trim();
-                                }
-                                if (
-                                    primaryOperation.next_status ===
-                                        'delivered' &&
-                                    endingOdometer.trim() !== ''
-                                ) {
-                                    payload.ending_odometer =
-                                        endingOdometer.trim();
-                                }
-                                router.post(
-                                    primaryOperation.change_status_url,
-                                    payload,
-                                    {
-                                        preserveScroll: true,
-                                        onSuccess: () =>
-                                            setStatusModalOpen(false),
-                                    },
-                                );
-                            }}
-                        >
-                            Confirm Status Change
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            {removalAction ? (
+                <BiltyRemovalDialog
+                    action={removalAction}
+                    subject={actionSubject}
+                    url={
+                        removalAction === 'cancel' ? urls.cancel : urls.destroy
+                    }
+                    onClose={() => setRemovalAction(null)}
+                />
+            ) : null}
+            {statusModalOpen &&
+            primaryOperation?.change_status_url &&
+            primaryOperation.next_status ? (
+                <BiltyStatusChangeDialog
+                    subject={actionSubject}
+                    nextStatus={primaryOperation.next_status}
+                    url={primaryOperation.change_status_url}
+                    defaultStartingOdometer={
+                        primaryOperation.default_starting_odometer ??
+                        linkedTrip?.planned_starting_odometer
+                    }
+                    onClose={() => setStatusModalOpen(false)}
+                />
+            ) : null}
         </>
     );
 }

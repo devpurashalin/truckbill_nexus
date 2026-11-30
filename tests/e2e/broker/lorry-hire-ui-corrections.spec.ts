@@ -152,13 +152,13 @@ test.describe('Lorry Hire UI corrections and display formatting', () => {
         await page.getByRole('button', { name: 'Create Lorry Hire' }).click();
         const review = page.getByRole('dialog');
         await expect(
-            review.getByRole('heading', { name: 'Create this Lorry Hire?' }),
+            review.getByRole('heading', { name: 'Confirm Lorry Hire' }),
         ).toBeVisible();
         await expect(review.getByText(consignor).first()).toBeVisible();
         await expect(review.getByText(consignee).first()).toBeVisible();
         await expect(review.getByText('₹12,000.00').first()).toBeVisible();
         await page.screenshot({ path: `${SHOTS}/create-confirmation.png` });
-        await review.getByRole('button', { name: 'Create Lorry Hire' }).click();
+        await review.getByRole('button', { name: 'Confirm & Create' }).click();
         await expect(page).toHaveURL(/\/broker\/lorry-hires\/[0-9a-f-]+$/, {
             timeout: 30_000,
         });

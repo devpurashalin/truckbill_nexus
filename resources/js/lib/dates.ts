@@ -39,6 +39,26 @@ export function formatDisplayDate(value: DateInput): string {
 }
 
 /**
+ * Today's calendar date in the given IANA timezone as YYYY-MM-DD.
+ * Defaults to Asia/Kolkata.
+ */
+export function todayIsoDate(timeZone = 'Asia/Kolkata'): string {
+    return new Intl.DateTimeFormat('en-CA', {
+        timeZone,
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+    }).format(new Date());
+}
+
+/**
+ * Today's calendar date in the given IANA timezone as DD-MM-YYYY.
+ */
+export function formatDisplayToday(timeZone = 'Asia/Kolkata'): string {
+    return formatDisplayDate(todayIsoDate(timeZone));
+}
+
+/**
  * Format an instant in the given IANA timezone as DD-MM-YYYY hh:mm A.
  * Defaults to Asia/Kolkata.
  */

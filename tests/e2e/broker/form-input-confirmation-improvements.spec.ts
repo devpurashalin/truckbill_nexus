@@ -51,33 +51,29 @@ test.describe('Form input and global confirmation improvements', () => {
         });
         if (
             (await page
-                .getByRole('heading', { name: 'Confirm Pay To?' })
+                .getByRole('heading', { name: 'Confirm Pay To' })
                 .count()) === 0
         ) {
             await truckOwner.click();
         }
         const dialog = page.getByRole('dialog');
         await expect(
-            dialog.getByRole('heading', { name: 'Confirm Pay To?' }),
+            dialog.getByRole('heading', { name: 'Confirm Pay To' }),
         ).toBeVisible({ timeout: 10_000 });
+        await expect(dialog.getByRole('region', { name: 'Tax' })).toBeVisible({
+            timeout: 10_000,
+        });
         await expect(
-            dialog.getByRole('region', { name: 'Tax Information' }),
-        ).toBeVisible({ timeout: 10_000 });
-        await expect(
-            dialog.getByRole('region', { name: 'General Information' }),
+            dialog.getByRole('region', { name: 'General' }),
         ).toBeVisible();
         await expect(reviewValue(page, 'Payee Type')).toHaveText('Owner');
-        await expect(reviewValue(page, 'Truck Number')).toContainText(truck);
-        await expect(
-            reviewValue(page, 'Declaration Received').locator(
-                '[data-review-tone="warning"]',
-            ),
-        ).toHaveText('No');
-        await expect(
-            reviewValue(page, 'Applicable TDS Rate').locator(
-                '[data-review-tone="warning"]',
-            ),
-        ).toContainText('%');
+        await expect(reviewValue(page, 'Associated Truck')).toContainText(
+            truck,
+        );
+        const declaration = dialog.getByTestId('declaration-status');
+        await expect(declaration).toHaveAttribute('data-badge-tone', 'warning');
+        await expect(declaration).toHaveText('Declaration Not Submitted');
+        await expect(dialog.getByTestId('payee-tds-rate')).toContainText('%');
         await expect(dialog.getByTestId('confirmation-warnings')).toContainText(
             'Declaration Not Submitted',
         );

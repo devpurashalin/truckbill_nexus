@@ -28,6 +28,15 @@ test.describe('Operational UX completion', () => {
         }
 
         await markButton.click();
+        const statusDialog = page.getByTestId('confirmation-dialog');
+        await expect(statusDialog).toHaveAttribute(
+            'data-confirmation-tone',
+            'status',
+        );
+        await statusDialog
+            .getByRole('button', { name: 'Confirm Status Change' })
+            .click();
+        await expect(statusDialog).toBeHidden({ timeout: 15_000 });
         await expect(page.getByText(/in progress/i).first()).toBeVisible({
             timeout: 15_000,
         });

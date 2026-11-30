@@ -572,7 +572,7 @@ test.describe
         const hireDialog = page.getByRole('dialog');
         await expect(hireDialog).toBeVisible({ timeout: 10_000 });
         await hireDialog
-            .getByRole('button', { name: 'Create Lorry Hire', exact: true })
+            .getByRole('button', { name: 'Confirm & Create', exact: true })
             .click();
 
         await expect(page).toHaveURL(/\/broker\/lorry-hires\/[0-9a-f-]+$/, {
@@ -596,7 +596,8 @@ test.describe
             .getByRole('button', { name: 'Review payment' })
             .click();
         await page
-            .getByRole('button', { name: 'Record payment', exact: true })
+            .getByTestId('confirmation-dialog')
+            .getByRole('button', { name: 'Confirm Payment', exact: true })
             .click();
 
         await expect(

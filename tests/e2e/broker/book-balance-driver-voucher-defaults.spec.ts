@@ -89,12 +89,18 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await bbDialog
             .getByRole('button', { name: 'Review transaction' })
             .click();
+        const bbConfirm = page.getByTestId('confirmation-dialog');
         await expect(
-            page.getByRole('heading', {
-                name: 'Confirm Book Balance transaction?',
+            bbConfirm.getByRole('heading', {
+                name: 'Confirm Advance Payment',
             }),
         ).toBeVisible({ timeout: 10_000 });
-        await page.getByRole('button', { name: 'Save transaction' }).click();
+        await expect(
+            bbConfirm.getByTestId('book-balance-confirmation-summary'),
+        ).toContainText('Book Balance After');
+        await bbConfirm
+            .getByRole('button', { name: 'Confirm Payment', exact: true })
+            .click();
 
         await expect(page.getByText(/Book Balance/i).first()).toBeVisible({
             timeout: 20_000,
@@ -148,10 +154,10 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await page.locator('#rate_0').fill('7500');
         await page.getByRole('button', { name: 'Create Lorry Hire' }).click();
 
-        const createConfirm = page.getByRole('dialog');
+        const createConfirm = page.getByTestId('confirmation-dialog');
         await expect(
             createConfirm.getByRole('heading', {
-                name: 'Create this Lorry Hire?',
+                name: 'Confirm Lorry Hire',
             }),
         ).toBeVisible({ timeout: 10_000 });
         await createConfirm
@@ -179,7 +185,8 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
             .fill('E2E Adjust in Advance');
         await payDialog.getByRole('button', { name: 'Submit Payment' }).click();
         await page
-            .getByRole('button', { name: 'Record payment', exact: true })
+            .getByTestId('confirmation-dialog')
+            .getByRole('button', { name: 'Confirm Payment', exact: true })
             .click();
 
         await expect(
@@ -338,7 +345,10 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await noAccDialog
             .getByRole('button', { name: 'Review transaction' })
             .click();
-        await page.getByRole('button', { name: 'Save transaction' }).click();
+        await page
+            .getByTestId('confirmation-dialog')
+            .getByRole('button', { name: 'Confirm Payment', exact: true })
+            .click();
         await expect(page.getByText(/Book Balance/i).first()).toBeVisible({
             timeout: 15_000,
         });
@@ -427,7 +437,8 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await firstCashAccount.click();
         await dialog.getByRole('button', { name: 'Submit Payment' }).click();
         await page
-            .getByRole('button', { name: 'Record payment', exact: true })
+            .getByTestId('confirmation-dialog')
+            .getByRole('button', { name: 'Confirm Payment', exact: true })
             .click();
 
         await expect(

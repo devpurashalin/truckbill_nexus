@@ -8,6 +8,7 @@ use App\Domains\Rbac\Enums\PermissionDomain;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Rbac\RoleAssignmentService;
 use App\Models\LorryHire;
+use App\Models\LrEwayBill;
 use App\Models\Role;
 use App\Models\User;
 use App\Support\Tenant\TenantContextHolder;
@@ -146,6 +147,31 @@ test('create form hides customer freight from a No-Freight viewer but keeps bilt
         ->assertOk()
         ->assertJsonPath('payee.name', $lr->intendedPayee->name)
         ->assertJsonStructure(['payee' => ['bank' => ['bank_name', 'account_holder_name', 'account_number', 'ifsc']]]);
+});
+
+test('create form lists the bilty e-way bills and the payee profile carries the address', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $lr = brokerCreateBrokerLr($ctx);
+    LrEwayBill::query()->create([
+        'company_id' => $ctx['company']->id,
+        'lorry_receipt_id' => $lr->id,
+        'ewb_number' => '331012345678',
+        'valid_until' => now()->addDays(3)->toDateString(),
+    ]);
+    $lr->intendedPayee->forceFill(['address' => '12 Transport Nagar'])->save();
+
+    rbacHttpAs($ctx['member'], $ctx);
+
+    $this->get(route('branch.broker.lorry-hires.create-from-lr', [$lr]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('lorryReceipt.eway_bill_numbers', ['331012345678']));
+
+    rbacHttpAs($ctx['member'], $ctx);
+    $this->getJson(route('branch.parties.tds-for-payee', ['party_id' => $lr->intended_payee_party_id]))
+        ->assertOk()
+        ->assertJsonPath('payee.address', '12 Transport Nagar');
 });
 
 test('create form blocks hire when the bilty has no resolvable payee', function () {

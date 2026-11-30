@@ -443,7 +443,8 @@ final class BrokerInvoiceService
      *     supply_type: mixed,
      *     tax_liability: mixed,
      *     invoice_total: string,
-     *     gst_rate_snapshot: array<string, mixed>|null
+     *     gst_rate_snapshot: array<string, mixed>|null,
+     *     billing_customer: Party|null
      * }
      */
     public function previewAmounts(Company $company, Branch $branch, array $lorryReceiptIds): array
@@ -492,6 +493,7 @@ final class BrokerInvoiceService
             'tax_liability' => is_array($snapshot) ? ($snapshot['tax_liability'] ?? null) : null,
             'invoice_total' => $invoiceTotal,
             'gst_rate_snapshot' => is_array($snapshot) ? $snapshot : null,
+            'billing_customer' => $billingCustomer,
         ];
     }
 

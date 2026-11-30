@@ -1,8 +1,13 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { formatInr } from '@/lib/money';
 import { Eye } from 'lucide-react';
 import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
+import {
+    VoucherStatusDialog,
+    voucherStatusLabel,
+} from '@/components/broker/voucher-status-dialog';
+import { FinancialValue } from '@/components/form-confirmation/confirmation-financials';
 import {
     AppIndexFilters,
     AppIndexListCard,
@@ -12,6 +17,7 @@ import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/display-format';
 
 type VoucherRow = {
@@ -58,12 +64,11 @@ export default function DailyPaymentsIndex({
     statusOptions = STATUS_OPTIONS,
 }: Props) {
     const [selected, setSelected] = useState<string[]>([]);
-    const bulkForm = useForm({
-        voucher_ids: [] as string[],
-        status: '',
-        date: filters.date,
-    });
-    const [rowProcessingId, setRowProcessingId] = useState<string | null>(null);
+    const [rowTransition, setRowTransition] = useState<VoucherRow | null>(null);
+    const [bulkStatus, setBulkStatus] = useState<string | null>(null);
+    const selectedVouchers = vouchers.filter((row) =>
+        selected.includes(row.id),
+    );
 
     const toggle = (id: string) => {
         setSelected((current) =>
@@ -140,28 +145,14 @@ export default function DailyPaymentsIndex({
                             <Button
                                 type="button"
                                 variant="outline"
-                                onClick={() => {
-                                    bulkForm.setData({
-                                        voucher_ids: selected,
-                                        status: 'in_progress',
-                                        date: filters.date,
-                                    });
-                                    bulkForm.post(urls.bulk_status);
-                                }}
+                                onClick={() => setBulkStatus('in_progress')}
                             >
                                 Mark selected In Progress
                             </Button>
                             <Button
                                 type="button"
                                 className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                                onClick={() => {
-                                    bulkForm.setData({
-                                        voucher_ids: selected,
-                                        status: 'paid',
-                                        date: filters.date,
-                                    });
-                                    bulkForm.post(urls.bulk_status);
-                                }}
+                                onClick={() => setBulkStatus('paid')}
                             >
                                 Mark selected Paid
                             </Button>
@@ -266,39 +257,16 @@ export default function DailyPaymentsIndex({
                                                             size="sm"
                                                             variant="outline"
                                                             className="h-7 text-xs"
-                                                            disabled={
-                                                                rowProcessingId ===
-                                                                row.id
+                                                            onClick={() =>
+                                                                setRowTransition(
+                                                                    row,
+                                                                )
                                                             }
-                                                            onClick={() => {
-                                                                setRowProcessingId(
-                                                                    row.id,
-                                                                );
-                                                                router.post(
-                                                                    row.urls
-                                                                        .status!,
-                                                                    {
-                                                                        status: row.next_status,
-                                                                    },
-                                                                    {
-                                                                        preserveScroll: true,
-                                                                        onFinish:
-                                                                            () =>
-                                                                                setRowProcessingId(
-                                                                                    null,
-                                                                                ),
-                                                                    },
-                                                                );
-                                                            }}
                                                         >
                                                             Mark{' '}
-                                                            {row.next_status ===
-                                                            'in_progress'
-                                                                ? 'In Progress'
-                                                                : row.next_status ===
-                                                                    'paid'
-                                                                  ? 'Paid'
-                                                                  : row.next_status}
+                                                            {voucherStatusLabel(
+                                                                row.next_status,
+                                                            )}
                                                         </Button>
                                                     ) : null}
                                                     <AppIconAction
@@ -317,6 +285,83 @@ export default function DailyPaymentsIndex({
                     </div>
                 </AppIndexListCard>
             </AppIndexPage>
+            {rowTransition?.next_status && rowTransition.urls.status ? (
+                <VoucherStatusDialog
+                    title={`Mark Voucher ${rowTransition.voucher_number} ${voucherStatusLabel(rowTransition.next_status)}?`}
+                    identification={[
+                        {
+                            label: 'Voucher No.',
+                            value: rowTransition.voucher_number,
+                        },
+                        { label: 'Bilty No.', value: rowTransition.lr_number },
+                        {
+                            label: 'Transporter',
+                            value: rowTransition.transporter_name,
+                        },
+                        {
+                            label: 'Payment Mode',
+                            value: rowTransition.payment_mode_label,
+                        },
+                        {
+                            label: 'Amount',
+                            value:
+                                rowTransition.amount === null ? null : (
+                                    <FinancialValue
+                                        value={rowTransition.amount}
+                                        role="payment"
+                                    />
+                                ),
+                        },
+                    ]}
+                    currentStatusLabel={
+                        rowTransition.status_label ??
+                        voucherStatusLabel(rowTransition.status)
+                    }
+                    nextStatus={rowTransition.next_status}
+                    url={rowTransition.urls.status}
+                    onClose={() => setRowTransition(null)}
+                />
+            ) : null}
+            {bulkStatus && selectedVouchers.length > 0 ? (
+                <VoucherStatusDialog
+                    title={`Mark ${selectedVouchers.length} Vouchers ${voucherStatusLabel(bulkStatus)}?`}
+                    identification={[
+                        {
+                            label: 'Payment Date',
+                            value: formatDisplayDate(filters.date),
+                        },
+                        {
+                            label: 'Vouchers Selected',
+                            value: String(selectedVouchers.length),
+                        },
+                    ]}
+                    vouchers={selectedVouchers.map((row) => ({
+                        id: row.id,
+                        voucherNumber: row.voucher_number,
+                        hireNumber: null,
+                        biltyNumber: row.lr_number,
+                        amount: row.amount,
+                        statusLabel:
+                            row.status_label ?? voucherStatusLabel(row.status),
+                    }))}
+                    currentStatusLabel={[
+                        ...new Set(
+                            selectedVouchers.map(
+                                (row) =>
+                                    row.status_label ??
+                                    voucherStatusLabel(row.status),
+                            ),
+                        ),
+                    ].join(' / ')}
+                    nextStatus={bulkStatus}
+                    url={urls.bulk_status}
+                    data={{
+                        voucher_ids: selectedVouchers.map((row) => row.id),
+                        date: filters.date,
+                    }}
+                    onClose={() => setBulkStatus(null)}
+                />
+            ) : null}
         </>
     );
 }

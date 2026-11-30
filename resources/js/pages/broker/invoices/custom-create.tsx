@@ -1,7 +1,8 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { InvoiceConfirmationDialog } from '@/components/broker/invoice-confirmation-dialog';
+import { ConfirmationSummaryCards } from '@/components/form-confirmation/confirmation-financials';
+import type { ConfirmationInfoItem } from '@/components/form-confirmation/confirmation-layout';
 import InputError from '@/components/input-error';
 import { SearchablePartySelect } from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
@@ -11,6 +12,8 @@ import {
     LrfPage,
     LrfSection,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import { formatDisplayDate, todayIsoDate } from '@/lib/dates';
+import { formatRate } from '@/lib/display-format';
 
 type Props = {
     billingCustomers: Array<{ id: string; name: string }>;
@@ -49,7 +52,7 @@ export default function BrokerCustomInvoiceCreate({
     const [lookupLoading, setLookupLoading] = useState(false);
     const [lrSummary, setLrSummary] = useState<string | null>(null);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const form = useForm<CustomInvoiceFormData>({
         custom_invoice_type: typeOptions[0]?.value ?? 'rate_difference',
@@ -57,7 +60,7 @@ export default function BrokerCustomInvoiceCreate({
         billing_customer_party_id: '',
         amount: '',
         manual_invoice_number: '',
-        invoice_date: new Date().toISOString().slice(0, 10),
+        invoice_date: todayIsoDate(),
         due_date: '',
         portal_rate: '',
         diff: '',
@@ -121,30 +124,51 @@ export default function BrokerCustomInvoiceCreate({
 
     const openConfirmation = (event: React.FormEvent) => {
         event.preventDefault();
-        const typeLabel =
-            typeOptions.find((t) => t.value === form.data.custom_invoice_type)
-                ?.label ?? form.data.custom_invoice_type;
-        const customerName =
-            billingCustomers.find(
-                (c) => c.id === form.data.billing_customer_party_id,
-            )?.name ?? 'Selected customer';
-
-        setReviewFields([
-            { label: 'Custom invoice type', value: typeLabel },
-            { label: 'LR Number', value: form.data.lr_number || '—' },
-            { label: 'Billing customer', value: customerName },
-            { label: 'Amount', value: form.data.amount || '—' },
-            {
-                label: 'Invoice date',
-                value: form.data.invoice_date || '—',
-            },
-            { label: 'Remark', value: form.data.remark || '—' },
-        ]);
+        setConfirmErrors([]);
         setConfirmOpen(true);
+    };
+
+    const submitInvoice = () => {
+        form.post(urls.store, {
+            onSuccess: () => setConfirmOpen(false),
+            onError: (errors) =>
+                setConfirmErrors([...new Set(Object.values(errors))]),
+        });
     };
 
     const isRateDifference =
         form.data.custom_invoice_type === 'rate_difference';
+    const typeLabel =
+        typeOptions.find((t) => t.value === form.data.custom_invoice_type)
+            ?.label ?? null;
+    const customerName =
+        billingCustomers.find(
+            (c) => c.id === form.data.billing_customer_party_id,
+        )?.name ?? null;
+    const optionalFigure = (value: string): string | null =>
+        value.trim() === '' ? null : formatRate(value);
+    const customDetails: ConfirmationInfoItem[] = isRateDifference
+        ? [
+              {
+                  label: 'Portal Rate',
+                  value: optionalFigure(form.data.portal_rate),
+              },
+              { label: 'Difference', value: optionalFigure(form.data.diff) },
+          ]
+        : [
+              {
+                  label: 'Damage Qty',
+                  value: optionalFigure(form.data.damage_qty),
+              },
+              {
+                  label: 'Damage Rate',
+                  value: optionalFigure(form.data.damage_rate),
+              },
+              {
+                  label: 'Shortage Qty',
+                  value: optionalFigure(form.data.shortage_qty),
+              },
+          ];
 
     return (
         <>
@@ -485,20 +509,69 @@ export default function BrokerCustomInvoiceCreate({
                     </div>
                 </form>
 
-                <FormConfirmationDialog
-                    mode="create"
+                <InvoiceConfirmationDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
-                    title="Confirm Custom Invoice"
-                    description="Review the custom invoice values before generating the invoice."
-                    fields={reviewFields}
-                    confirmLabel="Create Custom Invoice"
                     processing={form.processing}
-                    onConfirm={() => {
-                        setConfirmOpen(false);
-                        form.post(urls.store);
+                    errors={confirmErrors}
+                    onConfirm={submitInvoice}
+                    review={{
+                        mode: 'create',
+                        title: 'Confirm Custom Invoice',
+                        details: [
+                            { label: 'Invoice Type', value: typeLabel },
+                            {
+                                label: 'Bilty No.',
+                                value: form.data.lr_number.trim() || null,
+                            },
+                            {
+                                label: 'Manual Invoice No.',
+                                value:
+                                    form.data.manual_invoice_number.trim() ||
+                                    null,
+                            },
+                            {
+                                label: 'Invoice Date',
+                                value: form.data.invoice_date
+                                    ? formatDisplayDate(form.data.invoice_date)
+                                    : null,
+                            },
+                            {
+                                label: 'Payment Terms',
+                                value: form.data.due_date
+                                    ? `Due ${formatDisplayDate(form.data.due_date)}`
+                                    : 'Default credit period',
+                            },
+                            ...customDetails,
+                            {
+                                label: 'Remarks',
+                                value: form.data.remark.trim() || null,
+                            },
+                        ],
+                        customer: {
+                            name: customerName,
+                            gstin: null,
+                            address: null,
+                            state: null,
+                        },
+                        supplier: null,
+                        bilties: [],
+                        totals: null,
+                        totalsNotice:
+                            "GST and the invoice total are calculated from the billing customer's GST registration when the invoice is issued.",
                     }}
-                />
+                >
+                    <ConfirmationSummaryCards
+                        testId="custom-invoice-summary"
+                        items={[
+                            {
+                                label: 'Taxable Amount',
+                                value: form.data.amount,
+                                role: 'customerFreight',
+                            },
+                        ]}
+                    />
+                </InvoiceConfirmationDialog>
             </LrfPage>
         </>
     );

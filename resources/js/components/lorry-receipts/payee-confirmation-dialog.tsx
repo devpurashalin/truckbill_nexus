@@ -1,10 +1,19 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type {
-    FieldReview,
-    FieldReviewSection,
-} from '@/components/form-confirmation/types';
+import { Building2, Landmark, ReceiptText, Wallet } from 'lucide-react';
+import {
+    DeclarationBadge,
+    PanStatusBadge,
+} from '@/components/form-confirmation/confirmation-badges';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import { FinancialValue } from '@/components/form-confirmation/confirmation-financials';
+import {
+    ConfirmationInfoGrid,
+    ConfirmationNotice,
+    ConfirmationSection,
+    type ConfirmationInfoItem,
+} from '@/components/form-confirmation/confirmation-layout';
 import type { PayeeProfile } from '@/components/lorry-receipts/use-payee-tds-preview';
-import { formatAmount } from '@/lib/display-format';
+import { financialToneClass } from '@/lib/financial-tone';
+import { formatQuantity } from '@/lib/display-format';
 
 type Props = {
     open: boolean;
@@ -25,17 +34,10 @@ type Props = {
     onCancel: () => void;
 };
 
-const DECLARATION_NOT_SUBMITTED_WARNING =
-    'Declaration Not Submitted — the selected Truck Owner has not submitted the TDS declaration. Applicable TDS will be deducted as per the configured TDS rules. You may still confirm this Payee.';
+function text(value: string | null | undefined): string | null {
+    const trimmed = value?.trim() ?? '';
 
-function present(
-    label: string,
-    value: string | null | undefined,
-    extra: Omit<FieldReview, 'label' | 'value'> = {},
-): FieldReview[] {
-    return value && value.trim() !== '' && value.trim() !== '—'
-        ? [{ label, value: value.trim(), ...extra }]
-        : [];
+    return trimmed === '' || trimmed === '—' ? null : trimmed;
 }
 
 function cityAndState(payee: PayeeProfile | null | undefined): string | null {
@@ -46,7 +48,21 @@ function cityAndState(payee: PayeeProfile | null | undefined): string | null {
     return parts.length > 0 ? parts.join(', ') : null;
 }
 
-/** Pay To confirmation with the Party Master profile — independent of final Bilty submit confirmation. */
+function openPartyEdit(url: string, onClosed?: () => void): void {
+    const popup = window.open(url, 'truckbill-party-edit', 'noopener');
+    if (!popup) {
+        window.location.assign(url);
+        return;
+    }
+    const timer = window.setInterval(() => {
+        if (popup.closed) {
+            window.clearInterval(timer);
+            onClosed?.();
+        }
+    }, 600);
+}
+
+/** Pay To confirmation (Rules §44 / §49): General, Tax, Bank and Financial panels from the Party Master. */
 export function PayeeConfirmationDialog({
     open,
     onOpenChange,
@@ -64,114 +80,166 @@ export function PayeeConfirmationDialog({
 }: Props) {
     const bank = payee?.bank ?? null;
     const declarationMissing = declarationReceived === false;
-    const sections: FieldReviewSection[] = [
+    const tdsRate = text(tdsRateLabel);
+
+    const general: ConfirmationInfoItem[] = [
         {
-            title: 'General Information',
-            fields: [
-                ...present('Party Name', payee?.name ?? payeeName),
-                ...present('Party Short Name', payee?.short_name),
-                ...present(
-                    'Payee Type',
-                    payToType === 'owner' ? 'Owner' : 'Agency',
-                ),
-                ...present('Contact Person', payee?.contact_person),
-                ...present(
-                    'Contact Number',
-                    payee?.contact_number ?? payeeContact,
-                ),
-                ...present('City and State', cityAndState(payee)),
-                ...present('Truck Number', truckNumber),
-            ],
+            label: 'Party Name',
+            value: text(payee?.name ?? payeeName),
+            span: 'full',
+        },
+        { label: 'Short Name', value: text(payee?.short_name) },
+        {
+            label: 'Payee Type',
+            value: payToType === 'owner' ? 'Owner' : 'Agency',
+        },
+        { label: 'Associated Truck', value: text(truckNumber) },
+        { label: 'Contact Person', value: text(payee?.contact_person) },
+        {
+            label: 'Contact Number',
+            value: text(payee?.contact_number ?? payeeContact),
         },
         {
-            title: 'Tax Information',
-            fields: [
-                ...present('PAN', payee?.pan),
-                ...present(
-                    'PAN Status',
-                    payee?.pan_status === 'active'
-                        ? 'Active'
-                        : payee?.pan_status === 'inactive'
-                          ? 'Inactive'
-                          : null,
-                ),
-                ...present(
-                    'Declaration Received',
-                    declarationReceived === null
-                        ? null
-                        : declarationReceived
-                          ? 'Yes'
-                          : 'No',
-                ),
-                ...present('Goods Vehicle Count', payee?.goods_vehicles_count),
-                ...present('Applicable TDS Rate', tdsRateLabel),
-            ],
-        },
-        {
-            title: 'Bank Details',
-            fields: [
-                ...present('Bank Name', bank?.bank_name),
-                ...present('Account Holder Name', bank?.account_holder_name),
-                ...present('Account Number', bank?.account_number),
-                ...present('IFSC Code', bank?.ifsc),
-                ...present('Bank Short Name', bank?.bank_short_name),
-                ...present('Beneficiary ID', bank?.beneficiary_id),
-            ],
-        },
-        {
-            title: 'Financial Information',
-            fields: present(
-                'Available Book Balance',
-                payee?.available_book_balance
-                    ? formatAmount(payee.available_book_balance)
-                    : null,
+            label: 'Address',
+            value: text(
+                [payee?.address, cityAndState(payee)]
+                    .filter(Boolean)
+                    .join(', '),
             ),
+            span: 'full',
         },
-    ].filter((section) => section.fields.length > 0);
+    ];
+    const tax: ConfirmationInfoItem[] = [
+        { label: 'PAN', value: text(payee?.pan) },
+        {
+            label: 'PAN Status',
+            value: payee?.pan_status ? (
+                <PanStatusBadge status={payee.pan_status} />
+            ) : null,
+        },
+        {
+            label: 'Declaration Received',
+            value:
+                declarationReceived === null ? null : (
+                    <DeclarationBadge received={declarationReceived} />
+                ),
+        },
+        {
+            label: 'Vehicle Count',
+            value: payee?.goods_vehicles_count
+                ? formatQuantity(payee.goods_vehicles_count)
+                : null,
+        },
+        {
+            label: 'Applicable TDS',
+            value: tdsRate ? (
+                <span
+                    className={`text-base font-bold tabular-nums ${financialToneClass.warning}`}
+                    data-testid="payee-tds-rate"
+                >
+                    {tdsRate}
+                </span>
+            ) : null,
+            span: 'full',
+        },
+    ];
+    const bankItems: ConfirmationInfoItem[] = [
+        { label: 'Bank Name', value: text(bank?.bank_name) },
+        { label: 'Account Holder', value: text(bank?.account_holder_name) },
+        { label: 'Account Number', value: text(bank?.account_number) },
+        { label: 'IFSC Code', value: text(bank?.ifsc) },
+        { label: 'Bank Short Name', value: text(bank?.bank_short_name) },
+        { label: 'Beneficiary ID', value: text(bank?.beneficiary_id) },
+    ];
+    const hasValues = (items: ConfirmationInfoItem[]) =>
+        items.some((item) => item.value !== null && item.value !== undefined);
+    const bookBalance = payee?.available_book_balance ?? null;
 
     return (
-        <FormConfirmationDialog
+        <ConfirmationDialog
             open={open}
             onOpenChange={onOpenChange}
+            tone="create"
             size="large"
-            mode="create"
-            title="Confirm Pay To?"
+            title="Confirm Pay To"
             description="This Payee will be used for Lorry Hire and transporter payments on this Bilty."
             confirmLabel="Confirm Payee"
-            onConfirm={onConfirm}
-            onCancel={onCancel}
-            warnings={
-                declarationMissing && payToType === 'owner'
-                    ? [DECLARATION_NOT_SUBMITTED_WARNING]
-                    : []
-            }
-            secondaryConfirmLabel={
+            onConfirm={() => onConfirm()}
+            onDismiss={onCancel}
+            secondaryAction={
                 declarationMissing && partyEditUrl
-                    ? 'Update declaration'
-                    : undefined
-            }
-            onSecondaryConfirm={
-                declarationMissing && partyEditUrl
-                    ? () => {
-                          const popup = window.open(
-                              partyEditUrl,
-                              'truckbill-party-edit',
-                              'noopener',
-                          );
-                          if (!popup) {
-                              window.location.assign(partyEditUrl);
-                              return;
-                          }
-                          const timer = window.setInterval(() => {
-                              if (popup.closed) {
-                                  window.clearInterval(timer);
-                                  onRefreshPayee?.();
-                              }
-                          }, 600);
+                    ? {
+                          label: 'Update declaration',
+                          onClick: () =>
+                              openPartyEdit(partyEditUrl, onRefreshPayee),
                       }
                     : undefined
             }
-            sections={sections}
-        />
+        >
+            {declarationMissing && payToType === 'owner' ? (
+                <ConfirmationNotice
+                    tone="warning"
+                    title="Declaration Not Submitted"
+                    testId="confirmation-warnings"
+                >
+                    The selected Truck Owner has not submitted the TDS
+                    declaration. Applicable TDS will be deducted as per the
+                    configured TDS rules. You may still confirm this Payee.
+                </ConfirmationNotice>
+            ) : null}
+            {payee ? null : (
+                <ConfirmationNotice tone="info" testId="payee-profile-pending">
+                    The Party Master profile is not available yet; only the
+                    Payee name and Truck are shown.
+                </ConfirmationNotice>
+            )}
+            <div className="grid gap-3 sm:grid-cols-2">
+                <ConfirmationSection
+                    title="General"
+                    icon={Building2}
+                    tone="business"
+                >
+                    <ConfirmationInfoGrid items={general} />
+                </ConfirmationSection>
+                {hasValues(tax) ? (
+                    <ConfirmationSection
+                        title="Tax"
+                        icon={ReceiptText}
+                        tone="warning"
+                    >
+                        <ConfirmationInfoGrid items={tax} />
+                    </ConfirmationSection>
+                ) : null}
+                {hasValues(bankItems) ? (
+                    <ConfirmationSection title="Bank" icon={Landmark}>
+                        <ConfirmationInfoGrid items={bankItems} />
+                    </ConfirmationSection>
+                ) : null}
+                {bookBalance !== null ? (
+                    <ConfirmationSection
+                        title="Financial"
+                        icon={Wallet}
+                        tone="financial"
+                    >
+                        <ConfirmationInfoGrid
+                            items={[
+                                {
+                                    label: 'Available Book Balance',
+                                    value: (
+                                        <span className="text-base">
+                                            <FinancialValue
+                                                value={bookBalance}
+                                                role="bookBalance"
+                                            />
+                                        </span>
+                                    ),
+                                    span: 'full',
+                                },
+                            ]}
+                        />
+                    </ConfirmationSection>
+                ) : null}
+            </div>
+        </ConfirmationDialog>
     );
 }

@@ -35,12 +35,11 @@ import {
 import { financialToneClass, toneWhenNonZero } from '@/lib/financial-tone';
 import type { FinancialTone } from '@/lib/financial-tone';
 import { cn } from '@/lib/utils';
-import { useMemo, useRef, useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type {
-    FieldReview,
-    FormConfirmationMode,
-} from '@/components/form-confirmation/types';
+import { useMemo, useState } from 'react';
+import {
+    LorryHireCancelDialog,
+    type LorryHireCancelReview,
+} from '@/components/broker/lorry-hire-cancel-dialog';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -284,16 +283,8 @@ export default function LorryHireShow({
             );
         }
     };
-    const cancelSubmitAllowed = useRef(false);
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
-    const [confirmTitle, setConfirmTitle] = useState('');
-    const [confirmDescription, setConfirmDescription] = useState('');
-    const [confirmDialogMode, setConfirmDialogMode] =
-        useState<FormConfirmationMode>('create');
-    const [confirmLabel, setConfirmLabel] = useState<string | undefined>(
-        undefined,
-    );
+    const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
+    const [cancelErrors, setCancelErrors] = useState<string[]>([]);
 
     const cancelForm = useForm({
         reason: '',
@@ -305,85 +296,51 @@ export default function LorryHireShow({
         remark: '',
     });
 
-    const openCancelConfirmation = () => {
-        if (!cancelPreview) {
+    const cancelReview: LorryHireCancelReview | null = cancelPreview
+        ? {
+              hireNumber: lorryHire.hire_number,
+              biltyNumber: lorryHire.lr_number,
+              truck: lorryHire.vehicle_registration,
+              transporter:
+                  cancelPreview.transporter_name ?? lorryHire.transporter_name,
+              netPayable: cancelPreview.net_payable,
+              paidVoucherAmount: cancelPreview.paid_voucher_amount ?? '0',
+              pendingVoucherAmount: String(
+                  Number(cancelPreview.pending_voucher_amount ?? 0) +
+                      Number(cancelPreview.in_progress_voucher_amount ?? 0),
+              ),
+              unpaidBalance:
+                  cancelPreview.unpaid_balance ??
+                  cancelPreview.outstanding_amount,
+              eligibleSettlement:
+                  cancelPreview.eligible_settlement_total ?? '0',
+              settlementOutcome:
+                  cancelPreview.can_settle_to_book &&
+                  cancelForm.data.settle_outstanding
+                      ? cancelPreview.settle_yes_description
+                      : cancelPreview.settle_no_description,
+              vouchers: cancelPreview.vouchers.map((voucher) => ({
+                  id: voucher.id,
+                  number: voucher.voucher_number,
+                  status: formatStatusLabel(voucher.status),
+                  amount: voucher.amount,
+              })),
+              reason: cancelForm.data.reason.trim(),
+          }
+        : null;
+
+    const submitCancel = () => {
+        if (!urls.cancel) {
             return;
         }
-        setConfirmDialogMode('destructive');
-        setConfirmTitle('Cancel this Lorry Hire?');
-        setConfirmDescription(
-            'Review hire number, financial amounts, and cancellation details before confirming. This action cannot be undone.',
-        );
-        setConfirmLabel('Confirm cancellation');
-        setReviewFields([
-            {
-                label: 'Hire number',
-                value: lorryHire.hire_number,
-            },
-            {
-                label: 'Transporter freight',
-                value: formatAmount(cancelPreview.freight_total),
-            },
-            {
-                label: 'TDS',
-                value: formatAmount(cancelPreview.tds_amount),
-            },
-            {
-                label: 'Net payable',
-                value: formatAmount(cancelPreview.net_payable),
-            },
-            {
-                label: 'Paid voucher amount',
-                value: formatAmount(cancelPreview.paid_voucher_amount ?? 0),
-            },
-            {
-                label: 'Unpaid balance',
-                value: formatAmount(
-                    cancelPreview.unpaid_balance ??
-                        cancelPreview.outstanding_amount,
-                ),
-            },
-            {
-                label: 'Eligible book settlement',
-                value:
-                    cancelPreview.eligible_settlement_total &&
-                    cancelPreview.eligible_settlement_total !== '0.00'
-                        ? formatAmount(cancelPreview.eligible_settlement_total)
-                        : 'None',
-            },
-            ...(cancelPreview.can_settle_to_book
-                ? [
-                      {
-                          label: 'Settlement choice',
-                          value: cancelForm.data.settle_outstanding
-                              ? cancelPreview.settle_yes_description
-                              : cancelPreview.settle_no_description,
-                      },
-                  ]
-                : []),
-            {
-                label: 'Reason',
-                value:
-                    cancelForm.data.reason.trim() !== ''
-                        ? cancelForm.data.reason
-                        : '—',
-            },
-        ]);
-        setConfirmOpen(true);
+        setCancelErrors([]);
+        cancelForm.post(urls.cancel, {
+            preserveScroll: true,
+            onSuccess: () => setCancelConfirmOpen(false),
+            onError: (errors) =>
+                setCancelErrors([...new Set(Object.values(errors))]),
+        });
     };
-
-    const handleConfirmDialog = () => {
-        cancelSubmitAllowed.current = true;
-        setConfirmOpen(false);
-        window.setTimeout(() => {
-            const formElement = document.getElementById(
-                'lorry-hire-cancel-form',
-            ) as HTMLFormElement | null;
-            formElement?.requestSubmit();
-        }, 0);
-    };
-
-    const confirmProcessing = cancelForm.processing;
 
     const goodsLabel = useMemo(() => {
         const first = lorryHire.goods_lines[0];
@@ -1206,18 +1163,8 @@ export default function LorryHireShow({
                                         className="space-y-4 px-4 py-3"
                                         onSubmit={(event) => {
                                             event.preventDefault();
-                                            const cancelUrl = urls.cancel;
-                                            if (!cancelUrl) {
-                                                return;
-                                            }
-                                            if (!cancelSubmitAllowed.current) {
-                                                openCancelConfirmation();
-                                                return;
-                                            }
-                                            cancelSubmitAllowed.current = false;
-                                            cancelForm.post(cancelUrl, {
-                                                preserveScroll: true,
-                                            });
+                                            setCancelErrors([]);
+                                            setCancelConfirmOpen(true);
                                         }}
                                     >
                                         <p className="text-sm text-muted-foreground">
@@ -1370,7 +1317,7 @@ export default function LorryHireShow({
                                             variant="destructive"
                                             disabled={cancelForm.processing}
                                         >
-                                            Confirm cancellation
+                                            Review Cancellation
                                         </Button>
                                     </form>
                                 </FbDetailCard>
@@ -1523,17 +1470,16 @@ export default function LorryHireShow({
                     }
                 />
 
-                <FormConfirmationDialog
-                    open={confirmOpen}
-                    onOpenChange={setConfirmOpen}
-                    mode={confirmDialogMode}
-                    title={confirmTitle}
-                    description={confirmDescription}
-                    fields={reviewFields}
-                    processing={confirmProcessing}
-                    confirmLabel={confirmLabel}
-                    onConfirm={handleConfirmDialog}
-                />
+                {cancelReview ? (
+                    <LorryHireCancelDialog
+                        open={cancelConfirmOpen}
+                        onOpenChange={setCancelConfirmOpen}
+                        review={cancelReview}
+                        processing={cancelForm.processing}
+                        errors={cancelErrors}
+                        onConfirm={submitCancel}
+                    />
+                ) : null}
 
                 {permissions.can_pay &&
                 urls.payment_context &&

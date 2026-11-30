@@ -13,7 +13,7 @@ import {
     Truck,
     Wallet,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
     AppIndexFilters,
@@ -22,18 +22,16 @@ import {
 } from '@/components/app-index-page';
 import { formatAmount, formatKgAsMt } from '@/lib/display-format';
 import { formatDisplayDate } from '@/lib/dates';
+import { workflowContextLabel } from '@/lib/workflow-context-label';
 import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    BiltyRemovalDialog,
+    BiltyStatusChangeDialog,
+    type BiltyActionSubject,
+} from '@/components/lorry-receipts/bilty-action-dialogs';
 
 type PrimaryOperation = {
     label: string;
@@ -203,13 +201,8 @@ export default function LorryReceiptsIndex({
         filters.consignee_party_id ?? '',
     );
     const [deleteTarget, setDeleteTarget] = useState<LrRow | null>(null);
-    const [deleteRemark, setDeleteRemark] = useState('');
     const [cancelTarget, setCancelTarget] = useState<LrRow | null>(null);
-    const [cancelRemark, setCancelRemark] = useState('');
     const [statusTarget, setStatusTarget] = useState<LrRow | null>(null);
-    const [statusRemark, setStatusRemark] = useState('');
-    const [startingOdometer, setStartingOdometer] = useState('');
-    const [endingOdometer, setEndingOdometer] = useState('');
     const mayViewFreight = permissions.can_view_freight !== false;
     const mayEdit = permissions.can_edit !== false;
     const columnCount = mayViewFreight ? 11 : 10;
@@ -242,71 +235,19 @@ export default function LorryReceiptsIndex({
         router.get(urls.index, {}, { preserveState: true });
     };
 
-    const submitDelete = () => {
-        if (!deleteTarget?.destroy_url || deleteRemark.trim() === '') {
-            return;
-        }
-
-        router.delete(deleteTarget.destroy_url, {
-            data: { remark: deleteRemark.trim() },
-            preserveScroll: true,
-            onSuccess: () => {
-                setDeleteTarget(null);
-                setDeleteRemark('');
-            },
-        });
-    };
-
-    const submitCancel = () => {
-        if (!cancelTarget?.cancel_url || cancelRemark.trim() === '') {
-            return;
-        }
-
-        router.post(
-            cancelTarget.cancel_url,
-            { remark: cancelRemark.trim() },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setCancelTarget(null);
-                    setCancelRemark('');
-                },
-            },
-        );
-    };
-
-    const submitStatusChange = () => {
-        const op = statusTarget?.primary_operation;
-        if (!op?.change_status_url || !op.next_status) {
-            return;
-        }
-
-        const payload: Record<string, string> = {
-            status: op.next_status,
-            remark: statusRemark.trim(),
-        };
-
-        if (
-            op.next_status === 'in_progress' &&
-            startingOdometer.trim() !== ''
-        ) {
-            payload.starting_odometer = startingOdometer.trim();
-        }
-
-        if (op.next_status === 'delivered' && endingOdometer.trim() !== '') {
-            payload.ending_odometer = endingOdometer.trim();
-        }
-
-        router.post(op.change_status_url, payload, {
-            preserveScroll: true,
-            onSuccess: () => {
-                setStatusTarget(null);
-                setStatusRemark('');
-                setStartingOdometer('');
-                setEndingOdometer('');
-            },
-        });
-    };
+    const actionSubject = (row: LrRow): BiltyActionSubject => ({
+        lrNumber: row.lr_number,
+        lrDate: row.lr_date,
+        workflow: workflowContextLabel(row.workflow_context),
+        isOwnFleet: row.workflow_context === 'own_fleet',
+        customer: row.billing_customer_name,
+        from: row.loading_station ?? row.from_text,
+        to: row.unloading_station ?? row.to_text,
+        vehicle: row.vehicle_registration,
+        statusLabel: row.status_label ?? row.status,
+        freightTotal: mayViewFreight ? row.freight_total : null,
+        linkedGroupNumber: row.linked_group?.group_number ?? null,
+    });
 
     const toolbar = (
         <div className="flex flex-wrap items-center gap-2">
@@ -325,14 +266,6 @@ export default function LorryReceiptsIndex({
             ) : null}
         </div>
     );
-
-    const statusDialogTitle = useMemo(() => {
-        if (!statusTarget?.primary_operation?.next_status) {
-            return 'Change Status';
-        }
-
-        return `Change Status → ${nextStatusLabel(statusTarget.primary_operation.next_status)}`;
-    }, [statusTarget]);
 
     return (
         <>
@@ -683,21 +616,11 @@ export default function LorryReceiptsIndex({
                                                                     ArrowRightLeft
                                                                 }
                                                                 label={`Change Status to ${nextStatusLabel(op.next_status)}`}
-                                                                onClick={() => {
+                                                                onClick={() =>
                                                                     setStatusTarget(
                                                                         row,
-                                                                    );
-                                                                    setStatusRemark(
-                                                                        '',
-                                                                    );
-                                                                    setStartingOdometer(
-                                                                        op.default_starting_odometer ??
-                                                                            '',
-                                                                    );
-                                                                    setEndingOdometer(
-                                                                        '',
-                                                                    );
-                                                                }}
+                                                                    )
+                                                                }
                                                                 variant="primary"
                                                                 size="sm"
                                                             />
@@ -770,14 +693,11 @@ export default function LorryReceiptsIndex({
                                                             <AppIconAction
                                                                 icon={Ban}
                                                                 label={`Cancel Bilty ${row.lr_number}`}
-                                                                onClick={() => {
+                                                                onClick={() =>
                                                                     setCancelTarget(
                                                                         row,
-                                                                    );
-                                                                    setCancelRemark(
-                                                                        '',
-                                                                    );
-                                                                }}
+                                                                    )
+                                                                }
                                                                 variant="warning"
                                                                 size="sm"
                                                             />
@@ -786,14 +706,11 @@ export default function LorryReceiptsIndex({
                                                             <AppIconAction
                                                                 icon={Trash2}
                                                                 label={`Delete Bilty ${row.lr_number}`}
-                                                                onClick={() => {
+                                                                onClick={() =>
                                                                     setDeleteTarget(
                                                                         row,
-                                                                    );
-                                                                    setDeleteRemark(
-                                                                        '',
-                                                                    );
-                                                                }}
+                                                                    )
+                                                                }
                                                                 variant="destructive"
                                                                 size="sm"
                                                             />
@@ -822,196 +739,34 @@ export default function LorryReceiptsIndex({
                 </AppIndexListCard>
             </AppIndexPage>
 
-            <Dialog
-                open={cancelTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setCancelTarget(null);
-                        setCancelRemark('');
+            {cancelTarget?.cancel_url ? (
+                <BiltyRemovalDialog
+                    action="cancel"
+                    subject={actionSubject(cancelTarget)}
+                    url={cancelTarget.cancel_url}
+                    onClose={() => setCancelTarget(null)}
+                />
+            ) : null}
+            {deleteTarget?.destroy_url ? (
+                <BiltyRemovalDialog
+                    action="delete"
+                    subject={actionSubject(deleteTarget)}
+                    url={deleteTarget.destroy_url}
+                    onClose={() => setDeleteTarget(null)}
+                />
+            ) : null}
+            {statusTarget?.primary_operation?.change_status_url &&
+            statusTarget.primary_operation.next_status ? (
+                <BiltyStatusChangeDialog
+                    subject={actionSubject(statusTarget)}
+                    nextStatus={statusTarget.primary_operation.next_status}
+                    url={statusTarget.primary_operation.change_status_url}
+                    defaultStartingOdometer={
+                        statusTarget.primary_operation.default_starting_odometer
                     }
-                }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Cancel Bilty</DialogTitle>
-                        <DialogDescription>
-                            Cancel Bilty {cancelTarget?.lr_number}. Enter a
-                            mandatory remark for the cancellation audit log.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-2">
-                        <Label htmlFor="cancel-remark" required>
-                            Cancellation remark
-                        </Label>
-                        <Input
-                            id="cancel-remark"
-                            required
-                            value={cancelRemark}
-                            onChange={(e) => setCancelRemark(e.target.value)}
-                            placeholder="Reason for cancellation"
-                        />
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                setCancelTarget(null);
-                                setCancelRemark('');
-                            }}
-                        >
-                            Keep Bilty
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={cancelRemark.trim() === ''}
-                            onClick={submitCancel}
-                        >
-                            Confirm Cancel
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            <Dialog
-                open={deleteTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setDeleteTarget(null);
-                        setDeleteRemark('');
-                    }
-                }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>Delete Pending Bilty</DialogTitle>
-                        <DialogDescription>
-                            Soft-delete Bilty {deleteTarget?.lr_number}. This
-                            cannot be undone from the register. Enter a
-                            mandatory remark.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-2">
-                        <Label htmlFor="delete-remark" required>
-                            Deletion remark
-                        </Label>
-                        <Input
-                            id="delete-remark"
-                            required
-                            value={deleteRemark}
-                            onChange={(e) => setDeleteRemark(e.target.value)}
-                            placeholder="Reason for deletion"
-                        />
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                setDeleteTarget(null);
-                                setDeleteRemark('');
-                            }}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="destructive"
-                            disabled={deleteRemark.trim() === ''}
-                            onClick={submitDelete}
-                        >
-                            Delete Bilty
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
-
-            <Dialog
-                open={statusTarget !== null}
-                onOpenChange={(open) => {
-                    if (!open) {
-                        setStatusTarget(null);
-                        setStatusRemark('');
-                        setStartingOdometer('');
-                        setEndingOdometer('');
-                    }
-                }}
-            >
-                <DialogContent>
-                    <DialogHeader>
-                        <DialogTitle>{statusDialogTitle}</DialogTitle>
-                        <DialogDescription>
-                            Current status:{' '}
-                            {statusTarget?.status_label ??
-                                statusTarget?.status ??
-                                '—'}
-                            . Associated Trip state will update with this
-                            change.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-3">
-                        {statusTarget?.primary_operation?.next_status ===
-                        'in_progress' ? (
-                            <div className="space-y-1">
-                                <Label htmlFor="starting-odo">
-                                    Starting odometer
-                                </Label>
-                                <Input
-                                    id="starting-odo"
-                                    value={startingOdometer}
-                                    onChange={(e) =>
-                                        setStartingOdometer(e.target.value)
-                                    }
-                                    inputMode="decimal"
-                                />
-                            </div>
-                        ) : null}
-                        {statusTarget?.primary_operation?.next_status ===
-                        'delivered' ? (
-                            <div className="space-y-1">
-                                <Label htmlFor="ending-odo">
-                                    Ending odometer
-                                </Label>
-                                <Input
-                                    id="ending-odo"
-                                    value={endingOdometer}
-                                    onChange={(e) =>
-                                        setEndingOdometer(e.target.value)
-                                    }
-                                    inputMode="decimal"
-                                />
-                            </div>
-                        ) : null}
-                        <div className="space-y-1">
-                            <Label htmlFor="status-remark">Remark</Label>
-                            <Input
-                                id="status-remark"
-                                value={statusRemark}
-                                onChange={(e) =>
-                                    setStatusRemark(e.target.value)
-                                }
-                                placeholder="Optional remark"
-                            />
-                        </div>
-                    </div>
-                    <DialogFooter>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                                setStatusTarget(null);
-                                setStatusRemark('');
-                            }}
-                        >
-                            Cancel
-                        </Button>
-                        <Button type="button" onClick={submitStatusChange}>
-                            Confirm Status Change
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+                    onClose={() => setStatusTarget(null)}
+                />
+            ) : null}
         </>
     );
 }

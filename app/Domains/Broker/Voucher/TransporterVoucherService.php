@@ -673,6 +673,20 @@ final class TransporterVoucherService
     }
 
     /**
+     * Payment mode options with the status a new voucher starts in, for payment confirmations.
+     *
+     * @return list<array{value: string, label: string, initial_status_label: string}>
+     */
+    public function paymentModeOptions(): array
+    {
+        return array_map(fn (VoucherPaymentMode $mode): array => [
+            'value' => $mode->value,
+            'label' => $mode->label(),
+            'initial_status_label' => $this->defaultStatusForMode($mode)->label(),
+        ], VoucherPaymentMode::cases());
+    }
+
+    /**
      * Release Pending / In Progress vouchers when a Lorry Hire is cancelled.
      */
     public function releaseUnpaidReservationsForCancelledHire(

@@ -2,6 +2,11 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Eye, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
+import {
+    VoucherStatusDialog,
+    voucherStatusLabel,
+} from '@/components/broker/voucher-status-dialog';
+import { FinancialValue } from '@/components/form-confirmation/confirmation-financials';
 import { DisplayDate } from '@/components/display-date';
 import {
     AppIndexFilters,
@@ -78,7 +83,7 @@ export default function VouchersIndex({
     vouchers,
     urls,
 }: Props) {
-    const [rowProcessingId, setRowProcessingId] = useState<string | null>(null);
+    const [rowTransition, setRowTransition] = useState<VoucherRow | null>(null);
     const filterQuery = {
         search: filters.search || undefined,
         lr_number: filters.lr_number || undefined,
@@ -361,36 +366,15 @@ export default function VouchersIndex({
                                                             size="sm"
                                                             variant="outline"
                                                             className="h-7 text-xs"
-                                                            disabled={
-                                                                rowProcessingId ===
-                                                                row.id
+                                                            onClick={() =>
+                                                                setRowTransition(
+                                                                    row,
+                                                                )
                                                             }
-                                                            onClick={() => {
-                                                                setRowProcessingId(
-                                                                    row.id,
-                                                                );
-                                                                router.post(
-                                                                    row.urls
-                                                                        .status!,
-                                                                    {
-                                                                        status: row.next_status,
-                                                                    },
-                                                                    {
-                                                                        preserveScroll: true,
-                                                                        preserveState: true,
-                                                                        onFinish:
-                                                                            () =>
-                                                                                setRowProcessingId(
-                                                                                    null,
-                                                                                ),
-                                                                    },
-                                                                );
-                                                            }}
                                                         >
                                                             Mark{' '}
-                                                            {row.next_status.replaceAll(
-                                                                '_',
-                                                                ' ',
+                                                            {voucherStatusLabel(
+                                                                row.next_status,
                                                             )}
                                                         </Button>
                                                     ) : null}
@@ -418,6 +402,47 @@ export default function VouchersIndex({
                     </div>
                 </AppIndexListCard>
             </AppIndexPage>
+            {rowTransition?.next_status && rowTransition.urls.status ? (
+                <VoucherStatusDialog
+                    title={`Mark Voucher ${rowTransition.voucher_number} ${voucherStatusLabel(rowTransition.next_status)}?`}
+                    identification={[
+                        {
+                            label: 'Voucher No.',
+                            value: rowTransition.voucher_number,
+                        },
+                        { label: 'Bilty No.', value: rowTransition.lr_number },
+                        {
+                            label: 'Truck No.',
+                            value: rowTransition.vehicle_registration,
+                        },
+                        {
+                            label: 'Transporter',
+                            value: rowTransition.transporter_name,
+                        },
+                        {
+                            label: 'Payment Mode',
+                            value: rowTransition.payment_mode_label,
+                        },
+                        {
+                            label: 'Amount',
+                            value:
+                                rowTransition.amount === null ? null : (
+                                    <FinancialValue
+                                        value={rowTransition.amount}
+                                        role="payment"
+                                    />
+                                ),
+                        },
+                    ]}
+                    currentStatusLabel={
+                        rowTransition.status_label ??
+                        voucherStatusLabel(rowTransition.status)
+                    }
+                    nextStatus={rowTransition.next_status}
+                    url={rowTransition.urls.status}
+                    onClose={() => setRowTransition(null)}
+                />
+            ) : null}
         </>
     );
 }

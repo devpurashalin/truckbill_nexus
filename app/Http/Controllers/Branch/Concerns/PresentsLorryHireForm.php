@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Branch\Concerns;
 use App\Domains\Consignment\Enums\FreightRateSemantics;
 use App\Domains\Consignment\Support\FreightRateTypeCatalog;
 use App\Models\LorryReceipt;
+use App\Models\LrEwayBill;
 use App\Models\LrGoodsRow;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Validation\Rule;
@@ -28,7 +29,8 @@ trait PresentsLorryHireForm
      *         loading_station: string|null,
      *         unloading_station: string|null,
      *         payee_type: string|null,
-     *         payee_type_label: string|null
+     *         payee_type_label: string|null,
+     *         eway_bill_numbers: list<string>
      *     },
      *     goodsRows: list<array{
      *         id: string,
@@ -51,6 +53,7 @@ trait PresentsLorryHireForm
             'consignee',
             'vehicle.ownerParty',
             'goodsRows.goodsType',
+            'ewayBills',
         ]);
 
         return [
@@ -71,6 +74,7 @@ trait PresentsLorryHireForm
                     'agency' => 'Agency',
                     default => null,
                 },
+                'eway_bill_numbers' => array_values($lorryReceipt->ewayBills->map(fn (LrEwayBill $bill): string => $bill->ewb_number)->all()),
             ],
             'goodsRows' => array_values($lorryReceipt->goodsRows->map(fn (LrGoodsRow $row): array => [
                 'id' => $row->id,

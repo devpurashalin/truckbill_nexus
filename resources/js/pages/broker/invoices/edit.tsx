@@ -1,7 +1,13 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import {
+    InvoiceConfirmationDialog,
+    type InvoiceConfirmationReview,
+    type InvoicePartyReview,
+    type InvoiceTotalsReview,
+} from '@/components/broker/invoice-confirmation-dialog';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import type { ChangeReview } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,6 +16,7 @@ import {
     LrfPage,
     LrfSection,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/display-format';
 
 type EligibleLr = {
@@ -23,16 +30,18 @@ type EligibleLr = {
     pod_number: string | null;
 };
 
-type Preview = {
-    freight_total: string | null;
-    charges_total: string | null;
-    shortage_damage_total: string | null;
-    taxable_total: string | null;
-    gst_amount: string | null;
-    cgst_amount?: string | null;
-    sgst_amount?: string | null;
-    igst_amount?: string | null;
-    invoice_total: string | null;
+type Preview = InvoiceTotalsReview & {
+    supplier_gstin?: string | null;
+    supplier_state?: string | null;
+    billing_customer?: InvoicePartyReview | null;
+    lines?: Array<{
+        lorry_receipt_id: string;
+        lr_number: string;
+        freight_amount: string | null;
+        charges_amount: string | null;
+        shortage_damage_amount: string | null;
+        line_total: string | null;
+    }>;
 };
 
 type Props = {
@@ -122,7 +131,8 @@ export default function BrokerInvoiceEdit({
     const [preview, setPreview] = useState<Preview | null>(null);
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+    const [submitting, setSubmitting] = useState(false);
 
     const isCustom = Boolean(invoice.custom_invoice_type);
 
@@ -157,36 +167,137 @@ export default function BrokerInvoiceEdit({
             .catch(() => setPreview(null));
     }, [isCustom, selected, urls.preview]);
 
+    const receiptNumber = (id: string): string =>
+        [...eligibleWithMemo, ...eligibleWithoutMemo].find((lr) => lr.id === id)
+            ?.lr_number ?? '—';
+    const biltyChanges = (): ChangeReview[] => {
+        if (isCustom) {
+            return [];
+        }
+        const original = selectedLorryReceiptIds ?? [];
+
+        return [
+            ...selected
+                .filter((id) => !original.includes(id))
+                .map((id): ChangeReview => ({
+                    label: 'Bilty',
+                    previous: '—',
+                    next: receiptNumber(id),
+                    changeType: 'added',
+                })),
+            ...original
+                .filter((id) => !selected.includes(id))
+                .map((id): ChangeReview => ({
+                    label: 'Bilty',
+                    previous: receiptNumber(id),
+                    next: '—',
+                    changeType: 'removed',
+                })),
+        ];
+    };
+    const totalChanges = (): ChangeReview[] =>
+        preview
+            ? diffScalarFields(
+                  {
+                      taxable_total: invoice.taxable_total,
+                      gst_amount: invoice.gst_amount,
+                      invoice_total: invoice.invoice_total,
+                  },
+                  {
+                      taxable_total: preview.taxable_total,
+                      gst_amount: preview.gst_amount,
+                      invoice_total: preview.invoice_total,
+                  },
+                  [
+                      {
+                          key: 'taxable_total',
+                          label: 'Taxable Amount',
+                          format: (value) => formatAmount(value as string),
+                      },
+                      {
+                          key: 'gst_amount',
+                          label: 'GST',
+                          format: (value) => formatAmount(value as string),
+                      },
+                      {
+                          key: 'invoice_total',
+                          label: 'Invoice Total',
+                          format: (value) => formatAmount(value as string),
+                      },
+                  ],
+              ).map((change) => ({ ...change, group: 'Financial impact' }))
+            : [];
+    const dateLabel = (value: unknown): string =>
+        value ? formatDisplayDate(value as string) : '';
+
+    const review: InvoiceConfirmationReview = {
+        mode: 'edit',
+        title: `Confirm Invoice Update — ${invoice.invoice_number}`,
+        details: [
+            { label: 'Invoice No.', value: invoice.invoice_number },
+            {
+                label: 'Invoice Date',
+                value: invoiceDate ? formatDisplayDate(invoiceDate) : null,
+            },
+            {
+                label: 'Payment Terms',
+                value: dueDate
+                    ? `Due ${formatDisplayDate(dueDate)}`
+                    : 'Default credit period',
+            },
+            {
+                label: 'Bilties',
+                value: isCustom ? 'Custom invoice' : String(selected.length),
+            },
+        ],
+        customer: preview?.billing_customer ?? {
+            name: invoice.billing_customer_name,
+            gstin: null,
+            address: null,
+            state: null,
+        },
+        supplier: preview
+            ? {
+                  gstin: preview.supplier_gstin ?? null,
+                  state: preview.supplier_state ?? null,
+              }
+            : null,
+        bilties: [],
+        totals: preview,
+        changes: [
+            ...diffScalarFields(
+                {
+                    manual_invoice_number: invoice.manual_invoice_number ?? '',
+                    invoice_date: invoice.invoice_date_iso ?? '',
+                    due_date: invoice.due_date_iso ?? '',
+                },
+                {
+                    manual_invoice_number: manualNumber,
+                    invoice_date: invoiceDate,
+                    due_date: dueDate,
+                },
+                [
+                    {
+                        key: 'manual_invoice_number',
+                        label: 'Manual Invoice No.',
+                    },
+                    {
+                        key: 'invoice_date',
+                        label: 'Invoice Date',
+                        format: dateLabel,
+                    },
+                    { key: 'due_date', label: 'Due Date', format: dateLabel },
+                ],
+            ),
+            ...biltyChanges(),
+            ...totalChanges(),
+        ],
+        editRemark: remark,
+    };
+
     const handleBeforeSubmit = (): boolean => {
         if (!submitAllowed.current) {
-            setReviewFields([
-                {
-                    label: 'Invoice',
-                    value: invoice.invoice_number,
-                },
-                {
-                    label: 'Manual invoice #',
-                    value: manualNumber || '— (Cleared)',
-                },
-                {
-                    label: 'Invoice date',
-                    value: invoiceDate || '—',
-                },
-                {
-                    label: 'Due date',
-                    value: dueDate || 'Default credit period',
-                },
-                {
-                    label: 'Bilties selected',
-                    value: isCustom ? 'Custom lines' : String(selected.length),
-                },
-                {
-                    label: 'Invoice total',
-                    value: formatAmount(
-                        preview?.invoice_total ?? invoice.invoice_total,
-                    ),
-                },
-            ]);
+            setConfirmErrors([]);
             setConfirmOpen(true);
 
             return false;
@@ -211,6 +322,12 @@ export default function BrokerInvoiceEdit({
                     method="put"
                     className="space-y-3"
                     onBefore={handleBeforeSubmit}
+                    onStart={() => setSubmitting(true)}
+                    onFinish={() => setSubmitting(false)}
+                    onSuccess={() => setConfirmOpen(false)}
+                    onError={(errors) =>
+                        setConfirmErrors([...new Set(Object.values(errors))])
+                    }
                 >
                     {({ processing, errors }) => (
                         <>
@@ -397,22 +514,19 @@ export default function BrokerInvoiceEdit({
                     )}
                 </Form>
 
-                <FormConfirmationDialog
+                <InvoiceConfirmationDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
-                    mode="edit"
-                    title="Save changes to this customer invoice?"
-                    description="Review updated invoice reference, dates, and selected Bilties before saving."
-                    fields={reviewFields}
+                    review={review}
+                    processing={submitting}
+                    errors={confirmErrors}
                     onConfirm={() => {
                         submitAllowed.current = true;
-                        setConfirmOpen(false);
-                        window.setTimeout(() => {
-                            const formElement = document.getElementById(
-                                'broker-invoice-edit-form',
-                            ) as HTMLFormElement | null;
-                            formElement?.requestSubmit();
-                        }, 0);
+                        setConfirmErrors([]);
+                        const formElement = document.getElementById(
+                            'broker-invoice-edit-form',
+                        ) as HTMLFormElement | null;
+                        formElement?.requestSubmit();
                     }}
                 />
             </LrfPage>

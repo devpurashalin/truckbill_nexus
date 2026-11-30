@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import { demoCredentials, loginAs } from './auth';
+import { certifyConfirmation } from './confirmation-certification';
 import { enterDemoAlphaBranch } from './demo-workspace';
 
 export type BrokerLrContext = {
@@ -19,7 +20,7 @@ function todayIsoDate(): string {
  */
 async function confirmFormDialog(page: Page): Promise<void> {
     const confirm = page.getByRole('button', {
-        name: /Confirm (create|save|delete)|Confirm & (Create|Update)|Save changes/i,
+        name: /Confirm (create|save|delete|payment)|Confirm & (Create|Update)|Save changes/i,
     });
     const visible = await confirm
         .waitFor({ state: 'visible', timeout: 5_000 })
@@ -443,7 +444,8 @@ export async function recordVoucherPaymentFromHire(
     await selectOptionAt(page, '#voucher_bank_cash_account_id', 0);
     await dialog.getByRole('button', { name: 'Submit Payment' }).click();
     await page
-        .getByRole('button', { name: 'Record payment', exact: true })
+        .getByTestId('confirmation-dialog')
+        .getByRole('button', { name: 'Confirm Payment', exact: true })
         .click();
 
     await expect(
@@ -726,12 +728,12 @@ export async function createLinkedBiltyViaUi(
     await page
         .getByRole('button', { name: 'Save Linked Bilty', exact: true })
         .click();
-    const confirm = page.getByRole('button', {
-        name: 'Save Linked Bilties',
-        exact: true,
-    });
+    const confirm = page
+        .getByTestId('confirmation-dialog')
+        .getByRole('button', { name: 'Confirm & Create', exact: true });
     await expect(confirm).toBeVisible({ timeout: 10_000 });
     await linkedBiltyScreenshot(page, '02-linked-bilty-create-confirmation');
+    await certifyConfirmation(page, 'a-linked-bilty', 'linked-bilty-create');
     await confirm.click();
 
     await expect(page).toHaveURL(/\/broker\/linked-bilties\/[0-9a-f-]+$/, {
@@ -765,9 +767,12 @@ export async function editLinkedBiltyViaUi(
     await page
         .getByRole('button', { name: 'Save Linked Bilties', exact: true })
         .click();
-    const confirm = page.getByRole('button', { name: 'Confirm save' });
+    const confirm = page
+        .getByTestId('confirmation-dialog')
+        .getByRole('button', { name: 'Confirm & Update', exact: true });
     await expect(confirm).toBeVisible({ timeout: 10_000 });
     await linkedBiltyScreenshot(page, '04-linked-bilty-edit-confirmation');
+    await certifyConfirmation(page, 'a-linked-bilty', 'linked-bilty-edit');
     await confirm.click();
     await expect(page).toHaveURL(new RegExp(`${linked.groupPath}$`), {
         timeout: 30_000,
@@ -820,11 +825,12 @@ export async function recordCombinedPaymentFromGoodHires(
     await linkedBiltyScreenshot(page, '07-combined-payment-dialog');
 
     await page.getByRole('button', { name: 'Submit Combined Payment' }).click();
-    const confirm = page.getByRole('button', {
-        name: 'Record Combined Payment',
-    });
+    const confirm = page
+        .getByTestId('confirmation-dialog')
+        .getByRole('button', { name: 'Confirm Payment', exact: true });
     await expect(confirm).toBeVisible({ timeout: 10_000 });
     await linkedBiltyScreenshot(page, '08-combined-payment-confirmation');
+    await certifyConfirmation(page, 'b-payments', 'combined-payment');
     await confirm.click();
 
     await expect(dialog).toBeHidden({ timeout: 30_000 });

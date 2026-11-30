@@ -560,7 +560,9 @@ test('combined payment splits proportionally into vouchers linked by one payment
     $this->getJson(route('branch.broker.linked-bilties.pay.context', [$group]))
         ->assertOk()
         ->assertJsonPath('group_payable', '10000.00')
-        ->assertJsonCount(2, 'members');
+        ->assertJsonCount(2, 'members')
+        ->assertJsonFragment(['value' => VoucherPaymentMode::PaidToPump->value, 'initial_status_label' => VoucherStatus::Pending->label()])
+        ->assertJsonFragment(['value' => VoucherPaymentMode::AdjustInAdvance->value, 'initial_status_label' => VoucherStatus::InProgress->label()]);
 
     lbwActAs($ctx);
     $this->postJson(route('branch.broker.linked-bilties.pay.preview', [$group]), ['amount' => '2500'])

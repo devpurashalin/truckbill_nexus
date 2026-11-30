@@ -1,5 +1,9 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { AppIconAction } from '@/components/app-icon-action';
+import {
+    VoucherStatusDialog,
+    voucherStatusLabel,
+} from '@/components/broker/voucher-status-dialog';
 import {
     FbCompactTable,
     FbDetailCard,
@@ -15,6 +19,7 @@ import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { DisplayDate } from '@/components/display-date';
+import { FinancialValue } from '@/components/form-confirmation/confirmation-financials';
 import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Props = {
@@ -87,7 +92,7 @@ export default function VoucherShow({
     nextStatus,
     urls,
 }: Props) {
-    const [statusProcessing, setStatusProcessing] = useState(false);
+    const [statusOpen, setStatusOpen] = useState(false);
     const hire = voucher.lorry_hire;
     const outstandingNumber = Number(hire?.outstanding_amount ?? NaN);
     const balanceDue =
@@ -350,39 +355,16 @@ export default function VoucherShow({
 
                             {permissions.can_status && nextStatus ? (
                                 <FbDetailCard title="Status action">
-                                    <form
-                                        className="flex flex-wrap items-center gap-3 px-4 py-3"
-                                        onSubmit={(event) => {
-                                            event.preventDefault();
-                                            if (
-                                                !nextStatus ||
-                                                statusProcessing
-                                            ) {
-                                                return;
-                                            }
-                                            setStatusProcessing(true);
-                                            router.post(
-                                                urls.status,
-                                                { status: nextStatus },
-                                                {
-                                                    preserveScroll: true,
-                                                    onFinish: () =>
-                                                        setStatusProcessing(
-                                                            false,
-                                                        ),
-                                                },
-                                            );
-                                        }}
-                                    >
+                                    <div className="flex flex-wrap items-center gap-3 px-4 py-3">
                                         <Button
-                                            type="submit"
-                                            disabled={statusProcessing}
+                                            type="button"
+                                            onClick={() => setStatusOpen(true)}
                                             className="bg-[#2FB36F] text-white hover:bg-[#279960]"
                                         >
                                             Mark as{' '}
-                                            {nextStatus.replaceAll('_', ' ')}
+                                            {voucherStatusLabel(nextStatus)}
                                         </Button>
-                                    </form>
+                                    </div>
                                 </FbDetailCard>
                             ) : null}
                         </>
@@ -453,6 +435,39 @@ export default function VoucherShow({
                     }
                 />
             </FbDetailPage>
+            {statusOpen && nextStatus ? (
+                <VoucherStatusDialog
+                    title={`Mark Voucher ${voucher.voucher_number} ${voucherStatusLabel(nextStatus)}?`}
+                    identification={[
+                        { label: 'Voucher No.', value: voucher.voucher_number },
+                        { label: 'Lorry Hire No.', value: hire?.hire_number },
+                        { label: 'Bilty No.', value: hire?.lr_number },
+                        { label: 'Payee', value: voucher.payee_name },
+                        {
+                            label: 'Payment Mode',
+                            value:
+                                voucher.payment_mode_label ??
+                                voucher.payment_mode,
+                        },
+                        {
+                            label: 'Amount',
+                            value: (
+                                <FinancialValue
+                                    value={voucher.amount}
+                                    role="payment"
+                                />
+                            ),
+                        },
+                    ]}
+                    currentStatusLabel={
+                        voucher.status_label ??
+                        voucherStatusLabel(voucher.status)
+                    }
+                    nextStatus={nextStatus}
+                    url={urls.status}
+                    onClose={() => setStatusOpen(false)}
+                />
+            ) : null}
         </>
     );
 }

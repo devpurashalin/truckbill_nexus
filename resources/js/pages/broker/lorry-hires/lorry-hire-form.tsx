@@ -1,11 +1,12 @@
 import { Head, Link, router, useForm, useHttp } from '@inertiajs/react';
 import { useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type {
-    ChangeReview,
-    FieldReviewSection,
-} from '@/components/form-confirmation/types';
+import {
+    LorryHireConfirmationDialog,
+    type LorryHireConfirmationReview,
+    type LorryHireReviewContext,
+} from '@/components/broker/lorry-hire-confirmation-dialog';
+import type { ChangeReview } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,6 +17,7 @@ import {
     formatPercent,
     formatQuantity,
     formatRate,
+    formatWeightMt,
 } from '@/lib/display-format';
 import { formatDisplayDate } from '@/lib/dates';
 import { toneWhenNonZero } from '@/lib/financial-tone';
@@ -145,6 +147,7 @@ export type LorryHireFormProps = {
         unloading_station: string | null;
         payee_type?: string | null;
         payee_type_label?: string | null;
+        eway_bill_numbers?: string[];
     };
     payee: { id: string; name: string } | null;
     payeeBlockedReason: string | null;
@@ -239,6 +242,64 @@ function initialCustomAmounts(
     }));
 }
 
+const ADJUSTMENTS_GROUP = 'Additional Charges';
+const FINANCIAL_IMPACT_GROUP = 'Financial impact';
+
+const FIXED_ADJUSTMENT_FIELDS: Array<{
+    key: keyof FixedAdjustmentsDraft;
+    label: string;
+}> = [
+    { key: 'detention', label: 'Detention' },
+    { key: 'deviation', label: 'Deviation' },
+    { key: 'misc_expense', label: 'Misc. Expense' },
+    { key: 'unloading_weight', label: 'Unloading Weight' },
+    { key: 'shortage', label: 'Shortage' },
+    { key: 'damage', label: 'Damage' },
+];
+
+function fixedAdjustmentLabel(
+    key: keyof FixedAdjustmentsDraft,
+    value: string,
+): string {
+    if (value.trim() === '') {
+        return '—';
+    }
+
+    return key === 'unloading_weight'
+        ? formatWeightMt(value)
+        : formatAmount(value);
+}
+
+/** Additional Charges edits in amber adjustment tone (Rules §49). */
+function fixedAdjustmentChanges(
+    previous: FixedAdjustmentsDraft,
+    next: FixedAdjustmentsDraft,
+): ChangeReview[] {
+    return FIXED_ADJUSTMENT_FIELDS.flatMap(({ key, label }) => {
+        const before = fixedAdjustmentLabel(key, previous[key]);
+        const after = fixedAdjustmentLabel(key, next[key]);
+        if (before === after) {
+            return [];
+        }
+
+        return [
+            {
+                label,
+                previous: before,
+                next: after,
+                changeType:
+                    before === '—'
+                        ? 'added'
+                        : after === '—'
+                          ? 'removed'
+                          : 'modified',
+                nextTone: 'warning',
+                group: ADJUSTMENTS_GROUP,
+            } satisfies ChangeReview,
+        ];
+    });
+}
+
 /** Server revision plan → highlighted previous / proposed values for the confirmation. */
 function revisionChanges(
     plan: RevisionPlan,
@@ -313,25 +374,25 @@ function revisionChanges(
         'Transporter Freight',
         formatAmount(plan.before.freight_total),
         formatAmount(plan.after.freight_total),
-        'Financial impact',
+        FINANCIAL_IMPACT_GROUP,
     );
     push(
         'TDS',
         formatAmount(plan.before.tds_amount),
         formatAmount(plan.after.tds_amount),
-        'Financial impact',
+        FINANCIAL_IMPACT_GROUP,
     );
     push(
         'Net Payable',
         formatAmount(plan.before.net_payable),
         formatAmount(plan.after.net_payable),
-        'Financial impact',
+        FINANCIAL_IMPACT_GROUP,
     );
     push(
         'Outstanding Balance',
         formatAmount(plan.before.outstanding_amount),
         formatAmount(plan.after.outstanding_amount),
-        'Financial impact',
+        FINANCIAL_IMPACT_GROUP,
     );
 
     return changes;
@@ -366,6 +427,7 @@ export default function LorryHireForm({
     const previewRequest = useHttp<Record<string, never>, RevisionPlan>({});
     const submitting = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
     const [plan, setPlan] = useState<RevisionPlan | null>(null);
     const [memoDeliverOpen, setMemoDeliverOpen] = useState(false);
 
@@ -431,10 +493,6 @@ export default function LorryHireForm({
     const adjustmentsEditable =
         isEdit && (hire.adjustments_editable ?? false) === true;
 
-    const route =
-        [lorryReceipt.loading_station, lorryReceipt.unloading_station]
-            .filter(Boolean)
-            .join(' → ') || '—';
     const goodsLabel = goodsRows.map((row) => row.label).join(', ') || '—';
     const unitsLabel = sumUnits(goodsRows.map((row) => row.package_count));
     const actualWeightLabel = sumKgAsMtLabel(
@@ -547,148 +605,110 @@ export default function LorryHireForm({
                 : undefined,
     });
 
-    const biltySummarySection = (): FieldReviewSection => ({
-        title: 'Bilty summary',
-        fields: [
-            { label: 'Bilty Number', value: dash(lorryReceipt.lr_number) },
-            {
-                label: 'Bilty Date',
-                value: formatDisplayDate(lorryReceipt.lr_date),
-            },
-            { label: 'Customer', value: dash(lorryReceipt.customer_name) },
-            { label: 'Consignor', value: dash(lorryReceipt.consignor_name) },
-            { label: 'Consignee', value: dash(lorryReceipt.consignee_name) },
-            {
-                label: 'Truck Number',
-                value: dash(lorryReceipt.vehicle_registration),
-            },
-            { label: 'Payee', value: dash(payee?.name) },
-            {
-                label: 'Payee Type',
-                value: dash(lorryReceipt.payee_type_label),
-            },
-            { label: 'Route', value: route },
-        ],
+    const reviewContext: LorryHireReviewContext = {
+        hireNumber: hire?.hire_number ?? null,
+        biltyNumber: lorryReceipt.lr_number,
+        biltyDate: lorryReceipt.lr_date,
+        customer: lorryReceipt.customer_name,
+        truck: lorryReceipt.vehicle_registration,
+        payee: payee?.name ?? null,
+        payeeType: lorryReceipt.payee_type_label ?? null,
+        consignor: lorryReceipt.consignor_name,
+        consignee: lorryReceipt.consignee_name,
+        from: lorryReceipt.loading_station,
+        to: lorryReceipt.unloading_station,
+        ewayBills: lorryReceipt.eway_bill_numbers ?? [],
+    };
+
+    const createReview = (): LorryHireConfirmationReview => ({
+        mode: 'create',
+        context: reviewContext,
+        hireDate: form.data.hire_date,
+        remarks: form.data.remarks.trim(),
+        showCustomerFreight: visibleCustomerFreight !== null,
+        goods: goodsRows.map((row, index) => {
+            const line = form.data.goods_lines[index];
+            const customerLine = visibleCustomerFreight?.lines.find(
+                (candidate) => candidate.lr_goods_row_id === row.id,
+            );
+
+            return {
+                label: row.label,
+                chargedWeightKg: row.charged_weight ?? row.actual_weight,
+                customerRateType: customerLine?.rate_type
+                    ? freightRateTypeLabel(customerLine.rate_type)
+                    : null,
+                customerRate: customerLine?.rate ?? null,
+                customerFreight: customerLine?.customer_freight_amount ?? null,
+                transporterRateType: freightRateTypeLabel(line.rate_type),
+                transporterRate: line.rate,
+                transporterFreight: lineFreights[index],
+            };
+        }),
+        customAmounts: form.data.custom_amounts
+            .filter((row) => row.amount.trim() !== '')
+            .map((row) => ({
+                description: row.description.trim() || '—',
+                amount: row.amount,
+            })),
+        financials: {
+            customerFreight: visibleCustomerFreight?.total ?? null,
+            transporterFreight: financials.transporterFreight,
+            customAmounts: customTotal,
+            tdsPercent: tdsPreview?.applicable_percent ?? null,
+            tdsAmount: financials.tdsAmount,
+            netPayable,
+            profitOrLoss,
+        },
     });
 
-    const createReviewSections = (): FieldReviewSection[] => [
-        biltySummarySection(),
-        {
-            title: 'Hire details',
-            layout: 'full',
-            fields: [
-                {
-                    label: 'Hire Date',
-                    value: formatDisplayDate(form.data.hire_date),
-                },
-                ...(form.data.remarks.trim() !== ''
-                    ? [{ label: 'Remarks', value: form.data.remarks.trim() }]
-                    : []),
-            ],
-            table: {
-                headers: [
-                    'Goods',
-                    'Charged Weight',
-                    ...(visibleCustomerFreight ? ['Customer Freight'] : []),
-                    'Rate Type',
-                    'Transporter Rate',
-                    'Transporter Freight',
-                ],
-                rows: goodsRows.map((row, index) => {
-                    const line = form.data.goods_lines[index];
-                    const customerLine = visibleCustomerFreight?.lines.find(
-                        (candidate) => candidate.lr_goods_row_id === row.id,
-                    );
-
-                    return [
-                        row.label,
-                        formatKgAsMt(row.charged_weight ?? row.actual_weight),
-                        ...(visibleCustomerFreight
-                            ? [
-                                  formatAmount(
-                                      customerLine?.customer_freight_amount,
-                                  ),
-                              ]
-                            : []),
-                        freightRateTypeLabel(line.rate_type),
-                        formatRate(line.rate),
-                        formatAmount(lineFreights[index]),
-                    ];
-                }),
-            },
-        },
-        ...(form.data.custom_amounts.length > 0
-            ? [
-                  {
-                      title: 'Custom Amounts',
-                      table: {
-                          headers: ['Particulars', 'Amount (+/−)'],
-                          rows: form.data.custom_amounts.map((row) => [
-                              row.description.trim() || '—',
-                              formatAmount(row.amount),
-                          ]),
-                      },
-                  },
-              ]
-            : []),
-        {
-            title: 'Financial summary',
-            fields: [
-                {
-                    label: 'Transporter Freight',
-                    value: formatAmount(financials.transporterFreight),
-                },
-                ...(customTotal !== 0
-                    ? [
-                          {
-                              label: 'Custom Amounts',
-                              value: formatAmount(customTotal),
-                          },
-                      ]
-                    : []),
-                {
-                    label: `Applicable TDS (${tdsPercentLabel})`,
-                    value: tdsAmountLabel,
-                },
-                {
-                    label: 'Net Payable',
-                    value: formatAmount(financials.netPayable),
-                    emphasis: 'total',
-                },
-                ...(profitOrLoss !== null
-                    ? [
-                          {
-                              label: profitOrLoss < 0 ? 'Loss' : 'Profit',
-                              value: formatAmount(Math.abs(profitOrLoss)),
-                          },
-                      ]
-                    : []),
-            ],
-        },
-    ];
-
-    const editSupplementarySections = (
+    const editReview = (
         revision: RevisionPlan,
-    ): FieldReviewSection[] => [
-        biltySummarySection(),
-        {
-            title: 'Payments',
-            fields: [
-                {
-                    label: 'Total Voucher Amount',
-                    value: formatAmount(revision.reserved_voucher_amount),
-                },
-                {
-                    label: 'Revised Outstanding Balance',
-                    value: formatAmount(revision.after.outstanding_amount),
-                    emphasis: 'total',
-                },
-                ...(revision.tds_locked_reason
-                    ? [{ label: 'TDS', value: revision.tds_locked_reason }]
-                    : []),
+    ): LorryHireConfirmationReview | null => {
+        if (!isEdit) {
+            return null;
+        }
+        const detailChanges = revisionChanges(revision, goodsRows);
+        const adjustmentChanges = fixedAdjustmentChanges(
+            hire.fixed_adjustments,
+            form.data.fixed_adjustments,
+        );
+        const isImpact = (change: ChangeReview) =>
+            change.group === FINANCIAL_IMPACT_GROUP;
+        const fieldChanges = detailChanges.filter(
+            (change) => !isImpact(change),
+        );
+
+        return {
+            mode: 'edit',
+            context: reviewContext,
+            changes: [
+                ...fieldChanges,
+                ...adjustmentChanges,
+                ...detailChanges.filter(isImpact),
             ],
-        },
-    ];
+            adjustmentOnly:
+                adjustmentChanges.length > 0 && fieldChanges.length === 0,
+            editRemark: form.data.edit_remark.trim(),
+            revised: {
+                netPayable: revision.after.net_payable,
+                voucherTotal: revision.reserved_voucher_amount,
+                outstanding: revision.after.outstanding_amount,
+            },
+            tdsLockedReason: revision.tds_locked_reason,
+        };
+    };
+
+    const review = isEdit
+        ? plan !== null
+            ? editReview(plan)
+            : null
+        : createReview();
+
+    const openConfirmation = () => {
+        setConfirmErrors([]);
+        setConfirmOpen(true);
+    };
 
     const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -696,7 +716,7 @@ export default function LorryHireForm({
             return;
         }
         if (!isEdit) {
-            setConfirmOpen(true);
+            openConfirmation();
 
             return;
         }
@@ -721,7 +741,7 @@ export default function LorryHireForm({
                     return;
                 }
                 setPlan(response);
-                setConfirmOpen(true);
+                openConfirmation();
             },
             onError: (errors) => {
                 form.setError(
@@ -736,9 +756,12 @@ export default function LorryHireForm({
             return;
         }
         submitting.current = true;
-        setConfirmOpen(false);
+        setConfirmErrors([]);
         const options = {
             preserveScroll: true,
+            onSuccess: () => setConfirmOpen(false),
+            onError: (errors: Record<string, string>) =>
+                setConfirmErrors([...new Set(Object.values(errors))]),
             onFinish: () => {
                 submitting.current = false;
             },
@@ -1231,57 +1254,22 @@ export default function LorryHireForm({
                     </form>
                 )}
 
-                {isEdit ? (
-                    <FormConfirmationDialog
-                        open={confirmOpen && plan !== null}
-                        onOpenChange={(open) => {
-                            if (!open && form.processing) {
-                                return;
-                            }
-                            setConfirmOpen(open);
-                        }}
-                        size="large"
-                        processing={form.processing}
-                        mode="edit"
-                        title="Save Lorry Hire changes?"
-                        description="Previous and proposed values are recalculated by the server, including payments already recorded."
-                        changes={
-                            plan !== null
-                                ? revisionChanges(plan, goodsRows)
-                                : []
-                        }
-                        supplementarySections={
-                            plan !== null ? editSupplementarySections(plan) : []
-                        }
-                        remark={form.data.edit_remark.trim()}
-                        onConfirm={() => submitHire(false)}
-                        confirmLabel="Save changes"
-                    />
-                ) : (
-                    <FormConfirmationDialog
-                        open={confirmOpen}
-                        onOpenChange={(open) => {
-                            if (!open && form.processing) {
-                                return;
-                            }
-                            setConfirmOpen(open);
-                        }}
-                        size="large"
-                        processing={form.processing}
-                        mode="create"
-                        title="Create this Lorry Hire?"
-                        description="Review the Bilty, hire details and financial summary before submitting."
-                        sections={createReviewSections()}
-                        onConfirm={() => submitHire(false)}
-                        confirmLabel="Create Lorry Hire"
-                        onSecondaryConfirm={
-                            permissions.can_create_voucher
-                                ? () => submitHire(true)
-                                : undefined
-                        }
-                        secondaryConfirmLabel="Create & Record Voucher"
-                    />
-                )}
+                <LorryHireConfirmationDialog
+                    open={confirmOpen && review !== null}
+                    onOpenChange={setConfirmOpen}
+                    review={review}
+                    processing={form.processing}
+                    errors={confirmErrors}
+                    onConfirm={() => submitHire(false)}
+                    secondaryAction={
+                        !isEdit && permissions.can_create_voucher
+                            ? {
+                                  label: 'Create & Record Voucher',
+                                  onClick: () => submitHire(true),
+                              }
+                            : undefined
+                    }
+                />
             </LrfPage>
 
             {isEdit &&

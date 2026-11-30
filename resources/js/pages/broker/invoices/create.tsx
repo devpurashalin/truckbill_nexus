@@ -1,7 +1,11 @@
 import { Form, Head, Link, router } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import {
+    InvoiceConfirmationDialog,
+    type InvoiceConfirmationReview,
+    type InvoicePartyReview,
+    type InvoiceTotalsReview,
+} from '@/components/broker/invoice-confirmation-dialog';
 import InputError from '@/components/input-error';
 import {
     LrfPage,
@@ -11,6 +15,7 @@ import { SearchablePartySelect } from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDisplayDate, formatDisplayToday } from '@/lib/dates';
 import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type EligibleLr = {
@@ -24,20 +29,19 @@ type EligibleLr = {
     pod_number: string | null;
 };
 
-type Preview = {
-    freight_total: string | null;
-    charges_total: string | null;
-    shortage_damage_total: string | null;
-    taxable_total: string | null;
-    gst_amount: string | null;
-    cgst_amount?: string | null;
-    sgst_amount?: string | null;
-    igst_amount?: string | null;
-    cgst_rate?: string | number | null;
-    sgst_rate?: string | number | null;
-    igst_rate?: string | number | null;
+type Preview = InvoiceTotalsReview & {
     supply_type?: string | null;
-    invoice_total: string | null;
+    supplier_gstin?: string | null;
+    supplier_state?: string | null;
+    billing_customer?: InvoicePartyReview | null;
+    lines?: Array<{
+        lorry_receipt_id: string;
+        lr_number: string;
+        freight_amount: string | null;
+        charges_amount: string | null;
+        shortage_damage_amount: string | null;
+        line_total: string | null;
+    }>;
 };
 
 type Props = {
@@ -128,7 +132,11 @@ export default function BrokerInvoiceCreate({
     const [previewLoading, setPreviewLoading] = useState(false);
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+    const [submitting, setSubmitting] = useState(false);
+    const [review, setReview] = useState<InvoiceConfirmationReview | null>(
+        null,
+    );
 
     const toggle = (id: string) => {
         setSelected((prev) =>
@@ -186,33 +194,74 @@ export default function BrokerInvoiceCreate({
     const customerName =
         billingCustomers.find((row) => row.id === customerId)?.name ?? '—';
 
-    const openConfirmation = () => {
-        setReviewFields([
-            { label: 'Billing customer', value: customerName },
-            { label: 'Bilties selected', value: String(selected.length) },
-            {
-                label: 'Freight',
-                value: formatAmount(preview?.freight_total),
+    const openConfirmation = (formElement: HTMLFormElement) => {
+        const data = new FormData(formElement);
+        const read = (key: string): string => {
+            const value = data.get(key);
+
+            return typeof value === 'string' ? value.trim() : '';
+        };
+        const invoiceDate = read('invoice_date');
+        const dueDate = read('due_date');
+        setReview({
+            mode: 'create',
+            title: 'Confirm Customer Invoice',
+            details: [
+                { label: 'Invoice No.', value: 'Assigned on issue' },
+                {
+                    label: 'Manual Invoice No.',
+                    value: read('manual_invoice_number') || null,
+                },
+                {
+                    label: 'Invoice Date',
+                    value: invoiceDate
+                        ? formatDisplayDate(invoiceDate)
+                        : formatDisplayToday(),
+                },
+                {
+                    label: 'Payment Terms',
+                    value: dueDate
+                        ? `Due ${formatDisplayDate(dueDate)}`
+                        : `${creditDays} days credit`,
+                },
+            ],
+            customer: preview?.billing_customer ?? {
+                name: customerName,
+                gstin: null,
+                address: null,
+                state: null,
             },
-            {
-                label: 'Charges',
-                value: formatAmount(preview?.charges_total),
-            },
-            {
-                label: 'GST',
-                value: formatAmount(preview?.gst_amount),
-            },
-            {
-                label: 'Invoice total',
-                value: formatAmount(preview?.invoice_total),
-            },
-        ]);
+            supplier: preview
+                ? {
+                      gstin: preview.supplier_gstin ?? null,
+                      state: preview.supplier_state ?? null,
+                  }
+                : null,
+            bilties: (preview?.lines ?? []).map((line) => ({
+                id: line.lorry_receipt_id,
+                lrNumber: line.lr_number,
+                lrDate:
+                    allReceipts.find((lr) => lr.id === line.lorry_receipt_id)
+                        ?.lr_date ?? null,
+                freight: line.freight_amount,
+                charges: line.charges_amount,
+                shortageDamage: line.shortage_damage_amount,
+                lineTotal: line.line_total,
+            })),
+            totals: preview,
+        });
+        setConfirmErrors([]);
         setConfirmOpen(true);
     };
 
     const handleBeforeSubmit = (): boolean => {
         if (!submitAllowed.current) {
-            openConfirmation();
+            const formElement = document.getElementById(
+                'broker-invoice-create-form',
+            ) as HTMLFormElement | null;
+            if (formElement) {
+                openConfirmation(formElement);
+            }
             return false;
         }
         submitAllowed.current = false;
@@ -265,6 +314,12 @@ export default function BrokerInvoiceCreate({
                     method="post"
                     className="space-y-3"
                     onBefore={handleBeforeSubmit}
+                    onStart={() => setSubmitting(true)}
+                    onFinish={() => setSubmitting(false)}
+                    onSuccess={() => setConfirmOpen(false)}
+                    onError={(errors) =>
+                        setConfirmErrors([...new Set(Object.values(errors))])
+                    }
                 >
                     {({ processing, errors }) => (
                         <>
@@ -500,24 +555,23 @@ export default function BrokerInvoiceCreate({
                     )}
                 </Form>
 
-                <FormConfirmationDialog
-                    open={confirmOpen}
-                    onOpenChange={setConfirmOpen}
-                    mode="create"
-                    title="Issue this customer invoice?"
-                    description="Review customer, selected Bilties, and invoice totals before submitting."
-                    fields={reviewFields}
-                    onConfirm={() => {
-                        submitAllowed.current = true;
-                        setConfirmOpen(false);
-                        window.setTimeout(() => {
+                {review ? (
+                    <InvoiceConfirmationDialog
+                        open={confirmOpen}
+                        onOpenChange={setConfirmOpen}
+                        review={review}
+                        processing={submitting}
+                        errors={confirmErrors}
+                        onConfirm={() => {
+                            submitAllowed.current = true;
+                            setConfirmErrors([]);
                             const formElement = document.getElementById(
                                 'broker-invoice-create-form',
                             ) as HTMLFormElement | null;
                             formElement?.requestSubmit();
-                        }, 0);
-                    }}
-                />
+                        }}
+                    />
+                ) : null}
             </LrfPage>
         </>
     );

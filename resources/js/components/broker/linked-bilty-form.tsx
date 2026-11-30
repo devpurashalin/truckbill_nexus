@@ -1,12 +1,14 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import {
+    LinkedBiltyConfirmationDialog,
+    type LinkedBiltyReview,
+} from '@/components/broker/linked-bilty-confirmation-dialog';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import { ConfirmationInfoGrid } from '@/components/form-confirmation/confirmation-layout';
 import { normalizeComparable } from '@/components/form-confirmation/diff';
-import type {
-    ChangeReview,
-    FieldReviewSection,
-} from '@/components/form-confirmation/types';
+import type { ChangeReview } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
 import { PayeeConfirmationDialog } from '@/components/lorry-receipts/payee-confirmation-dialog';
 import { usePayeeTdsPreview } from '@/components/lorry-receipts/use-payee-tds-preview';
@@ -370,6 +372,7 @@ export function LinkedBiltyForm({
     const [payeeConfirmOpen, setPayeeConfirmOpen] = useState(false);
     const [showClientErrors, setShowClientErrors] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
     const [processing, setProcessing] = useState(false);
     const creationKey = useRef(newKey());
 
@@ -601,97 +604,6 @@ export function LinkedBiltyForm({
             ? partyName(referenceByPartyId)
             : referenceBy || '—';
 
-    const reviewSections: FieldReviewSection[] = [
-        {
-            title: 'Shared Transport Details',
-            tone: 'business',
-            fields: [
-                { label: 'Bilty Date', value: lrDate || '—' },
-                {
-                    label: 'Market Vehicle',
-                    value:
-                        vehicle?.registration_number ??
-                        group?.vehicle_registration ??
-                        '—',
-                },
-                { label: 'Pay To', value: PAY_TO_LABEL[payeeType] ?? '—' },
-                { label: 'Payee', value: payeeName },
-                { label: 'TDS', value: tdsLabel },
-                { label: 'Reference By', value: referenceLabel },
-                ...(remarks.trim() !== ''
-                    ? [{ label: 'Remarks', value: remarks.trim() }]
-                    : []),
-            ],
-        },
-        {
-            title: `Linked Bilties (${cards.length})`,
-            tone: 'route',
-            layout: 'full',
-            table: {
-                headers: [
-                    '#',
-                    'Bilty No',
-                    'Customer',
-                    'Consignor → Consignee',
-                    'From → To',
-                    'Units',
-                    'Actual',
-                    'Charged',
-                    ...(permissions.can_view_freight ? ['Freight'] : []),
-                ],
-                rows: cards.map((card, index) => [
-                    String(index + 1),
-                    card.lr_number || 'Auto',
-                    partyName(card.billing_customer_party_id),
-                    `${partyName(card.consignor_party_id)} → ${partyName(card.consignee_party_id)}`,
-                    `${card.from_text || '—'} → ${card.to_text || '—'}`,
-                    formatQuantity(
-                        sumBy(card.goods, (row) =>
-                            parseNumeric(row.package_count),
-                        ),
-                    ),
-                    formatWeightMt(
-                        sumBy(card.goods, (row) =>
-                            parseNumeric(row.actual_weight),
-                        ),
-                    ),
-                    formatWeightMt(
-                        sumBy(card.goods, (row) =>
-                            parseNumeric(row.charged_weight),
-                        ),
-                    ),
-                    ...(permissions.can_view_freight
-                        ? [formatInr(cardFreight(card))]
-                        : []),
-                ]),
-            },
-        },
-        {
-            title: 'Consolidated Summary',
-            tone: 'financial',
-            fields: [
-                { label: 'Total Units', value: formatQuantity(totals.units) },
-                {
-                    label: 'Total Actual Weight',
-                    value: formatWeightMt(totals.actual),
-                },
-                {
-                    label: 'Total Charged Weight',
-                    value: formatWeightMt(totals.charged),
-                },
-                ...(permissions.can_view_freight
-                    ? [
-                          {
-                              label: 'Total Freight',
-                              value: formatInr(totals.freight),
-                              emphasis: 'total' as const,
-                          },
-                      ]
-                    : []),
-            ],
-        },
-    ];
-
     const reviewChanges = useMemo((): ChangeReview[] => {
         if (!isEdit || values === null) {
             return [];
@@ -809,6 +721,62 @@ export function LinkedBiltyForm({
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cards, isEdit, lrDate, payeeType, payeeName, remarks, values]);
 
+    const goodsNames = (goods: BiltyGoodsRow[]): string =>
+        [
+            ...new Set(
+                goods.map(
+                    (row) =>
+                        goodsTypes.find(
+                            (option) => option.id === row.goods_type_id,
+                        )?.name ?? 'Goods',
+                ),
+            ),
+        ].join(', ');
+
+    const review: LinkedBiltyReview = {
+        mode,
+        groupNumber: group?.group_number ?? null,
+        shared: {
+            biltyDate: lrDate,
+            truck:
+                vehicle?.registration_number ??
+                group?.vehicle_registration ??
+                null,
+            driver: vehicle?.primary_driver_name ?? values?.driver_name ?? null,
+            payTo: PAY_TO_LABEL[payeeType] ?? null,
+            payee: payeeName === '—' ? null : payeeName,
+            tdsPercent: tdsMeta?.applicable_percent ?? null,
+            referenceBy: referenceLabel === '—' ? null : referenceLabel,
+            remarks: remarks.trim() || null,
+        },
+        members: cards.map((card) => ({
+            key: card.key,
+            biltyNumber: card.lr_number.trim() || 'Auto',
+            customer: partyName(card.billing_customer_party_id),
+            consignor: partyName(card.consignor_party_id),
+            consignee: partyName(card.consignee_party_id),
+            from: card.from_text || '—',
+            to: card.to_text || '—',
+            goods: goodsNames(card.goods),
+            units: sumBy(card.goods, (row) => parseNumeric(row.package_count)),
+            actualWeightMt: sumBy(card.goods, (row) =>
+                parseNumeric(row.actual_weight),
+            ),
+            chargedWeightMt: sumBy(card.goods, (row) =>
+                parseNumeric(row.charged_weight),
+            ),
+            freight: permissions.can_view_freight ? cardFreight(card) : null,
+        })),
+        totals: {
+            units: totals.units,
+            actualWeightMt: totals.actual,
+            chargedWeightMt: totals.charged,
+            freight: permissions.can_view_freight ? totals.freight : null,
+        },
+        changes: reviewChanges,
+        editRemark: editRemark.trim(),
+    };
+
     const openReview = () => {
         setShowClientErrors(true);
         if (
@@ -822,6 +790,7 @@ export function LinkedBiltyForm({
         if (Object.keys(clientErrors).length > 0) {
             return;
         }
+        setConfirmErrors([]);
         setConfirmOpen(true);
     };
 
@@ -922,9 +891,14 @@ export function LinkedBiltyForm({
             data: payload,
             preserveScroll: true,
             preserveState: true,
-            onStart: () => setProcessing(true),
+            onStart: () => {
+                setProcessing(true);
+                setConfirmErrors([]);
+            },
             onFinish: () => setProcessing(false),
-            onError: () => setConfirmOpen(false),
+            onSuccess: () => setConfirmOpen(false),
+            onError: (errors) =>
+                setConfirmErrors([...new Set(Object.values(errors))]),
         });
     };
 
@@ -1570,25 +1544,13 @@ export function LinkedBiltyForm({
                     />
                 ) : null}
 
-                <FormConfirmationDialog
+                <LinkedBiltyConfirmationDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
+                    review={review}
                     processing={processing}
-                    mode={isEdit ? 'edit' : 'create'}
-                    size="extraWide"
-                    title={
-                        isEdit
-                            ? 'Save Linked Bilty changes?'
-                            : `Create ${cards.length} Linked Bilties?`
-                    }
-                    description="Review the shared transport details and every Linked Bilty before saving. All Bilties are saved together or not at all."
-                    sections={reviewSections}
-                    changes={isEdit ? reviewChanges : undefined}
-                    remark={isEdit ? editRemark.trim() : undefined}
+                    errors={confirmErrors}
                     onConfirm={submit}
-                    confirmLabel={
-                        isEdit ? 'Confirm save' : 'Save Linked Bilties'
-                    }
                 />
 
                 {catalogueTarget && urls.goods_types_store ? (
@@ -1646,17 +1608,18 @@ export function LinkedBiltyForm({
                     />
                 ) : null}
 
-                <FormConfirmationDialog
+                <ConfirmationDialog
                     open={pendingVehicleSwitch !== null}
                     onOpenChange={(open) => {
                         if (!open) {
                             setPendingVehicleSwitch(null);
                         }
                     }}
-                    mode="edit"
+                    tone="update"
+                    size="compact"
                     title="Change Market Vehicle?"
                     description="Changing the Market Vehicle clears the selected Pay To / Payee confirmation while keeping your entered Linked Bilties."
-                    confirmLabel="Change vehicle"
+                    confirmLabel="Change Vehicle"
                     onConfirm={() => {
                         if (pendingVehicleSwitch) {
                             applyVehicleSelection(
@@ -1666,7 +1629,22 @@ export function LinkedBiltyForm({
                         }
                         setPendingVehicleSwitch(null);
                     }}
-                />
+                >
+                    <ConfirmationInfoGrid
+                        items={[
+                            {
+                                label: 'Current Vehicle',
+                                value: vehicle?.registration_number ?? null,
+                            },
+                            {
+                                label: 'New Vehicle',
+                                value:
+                                    pendingVehicleSwitch?.option
+                                        ?.registration_number ?? null,
+                            },
+                        ]}
+                    />
+                </ConfirmationDialog>
             </LrfPage>
         </>
     );

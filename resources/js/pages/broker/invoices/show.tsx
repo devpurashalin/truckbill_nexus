@@ -1,5 +1,5 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { Form, Head, Link, router } from '@inertiajs/react';
+import { ArrowLeft, FileText, ReceiptText } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import { DetailTabPanel, DetailTabs } from '@/components/detail-tabs';
@@ -13,12 +13,24 @@ import {
     FbInfoItem,
 } from '@/components/fb-detail';
 import { toneWhenNonZero } from '@/lib/financial-tone';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationSummaryCards,
+    FinancialValue,
+    type ConfirmationSummaryItem,
+} from '@/components/form-confirmation/confirmation-financials';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationNotice,
+    ConfirmationSection,
+    type ConfirmationInfoItem,
+} from '@/components/form-confirmation/confirmation-layout';
 import InputError from '@/components/input-error';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { formatDisplayToday } from '@/lib/dates';
 import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Props = {
@@ -104,6 +116,11 @@ export default function BrokerInvoiceShow({
     const balanceNumber = Number(invoice.balance_due ?? NaN);
     const balanceDueFlag = Number.isFinite(balanceNumber) && balanceNumber > 0;
     const cleared = Number.isFinite(balanceNumber) && balanceNumber <= 0;
+    const destroyUrl = urls.destroy ?? null;
+    const [removal, setRemoval] = useState<{
+        action: 'cancel' | 'delete';
+        url: string;
+    } | null>(null);
 
     return (
         <>
@@ -375,76 +392,40 @@ export default function BrokerInvoiceShow({
                                 </DetailTabPanel>
                             </DetailTabs>
 
-                            {permissions.can_cancel ? (
-                                <FbDetailCard title="Cancel invoice">
-                                    <Form
-                                        action={urls.cancel}
-                                        method="post"
-                                        className="space-y-3 px-4 py-3"
-                                    >
-                                        {({ processing }) => (
-                                            <>
-                                                <div className="space-y-1.5">
-                                                    <Label
-                                                        htmlFor="cancellation_remark"
-                                                        required
-                                                    >
-                                                        Reason
-                                                    </Label>
-                                                    <textarea
-                                                        id="cancellation_remark"
-                                                        name="cancellation_remark"
-                                                        required
-                                                        rows={3}
-                                                        className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
-                                                    />
-                                                </div>
-                                                <Button
-                                                    type="submit"
-                                                    variant="destructive"
-                                                    disabled={processing}
-                                                >
-                                                    Cancel invoice
-                                                </Button>
-                                            </>
-                                        )}
-                                    </Form>
-                                </FbDetailCard>
-                            ) : null}
-                            {permissions.can_delete && urls.destroy ? (
-                                <FbDetailCard title="Delete invoice">
-                                    <Form
-                                        action={urls.destroy}
-                                        method="delete"
-                                        className="space-y-3 px-4 py-3"
-                                    >
-                                        {({ processing }) => (
-                                            <>
-                                                <div className="space-y-1.5">
-                                                    <Label
-                                                        htmlFor="delete_remark"
-                                                        required
-                                                    >
-                                                        Delete remark
-                                                    </Label>
-                                                    <textarea
-                                                        id="delete_remark"
-                                                        name="delete_remark"
-                                                        required
-                                                        rows={2}
-                                                        className="w-full rounded-md border border-border px-2 py-1.5 text-sm"
-                                                    />
-                                                </div>
-                                                <Button
-                                                    type="submit"
-                                                    variant="destructive"
-                                                    disabled={processing}
-                                                >
-                                                    Delete invoice
-                                                </Button>
-                                            </>
-                                        )}
-                                    </Form>
+                            {permissions.can_cancel ||
+                            (permissions.can_delete && destroyUrl) ? (
+                                <FbDetailCard title="Invoice actions">
+                                    <div className="flex flex-wrap gap-2 px-4 py-3">
+                                        {permissions.can_cancel ? (
+                                            <Button
+                                                type="button"
+                                                variant="destructive"
+                                                onClick={() =>
+                                                    setRemoval({
+                                                        action: 'cancel',
+                                                        url: urls.cancel,
+                                                    })
+                                                }
+                                            >
+                                                Cancel Invoice
+                                            </Button>
+                                        ) : null}
+                                        {permissions.can_delete &&
+                                        destroyUrl ? (
+                                            <Button
+                                                type="button"
+                                                variant="destructive"
+                                                onClick={() =>
+                                                    setRemoval({
+                                                        action: 'delete',
+                                                        url: destroyUrl,
+                                                    })
+                                                }
+                                            >
+                                                Delete Invoice
+                                            </Button>
+                                        ) : null}
+                                    </div>
                                 </FbDetailCard>
                             ) : null}
                         </>
@@ -493,7 +474,152 @@ export default function BrokerInvoiceShow({
                     }
                 />
             </FbDetailPage>
+            {removal ? (
+                <InvoiceRemovalDialog
+                    action={removal.action}
+                    invoice={invoice}
+                    url={removal.url}
+                    onClose={() => setRemoval(null)}
+                />
+            ) : null}
         </>
+    );
+}
+
+function invoiceIdentification(
+    invoice: Props['invoice'],
+): ConfirmationInfoItem[] {
+    return [
+        { label: 'Invoice No.', value: invoice.invoice_number },
+        {
+            label: 'Manual Invoice No.',
+            value: invoice.manual_invoice_number ?? null,
+        },
+        { label: 'Invoice Date', value: invoice.invoice_date },
+        { label: 'Billing Customer', value: invoice.billing_customer_name },
+        {
+            label: 'Bilties',
+            value:
+                invoice.lines.length > 0
+                    ? invoice.lines.map((line) => line.lr_number).join(', ')
+                    : null,
+        },
+        {
+            label: 'Invoice Total',
+            value:
+                invoice.invoice_total === null ? null : (
+                    <FinancialValue
+                        value={invoice.invoice_total}
+                        role="total"
+                    />
+                ),
+        },
+    ];
+}
+
+/** Cancel / Delete customer invoice with the mandatory remark (Rules §49). */
+function InvoiceRemovalDialog({
+    action,
+    invoice,
+    url,
+    onClose,
+}: {
+    action: 'cancel' | 'delete';
+    invoice: Props['invoice'];
+    url: string;
+    onClose: () => void;
+}) {
+    const [processing, setProcessing] = useState(false);
+    const [errors, setErrors] = useState<Record<string, string>>({});
+    const remarkField =
+        action === 'cancel' ? 'cancellation_remark' : 'delete_remark';
+    const remarkError = errors[remarkField] ?? null;
+    const otherErrors = Object.entries(errors)
+        .filter(([key]) => key !== remarkField)
+        .map(([, message]) => message);
+    const hasReceipts = invoice.payments.length > 0;
+
+    const confirm = (remark?: string) => {
+        const options = {
+            preserveScroll: true,
+            onStart: () => {
+                setProcessing(true);
+                setErrors({});
+            },
+            onSuccess: onClose,
+            onError: (visitErrors: Record<string, string>) =>
+                setErrors(visitErrors),
+            onFinish: () => setProcessing(false),
+        };
+        const data = { [remarkField]: remark ?? '' };
+        if (action === 'cancel') {
+            router.post(url, data, options);
+        } else {
+            router.delete(url, { ...options, data });
+        }
+    };
+
+    return (
+        <ConfirmationDialog
+            open
+            onOpenChange={(open) => {
+                if (!open) {
+                    onClose();
+                }
+            }}
+            tone={action}
+            size="medium"
+            title={`${action === 'cancel' ? 'Cancel' : 'Delete'} Invoice ${invoice.invoice_number}?`}
+            processing={processing}
+            reason={{
+                label:
+                    action === 'cancel'
+                        ? 'Cancellation remark'
+                        : 'Delete remark',
+                placeholder: 'Reason recorded in the audit history',
+                error: remarkError,
+            }}
+            error={
+                otherErrors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The invoice"
+                        errors={[...new Set(otherErrors)]}
+                    />
+                ) : undefined
+            }
+            confirmDisabled={hasReceipts}
+            onConfirm={confirm}
+        >
+            <ConfirmationSection
+                title="Invoice"
+                icon={FileText}
+                tone="destructive"
+            >
+                <ConfirmationInfoGrid
+                    columns={3}
+                    items={invoiceIdentification(invoice)}
+                />
+            </ConfirmationSection>
+            <ConfirmationNotice
+                tone="danger"
+                title="What happens next"
+                testId="invoice-removal-consequences"
+                items={[
+                    action === 'cancel'
+                        ? 'The invoice status changes to Cancelled and it stops counting towards customer outstanding.'
+                        : 'The invoice is removed from the register; the audit history keeps the record and remark.',
+                    'Its Bilties become available for billing on a new invoice.',
+                    ...(action === 'delete'
+                        ? ['Only the latest invoice in scope can be deleted.']
+                        : []),
+                    ...(hasReceipts
+                        ? [
+                              'This invoice has recorded customer receipts, so it cannot be cancelled or deleted.',
+                          ]
+                        : []),
+                ]}
+            />
+        </ConfirmationDialog>
     );
 }
 
@@ -512,7 +638,9 @@ function PaymentsPanel({
 }) {
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+    const [submitting, setSubmitting] = useState(false);
+    const [receipt, setReceipt] = useState<ReceiptReview | null>(null);
 
     const openConfirmation = (form: HTMLFormElement) => {
         const data = new FormData(form);
@@ -520,23 +648,21 @@ function PaymentsPanel({
             const value = data.get(key);
             return typeof value === 'string' ? value : fallback;
         };
-        setReviewFields([
-            {
-                label: 'Invoice',
-                value: invoice.invoice_number,
-            },
-            {
-                label: 'Invoice total',
-                value: formatAmount(invoice.invoice_total),
-            },
-            {
-                label: 'Current outstanding',
-                value: formatAmount(invoice.balance_due),
-            },
-            { label: 'Proposed receipt', value: read('amount_received', '—') },
-            { label: 'Customer TDS', value: read('tds_amount', '0') },
-            { label: 'Deduction', value: read('deduction_amount', '0') },
-        ]);
+        const amount = (key: string): number => Number(read(key, '0') || 0);
+        setReceipt({
+            received: amount('amount_received'),
+            tds: amount('tds_amount'),
+            deduction: amount('deduction_amount'),
+            deductionReason: read('deduction_reason', '').trim(),
+            mode: read('payment_mode', '').trim(),
+            account:
+                bankCashAccounts.find(
+                    (account) =>
+                        account.id === read('bank_cash_account_id', ''),
+                )?.label ?? '',
+            reference: read('reference', '').trim(),
+        });
+        setConfirmErrors([]);
         setConfirmOpen(true);
     };
 
@@ -606,6 +732,12 @@ function PaymentsPanel({
                     action={urls.payment}
                     method="post"
                     className="grid max-w-xl gap-3 rounded-lg border border-border p-4"
+                    onStart={() => setSubmitting(true)}
+                    onFinish={() => setSubmitting(false)}
+                    onSuccess={() => setConfirmOpen(false)}
+                    onError={(errors) =>
+                        setConfirmErrors([...new Set(Object.values(errors))])
+                    }
                     onBefore={() => {
                         if (!submitAllowed.current) {
                             openConfirmation(
@@ -735,24 +867,129 @@ function PaymentsPanel({
                 </Form>
             )}
 
-            <FormConfirmationDialog
-                open={confirmOpen}
-                onOpenChange={setConfirmOpen}
-                mode="create"
-                title="Record this customer receipt?"
-                description="Review invoice outstanding and proposed payment before submitting."
-                fields={reviewFields}
-                onConfirm={() => {
-                    submitAllowed.current = true;
-                    setConfirmOpen(false);
-                    window.setTimeout(() => {
+            {receipt ? (
+                <ConfirmationDialog
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    tone="payment"
+                    size="medium"
+                    title="Confirm Customer Receipt"
+                    processing={submitting}
+                    error={
+                        confirmErrors.length > 0 ? (
+                            <ConfirmationErrorSummary
+                                subject="The receipt"
+                                errors={confirmErrors}
+                            />
+                        ) : undefined
+                    }
+                    onConfirm={() => {
+                        submitAllowed.current = true;
+                        setConfirmErrors([]);
                         const formElement = document.getElementById(
                             'broker-invoice-payment-form',
                         ) as HTMLFormElement | null;
                         formElement?.requestSubmit();
-                    }, 0);
-                }}
-            />
+                    }}
+                >
+                    <ConfirmationSection
+                        title="Receipt"
+                        icon={ReceiptText}
+                        tone="financial"
+                    >
+                        <ConfirmationInfoGrid
+                            columns={3}
+                            items={[
+                                {
+                                    label: 'Customer',
+                                    value: invoice.billing_customer_name,
+                                },
+                                {
+                                    label: 'Invoice No.',
+                                    value: invoice.invoice_number,
+                                },
+                                {
+                                    label: 'Receipt Date',
+                                    value: formatDisplayToday(),
+                                },
+                                {
+                                    label: 'Payment Mode',
+                                    value: receipt.mode || null,
+                                },
+                                {
+                                    label: 'Account',
+                                    value: receipt.account || null,
+                                },
+                                {
+                                    label: 'Reference',
+                                    value: receipt.reference || null,
+                                },
+                                {
+                                    label: 'Deduction Reason',
+                                    value: receipt.deductionReason || null,
+                                },
+                            ]}
+                        />
+                    </ConfirmationSection>
+                    <ConfirmationSummaryCards
+                        testId="customer-receipt-summary"
+                        items={receiptSummary(invoice.balance_due, receipt)}
+                    />
+                </ConfirmationDialog>
+            ) : null}
         </div>
     );
+}
+
+type ReceiptReview = {
+    received: number;
+    tds: number;
+    deduction: number;
+    deductionReason: string;
+    mode: string;
+    account: string;
+    reference: string;
+};
+
+function receiptSummary(
+    balanceDue: string | null,
+    receipt: ReceiptReview,
+): ConfirmationSummaryItem[] {
+    const outstanding = balanceDue === null ? null : Number(balanceDue);
+    const items: ConfirmationSummaryItem[] = [];
+    if (outstanding !== null) {
+        items.push({
+            label: 'Existing Outstanding',
+            value: outstanding,
+            role: 'outstanding',
+        });
+    }
+    items.push({ label: 'Receipt', value: receipt.received, role: 'payment' });
+    if (receipt.tds > 0) {
+        items.push({
+            label: 'Customer TDS',
+            value: receipt.tds,
+            role: 'deduction',
+        });
+    }
+    if (receipt.deduction > 0) {
+        items.push({
+            label: 'Deduction',
+            value: receipt.deduction,
+            role: 'deduction',
+        });
+    }
+    if (outstanding !== null) {
+        items.push({
+            label: 'Remaining Outstanding',
+            value:
+                outstanding -
+                receipt.received -
+                receipt.tds -
+                receipt.deduction,
+            role: 'outstanding',
+        });
+    }
+
+    return items;
 }

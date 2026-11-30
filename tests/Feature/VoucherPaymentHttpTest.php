@@ -1,6 +1,8 @@
 <?php
 
 use App\Domains\Auth\WebSessionService;
+use App\Domains\Broker\Enums\VoucherPaymentMode;
+use App\Domains\Broker\Enums\VoucherStatus;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Models\CustomerWebSession;
 use App\Models\TransporterVoucher;
@@ -57,7 +59,9 @@ test('payment context returns hire payable facts and the available book balance'
         ->assertJsonPath('hires.0.remaining_payable', (string) $hire->fresh()->outstanding_amount)
         ->assertJsonPath('book_balance', '0.00')
         ->assertJsonPath('payee.name', $hire->transporter->name)
-        ->assertJsonStructure(['payment_type_options', 'payment_mode_options', 'bank_cash_accounts', 'previous_payments', 'today']);
+        ->assertJsonStructure(['payment_type_options', 'payment_mode_options', 'bank_cash_accounts', 'previous_payments', 'today'])
+        ->assertJsonFragment(['value' => VoucherPaymentMode::Cash->value, 'initial_status_label' => VoucherStatus::InProgress->label()])
+        ->assertJsonFragment(['value' => VoucherPaymentMode::Bank->value, 'initial_status_label' => VoucherStatus::Pending->label()]);
 });
 
 test('voucher payment modal posts redirect back and record the voucher', function () {

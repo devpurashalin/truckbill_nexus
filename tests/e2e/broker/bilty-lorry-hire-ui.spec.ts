@@ -150,11 +150,11 @@ test.describe('Bilty UI + Lorry Hire financial workflow', () => {
 
         await page.getByRole('button', { name: 'Create Lorry Hire' }).click();
         await expect(
-            page.getByRole('heading', { name: 'Create this Lorry Hire?' }),
+            page.getByRole('heading', { name: 'Confirm Lorry Hire' }),
         ).toBeVisible({ timeout: 5_000 });
         await page
             .getByRole('dialog')
-            .getByRole('button', { name: 'Create Lorry Hire' })
+            .getByRole('button', { name: 'Confirm & Create' })
             .click();
         await expect(page).toHaveURL(/\/broker\/lorry-hires\/[0-9a-f-]+$/, {
             timeout: 30_000,

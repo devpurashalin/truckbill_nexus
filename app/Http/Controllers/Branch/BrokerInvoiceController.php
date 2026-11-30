@@ -301,6 +301,14 @@ class BrokerInvoiceController extends Controller
             'supply_type' => $preview['supply_type'] ?? null,
             'tax_liability' => $preview['tax_liability'] ?? null,
             'invoice_total' => $this->freightPresentation->presentAmount($preview['invoice_total'], $maySeeFreight),
+            'supplier_gstin' => data_get($preview['gst_rate_snapshot'], 'supplier_gstin'),
+            'supplier_state' => data_get($preview['gst_rate_snapshot'], 'supplier_state'),
+            'billing_customer' => $preview['billing_customer'] === null ? null : [
+                'name' => $preview['billing_customer']->name,
+                'gstin' => $preview['billing_customer']->gstin,
+                'address' => $preview['billing_customer']->address,
+                'state' => $preview['billing_customer']->state,
+            ],
             'lines' => collect($preview['lines'])->map(fn (array $line): array => [
                 'lorry_receipt_id' => $line['lorry_receipt_id'],
                 'lr_number' => $line['lr_number'],

@@ -1,6 +1,14 @@
 import { useForm, useHttp } from '@inertiajs/react';
+import { Wallet } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import { ConfirmationSummaryCards } from '@/components/form-confirmation/confirmation-financials';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
+import type { ConfirmationTone } from '@/components/form-confirmation/confirmation-theme';
 import { QuickCreateBankCashSheet } from '@/components/masters/quick-create-bank-cash-sheet';
 import {
     SearchableCombobox,
@@ -18,6 +26,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDisplayDate } from '@/lib/dates';
 import { formatInr } from '@/lib/money';
 
 type BankCashOption = {
@@ -93,6 +102,13 @@ type Props = {
     onRecorded?: (transporterId: string) => void;
 };
 
+const CONFIRMATION_TONE: Record<TransactionType, ConfirmationTone> = {
+    advance: 'payment',
+    recovery: 'payment',
+    adjustment: 'adjustment',
+    opening_balance: 'create',
+};
+
 const TRANSACTION_TYPE_OPTIONS: Array<{
     value: TransactionType;
     label: string;
@@ -166,6 +182,7 @@ export function BookBalanceDialog({
     const [quickBankOpen, setQuickBankOpen] = useState(false);
     const [showClientErrors, setShowClientErrors] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const form = useForm<BookBalanceForm>({
         transporter_party_id: transporter?.id ?? '',
@@ -380,6 +397,7 @@ export function BookBalanceDialog({
     const review = () => {
         setShowClientErrors(true);
         if (!hasClientErrors) {
+            setConfirmErrors([]);
             setConfirmOpen(true);
         }
     };
@@ -410,7 +428,8 @@ export function BookBalanceDialog({
                 onOpenChange(false);
                 onRecorded?.(recordedFor);
             },
-            onError: () => setConfirmOpen(false),
+            onError: (errors) =>
+                setConfirmErrors([...new Set(Object.values(errors))]),
         });
     };
 
@@ -420,6 +439,14 @@ export function BookBalanceDialog({
     const activeBankLabel =
         accounts.find((item) => item.id === form.data.bank_cash_account_id)
             ?.name ?? '—';
+    const transactionAmount = toNumber(form.data.amount) ?? 0;
+    const signedChange = isDeduction ? -transactionAmount : transactionAmount;
+    const paymentModeLabel =
+        form.data.payment_mode === 'bank'
+            ? `Bank (${activeBankLabel})`
+            : form.data.payment_mode === 'cash'
+              ? 'Cash'
+              : 'Non-cash adjustment';
 
     return (
         <>
@@ -893,19 +920,35 @@ export function BookBalanceDialog({
                 </DialogContent>
             </Dialog>
 
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                mode="create"
-                title="Confirm Book Balance transaction?"
-                description="Review the entry below. Book Balance changes are preserved in the immutable ledger."
+                tone={CONFIRMATION_TONE[txType]}
+                size="medium"
+                title={`Confirm ${selectedTypeMeta?.label ?? 'Book Balance Entry'}`}
+                description="Book Balance changes are preserved in the immutable ledger."
+                confirmLabel={
+                    txType === 'recovery' ? 'Confirm Recovery' : undefined
+                }
                 processing={form.processing}
-                confirmLabel="Save transaction"
+                error={
+                    confirmErrors.length > 0 ? (
+                        <ConfirmationErrorSummary
+                            subject="The Book Balance entry"
+                            errors={confirmErrors}
+                        />
+                    ) : undefined
+                }
                 onConfirm={submit}
-                sections={[
-                    {
-                        title: 'Book Balance Entry',
-                        fields: [
+            >
+                <ConfirmationSection
+                    title="Book Balance Entry"
+                    icon={Wallet}
+                    tone="financial"
+                >
+                    <ConfirmationInfoGrid
+                        columns={2}
+                        items={[
                             {
                                 label: 'Transporter',
                                 value: activeTransporterName || '—',
@@ -918,47 +961,63 @@ export function BookBalanceDialog({
                                         : (selectedTypeMeta?.label ?? txType),
                             },
                             {
-                                label: 'Amount',
-                                value: formatInr(Number(form.data.amount || 0)),
+                                label: 'Transaction Date',
+                                value: formatDisplayDate(form.data.entry_date),
                             },
                             {
-                                label: 'Transaction Date',
-                                value: form.data.entry_date,
+                                label: 'Payment Mode',
+                                value: showsPaymentMode
+                                    ? paymentModeLabel
+                                    : null,
                             },
-                            ...(showsPaymentMode
-                                ? [
-                                      {
-                                          label: 'Payment Mode',
-                                          value:
-                                              form.data.payment_mode === 'bank'
-                                                  ? `Bank (${activeBankLabel})`
-                                                  : form.data.payment_mode ===
-                                                      'cash'
-                                                    ? 'Cash'
-                                                    : 'Non-cash adjustment',
-                                      },
-                                  ]
-                                : []),
-                            ...(form.data.reference_number.trim() !== ''
-                                ? [
-                                      {
-                                          label: 'Reference Number',
-                                          value: form.data.reference_number.trim(),
-                                      },
-                                  ]
-                                : []),
-                            ...(form.data.remark.trim() !== ''
-                                ? [
-                                      {
-                                          label: 'Remark',
-                                          value: form.data.remark.trim(),
-                                      },
-                                  ]
-                                : []),
-                        ],
-                    },
-                ]}
-            />
+                            {
+                                label: 'Reference Number',
+                                value:
+                                    form.data.reference_number.trim() || null,
+                            },
+                            {
+                                label: 'Remark',
+                                value: form.data.remark.trim() || null,
+                            },
+                        ]}
+                    />
+                </ConfirmationSection>
+                <ConfirmationSummaryCards
+                    testId="book-balance-confirmation-summary"
+                    items={
+                        availableBalance === null
+                            ? [
+                                  {
+                                      label: 'Amount',
+                                      value: transactionAmount,
+                                      role: isDeduction
+                                          ? 'deduction'
+                                          : 'payment',
+                                  },
+                              ]
+                            : [
+                                  {
+                                      label: 'Current Book Balance',
+                                      value: availableBalance,
+                                      role: 'bookBalance',
+                                  },
+                                  {
+                                      label: isDeduction
+                                          ? 'Deduction'
+                                          : 'Addition',
+                                      value: signedChange,
+                                      role: 'signed',
+                                      format: 'signedAmount',
+                                  },
+                                  {
+                                      label: 'Book Balance After',
+                                      value: availableBalance + signedChange,
+                                      role: 'bookBalance',
+                                  },
+                              ]
+                    }
+                />
+            </ConfirmationDialog>
 
             {effectiveCanCreateBank && effectiveBankStoreUrl ? (
                 <QuickCreateBankCashSheet
