@@ -20,7 +20,7 @@ function todayIsoDate(): string {
  */
 async function confirmFormDialog(page: Page): Promise<void> {
     const confirm = page.getByRole('button', {
-        name: /Confirm (create|save|delete|payment)|Confirm & (Create|Update)|Save changes/i,
+        name: /Confirm (create|save|delete|payment|adjustment)|Confirm & (Create|Update)|Save changes/i,
     });
     const visible = await confirm
         .waitFor({ state: 'visible', timeout: 5_000 })
