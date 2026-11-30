@@ -34,8 +34,8 @@ export function FbDetailLayout({
 }) {
     return (
         <div className="row g-3 grid gap-3 lg:grid-cols-[minmax(0,1fr)_20rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
-            <div className="fb-detail-main space-y-3">{main}</div>
-            <div className="fb-detail-side space-y-3">{side}</div>
+            <div className="fb-detail-main min-w-0 space-y-3">{main}</div>
+            <div className="fb-detail-side min-w-0 space-y-3">{side}</div>
         </div>
     );
 }
@@ -294,6 +294,7 @@ export function FbLrFinancialSummary({
     goodsValue,
     transporterSummary,
     hirePending,
+    showTransporterSection = true,
 }: {
     billingCustomerName?: string | null;
     customerFreight: string;
@@ -302,6 +303,7 @@ export function FbLrFinancialSummary({
     goodsValue: string;
     transporterSummary?: ReactNode;
     hirePending?: boolean;
+    showTransporterSection?: boolean;
 }) {
     return (
         <div className="card overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-xs">
@@ -362,22 +364,24 @@ export function FbLrFinancialSummary({
                         </div>
                     ))}
                 </div>
-                <div className="border-t border-[#e2e8f0] pt-3">
-                    <div className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
-                        Transporter / hire
-                    </div>
-                    {transporterSummary ? (
-                        <div className="text-sm text-slate-800">
-                            {transporterSummary}
+                {showTransporterSection ? (
+                    <div className="border-t border-[#e2e8f0] pt-3">
+                        <div className="mb-1 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                            Transporter / hire
                         </div>
-                    ) : hirePending ? (
-                        <p className="text-sm text-amber-800">
-                            Lorry Hire Pending
-                        </p>
-                    ) : (
-                        <p className="text-sm text-muted-foreground">—</p>
-                    )}
-                </div>
+                        {transporterSummary ? (
+                            <div className="text-sm text-slate-800">
+                                {transporterSummary}
+                            </div>
+                        ) : hirePending ? (
+                            <p className="text-sm text-amber-800">
+                                Lorry Hire Pending
+                            </p>
+                        ) : (
+                            <p className="text-sm text-muted-foreground">—</p>
+                        )}
+                    </div>
+                ) : null}
             </div>
         </div>
     );
@@ -409,13 +413,13 @@ export function FbCompactTable({
                 ) : null}
             </div>
             <div className="overflow-x-auto">
-                <table className="fb-compact-table min-w-full text-sm">
+                <table className="fb-compact-table w-full text-sm">
                     <thead>
                         <tr>
                             {headers.map((header) => (
                                 <th
                                     key={header}
-                                    className="px-3 py-2 text-left text-xs font-bold text-slate-500"
+                                    className="px-2.5 py-2 text-left text-xs font-bold text-slate-500"
                                 >
                                     {header}
                                 </th>

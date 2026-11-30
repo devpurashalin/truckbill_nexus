@@ -6,6 +6,7 @@ use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
+use App\Domains\OwnFleet\Driver\DriverAdvanceService;
 use App\Domains\OwnFleet\Driver\VehicleDriverAssignmentService;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Enums\TripTimingPerformance;
@@ -19,6 +20,7 @@ use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Domains\Subscription\Enums\SubscriptionModule;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\DriverAdvanceEntry;
 use App\Models\LorryReceipt;
 use App\Models\Party;
 use App\Models\PartyRole;
@@ -52,11 +54,17 @@ final class TripService
         private readonly CoreModuleEntitlementResolver $entitlements = new CoreModuleEntitlementResolver,
         private readonly SubscriptionEntitlementGate $entitlementGate = new SubscriptionEntitlementGate,
         private readonly ?TripMovementService $movements = null,
+        private readonly ?DriverAdvanceService $driverAdvances = null,
     ) {}
 
     private function movements(): TripMovementService
     {
         return $this->movements ?? app(TripMovementService::class);
+    }
+
+    private function driverAdvances(): DriverAdvanceService
+    {
+        return $this->driverAdvances ?? app(DriverAdvanceService::class);
     }
 
     /**
@@ -164,9 +172,24 @@ final class TripService
     /**
      * @param  array{
      *     vehicle_id: string,
+     *     driver_party_id?: string|null,
      *     use_substitute_driver?: bool,
      *     substitute_driver_party_id?: string|null,
-     *     expected_end_at?: string|null
+     *     trip_type?: string|null,
+     *     start_at?: string|null,
+     *     expected_end_at?: string|null,
+     *     planned_starting_odometer?: string|float|int|null,
+     *     expected_distance?: string|float|int|null,
+     *     planned_diesel_liters?: string|float|int|null,
+     *     diesel_rate_per_liter?: string|float|int|null,
+     *     diesel_budget?: string|float|int|null,
+     *     planned_mileage_km_per_liter?: string|float|int|null,
+     *     planned_driver_advance?: string|float|int|null,
+     *     planning_notes?: string|null,
+     *     driver_advance_payment_mode?: string|null,
+     *     driver_advance_bank_cash_account_id?: string|null,
+     *     multi_point_pickups?: array<int, array<string, mixed>>,
+     *     multi_point_drops?: array<int, array<string, mixed>>,
      * }  $payload
      */
     public function createFromLorryReceipt(
@@ -189,36 +212,15 @@ final class TripService
             $submittedVehicleId,
         );
 
-        $useSubstitute = (bool) ($payload['use_substitute_driver'] ?? false);
-        $primaryDriverId = $vehicle->primary_driver_party_id
-            ?? app(VehicleDriverAssignmentService::class)->currentPrimaryForVehicle($company, $vehicle)?->driver_party_id;
-        $substituteId = filled($payload['substitute_driver_party_id'] ?? null)
-            ? (string) $payload['substitute_driver_party_id']
-            : null;
-
-        if ($useSubstitute) {
-            if ($substituteId === null) {
-                throw ValidationException::withMessages([
-                    'substitute_driver_party_id' => 'Substitute driver is required when using a substitute.',
-                ]);
-            }
-            $this->assertDriverParty($company, $branch, $substituteId, 'substitute_driver_party_id');
-            $driverId = $substituteId;
-        } else {
-            if ($primaryDriverId === null || $primaryDriverId === '') {
-                throw ValidationException::withMessages([
-                    'vehicle_id' => 'Selected vehicle has no primary driver. Assign a primary driver or use a substitute.',
-                ]);
-            }
-            $this->assertDriverParty($company, $branch, $primaryDriverId, 'vehicle_id');
-            $driverId = $primaryDriverId;
-            $substituteId = null;
-        }
+        [$driverId, $primaryDriverId, $substituteId] = $this->resolveTripDrivers(
+            $company,
+            $branch,
+            $vehicle,
+            $payload,
+        );
 
         $timezone = $this->companyTimezone($company);
-        $expectedEnd = filled($payload['expected_end_at'] ?? null)
-            ? $this->parseCompanyLocalDateTime((string) $payload['expected_end_at'], $timezone)
-            : null;
+        $planning = $this->normalizePlanningAttributes($payload, $timezone);
 
         try {
             return $this->auditedTransaction->run(function () use (
@@ -230,7 +232,8 @@ final class TripService
                 $driverId,
                 $primaryDriverId,
                 $substituteId,
-                $expectedEnd,
+                $planning,
+                $payload,
             ): Trip {
                 return $this->withTenant($company, $branch, function () use (
                     $lorryReceipt,
@@ -241,7 +244,8 @@ final class TripService
                     $driverId,
                     $primaryDriverId,
                     $substituteId,
-                    $expectedEnd,
+                    $planning,
+                    $payload,
                 ): Trip {
                     $existing = Trip::query()
                         ->where('company_id', $company->id)
@@ -262,13 +266,30 @@ final class TripService
                         'branch_id' => $branch->id,
                         'lorry_receipt_id' => $lorryReceipt->id,
                         'status' => TripStatus::Pending,
+                        'trip_type' => $planning['trip_type'],
                         'vehicle_id' => $vehicle->id,
                         'driver_party_id' => $driverId,
                         'primary_driver_party_id' => $primaryDriverId,
                         'substitute_driver_party_id' => $substituteId,
-                        'expected_end_at' => $expectedEnd,
+                        'start_at' => $planning['start_at'],
+                        'expected_end_at' => $planning['expected_end_at'],
+                        'planned_starting_odometer' => $planning['planned_starting_odometer'],
+                        'expected_distance' => $planning['expected_distance'],
+                        'planned_diesel_liters' => $planning['planned_diesel_liters'],
+                        'diesel_rate_per_liter' => $planning['diesel_rate_per_liter'],
+                        'diesel_budget' => $planning['diesel_budget'],
+                        'planned_mileage_km_per_liter' => $planning['planned_mileage_km_per_liter'],
+                        'planned_driver_advance' => $planning['planned_driver_advance'],
+                        'planning_notes' => $planning['planning_notes'],
                         'created_by_user_id' => $actor->id,
                     ]);
+
+                    if ($lorryReceipt->driver_party_id !== $driverId) {
+                        $lorryReceipt->forceFill(['driver_party_id' => $driverId])->save();
+                    }
+
+                    $this->syncInitialMultiPointStops($trip, $actor, $planning['trip_type'], $payload);
+                    $this->recordOptionalInitialDriverAdvance($trip, $company, $branch, $actor, $driverId, $planning['planned_driver_advance'], $payload);
 
                     $this->audit->write(
                         AuditAction::Created,
@@ -280,16 +301,118 @@ final class TripService
                             'lorry_receipt_id' => $lorryReceipt->id,
                             'vehicle_id' => $vehicle->id,
                             'driver_party_id' => $driverId,
+                            'trip_type' => $planning['trip_type'],
                             'status' => TripStatus::Pending->value,
                         ],
                     );
 
-                    return $trip->fresh(['lorryReceipt', 'vehicle', 'driver']) ?? $trip;
+                    return $trip->fresh(['lorryReceipt', 'vehicle', 'driver', 'pickups.station', 'drops.station']) ?? $trip;
                 });
             });
         } catch (UniqueConstraintViolationException $e) {
             throw new TripConflictException('This OwnFleet LR already has a Trip.', previous: $e);
         }
+    }
+
+    /**
+     * Update planning & operational driver on a Pending OwnFleet Trip via Bilty Edit (no separate trip update endpoint).
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    public function updatePendingFromLorryReceipt(
+        Trip $trip,
+        User $actor,
+        array $payload,
+    ): Trip {
+        $company = Company::query()->findOrFail($trip->company_id);
+        $branch = Branch::query()->findOrFail($trip->branch_id);
+
+        $this->assertOwnFleetEntitled($company);
+        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::LR_EDIT, $company, $branch)
+            && ! $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_EDIT, $company, $branch)) {
+            throw new TripAuthorizationException('Not authorized to edit OwnFleet Trip planning.');
+        }
+
+        $vehicle = Vehicle::query()
+            ->where('company_id', $company->id)
+            ->whereKey($trip->vehicle_id)
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        [$driverId, $primaryDriverId, $substituteId] = $this->resolveTripDrivers(
+            $company,
+            $branch,
+            $vehicle,
+            $payload,
+        );
+
+        $timezone = $this->companyTimezone($company);
+        $planning = $this->normalizePlanningAttributes($payload, $timezone);
+
+        return $this->auditedTransaction->run(function () use (
+            $trip,
+            $company,
+            $branch,
+            $actor,
+            $driverId,
+            $primaryDriverId,
+            $substituteId,
+            $planning,
+            $payload,
+        ): Trip {
+            return $this->withTenant($company, $branch, function () use (
+                $trip,
+                $company,
+                $branch,
+                $actor,
+                $driverId,
+                $primaryDriverId,
+                $substituteId,
+                $planning,
+                $payload,
+            ): Trip {
+                $locked = Trip::query()->whereKey($trip->id)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
+                if ($locked->status !== TripStatus::Pending) {
+                    throw new TripConflictException('Only Pending Trips can be updated through Bilty Edit.');
+                }
+
+                $before = $locked->toArray();
+                $locked->forceFill([
+                    'trip_type' => $planning['trip_type'],
+                    'driver_party_id' => $driverId,
+                    'primary_driver_party_id' => $primaryDriverId,
+                    'substitute_driver_party_id' => $substituteId,
+                    'start_at' => $planning['start_at'],
+                    'expected_end_at' => $planning['expected_end_at'],
+                    'planned_starting_odometer' => $planning['planned_starting_odometer'],
+                    'expected_distance' => $planning['expected_distance'],
+                    'planned_diesel_liters' => $planning['planned_diesel_liters'],
+                    'diesel_rate_per_liter' => $planning['diesel_rate_per_liter'],
+                    'diesel_budget' => $planning['diesel_budget'],
+                    'planned_mileage_km_per_liter' => $planning['planned_mileage_km_per_liter'],
+                    'planned_driver_advance' => $planning['planned_driver_advance'],
+                    'planning_notes' => $planning['planning_notes'],
+                ])->save();
+
+                $lr = $locked->lorryReceipt;
+                if ($lr !== null && $lr->driver_party_id !== $driverId) {
+                    $lr->forceFill(['driver_party_id' => $driverId])->save();
+                }
+
+                $this->recordOptionalInitialDriverAdvance($locked, $company, $branch, $actor, $driverId, $planning['planned_driver_advance'], $payload);
+
+                $this->audit->write(
+                    AuditAction::Updated,
+                    Trip::class,
+                    $locked->id,
+                    remark: 'Update Pending OwnFleet Trip planning via Bilty Edit',
+                    before: $before,
+                    after: $locked->fresh()?->toArray(),
+                );
+
+                return $locked->fresh(['lorryReceipt', 'vehicle', 'driver', 'pickups.station', 'drops.station']) ?? $locked;
+            });
+        });
     }
 
     public function findForBranch(Company $company, Branch $branch, string $tripId): Trip
@@ -734,6 +857,225 @@ final class TripService
         }
 
         return $vehicle;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{0: string, 1: string|null, 2: string|null}
+     */
+    private function resolveTripDrivers(
+        Company $company,
+        Branch $branch,
+        Vehicle $vehicle,
+        array $payload,
+    ): array {
+        $useSubstitute = (bool) ($payload['use_substitute_driver'] ?? false);
+        $primaryDriverId = $vehicle->primary_driver_party_id
+            ?? app(VehicleDriverAssignmentService::class)->currentPrimaryForVehicle($company, $vehicle)?->driver_party_id;
+        $substituteId = filled($payload['substitute_driver_party_id'] ?? null)
+            ? (string) $payload['substitute_driver_party_id']
+            : null;
+        $directDriverId = filled($payload['driver_party_id'] ?? null)
+            ? (string) $payload['driver_party_id']
+            : null;
+
+        if ($useSubstitute) {
+            if ($substituteId === null) {
+                throw ValidationException::withMessages([
+                    'substitute_driver_party_id' => 'Substitute driver is required when using a substitute.',
+                ]);
+            }
+            $this->assertDriverParty($company, $branch, $substituteId, 'substitute_driver_party_id');
+
+            return [$substituteId, $primaryDriverId, $substituteId];
+        }
+
+        if ($directDriverId !== null) {
+            $this->assertDriverParty($company, $branch, $directDriverId, 'driver_party_id');
+            $effectiveSub = ($primaryDriverId !== null && $directDriverId !== $primaryDriverId)
+                ? $directDriverId
+                : null;
+
+            return [$directDriverId, $primaryDriverId, $effectiveSub];
+        }
+
+        if ($primaryDriverId !== null && $primaryDriverId !== '') {
+            $this->assertDriverParty($company, $branch, $primaryDriverId, 'vehicle_id');
+
+            return [$primaryDriverId, $primaryDriverId, null];
+        }
+
+        throw ValidationException::withMessages([
+            'driver_party_id' => 'Select a Driver for this Own Vehicle Bilty.',
+            'vehicle_id' => 'Selected vehicle has no primary driver. Select a driver or assign a primary driver.',
+        ]);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{
+     *     trip_type: string,
+     *     start_at: CarbonImmutable|null,
+     *     expected_end_at: CarbonImmutable|null,
+     *     planned_starting_odometer: numeric-string|null,
+     *     expected_distance: numeric-string|null,
+     *     planned_diesel_liters: numeric-string|null,
+     *     diesel_rate_per_liter: numeric-string|null,
+     *     diesel_budget: numeric-string|null,
+     *     planned_mileage_km_per_liter: numeric-string|null,
+     *     planned_driver_advance: numeric-string|null,
+     *     planning_notes: string|null,
+     * }
+     */
+    private function normalizePlanningAttributes(array $payload, string $timezone): array
+    {
+        $tripType = filled($payload['trip_type'] ?? null)
+            ? trim((string) $payload['trip_type'])
+            : 'one_way';
+        if (! in_array($tripType, ['one_way', 'round_trip', 'multi_point'], true)) {
+            throw ValidationException::withMessages([
+                'trip_type' => 'Trip type must be one_way, round_trip, or multi_point.',
+            ]);
+        }
+
+        $startAt = filled($payload['start_at'] ?? null)
+            ? $this->parseCompanyLocalDateTime((string) $payload['start_at'], $timezone)
+            : null;
+        $expectedEndAt = filled($payload['expected_end_at'] ?? null)
+            ? $this->parseCompanyLocalDateTime((string) $payload['expected_end_at'], $timezone)
+            : null;
+
+        if ($startAt !== null && $expectedEndAt !== null && $expectedEndAt->lt($startAt)) {
+            throw ValidationException::withMessages([
+                'expected_end_at' => 'Expected end date cannot be earlier than start date.',
+            ]);
+        }
+
+        $plannedDiesel = $this->optionalNonNegativeDecimal($payload['planned_diesel_liters'] ?? null, 'planned_diesel_liters', 2);
+        $dieselRate = $this->optionalNonNegativeDecimal($payload['diesel_rate_per_liter'] ?? null, 'diesel_rate_per_liter', 2);
+        $dieselBudget = $this->optionalNonNegativeDecimal($payload['diesel_budget'] ?? null, 'diesel_budget', 2);
+        if ($dieselBudget === null && $plannedDiesel !== null && $dieselRate !== null) {
+            $dieselBudget = bcmul($plannedDiesel, $dieselRate, 2);
+        }
+
+        return [
+            'trip_type' => $tripType,
+            'start_at' => $startAt,
+            'expected_end_at' => $expectedEndAt,
+            'planned_starting_odometer' => $this->optionalNonNegativeDecimal($payload['planned_starting_odometer'] ?? null, 'planned_starting_odometer', 1),
+            'expected_distance' => $this->optionalNonNegativeDecimal($payload['expected_distance'] ?? null, 'expected_distance', 1),
+            'planned_diesel_liters' => $plannedDiesel,
+            'diesel_rate_per_liter' => $dieselRate,
+            'diesel_budget' => $dieselBudget,
+            'planned_mileage_km_per_liter' => $this->optionalNonNegativeDecimal($payload['planned_mileage_km_per_liter'] ?? null, 'planned_mileage_km_per_liter', 2),
+            'planned_driver_advance' => $this->optionalNonNegativeDecimal($payload['planned_driver_advance'] ?? null, 'planned_driver_advance', 2),
+            'planning_notes' => filled($payload['planning_notes'] ?? null)
+                ? trim((string) $payload['planning_notes'])
+                : null,
+        ];
+    }
+
+    /**
+     * @return numeric-string|null
+     */
+    private function optionalNonNegativeDecimal(mixed $value, string $field, int $scale): ?string
+    {
+        if ($value === null || (is_string($value) && trim($value) === '')) {
+            return null;
+        }
+
+        return $this->requireNonNegativeDecimal($value, $field, $scale);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    private function syncInitialMultiPointStops(Trip $trip, User $actor, string $tripType, array $payload): void
+    {
+        if ($tripType !== 'multi_point') {
+            return;
+        }
+
+        $pickups = $payload['multi_point_pickups'] ?? [];
+        if (is_array($pickups)) {
+            foreach ($pickups as $pickup) {
+                if (! is_array($pickup) || ! filled($pickup['station_id'] ?? null)) {
+                    continue;
+                }
+                $this->movements()->addPickup($trip, $actor, [
+                    'station_id' => (string) $pickup['station_id'],
+                    'consignor_party_id' => $pickup['consignor_party_id'] ?? null,
+                    'goods_description' => $pickup['goods_description'] ?? null,
+                    'weight' => $pickup['weight'] ?? '0',
+                    'pickup_date' => (string) ($pickup['pickup_date'] ?? now()->toDateString()),
+                ]);
+            }
+        }
+
+        $drops = $payload['multi_point_drops'] ?? [];
+        if (is_array($drops)) {
+            foreach ($drops as $drop) {
+                if (! is_array($drop) || ! filled($drop['station_id'] ?? null)) {
+                    continue;
+                }
+                $this->movements()->addDrop($trip, $actor, [
+                    'station_id' => (string) $drop['station_id'],
+                    'consignee_party_id' => $drop['consignee_party_id'] ?? null,
+                ]);
+            }
+        }
+    }
+
+    /**
+     * @param  numeric-string|null  $plannedAdvance
+     * @param  array<string, mixed>  $payload
+     */
+    private function recordOptionalInitialDriverAdvance(
+        Trip $trip,
+        Company $company,
+        Branch $branch,
+        User $actor,
+        string $driverId,
+        ?string $plannedAdvance,
+        array $payload,
+    ): void {
+        if ($plannedAdvance === null || bccomp($plannedAdvance, '0.00', 2) !== 1) {
+            return;
+        }
+
+        $bankCashId = filled($payload['driver_advance_bank_cash_account_id'] ?? null)
+            ? (string) $payload['driver_advance_bank_cash_account_id']
+            : null;
+        if ($bankCashId === null) {
+            return;
+        }
+
+        $alreadyRecorded = DriverAdvanceEntry::query()
+            ->where('company_id', $company->id)
+            ->where('trip_id', $trip->id)
+            ->where('entry_type', 'advance')
+            ->whereNull('deleted_at')
+            ->exists();
+
+        if ($alreadyRecorded) {
+            return;
+        }
+
+        $paymentMode = filled($payload['driver_advance_payment_mode'] ?? null)
+            ? (string) $payload['driver_advance_payment_mode']
+            : 'cash';
+
+        $this->driverAdvances()->record($company, $branch, $actor, [
+            'driver_party_id' => $driverId,
+            'trip_id' => $trip->id,
+            'entry_type' => 'advance',
+            'entry_date' => $trip->start_at?->timezone($this->companyTimezone($company))->toDateString()
+                ?? now()->toDateString(),
+            'amount' => $plannedAdvance,
+            'payment_mode' => $paymentMode,
+            'bank_cash_account_id' => $bankCashId,
+            'remark' => 'Initial driver advance on Bilty',
+        ]);
     }
 
     private function assertDriverParty(Company $company, Branch $branch, string $partyId, string $field): void

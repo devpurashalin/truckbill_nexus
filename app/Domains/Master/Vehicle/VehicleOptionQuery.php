@@ -65,7 +65,10 @@ final class VehicleOptionQuery
                 'ownerParty.roles' => fn ($roleQuery) => $roleQuery
                     ->where('role', PartyRoleType::TruckOwner->value)
                     ->whereNull('deleted_at'),
-                'primaryDriver',
+                'primaryDriver.roles' => fn ($roleQuery) => $roleQuery
+                    ->where('role', PartyRoleType::Driver->value)
+                    ->whereNull('deleted_at')
+                    ->whereNull('deactivated_at'),
             ])
             ->orderBy('registration_number')
             ->limit($limit);
@@ -93,10 +96,11 @@ final class VehicleOptionQuery
         }
 
         $vehicles = $builder->get();
+        $lastOdometerMap = $this->lastOdometerByVehicle($company);
         $options = [];
         $seen = [];
         foreach ($vehicles as $vehicle) {
-            $options[] = $this->optionPayload($vehicle, $withTripEligibility, $busyVehicleMap);
+            $options[] = $this->optionPayload($vehicle, $withTripEligibility, $busyVehicleMap, $lastOdometerMap);
             $seen[$vehicle->id] = true;
         }
 
@@ -121,12 +125,15 @@ final class VehicleOptionQuery
                     'ownerParty.roles' => fn ($roleQuery) => $roleQuery
                         ->where('role', PartyRoleType::TruckOwner->value)
                         ->whereNull('deleted_at'),
-                    'primaryDriver',
+                    'primaryDriver.roles' => fn ($roleQuery) => $roleQuery
+                        ->where('role', PartyRoleType::Driver->value)
+                        ->whereNull('deleted_at')
+                        ->whereNull('deactivated_at'),
                 ])
                 ->first();
 
             if ($selected !== null) {
-                array_unshift($options, $this->optionPayload($selected, $withTripEligibility, $busyVehicleMap));
+                array_unshift($options, $this->optionPayload($selected, $withTripEligibility, $busyVehicleMap, $lastOdometerMap));
             }
         }
 
@@ -134,7 +141,40 @@ final class VehicleOptionQuery
     }
 
     /**
+     * @return array<string, string>
+     */
+    private function lastOdometerByVehicle(Company $company): array
+    {
+        $rows = Trip::query()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->where(function ($query): void {
+                $query->whereNotNull('ending_odometer')
+                    ->orWhereNotNull('starting_odometer');
+            })
+            ->orderByDesc('actual_arrival_at')
+            ->orderByDesc('departure_at')
+            ->orderByDesc('created_at')
+            ->get(['vehicle_id', 'ending_odometer', 'starting_odometer']);
+
+        $map = [];
+        foreach ($rows as $row) {
+            $vehicleId = (string) $row->vehicle_id;
+            if ($vehicleId === '' || isset($map[$vehicleId])) {
+                continue;
+            }
+            $value = $row->ending_odometer ?? $row->starting_odometer;
+            if ($value !== null) {
+                $map[$vehicleId] = (string) $value;
+            }
+        }
+
+        return $map;
+    }
+
+    /**
      * @param  array<string, bool>  $busyVehicleMap
+     * @param  array<string, string>  $lastOdometerMap
      * @return array{
      *     id: string,
      *     registration_number: string,
@@ -146,13 +186,20 @@ final class VehicleOptionQuery
      *     owner_declaration_missing: bool,
      *     primary_driver_party_id: string|null,
      *     primary_driver_name: string|null,
+     *     primary_driver_type: string|null,
+     *     capacity_mt: string|null,
+     *     last_odometer_km: string|null,
      *     has_active_trip?: bool,
      *     selectable?: bool,
      *     ineligible_reason?: string|null
      * }
      */
-    private function optionPayload(Vehicle $vehicle, bool $withTripEligibility = false, array $busyVehicleMap = []): array
-    {
+    private function optionPayload(
+        Vehicle $vehicle,
+        bool $withTripEligibility = false,
+        array $busyVehicleMap = [],
+        array $lastOdometerMap = [],
+    ): array {
         $ownership = $vehicle->ownership;
         $owner = $vehicle->ownerParty;
         $declarationMissing = false;
@@ -163,6 +210,11 @@ final class VehicleOptionQuery
                 FILTER_VALIDATE_BOOLEAN,
             );
         }
+
+        $driverAttrs = $vehicle->primaryDriver?->roles->first()?->role_attributes;
+        $driverType = is_array($driverAttrs) && isset($driverAttrs['driver_type'])
+            ? (string) $driverAttrs['driver_type']
+            : null;
 
         $payload = [
             'id' => $vehicle->id,
@@ -175,6 +227,9 @@ final class VehicleOptionQuery
             'owner_declaration_missing' => $declarationMissing,
             'primary_driver_party_id' => $vehicle->primaryDriver?->id,
             'primary_driver_name' => $vehicle->primaryDriver?->name,
+            'primary_driver_type' => $driverType,
+            'capacity_mt' => $vehicle->capacity_mt !== null ? (string) $vehicle->capacity_mt : null,
+            'last_odometer_km' => $lastOdometerMap[$vehicle->id] ?? null,
         ];
 
         if ($withTripEligibility) {

@@ -12,6 +12,7 @@ use App\Domains\Master\Vehicle\VehicleOptionQuery;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
+use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\OwnerCatalogueItem;
@@ -65,6 +66,22 @@ trait PresentsBiltyForm
             'vehicles' => $vehicles,
             'drivers' => $capabilities->allowsRead($company, CompanyCapabilities::MASTERS_PARTIES_DRIVER_ROLE)
                 ? $partyOptions->forRoles($company, $branch, PartyRoleType::Driver, 300)
+                : [],
+            'bankCashAccounts' => $capabilities->allowsRead($company, CompanyCapabilities::OWNFLEET_TRIPS)
+                ? BankCashAccount::query()
+                    ->where('company_id', $company->id)
+                    ->where(function ($query) use ($branch): void {
+                        $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
+                    })
+                    ->where('is_active', true)
+                    ->whereNull('deleted_at')
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'account_kind'])
+                    ->map(fn (BankCashAccount $acc): array => [
+                        'id' => (string) $acc->id,
+                        'name' => (string) $acc->name,
+                        'account_type' => (string) $acc->account_kind,
+                    ])->values()->all()
                 : [],
             'vehicleQuickCreate' => $this->vehicleQuickCreateOptions($company, $branch),
         ];

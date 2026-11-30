@@ -1,6 +1,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
     ArrowRightLeft,
+    Ban,
     Eye,
     Link2,
     Pencil,
@@ -40,6 +41,7 @@ type PrimaryOperation = {
     expenses_url?: string;
     change_status_url?: string;
     next_status?: string | null;
+    default_starting_odometer?: string | null;
 };
 
 type LrRow = {
@@ -61,6 +63,7 @@ type LrRow = {
     primary_operation?: PrimaryOperation | null;
     show_url: string;
     edit_url?: string | null;
+    cancel_url?: string | null;
     print_url?: string;
     destroy_url?: string | null;
     consignor_name: string | null;
@@ -92,8 +95,6 @@ type Props = {
         status: string;
         workflow_context: string;
         ownership?: string;
-        awaiting_trip?: string;
-        has_trip?: string;
         from_date?: string;
         to_date?: string;
         consignor_party_id?: string;
@@ -112,7 +113,6 @@ type Props = {
     statusOptions: Option[];
     contextOptions: Option[];
     createAction: CreateAction | null;
-    partloadCreateUrl: string | null;
     linkedCreateUrl?: string | null;
     lorryReceipts: {
         data: LrRow[];
@@ -127,7 +127,7 @@ type Props = {
 };
 
 const selectClass =
-    'h-9 min-w-[9rem] rounded-md border border-input bg-background px-3 text-sm';
+    'block h-9 w-full min-w-[8.5rem] rounded-md border border-input bg-background px-2.5 text-sm';
 
 function routeLabel(row: LrRow): string {
     const from = row.loading_station ?? row.from_text ?? '—';
@@ -174,7 +174,6 @@ export default function LorryReceiptsIndex({
     permissions,
     statusOptions,
     createAction,
-    partloadCreateUrl,
     linkedCreateUrl,
     lorryReceipts,
     urls,
@@ -195,6 +194,8 @@ export default function LorryReceiptsIndex({
     );
     const [deleteTarget, setDeleteTarget] = useState<LrRow | null>(null);
     const [deleteRemark, setDeleteRemark] = useState('');
+    const [cancelTarget, setCancelTarget] = useState<LrRow | null>(null);
+    const [cancelRemark, setCancelRemark] = useState('');
     const [statusTarget, setStatusTarget] = useState<LrRow | null>(null);
     const [statusRemark, setStatusRemark] = useState('');
     const [startingOdometer, setStartingOdometer] = useState('');
@@ -246,6 +247,24 @@ export default function LorryReceiptsIndex({
         });
     };
 
+    const submitCancel = () => {
+        if (!cancelTarget?.cancel_url || cancelRemark.trim() === '') {
+            return;
+        }
+
+        router.post(
+            cancelTarget.cancel_url,
+            { remark: cancelRemark.trim() },
+            {
+                preserveScroll: true,
+                onSuccess: () => {
+                    setCancelTarget(null);
+                    setCancelRemark('');
+                },
+            },
+        );
+    };
+
     const submitStatusChange = () => {
         const op = statusTarget?.primary_operation;
         if (!op?.change_status_url || !op.next_status) {
@@ -281,15 +300,6 @@ export default function LorryReceiptsIndex({
 
     const toolbar = (
         <div className="flex flex-wrap items-center gap-2">
-            {permissions.can_create && partloadCreateUrl ? (
-                <Link
-                    href={partloadCreateUrl}
-                    data-testid="create-partload-bilty"
-                    className="app-index-header-btn"
-                >
-                    Create Partload Bilty
-                </Link>
-            ) : null}
             {permissions.can_create && createAction ? (
                 <CreateBiltyAction action={createAction} />
             ) : null}
@@ -331,7 +341,7 @@ export default function LorryReceiptsIndex({
                     ) : null}
 
                     <AppIndexFilters onSubmit={applyFilters}>
-                        <div className="min-w-[12rem] flex-1 space-y-1">
+                        <div className="flex min-w-[11rem] flex-1 flex-col gap-1">
                             <Label htmlFor="lr-q">Search</Label>
                             <Input
                                 id="lr-q"
@@ -341,7 +351,7 @@ export default function LorryReceiptsIndex({
                                 className="h-9"
                             />
                         </div>
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1">
                             <Label htmlFor="lr-status">Status</Label>
                             <select
                                 id="lr-status"
@@ -360,7 +370,7 @@ export default function LorryReceiptsIndex({
                                 ))}
                             </select>
                         </div>
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1">
                             <Label htmlFor="lr-ownership">Ownership</Label>
                             <select
                                 id="lr-ownership"
@@ -373,7 +383,7 @@ export default function LorryReceiptsIndex({
                                 <option value="market">Market Vehicle</option>
                             </select>
                         </div>
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1">
                             <Label htmlFor="lr-from-date">From Date</Label>
                             <Input
                                 id="lr-from-date"
@@ -383,7 +393,7 @@ export default function LorryReceiptsIndex({
                                 className="h-9"
                             />
                         </div>
-                        <div className="space-y-1">
+                        <div className="flex flex-col gap-1">
                             <Label htmlFor="lr-to-date">To Date</Label>
                             <Input
                                 id="lr-to-date"
@@ -394,7 +404,7 @@ export default function LorryReceiptsIndex({
                             />
                         </div>
                         {filterOptions?.consignors ? (
-                            <div className="space-y-1">
+                            <div className="flex flex-col gap-1">
                                 <Label htmlFor="lr-consignor">Consignor</Label>
                                 <select
                                     id="lr-consignor"
@@ -414,7 +424,7 @@ export default function LorryReceiptsIndex({
                             </div>
                         ) : null}
                         {filterOptions?.consignees ? (
-                            <div className="space-y-1">
+                            <div className="flex flex-col gap-1">
                                 <Label htmlFor="lr-consignee">Consignee</Label>
                                 <select
                                     id="lr-consignee"
@@ -454,24 +464,20 @@ export default function LorryReceiptsIndex({
                     </AppIndexFilters>
 
                     <div className="overflow-x-auto">
-                        <table className="app-index-table w-full min-w-[72rem] table-fixed">
+                        <table className="app-index-table w-full text-[12px] [&_td]:px-1.5! [&_th]:px-1.5!">
                             <thead>
                                 <tr>
-                                    <th className="w-[7rem]">GR Date</th>
-                                    <th className="w-[8rem]">Bilty No</th>
-                                    <th className="w-[9rem]">Customer</th>
-                                    <th className="w-[8rem]">Consignor</th>
-                                    <th className="w-[8rem]">Consignee</th>
-                                    <th className="w-[7rem]">Truck No</th>
-                                    <th className="w-[10rem]">Route</th>
-                                    <th className="w-[5.5rem]">Weight</th>
-                                    {mayViewFreight ? (
-                                        <th className="w-[7rem]">Freight</th>
-                                    ) : null}
-                                    <th className="w-[6.5rem]">Status</th>
-                                    <th className="sticky right-0 z-10 w-[11rem] bg-[#f8fafc] text-center shadow-[-6px_0_8px_-8px_rgba(15,23,42,0.25)]">
-                                        Actions
-                                    </th>
+                                    <th>GR Date</th>
+                                    <th>Bilty No</th>
+                                    <th>Customer</th>
+                                    <th>Consignor</th>
+                                    <th>Consignee</th>
+                                    <th>Truck No</th>
+                                    <th>Route</th>
+                                    <th>Weight</th>
+                                    {mayViewFreight ? <th>Freight</th> : null}
+                                    <th>Status</th>
+                                    <th className="text-center">Actions</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -509,62 +515,91 @@ export default function LorryReceiptsIndex({
                                                         row.lr_date,
                                                     )}
                                                 </td>
-                                                <td>
-                                                    <div className="space-y-0.5">
+                                                <td className="whitespace-nowrap">
+                                                    <div className="flex max-w-[5.25rem] flex-col items-start gap-0.5">
                                                         <div className="font-medium">
                                                             {row.lr_number}
                                                         </div>
-                                                        {row.vehicle_ownership_label ? (
-                                                            <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0 text-[11px] font-medium text-slate-700">
-                                                                {
-                                                                    row.vehicle_ownership_label
-                                                                }
-                                                            </span>
-                                                        ) : null}
-                                                        {row.linked_group ? (
-                                                            <Link
-                                                                href={
-                                                                    row
-                                                                        .linked_group
-                                                                        .show_url
-                                                                }
-                                                                data-testid="lr-linked-badge"
-                                                                className="ml-1 inline-flex items-center gap-0.5 rounded border border-[#bae6fd] bg-[#f0f9ff] px-1.5 py-0 text-[11px] font-semibold text-[#0369a1] hover:underline"
-                                                                title={`Linked Bilty ${row.linked_group.group_number}`}
-                                                            >
-                                                                <Link2
-                                                                    className="size-3"
-                                                                    aria-hidden
-                                                                />
-                                                                Linked{' '}
-                                                                {
-                                                                    row
-                                                                        .linked_group
-                                                                        .group_number
-                                                                }
-                                                            </Link>
-                                                        ) : null}
+                                                        <div className="flex flex-wrap items-center gap-0.5">
+                                                            {row.vehicle_ownership_label ? (
+                                                                <span className="rounded border border-slate-200 bg-slate-50 px-1 py-0 text-[10px] font-medium text-slate-700">
+                                                                    {
+                                                                        row.vehicle_ownership_label
+                                                                    }
+                                                                </span>
+                                                            ) : null}
+                                                            {row.linked_group ? (
+                                                                <Link
+                                                                    href={
+                                                                        row
+                                                                            .linked_group
+                                                                            .show_url
+                                                                    }
+                                                                    data-testid="lr-linked-badge"
+                                                                    className="inline-flex items-center gap-0.5 rounded border border-[#bae6fd] bg-[#f0f9ff] px-1 py-0 text-[10px] font-semibold text-[#0369a1] hover:underline"
+                                                                    title={`Linked Bilty ${row.linked_group.group_number}`}
+                                                                >
+                                                                    <Link2
+                                                                        className="size-2.5"
+                                                                        aria-hidden
+                                                                    />
+                                                                    Linked{' '}
+                                                                    {
+                                                                        row
+                                                                            .linked_group
+                                                                            .group_number
+                                                                    }
+                                                                </Link>
+                                                            ) : null}
+                                                        </div>
                                                     </div>
                                                 </td>
-                                                <td className="truncate">
-                                                    {row.billing_customer_name ??
-                                                        '—'}
-                                                </td>
-                                                <td className="truncate">
-                                                    {row.consignor_name ?? '—'}
-                                                </td>
-                                                <td className="truncate">
-                                                    {row.consignee_name ?? '—'}
-                                                </td>
-                                                <td className="whitespace-nowrap">
-                                                    {row.vehicle_registration ??
-                                                        '—'}
+                                                <td
+                                                    title={
+                                                        row.billing_customer_name ??
+                                                        undefined
+                                                    }
+                                                >
+                                                    <div className="max-w-[4.75rem] truncate">
+                                                        {row.billing_customer_name ??
+                                                            '—'}
+                                                    </div>
                                                 </td>
                                                 <td
-                                                    className="truncate text-[12px] text-slate-600"
+                                                    title={
+                                                        row.consignor_name ??
+                                                        undefined
+                                                    }
+                                                >
+                                                    <div className="max-w-[4.25rem] truncate">
+                                                        {row.consignor_name ??
+                                                            '—'}
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    title={
+                                                        row.consignee_name ??
+                                                        undefined
+                                                    }
+                                                >
+                                                    <div className="max-w-[4.25rem] truncate">
+                                                        {row.consignee_name ??
+                                                            '—'}
+                                                    </div>
+                                                </td>
+                                                <td className="whitespace-nowrap">
+                                                    <div className="max-w-[6.25rem] truncate">
+                                                        {row.vehicle_registration ??
+                                                            '—'}
+                                                    </div>
+                                                </td>
+                                                <td
+                                                    className="text-[12px] text-slate-600"
                                                     title={routeLabel(row)}
                                                 >
-                                                    {routeLabel(row)}
+                                                    <div className="max-w-[4.75rem] truncate">
+                                                        {routeLabel(row)}
+                                                    </div>
                                                 </td>
                                                 <td className="tabular-nums">
                                                     {formatKgAsMt(
@@ -583,8 +618,8 @@ export default function LorryReceiptsIndex({
                                                         {statusText}
                                                     </span>
                                                 </td>
-                                                <td className="sticky right-0 z-10 w-[1%] bg-white whitespace-nowrap shadow-[-6px_0_8px_-8px_rgba(15,23,42,0.25)]">
-                                                    <div className="flex flex-nowrap items-center justify-center gap-1">
+                                                <td className="whitespace-nowrap">
+                                                    <div className="flex flex-nowrap items-center justify-center gap-0.5 [&_a]:size-7 [&_button]:size-7">
                                                         <AppIconAction
                                                             icon={Eye}
                                                             label={`View Bilty ${row.lr_number}`}
@@ -621,7 +656,8 @@ export default function LorryReceiptsIndex({
                                                                         '',
                                                                     );
                                                                     setStartingOdometer(
-                                                                        '',
+                                                                        op.default_starting_odometer ??
+                                                                            '',
                                                                     );
                                                                     setEndingOdometer(
                                                                         '',
@@ -665,6 +701,22 @@ export default function LorryReceiptsIndex({
                                                                 size="sm"
                                                             />
                                                         ) : null}
+                                                        {row.cancel_url ? (
+                                                            <AppIconAction
+                                                                icon={Ban}
+                                                                label={`Cancel Bilty ${row.lr_number}`}
+                                                                onClick={() => {
+                                                                    setCancelTarget(
+                                                                        row,
+                                                                    );
+                                                                    setCancelRemark(
+                                                                        '',
+                                                                    );
+                                                                }}
+                                                                variant="warning"
+                                                                size="sm"
+                                                            />
+                                                        ) : null}
                                                         {row.destroy_url ? (
                                                             <AppIconAction
                                                                 icon={Trash2}
@@ -704,6 +756,58 @@ export default function LorryReceiptsIndex({
                     </div>
                 </AppIndexListCard>
             </AppIndexPage>
+
+            <Dialog
+                open={cancelTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setCancelTarget(null);
+                        setCancelRemark('');
+                    }
+                }}
+            >
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Cancel Bilty</DialogTitle>
+                        <DialogDescription>
+                            Cancel Bilty {cancelTarget?.lr_number}. Enter a
+                            mandatory remark for the cancellation audit log.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-2">
+                        <Label htmlFor="cancel-remark" required>
+                            Cancellation remark
+                        </Label>
+                        <Input
+                            id="cancel-remark"
+                            required
+                            value={cancelRemark}
+                            onChange={(e) => setCancelRemark(e.target.value)}
+                            placeholder="Reason for cancellation"
+                        />
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => {
+                                setCancelTarget(null);
+                                setCancelRemark('');
+                            }}
+                        >
+                            Keep Bilty
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="destructive"
+                            disabled={cancelRemark.trim() === ''}
+                            onClick={submitCancel}
+                        >
+                            Confirm Cancel
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <Dialog
                 open={deleteTarget !== null}

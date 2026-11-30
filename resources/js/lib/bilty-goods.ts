@@ -4,6 +4,7 @@ import {
     formatPackageCount,
     kgToMt,
     mtToKg,
+    normalizeEditableDecimal,
     normalizeWpuMtFromFormState,
     parseNumeric,
     wpuMtFromActualMt,
@@ -197,12 +198,16 @@ export function mapGoodsFromReceipt(
                 actualMt,
                 packageCount,
             ),
-            actual_weight: actualMt,
-            charged_weight: chargedMt,
+            actual_weight: normalizeEditableDecimal(actualMt, 3),
+            charged_weight: normalizeEditableDecimal(chargedMt, 3),
             freight_rate_type: row.freight_rate_type,
             rate_semantics: row.rate_semantics ?? 'weight_kg',
-            freight_rate: row.freight_rate ?? '0',
-            goods_value: row.goods_value ?? '',
+            freight_rate: row.freight_rate
+                ? normalizeEditableDecimal(row.freight_rate, 2) || '0'
+                : '0',
+            goods_value: row.goods_value
+                ? normalizeEditableDecimal(row.goods_value, 2)
+                : '',
         };
     });
 }

@@ -35,6 +35,11 @@ type LorryReceipt = {
     consignee_name: string | null;
     billing_customer_name?: string | null;
     vehicle_registration?: string | null;
+    driver_name?: string | null;
+    intended_payee_type?: string | null;
+    intended_payee_party_name?: string | null;
+    reference_by?: string | null;
+    reference_by_party_name?: string | null;
     goods_value: string | null;
     freight_total: string;
     additional_charges_total: string;
@@ -213,12 +218,30 @@ export default function LorryReceiptPrint({
                                     {lorryReceipt.vehicle_registration}
                                 </p>
                             ) : null}
+                            {lorryReceipt.driver_name ? (
+                                <p>
+                                    <span className="text-muted-foreground">
+                                        Driver:
+                                    </span>{' '}
+                                    {lorryReceipt.driver_name}
+                                </p>
+                            ) : null}
                             {lorryReceipt.billing_customer_name ? (
                                 <p>
                                     <span className="text-muted-foreground">
                                         Billing Party:
                                     </span>{' '}
                                     {lorryReceipt.billing_customer_name}
+                                </p>
+                            ) : null}
+                            {lorryReceipt.reference_by_party_name ||
+                            lorryReceipt.reference_by ? (
+                                <p>
+                                    <span className="text-muted-foreground">
+                                        Reference By:
+                                    </span>{' '}
+                                    {lorryReceipt.reference_by_party_name ??
+                                        lorryReceipt.reference_by}
                                 </p>
                             ) : null}
                         </section>

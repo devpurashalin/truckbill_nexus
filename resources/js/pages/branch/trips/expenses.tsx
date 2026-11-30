@@ -736,7 +736,7 @@ export default function TripExpensesWorkspace({
                                                                     id="diesel_rate_per_litre"
                                                                     name="diesel_rate_per_litre"
                                                                     type="number"
-                                                                    step="0.0001"
+                                                                    step="0.01"
                                                                     min="0"
                                                                     required
                                                                 />
@@ -777,7 +777,7 @@ export default function TripExpensesWorkspace({
                                                                     id="planned_diesel_rate"
                                                                     name="planned_diesel_rate"
                                                                     type="number"
-                                                                    step="0.0001"
+                                                                    step="0.01"
                                                                     min="0"
                                                                     placeholder="Optional"
                                                                 />

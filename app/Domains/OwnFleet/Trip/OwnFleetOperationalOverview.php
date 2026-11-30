@@ -2,8 +2,6 @@
 
 namespace App\Domains\OwnFleet\Trip;
 
-use App\Domains\Consignment\Enums\LrStatus;
-use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\Rbac\PermissionAuthorizer;
@@ -12,7 +10,6 @@ use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Models\Branch;
 use App\Models\Company;
-use App\Models\LorryReceipt;
 use App\Models\Trip;
 use App\Models\TripExpense;
 use App\Models\User;
@@ -41,7 +38,6 @@ final class OwnFleetOperationalOverview
         }
 
         $canView = $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_VIEW, $company, $branch);
-        $canCreate = $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_CREATE, $company, $branch);
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
 
         $ownVehicleIds = Vehicle::query()
@@ -78,15 +74,6 @@ final class OwnFleetOperationalOverview
         $tripsInProgress = (clone $tripBase)->where('status', TripStatus::InProgress->value)->count();
         $tripsCompleted = (clone $tripBase)->where('status', TripStatus::Completed->value)->count();
 
-        $biltyAwaitingTrip = LorryReceipt::query()
-            ->where('company_id', $company->id)
-            ->where('branch_id', $branch->id)
-            ->where('workflow_context', LrWorkflowContext::OwnFleet->value)
-            ->where('status', LrStatus::Pending->value)
-            ->whereNull('deleted_at')
-            ->whereDoesntHave('trip', fn ($query) => $query->whereNull('deleted_at'))
-            ->count();
-
         $expensesRecorded = TripExpense::query()
             ->where('trip_expenses.company_id', $company->id)
             ->whereNull('trip_expenses.deleted_at')
@@ -100,7 +87,6 @@ final class OwnFleetOperationalOverview
         return [
             'entitled' => true,
             'can_view_trips' => $canView,
-            'can_create_trips' => $canCreate,
             'can_view_freight' => $maySeeFreight,
             'metrics' => [
                 'own_vehicles' => $ownVehicles,
@@ -109,7 +95,6 @@ final class OwnFleetOperationalOverview
                 'trips_pending' => $tripsPending,
                 'trips_in_progress' => $tripsInProgress,
                 'trips_completed' => $tripsCompleted,
-                'bilty_awaiting_trip' => $biltyAwaitingTrip,
                 'expenses_recorded' => $expensesRecorded,
             ],
             'links' => [
@@ -117,14 +102,6 @@ final class OwnFleetOperationalOverview
                     'ownership' => 'own',
                 ], absolute: false),
                 'create_bilty' => route('branch.lorry-receipts.create', absolute: false),
-                'awaiting_trip' => route('branch.lorry-receipts.index', [
-                    'ownership' => 'own',
-                    'awaiting_trip' => '1',
-                ], absolute: false),
-                'active_trips' => route('branch.lorry-receipts.index', [
-                    'ownership' => 'own',
-                    'has_trip' => '1',
-                ], absolute: false),
             ],
         ];
     }

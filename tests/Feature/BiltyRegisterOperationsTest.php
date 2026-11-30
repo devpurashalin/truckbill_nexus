@@ -111,10 +111,11 @@ test('multi-point workspace is available for ownfleet trip', function () {
             ->has('urls.expenses'));
 });
 
-test('bilty register ownership filters narrow ownfleet awaiting trip rows', function () {
+test('bilty register ownership filters narrow ownfleet rows', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
-    $lr = tripCreateOwnFleetLr($ctx);
+    $trip = tripCreatePendingTrip($ctx);
+    $lr = $trip->lorryReceipt()->firstOrFail();
 
     $this->flushSession();
     $this->actingAs($ctx['member']);
@@ -123,12 +124,10 @@ test('bilty register ownership filters narrow ownfleet awaiting trip rows', func
 
     $this->get(route('branch.lorry-receipts.index', [
         'ownership' => 'own',
-        'awaiting_trip' => '1',
     ]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('filters.ownership', 'own')
-            ->where('filters.awaiting_trip', '1')
             ->where('lorryReceipts.data.0.id', $lr->id)
-            ->where('lorryReceipts.data.0.primary_operation', null));
+            ->where('lorryReceipts.data.0.primary_operation.kind', 'manage_expenses'));
 });

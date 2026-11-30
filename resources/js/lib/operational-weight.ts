@@ -142,3 +142,23 @@ export function formatPackageCount(
     const rounded = Math.max(1, Math.round(n));
     return String(rounded);
 }
+
+/**
+ * Normalize numeric string for editable input hydration (§10 Global Numeric Precision):
+ * - Amounts / Rates / Percentages: max 2 decimals (never raw .0000 strings)
+ * - Weights / Wt per Unit: max 3 decimals
+ */
+export function normalizeEditableDecimal(
+    value: string | number | null | undefined,
+    maxScale = 2,
+): string {
+    const n = parseNumeric(value);
+    if (n === null) {
+        return '';
+    }
+
+    const factor = 10 ** maxScale;
+    const rounded = Math.round(n * factor) / factor;
+
+    return rounded.toFixed(maxScale).replace(/\.?0+$/, '');
+}

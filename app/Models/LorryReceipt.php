@@ -43,7 +43,7 @@ class LorryReceipt extends Model
         'external_gr_number', 'client_invoice_number', 'reference_by', 'reference_by_party_id',
         'lr_date',
         'from_text', 'to_text', 'from_station_id', 'to_station_id',
-        'consignor_party_id', 'consignee_party_id', 'vehicle_id',
+        'consignor_party_id', 'consignee_party_id', 'vehicle_id', 'driver_party_id',
         'intended_payee_type', 'intended_payee_party_id',
         'billing_customer_party_id',
         'status', 'goods_value',
@@ -118,6 +118,12 @@ class LorryReceipt extends Model
     public function vehicle(): BelongsTo
     {
         return $this->belongsTo(Vehicle::class, 'vehicle_id');
+    }
+
+    /** @return BelongsTo<Party, $this> */
+    public function driver(): BelongsTo
+    {
+        return $this->belongsTo(Party::class, 'driver_party_id');
     }
 
     /** @return BelongsTo<Party, $this> */

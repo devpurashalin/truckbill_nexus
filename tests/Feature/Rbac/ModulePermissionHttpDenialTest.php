@@ -6,6 +6,7 @@
 
 use App\Domains\Auth\WebSessionService;
 use App\Domains\Company\CompanyWorkspaceService;
+use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Rbac\Enums\PermissionDomain;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
@@ -13,6 +14,7 @@ use App\Domains\Rbac\RoleAssignmentService;
 use App\Domains\Subscription\Enums\SubscriptionModule;
 use App\Models\CustomerWebSession;
 use App\Models\Enquiry;
+use App\Models\LorryReceipt;
 use App\Models\Role;
 use App\Models\Trip;
 use App\Models\User;
@@ -49,20 +51,39 @@ function assignViewerOnly(array $ctx): User
     return $ctx['viewer'];
 }
 
-test('viewer without trip.create cannot create trip and trip count is unchanged', function () {
+test('viewer without trip.create cannot create ownfleet bilty and trip atomically', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
-    $lr = tripCreateOwnFleetLr($ctx);
-    $before = Trip::query()->count();
+    $customer = tripCreateBillingCustomer($ctx, 'AADCP1234Z');
+    $beforeLrs = LorryReceipt::query()->count();
+    $beforeTrips = Trip::query()->count();
 
     moduleHttpAs(assignViewerOnly($ctx), $ctx);
 
-    $response = test()->post(route('branch.trips.store-from-lr', $lr), [
+    $response = test()->post(route('branch.lorry-receipts.store'), [
+        'form_mode' => 'truck',
         'vehicle_id' => $ctx['vehicle']->id,
+        'number_mode' => 'auto',
+        'lr_date' => now()->toDateString(),
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'billing_customer_party_id' => $customer->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Denied viewer cargo',
+            'package_count' => 1,
+            'actual_weight' => 1000,
+            'charged_weight' => 1000,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 500,
+            'goods_value' => 500,
+        ]],
     ]);
 
     expect(in_array($response->status(), [403, 302], true))->toBeTrue()
-        ->and(Trip::query()->count())->toBe($before);
+        ->and(LorryReceipt::query()->count())->toBe($beforeLrs)
+        ->and(Trip::query()->count())->toBe($beforeTrips);
 });
 
 test('viewer without enquiry.create cannot store enquiry', function () {

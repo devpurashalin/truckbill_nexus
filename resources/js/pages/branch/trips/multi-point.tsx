@@ -788,7 +788,7 @@ export default function TripMultiPoint({
                                         <Input
                                             name="rate"
                                             type="number"
-                                            step="0.0001"
+                                            step="0.01"
                                             min="0"
                                             placeholder="Rate (may be 0)"
                                         />

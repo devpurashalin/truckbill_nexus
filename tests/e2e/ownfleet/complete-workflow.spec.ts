@@ -127,12 +127,15 @@ test.describe('OwnFleet complete workflow', () => {
                 .getByRole('link', { name: /Start Trip|Create Trip/i }),
         ).toHaveCount(0);
         await expect(
-            page.locator('main').getByRole('link', {
-                name: /Manage Expenses|Trip Operations|Open Trip/i,
-            }),
+            page
+                .locator('main')
+                .getByRole('link', {
+                    name: /Manage Expenses|Trip Operations|Open Trip/i,
+                })
+                .first(),
         ).toBeVisible();
 
-        const duplicateVisit = page.waitForURL(/\/trips\//, {
+        const duplicateVisit = page.waitForURL(/\/trips\/.*\/expenses/, {
             timeout: 20_000,
         });
         await page.goto(`${lr.lrPath}/create-trip`);

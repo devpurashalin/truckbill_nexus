@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
 /**
  * @property TripStatus $status
  * @property TripTimingPerformance|null $timing_performance
+ * @property Carbon|null $start_at
  * @property Carbon|null $departure_at
  * @property Carbon|null $actual_arrival_at
  * @property Carbon|null $expected_end_at
@@ -36,19 +37,29 @@ class Trip extends Model
         'branch_id',
         'lorry_receipt_id',
         'status',
+        'trip_type',
         'vehicle_id',
         'driver_party_id',
         'primary_driver_party_id',
         'substitute_driver_party_id',
         'starting_odometer',
+        'planned_starting_odometer',
         'departure_at',
+        'start_at',
         'ending_odometer',
         'actual_arrival_at',
         'trip_distance',
+        'expected_distance',
+        'planned_diesel_liters',
+        'diesel_rate_per_liter',
+        'diesel_budget',
+        'planned_mileage_km_per_liter',
+        'planned_driver_advance',
         'expected_end_at',
         'timing_performance',
         'cancelled_at',
         'cancellation_remark',
+        'planning_notes',
         'created_by_user_id',
     ];
 
@@ -58,8 +69,16 @@ class Trip extends Model
             'status' => TripStatus::class,
             'timing_performance' => TripTimingPerformance::class,
             'starting_odometer' => 'decimal:1',
+            'planned_starting_odometer' => 'decimal:1',
             'ending_odometer' => 'decimal:1',
             'trip_distance' => 'decimal:1',
+            'expected_distance' => 'decimal:1',
+            'planned_diesel_liters' => 'decimal:2',
+            'diesel_rate_per_liter' => 'decimal:2',
+            'diesel_budget' => 'decimal:2',
+            'planned_mileage_km_per_liter' => 'decimal:2',
+            'planned_driver_advance' => 'decimal:2',
+            'start_at' => 'immutable_datetime',
             'departure_at' => 'immutable_datetime',
             'actual_arrival_at' => 'immutable_datetime',
             'expected_end_at' => 'immutable_datetime',

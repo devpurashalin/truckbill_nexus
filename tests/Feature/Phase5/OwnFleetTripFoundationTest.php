@@ -26,6 +26,7 @@ use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Validation\ValidationException;
 
 require_once __DIR__.'/../../Support/OwnFleetTripHelpers.php';
@@ -143,7 +144,7 @@ test('broker lr cannot create ownfleet trip', function () {
             'is_gst_applicable' => false,
         ],
         roles: [[
-            'role' => PartyRoleType::Transporter->value,
+            'role' => PartyRoleType::TruckOwner->value,
             'attributes' => [
                 'pan' => 'BRKTR1234A',
                 'pan_status' => 'active',
@@ -221,10 +222,12 @@ test('viewer cannot create trip', function () {
     ]))->toThrow(TripAuthorizationException::class);
 });
 
-test('http create trip from ownfleet lr persists and lists', function () {
+test('http create ownfleet bilty atomically creates trip, lists in bilty register, and preserves compatibility redirects', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
-    $lr = tripCreateOwnFleetLr($ctx);
+    $billingCustomer = tripCreateBillingCustomer($ctx, 'AACCP7777Z');
+
+    expect(Route::has('branch.trips.store-from-lr'))->toBeFalse();
 
     $claim = function () use ($ctx): void {
         $this->flushSession();
@@ -235,10 +238,32 @@ test('http create trip from ownfleet lr persists and lists', function () {
     };
 
     $claim();
-    $this->post(route('branch.trips.store-from-lr', [$lr]), [
+    $this->post(route('branch.lorry-receipts.store'), [
+        'form_mode' => 'truck',
         'vehicle_id' => $ctx['vehicle']->id,
+        'number_mode' => 'auto',
+        'lr_date' => now()->toDateString(),
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'billing_customer_party_id' => $billingCustomer->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Atomic OwnFleet trip cargo',
+            'package_count' => 1,
+            'actual_weight' => 1000,
+            'charged_weight' => 1000,
+            'freight_rate_type' => FreightRateType::PerMt->value,
+            'freight_rate' => 1000,
+            'goods_value' => 1000,
+        ]],
     ])->assertRedirect();
 
+    $lr = LorryReceipt::query()
+        ->where('company_id', $ctx['company']->id)
+        ->where('branch_id', $ctx['branch']->id)
+        ->latest('created_at')
+        ->firstOrFail();
     $trip = Trip::query()->where('lorry_receipt_id', $lr->id)->whereNull('deleted_at')->firstOrFail();
 
     $claim();
@@ -272,7 +297,7 @@ test('http create trip from ownfleet lr persists and lists', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('linkedTrip.id', $trip->id)
-            ->where('permissions.can_create_trip', true));
+            ->where('permissions.can_manage_expenses', true));
 });
 
 test('trip creation rejects a different own vehicle than the lr', function () {
@@ -323,7 +348,7 @@ test('trip creation rejects market vehicle even when submitted', function () {
     ]))->toThrow(ValidationException::class);
 });
 
-test('http create trip form locks vehicle to the lr truck', function () {
+test('historical create-trip route redirects to bilty show when no trip exists', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $lr = tripCreateOwnFleetLr($ctx);
@@ -335,12 +360,7 @@ test('http create trip form locks vehicle to the lr truck', function () {
     seedBranchSession($ctx['company'], $ctx['branch']);
 
     $this->get(route('branch.trips.create-from-lr', [$lr]))
-        ->assertOk()
-        ->assertInertia(fn ($page) => $page
-            ->component('branch/trips/create')
-            ->where('lorryReceipt.vehicle_id', $ctx['vehicle']->id)
-            ->has('vehicles', 1)
-            ->where('vehicles.0.id', $ctx['vehicle']->id));
+        ->assertRedirect(route('branch.lorry-receipts.show', [$lr]));
 });
 
 test('own fleet bilty store can redirect to create trip', function () {

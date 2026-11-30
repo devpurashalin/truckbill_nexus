@@ -127,6 +127,12 @@ test.describe('Searchable dropdown anchoring and overlay lifecycle', () => {
             const trigger = page.locator('#vehicle_id-trigger');
             await expect(trigger).toBeVisible();
 
+            // Select an initial vehicle so the full scrollable Bilty form expands (Truck-First §5),
+            // then test #vehicle_id dropdown anchoring across window scroll, resize, and edge flip.
+            await trigger.click();
+            await page.locator(`${PANEL} [role="option"]`).first().click();
+            await expect(page.locator('#lr_number')).toBeVisible();
+
             await trigger.click();
             await expectAnchored(page, 'vehicle_id', 'below');
             await page.screenshot({
@@ -211,7 +217,7 @@ test.describe('Searchable dropdown anchoring and overlay lifecycle', () => {
                 await addButtonFor(truckSheet, 'quick-vehicle-owner')
             ).click();
             const ownerSheet = page.getByRole('dialog', {
-                name: /Add .*Transporter/i,
+                name: /Add .*(?:Truck Owner|Transporter)/i,
             });
             await expect(ownerSheet).toBeVisible();
             await expect(page.locator(PANEL)).toHaveCount(0);
@@ -259,6 +265,12 @@ test.describe('Searchable dropdown anchoring and overlay lifecycle', () => {
         const ownerName = `E2E Overlay Owner ${suffix}`;
         const truckNumber = `MH12OV${suffix}`;
         const biltyNumber = `OV-${suffix}`;
+
+        // Truck-First (§5): pick an initial truck to reveal common Bilty fields (#lr_number),
+        // then quick-add a new Truck + Truck Owner and verify #lr_number is preserved.
+        await page.locator('#vehicle_id-trigger').click();
+        await page.locator(`${PANEL} [role="option"]`).first().click();
+        await expect(page.locator('#lr_number')).toBeVisible();
         await page.locator('#lr_number').fill(biltyNumber);
 
         await page.locator('#vehicle_id-trigger').click();
@@ -268,7 +280,7 @@ test.describe('Searchable dropdown anchoring and overlay lifecycle', () => {
 
         await (await addButtonFor(truckSheet, 'quick-vehicle-owner')).click();
         const ownerSheet = page.getByRole('dialog', {
-            name: /Add .*Transporter/i,
+            name: /Add .*(?:Truck Owner|Transporter)/i,
         });
         await ownerSheet.locator('#quick-party-name').fill(ownerName);
         await ownerSheet

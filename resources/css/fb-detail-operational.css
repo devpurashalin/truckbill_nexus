@@ -520,12 +520,11 @@
 .fb-compact-table td,
 .fb-compact-table thead th,
 .fb-compact-table tbody td {
-    white-space: nowrap !important;
     vertical-align: middle;
 }
 
 .fb-compact-table thead th {
-    padding: 0.45rem 0.7rem;
+    padding: 0.45rem 0.55rem;
     font-size: 0.7rem;
     font-weight: 700;
     text-transform: uppercase;
@@ -533,10 +532,11 @@
     color: #64748b;
     background: #f8fafc;
     border-bottom-color: #e2e8f0;
+    white-space: nowrap;
 }
 
 .fb-compact-table tbody td {
-    padding: 0.45rem 0.7rem;
+    padding: 0.45rem 0.55rem;
 }
 
 .fb-compact-table .fb-info-grid__sub {

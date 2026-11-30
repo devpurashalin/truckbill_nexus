@@ -312,8 +312,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         });
 
         Route::middleware('company.capability:ownfleet.trips')->group(function () {
+            // Compatibility redirect only — OwnFleet Trip creation is embedded atomically inside Bilty creation.
             Route::get('/lorry-receipts/{lorryReceipt}/create-trip', [TripController::class, 'createFromLorryReceipt'])->name('branch.trips.create-from-lr');
-            Route::post('/lorry-receipts/{lorryReceipt}/trips', [TripController::class, 'storeFromLorryReceipt'])->name('branch.trips.store-from-lr');
         });
 
         Route::middleware('company.capability:broker.lorry_hire')->group(function () {

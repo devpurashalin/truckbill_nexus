@@ -6,6 +6,7 @@ use App\Domains\Broker\LinkedBilty\LinkedBiltyGroupService;
 use App\Domains\Broker\LorryHire\LorryHireService;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Consignment\BiltyPrintConfig;
+use App\Domains\Consignment\Dependency\CompositeLrDependencyGuard;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
@@ -20,6 +21,7 @@ use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
+use App\Domains\OwnFleet\Trip\Exceptions\TripAuthorizationException;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
 use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
@@ -35,10 +37,12 @@ use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\DriverAdvanceEntry;
 use App\Models\LorryReceipt;
 use App\Models\LrAdditionalCharge;
 use App\Models\LrEwayBill;
 use App\Models\LrGoodsRow;
+use App\Models\Trip;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\RedirectResponse;
@@ -79,8 +83,6 @@ class LorryReceiptController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_VIEW);
 
         $ownership = $request->string('ownership')->toString() ?: null;
-        $awaitingTrip = $request->boolean('awaiting_trip');
-        $hasTrip = $request->boolean('has_trip');
         $workflowContext = $request->string('workflow_context')->toString() ?: null;
         $fromDate = $request->string('from_date')->toString() ?: null;
         $toDate = $request->string('to_date')->toString() ?: null;
@@ -100,8 +102,6 @@ class LorryReceiptController extends Controller
             status: $request->string('status')->toString() ?: null,
             workflowContext: $workflowContext,
             ownership: $ownership,
-            awaitingTrip: $awaitingTrip,
-            hasTrip: $hasTrip,
             perPage: min(100, max(1, (int) $request->input('per_page', 15))),
             fromDate: $fromDate,
             toDate: $toDate,
@@ -119,8 +119,6 @@ class LorryReceiptController extends Controller
                 'status' => $request->string('status')->toString(),
                 'workflow_context' => $request->string('workflow_context')->toString(),
                 'ownership' => $ownership ?? '',
-                'awaiting_trip' => $awaitingTrip ? '1' : '',
-                'has_trip' => $hasTrip ? '1' : '',
                 'from_date' => $fromDate ?? '',
                 'to_date' => $toDate ?? '',
                 'consignor_party_id' => $consignorPartyId ?? '',
@@ -144,9 +142,6 @@ class LorryReceiptController extends Controller
             'contextOptions' => $this->contextOptions($company),
             'createAction' => $permissions['can_create']
                 ? $this->createActionPayload($company, $actor, $branch)
-                : null,
-            'partloadCreateUrl' => $permissions['can_create'] && $this->contextResolver->hasPartloadWorkflow($company)
-                ? route('branch.lorry-receipts.create', ['context' => 'partload'], absolute: false)
                 : null,
             'linkedCreateUrl' => $permissions['can_create'] && $this->canCreateLinkedBilty($actor, $company, $branch)
                 ? route('branch.broker.linked-bilties.create', absolute: false)
@@ -278,16 +273,10 @@ class LorryReceiptController extends Controller
             $payload['vehicle_id'] = $classified['vehicle']->id;
         }
 
-        $createTrip = $payload['workflow_context'] === LrWorkflowContext::OwnFleet->value
-            && $this->customerAllows(
-                $actor,
-                $company,
-                $branch,
-                PermissionCodes::TRIP_CREATE,
-            );
+        $isOwnFleet = $payload['workflow_context'] === LrWorkflowContext::OwnFleet->value;
 
         try {
-            if ($createTrip) {
+            if ($isOwnFleet) {
                 $created = $this->ownFleetBiltyTrip->create($company, $branch, $actor, $payload, true);
                 $lr = $created['lorry_receipt'];
                 $trip = $created['trip'];
@@ -297,7 +286,7 @@ class LorryReceiptController extends Controller
             }
         } catch (ValidationException $e) {
             throw $e;
-        } catch (LorryReceiptAuthorizationException $e) {
+        } catch (LorryReceiptAuthorizationException|TripAuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (LorryReceiptConflictException $e) {
             throw ValidationException::withMessages(['lr_number' => $e->getMessage()]);
@@ -399,10 +388,13 @@ class LorryReceiptController extends Controller
             'fromStation',
             'toStation',
             'vehicle',
+            'driver',
+            'intendedPayee',
+            'referenceByParty',
         ]);
 
         $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
-        $linkedTrip?->loadMissing(['driver']);
+        $linkedTrip?->loadMissing(['driver', 'primaryDriver', 'substituteDriver', 'pickups.station', 'drops.station']);
         $lorryReceipt->setRelation('trip', $linkedTrip);
         $linkedLorryHire = $this->lorryHires->hireForLorryReceipt($lorryReceipt);
         $lorryReceipt->setRelation('lorryHire', $linkedLorryHire);
@@ -414,15 +406,7 @@ class LorryReceiptController extends Controller
             'lorryReceipt' => $this->detailPayload($lorryReceipt, $maySeeFreight),
             'permissions' => $this->lrPermissions($actor, $company, $branch, $maySeeFreight),
             'primaryOperation' => $primaryOperation,
-            'linkedTrip' => $linkedTrip === null ? null : [
-                'id' => $linkedTrip->id,
-                'status' => $linkedTrip->status->value,
-                'driver_party_id' => $linkedTrip->driver_party_id,
-                'driver_name' => $linkedTrip->driver?->name,
-                'is_substitute_driver' => $linkedTrip->substitute_driver_party_id !== null,
-                'show_url' => route('branch.trips.show', [$linkedTrip], absolute: false),
-                'expenses_url' => route('branch.trips.expenses', [$linkedTrip], absolute: false),
-            ],
+            'linkedTrip' => $linkedTrip === null ? null : $this->tripSummaryPayload($linkedTrip, $maySeeFreight),
             'linkedLorryHire' => $linkedLorryHire === null ? null : [
                 'id' => $linkedLorryHire->id,
                 'hire_number' => $linkedLorryHire->hire_number,
@@ -474,7 +458,17 @@ class LorryReceiptController extends Controller
             return redirect()->route('branch.broker.linked-bilties.edit', [$linkedGroup]);
         }
 
-        $lorryReceipt->load(['goodsRows.goodsType', 'ewayBills', 'additionalCharges']);
+        $lorryReceipt->load([
+            'goodsRows.goodsType',
+            'ewayBills',
+            'additionalCharges',
+            'driver',
+            'intendedPayee',
+            'referenceByParty',
+        ]);
+        $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
+        $linkedTrip?->loadMissing(['driver', 'primaryDriver', 'substituteDriver', 'pickups.station', 'drops.station']);
+        $lorryReceipt->setRelation('trip', $linkedTrip);
         $context = $lorryReceipt->workflow_context;
 
         $formMode = $context === LrWorkflowContext::Partload
@@ -512,10 +506,14 @@ class LorryReceiptController extends Controller
         $this->linkedBilties->assertMemberSharedFieldsUnchanged($lorryReceipt, $payload);
 
         try {
-            $updated = $this->lorryReceipts->update($lorryReceipt, $actor, $payload);
+            if ($lorryReceipt->workflow_context === LrWorkflowContext::OwnFleet) {
+                $updated = $this->ownFleetBiltyTrip->update($lorryReceipt, $actor, $payload)['lorry_receipt'];
+            } else {
+                $updated = $this->lorryReceipts->update($lorryReceipt, $actor, $payload);
+            }
         } catch (ValidationException $e) {
             throw $e;
-        } catch (LorryReceiptAuthorizationException $e) {
+        } catch (LorryReceiptAuthorizationException|TripAuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (LorryReceiptDomainException $e) {
             throw ValidationException::withMessages(['status' => $e->getMessage()]);
@@ -580,7 +578,21 @@ class LorryReceiptController extends Controller
         $this->assertPermission($actor, $company, $branch, PermissionCodes::LR_VIEW);
         $this->assertLr($lorryReceipt, $company, $branch);
 
-        $lorryReceipt->load(['goodsRows.goodsType', 'goodsRows.packageType', 'ewayBills', 'additionalCharges', 'consignor', 'consignee', 'billingCustomer', 'fromStation', 'toStation', 'vehicle']);
+        $lorryReceipt->load([
+            'goodsRows.goodsType',
+            'goodsRows.packageType',
+            'ewayBills',
+            'additionalCharges',
+            'consignor',
+            'consignee',
+            'billingCustomer',
+            'fromStation',
+            'toStation',
+            'vehicle',
+            'driver',
+            'intendedPayee',
+            'referenceByParty',
+        ]);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $effectiveGst = app(EffectiveGstConfigurationResolver::class)->resolve($company, $branch);
@@ -682,11 +694,11 @@ class LorryReceiptController extends Controller
                 $branch,
                 PermissionCodes::BROKER_LORRY_HIRE_CREATE,
             ),
-            'can_create_trip' => $this->customerAllows(
+            'can_manage_expenses' => $this->customerAllows(
                 $actor,
                 $company,
                 $branch,
-                PermissionCodes::TRIP_CREATE,
+                PermissionCodes::TRIP_VIEW,
             ),
             'can_quick_create_catalogues' => (int) $actor->id === (int) $company->owner_user_id,
         ];
@@ -701,8 +713,31 @@ class LorryReceiptController extends Controller
             'form_mode' => ['nullable', Rule::in([LrWorkflowContextResolver::FORM_TRUCK, LrWorkflowContextResolver::FORM_PARTLOAD])],
             'workflow_context' => ['nullable', Rule::enum(LrWorkflowContext::class)],
             'vehicle_id' => ['nullable', 'uuid'],
+            'driver_party_id' => ['nullable', 'uuid'],
             'use_substitute_driver' => ['sometimes', 'boolean'],
             'substitute_driver_party_id' => ['nullable', 'uuid', 'required_if:use_substitute_driver,1,true'],
+            'trip_type' => ['nullable', Rule::in(['one_way', 'round_trip', 'multi_point'])],
+            'start_at' => ['nullable', 'date'],
+            'expected_end_at' => ['nullable', 'date'],
+            'planned_starting_odometer' => ['nullable', 'numeric', 'min:0'],
+            'expected_distance' => ['nullable', 'numeric', 'min:0'],
+            'planned_diesel_liters' => ['nullable', 'numeric', 'min:0'],
+            'diesel_rate_per_liter' => ['nullable', 'numeric', 'min:0'],
+            'diesel_budget' => ['nullable', 'numeric', 'min:0'],
+            'planned_mileage_km_per_liter' => ['nullable', 'numeric', 'min:0'],
+            'planned_driver_advance' => ['nullable', 'numeric', 'min:0'],
+            'driver_advance_payment_mode' => ['nullable', Rule::in(['cash', 'bank'])],
+            'driver_advance_bank_cash_account_id' => ['nullable', 'uuid'],
+            'planning_notes' => ['nullable', 'string', 'max:2000'],
+            'multi_point_pickups' => ['nullable', 'array'],
+            'multi_point_pickups.*.station_id' => ['required', 'uuid'],
+            'multi_point_pickups.*.consignor_party_id' => ['nullable', 'uuid'],
+            'multi_point_pickups.*.goods_description' => ['nullable', 'string', 'max:255'],
+            'multi_point_pickups.*.weight' => ['required', 'numeric', 'gt:0'],
+            'multi_point_pickups.*.pickup_date' => ['required', 'date'],
+            'multi_point_drops' => ['nullable', 'array'],
+            'multi_point_drops.*.station_id' => ['required', 'uuid'],
+            'multi_point_drops.*.consignee_party_id' => ['nullable', 'uuid'],
             'intended_payee_type' => ['nullable', Rule::in(['owner', 'agency'])],
             'intended_payee_party_id' => ['nullable', 'uuid'],
             'billing_customer_party_id' => ['required', 'uuid'],
@@ -910,6 +945,14 @@ class LorryReceiptController extends Controller
             'edit_url' => $lr->status === LrStatus::Pending
                 ? route('branch.lorry-receipts.edit', [$lr], absolute: false)
                 : null,
+            'cancel_url' => $lr->status !== LrStatus::Cancelled
+                && $lr->status !== LrStatus::Delivered
+                && $lr->status !== LrStatus::Invoiced
+                && $lr->delivered_at === null
+                && $this->customerAllows($actor, $company, $branch, PermissionCodes::LR_CANCEL)
+                && app(CompositeLrDependencyGuard::class)->blockersForCancel($lr) === []
+                ? route('branch.lorry-receipts.cancel', [$lr], absolute: false)
+                : null,
             'print_url' => route('branch.lorry-receipts.print', [$lr], absolute: false),
             'destroy_url' => $lr->status === LrStatus::Pending
                 && $this->customerAllows($actor, $company, $branch, PermissionCodes::LR_DELETE)
@@ -926,6 +969,7 @@ class LorryReceiptController extends Controller
      *     expenses_url?: string,
      *     change_status_url?: string,
      *     next_status?: string|null,
+     *     default_starting_odometer?: string|null,
      *     destroy_url?: string
      * }|null
      */
@@ -964,6 +1008,9 @@ class LorryReceiptController extends Controller
                     ? route('branch.lorry-receipts.change-status', [$lr], absolute: false)
                     : null,
                 'next_status' => $nextStatus,
+                'default_starting_odometer' => $nextStatus === LrStatus::InProgress->value && $trip->planned_starting_odometer !== null
+                    ? (string) $trip->planned_starting_odometer
+                    : null,
             ];
         }
 
@@ -1022,13 +1069,20 @@ class LorryReceiptController extends Controller
             'consignor_party_id' => $lr->consignor_party_id,
             'consignee_party_id' => $lr->consignee_party_id,
             'vehicle_id' => $lr->vehicle_id,
+            'driver_party_id' => $lr->driver_party_id,
+            'driver_name' => $lr->driver?->name,
             'intended_payee_type' => $lr->intended_payee_type,
             'intended_payee_party_id' => $lr->intended_payee_party_id,
+            'intended_payee_party_name' => $lr->intendedPayee?->name,
+            'intended_payee_contact_number' => $lr->intendedPayee?->contact_number,
             'billing_customer_party_id' => $lr->billing_customer_party_id,
             'billing_customer_name' => $lr->billingCustomer?->name,
             'consignor_name' => $lr->consignor?->name,
             'consignee_name' => $lr->consignee?->name,
             'vehicle_registration' => $lr->vehicle?->registration_number,
+            'trip_planning' => $lr->relationLoaded('trip') && $lr->trip !== null
+                ? $this->tripSummaryPayload($lr->trip, $maySeeFreight)
+                : null,
             'goods_value' => $lr->goods_value,
             'external_gr_number' => $lr->external_gr_number,
             'client_invoice_number' => $lr->client_invoice_number,
@@ -1064,7 +1118,7 @@ class LorryReceiptController extends Controller
                     'charged_weight' => $row->charged_weight,
                     'freight_rate_type' => $row->freight_rate_type->value,
                     'rate_semantics' => $row->rate_semantics->value,
-                    'freight_rate' => $this->freightPresentation->presentAmount($row->freight_rate, $maySeeFreight),
+                    'freight_rate' => $this->freightPresentation->presentRate($row->freight_rate, $maySeeFreight),
                     'freight_amount' => $this->freightPresentation->presentAmount($row->freight_amount, $maySeeFreight),
                     'goods_value' => $row->goods_value,
                 ];
@@ -1085,6 +1139,67 @@ class LorryReceiptController extends Controller
                     'amount' => $this->freightPresentation->presentAmount($charge->amount, $maySeeFreight),
                 ];
             })->values()->all(),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function tripSummaryPayload(Trip $trip, bool $maySeeFreight): array
+    {
+        $timezone = filled($trip->company?->timezone) ? (string) $trip->company->timezone : 'Asia/Kolkata';
+        $hasRecordedAdvance = DriverAdvanceEntry::query()
+            ->where('company_id', $trip->company_id)
+            ->where('trip_id', $trip->id)
+            ->where('entry_type', 'advance')
+            ->whereNull('deleted_at')
+            ->exists();
+
+        return [
+            'id' => $trip->id,
+            'status' => $trip->status->value,
+            'trip_type' => $trip->trip_type ?? 'one_way',
+            'driver_party_id' => $trip->driver_party_id,
+            'driver_name' => $trip->driver?->name,
+            'primary_driver_party_id' => $trip->primary_driver_party_id,
+            'primary_driver_name' => $trip->primaryDriver?->name,
+            'substitute_driver_party_id' => $trip->substitute_driver_party_id,
+            'substitute_driver_name' => $trip->substituteDriver?->name,
+            'use_substitute_driver' => $trip->substitute_driver_party_id !== null,
+            'is_substitute_driver' => $trip->substitute_driver_party_id !== null,
+            'start_at' => $trip->start_at?->timezone($timezone)->format('Y-m-d\TH:i'),
+            'expected_end_at' => $trip->expected_end_at?->timezone($timezone)->format('Y-m-d\TH:i'),
+            'planned_starting_odometer' => $trip->planned_starting_odometer !== null ? (string) $trip->planned_starting_odometer : null,
+            'expected_distance' => $trip->expected_distance !== null ? (string) $trip->expected_distance : null,
+            'planned_diesel_liters' => $trip->planned_diesel_liters !== null ? (string) $trip->planned_diesel_liters : null,
+            'diesel_rate_per_liter' => $this->freightPresentation->presentAmount($trip->diesel_rate_per_liter, $maySeeFreight),
+            'diesel_budget' => $this->freightPresentation->presentAmount($trip->diesel_budget, $maySeeFreight),
+            'planned_mileage_km_per_liter' => $trip->planned_mileage_km_per_liter !== null ? (string) $trip->planned_mileage_km_per_liter : null,
+            'planned_driver_advance' => $this->freightPresentation->presentAmount($trip->planned_driver_advance, $maySeeFreight),
+            'planning_notes' => $trip->planning_notes,
+            'has_recorded_advance' => $hasRecordedAdvance,
+            'multi_point_pickups' => $trip->relationLoaded('pickups')
+                ? $trip->pickups->map(fn ($p): array => [
+                    'id' => $p->id,
+                    'station_id' => $p->station_id,
+                    'station_name' => $p->station?->name,
+                    'consignor_party_id' => $p->consignor_party_id,
+                    'weight' => (string) $p->weight,
+                    'pickup_date' => $p->pickup_date->toDateString(),
+                    'goods_description' => $p->goods_description,
+                ])->values()->all()
+                : [],
+            'multi_point_drops' => $trip->relationLoaded('drops')
+                ? $trip->drops->map(fn ($d): array => [
+                    'id' => $d->id,
+                    'station_id' => $d->station_id,
+                    'station_name' => $d->station?->name,
+                    'consignee_party_id' => $d->consignee_party_id,
+                ])->values()->all()
+                : [],
+            'show_url' => route('branch.trips.show', [$trip], absolute: false),
+            'expenses_url' => route('branch.trips.expenses', [$trip], absolute: false),
+            'multi_point_url' => route('branch.trips.multi-point', [$trip], absolute: false),
         ];
     }
 }

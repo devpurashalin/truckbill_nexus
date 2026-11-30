@@ -24,7 +24,6 @@ type ModuleShortcut = {
 type OwnFleetOverview = {
     entitled: boolean;
     can_view_trips: boolean;
-    can_create_trips: boolean;
     metrics: {
         own_vehicles: number;
         available_vehicles: number;
@@ -32,14 +31,11 @@ type OwnFleetOverview = {
         trips_pending: number;
         trips_in_progress: number;
         trips_completed: number;
-        bilty_awaiting_trip: number;
         expenses_recorded: number;
     };
     links: {
         bilty_register: string | null;
         create_bilty: string | null;
-        awaiting_trip: string | null;
-        active_trips: string | null;
     };
 };
 
@@ -142,14 +138,6 @@ export default function BranchDashboard({
                                             Open Bilty Register
                                         </Link>
                                     </Button>
-                                ) : ownFleet.links.awaiting_trip ? (
-                                    <Button asChild size="sm" variant="outline">
-                                        <Link
-                                            href={ownFleet.links.awaiting_trip}
-                                        >
-                                            Own Vehicle Bilties
-                                        </Link>
-                                    </Button>
                                 ) : null}
                             </div>
                         </div>
@@ -162,16 +150,16 @@ export default function BranchDashboard({
                                 tone="green"
                             />
                             <MetricCard
-                                label="Trips pending"
+                                label="Pending Own Bilties"
                                 value={ownFleet.metrics.trips_pending}
-                                hint={`${ownFleet.metrics.trips_in_progress} in progress · ${ownFleet.metrics.trips_completed} completed`}
+                                hint="Own vehicle Bilties awaiting dispatch"
                                 icon={LayoutGrid}
                                 tone="blue"
                             />
                             <MetricCard
-                                label="Pending Own Bilties"
-                                value={ownFleet.metrics.bilty_awaiting_trip}
-                                hint="Own vehicle Bilties awaiting dispatch"
+                                label="In Progress"
+                                value={ownFleet.metrics.trips_in_progress}
+                                hint={`${ownFleet.metrics.trips_completed} completed`}
                                 icon={Truck}
                                 tone="amber"
                             />

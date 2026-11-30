@@ -7,6 +7,7 @@ use App\Domains\Broker\Enums\LorryHireStatus;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Models\BrokerInvoiceLine;
+use App\Models\DriverAdvanceEntry;
 use App\Models\LorryHire;
 use App\Models\LorryReceipt;
 use App\Models\Trip;
@@ -65,15 +66,38 @@ final class LrFinancialImmutabilityService
     {
         $reasons = [];
 
-        $tripActive = Trip::query()
+        // Under unified OwnFleet Bilty (§8, §11, §14), creating an OwnFleet Bilty atomically creates a Pending Trip.
+        // Financial edits remain allowed while the Trip is still Pending with no operational/financial entries;
+        // once dispatched/completed or once expenses, advances, or movement allocations exist, freeze LR financials.
+        $activeTrips = Trip::query()
             ->where('company_id', $lorryReceipt->company_id)
             ->where('lorry_receipt_id', $lorryReceipt->id)
             ->whereNull('deleted_at')
             ->where('status', '!=', TripStatus::Cancelled->value)
-            ->exists();
+            ->get(['id', 'status']);
 
-        if ($tripActive) {
-            $reasons[] = 'an OwnFleet Trip exists.';
+        $tripLocked = $activeTrips->contains(function (Trip $trip) use ($lorryReceipt): bool {
+            if ($trip->status !== TripStatus::Pending) {
+                return true;
+            }
+
+            if ($trip->expenses()->whereNull('deleted_at')->exists()) {
+                return true;
+            }
+
+            if ($trip->allocations()->whereNull('deleted_at')->exists()) {
+                return true;
+            }
+
+            return DriverAdvanceEntry::query()
+                ->where('company_id', $lorryReceipt->company_id)
+                ->where('trip_id', $trip->id)
+                ->whereNull('deleted_at')
+                ->exists();
+        });
+
+        if ($tripLocked) {
+            $reasons[] = 'an OwnFleet Trip is dispatched or has operational/financial entries.';
         }
 
         $hireActive = LorryHire::query()

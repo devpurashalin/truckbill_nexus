@@ -15,13 +15,17 @@
  */
 
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\Rbac\PermissionCodes;
 use App\Models\LorryHire;
+use App\Models\LorryReceipt;
 use App\Models\TransporterVoucher;
 use App\Models\Trip;
 use App\Models\TripInvoice;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -76,22 +80,42 @@ test('owner designation allows subscribed branch mutations without branch role w
     expect($pending->fresh()->status)->toBe(TripStatus::Pending);
 });
 
-test('branch operator without module create cannot forge ownfleet trip from lr', function () {
+test('branch operator without trip.create cannot forge atomic ownfleet bilty and trip', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
-    $lr = tripCreateOwnFleetLr($ctx);
+    $customer = tripCreateBillingCustomer($ctx, 'AAECP1111Z');
     $operator = rbacBranchPersona($ctx, 'customer.operator', [
         PermissionCodes::LR_VIEW,
+        PermissionCodes::LR_CREATE,
         PermissionCodes::TRIP_VIEW,
     ]);
 
-    $before = Trip::query()->count();
+    $beforeLrs = LorryReceipt::query()->count();
+    $beforeTrips = Trip::query()->count();
     rbacHttpAs($operator, $ctx);
-    rbacExpectHttpDenied(test()->post(route('branch.trips.store-from-lr', $lr), [
+    rbacExpectHttpDenied(test()->post(route('branch.lorry-receipts.store'), [
+        'form_mode' => 'truck',
         'vehicle_id' => $ctx['vehicle']->id,
+        'number_mode' => 'auto',
+        'lr_date' => now()->toDateString(),
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'billing_customer_party_id' => $customer->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Denied operator atomic cargo',
+            'package_count' => 1,
+            'actual_weight' => 1000,
+            'charged_weight' => 1000,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 500,
+            'goods_value' => 500,
+        ]],
     ]));
 
-    expect(Trip::query()->count())->toBe($before);
+    expect(LorryReceipt::query()->count())->toBe($beforeLrs)
+        ->and(Trip::query()->count())->toBe($beforeTrips);
 });
 
 test('viewer forged trip cancel and individual invoice create leave durable state unchanged', function () {
@@ -217,11 +241,34 @@ test('owner without branch role can create subscribed broker lorry hire while un
 
     expect(LorryHire::query()->count())->toBe($before + 1);
 
-    // Unsubscribed OwnFleet trip creation remains blocked even for the Owner.
+    // Unsubscribed OwnFleet bilty/trip creation remains blocked even for the Owner.
     rbacHttpAs($ctx['owner'], $ctx);
-    rbacExpectHttpDenied(test()->post(route('branch.trips.store-from-lr', $lr), [
-        'vehicle_id' => $ctx['vehicle']->id,
+    $ownVehicle = Vehicle::query()->create([
+        'company_id' => $ctx['company']->id,
+        'branch_id' => null,
+        'registration_number' => 'MH12OWNUNSUB1',
+        'is_active' => true,
+        'ownership' => VehicleOwnership::Own->value,
+    ]);
+    $beforeTrips = Trip::query()->count();
+    rbacExpectHttpDenied(test()->post(route('branch.lorry-receipts.store'), [
+        'form_mode' => 'truck',
+        'vehicle_id' => $ownVehicle->id,
+        'number_mode' => 'auto',
+        'lr_date' => now()->toDateString(),
+        'billing_customer_party_id' => $lr->billing_customer_party_id,
+        'goods' => [[
+            'goods_type_id' => $lr->goodsRows()->firstOrFail()->goods_type_id,
+            'package_type_id' => $lr->goodsRows()->firstOrFail()->package_type_id,
+            'goods_description' => 'Unsubscribed OwnFleet cargo',
+            'package_count' => 1,
+            'actual_weight' => 1000,
+            'charged_weight' => 1000,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 500,
+        ]],
     ]));
+    expect(Trip::query()->count())->toBe($beforeTrips);
 });
 
 test('no-freight viewer and operator receive null broker lorry hire freight on show', function () {

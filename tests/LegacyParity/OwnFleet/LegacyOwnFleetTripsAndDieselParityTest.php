@@ -33,6 +33,7 @@ use App\Domains\Rbac\Enums\PermissionDomain;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Rbac\RoleAssignmentService;
 use App\Models\CustomerWebSession;
+use App\Models\LorryReceipt;
 use App\Models\OwnerCatalogueItem;
 use App\Models\Role;
 use App\Models\Station;
@@ -393,12 +394,34 @@ test('[LEG-OWN-00499..00504, 00542, 00554..00555, 00563, 00565..00567, 00569, 00
         tripGrant('customer.operator', $code);
     }
 
-    $lrOp = tripCreateOwnFleetLr($ctx);
+    $billingCustomerOp = tripCreateBillingCustomer($ctx, 'AABCP5555Z');
     ownFleetTripHttpAs($operator, $ctx);
-    $this->post(route('branch.trips.store-from-lr', [$lrOp]), [
+    $this->post(route('branch.lorry-receipts.store'), [
+        'form_mode' => 'truck',
         'vehicle_id' => $ctx['vehicle']->id,
+        'number_mode' => 'auto',
+        'lr_date' => now()->toDateString(),
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['toStation']->id,
+        'billing_customer_party_id' => $billingCustomerOp->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Operator atomic trip cargo',
+            'package_count' => 1,
+            'actual_weight' => 1000,
+            'charged_weight' => 1000,
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'freight_rate' => 5000,
+            'goods_value' => 5000,
+        ]],
     ])->assertRedirect();
 
+    $lrOp = LorryReceipt::query()
+        ->where('company_id', $ctx['company']->id)
+        ->where('branch_id', $ctx['branch']->id)
+        ->latest('created_at')
+        ->firstOrFail();
     $opTrip = Trip::query()->where('lorry_receipt_id', $lrOp->id)->firstOrFail();
     ownFleetTripHttpAs($operator, $ctx);
     $this->post(route('branch.trips.expenses.store', [$opTrip]), [

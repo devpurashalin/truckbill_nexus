@@ -3,7 +3,6 @@
 namespace App\Http\Controllers\Branch;
 
 use App\Domains\Company\CompanyAccessService;
-use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
@@ -79,112 +78,21 @@ class TripController extends Controller
         LorryReceipt $lorryReceipt,
         Company $company,
         Branch $branch,
-    ): Response|RedirectResponse {
+    ): RedirectResponse {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->assertPermission($actor, $company, $branch, PermissionCodes::TRIP_CREATE);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::TRIP_VIEW);
         $this->assertLr($lorryReceipt, $company, $branch);
-
-        if ($lorryReceipt->workflow_context !== LrWorkflowContext::OwnFleet) {
-            abort(422, 'Only OwnFleet Lorry Receipts can create an OwnFleet Trip.');
-        }
 
         $existing = $this->trips->tripForLorryReceipt($lorryReceipt);
         if ($existing !== null) {
             return redirect()
                 ->route('branch.trips.expenses', [$existing])
-                ->with('info', 'This OwnFleet LR already has a Trip. Continue with expenses.');
+                ->with('info', 'OwnFleet trip operations are accessed through Manage Expenses.');
         }
-
-        $lorryReceipt->load(['fromStation', 'toStation', 'consignor', 'consignee', 'vehicle.primaryDriver']);
-
-        $lrVehicle = $lorryReceipt->vehicle;
-        $vehicles = $lrVehicle !== null && $lrVehicle->deleted_at === null
-            ? [[
-                'id' => $lrVehicle->id,
-                'registration_number' => $lrVehicle->registration_number,
-                'primary_driver_party_id' => $lrVehicle->primary_driver_party_id,
-                'primary_driver_name' => $lrVehicle->primaryDriver?->name,
-            ]]
-            : [];
-
-        return Inertia::render('branch/trips/create', [
-            'lorryReceipt' => [
-                'id' => $lorryReceipt->id,
-                'lr_number' => $lorryReceipt->lr_number,
-                'lr_date' => $lorryReceipt->lr_date?->format('d-m-Y'),
-                'from_station_name' => $lorryReceipt->fromStation?->name,
-                'to_station_name' => $lorryReceipt->toStation?->name,
-                'consignor_name' => $lorryReceipt->consignor?->name,
-                'consignee_name' => $lorryReceipt->consignee?->name,
-                'vehicle_id' => $lorryReceipt->vehicle_id,
-                'vehicle_registration' => $lrVehicle?->registration_number,
-                'freight_total' => $this->freightPresentation->presentAmount(
-                    $lorryReceipt->freight_total,
-                    $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch),
-                ),
-            ],
-            'vehicles' => $vehicles,
-            'drivers' => $this->driverOptions($company, $branch),
-            'permissions' => $this->tripPermissions($actor, $company, $branch, $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch)),
-            'urls' => [
-                'store' => route('branch.trips.store-from-lr', [$lorryReceipt], absolute: false),
-                'lr_show' => route('branch.lorry-receipts.show', [$lorryReceipt], absolute: false),
-                'index' => route('branch.trips.index', absolute: false),
-                'parties_options' => route('branch.parties.options', absolute: false),
-                'parties_create' => route('branch.parties.create', absolute: false),
-                'parties_store' => route('branch.parties.store', absolute: false),
-            ],
-        ]);
-    }
-
-    public function storeFromLorryReceipt(
-        Request $request,
-        LorryReceipt $lorryReceipt,
-        Company $company,
-        Branch $branch,
-    ): RedirectResponse {
-        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->assertPermission($actor, $company, $branch, PermissionCodes::TRIP_CREATE);
-        $this->assertLr($lorryReceipt, $company, $branch);
-
-        $validated = $request->validate([
-            'vehicle_id' => ['required', 'uuid'],
-            'use_substitute_driver' => ['sometimes', 'boolean'],
-            'substitute_driver_party_id' => ['nullable', 'uuid'],
-            'expected_end_at' => ['nullable', 'date'],
-            'continue_to' => ['nullable', 'in:expenses,multi_point,show'],
-        ]);
-
-        $continueTo = (string) ($validated['continue_to'] ?? 'expenses');
-        unset($validated['continue_to']);
-
-        try {
-            $trip = $this->trips->createFromLorryReceipt($lorryReceipt, $actor, $validated);
-        } catch (ValidationException $e) {
-            throw $e;
-        } catch (TripAuthorizationException $e) {
-            abort(403, $e->getMessage());
-        } catch (TripConflictException $e) {
-            throw ValidationException::withMessages(['vehicle_id' => $e->getMessage()]);
-        } catch (TripDomainException $e) {
-            throw ValidationException::withMessages(['vehicle_id' => $e->getMessage()]);
-        }
-
-        $route = match ($continueTo) {
-            'multi_point' => 'branch.trips.multi-point',
-            'show' => 'branch.trips.show',
-            default => 'branch.trips.expenses',
-        };
-
-        $message = match ($continueTo) {
-            'multi_point' => 'OwnFleet Trip created. Define multi-point pickups, drops and allocations.',
-            'show' => 'OwnFleet Trip created. Continue with Trip Operations.',
-            default => 'OwnFleet Trip created. Continue with expenses, diesel and trip operations.',
-        };
 
         return redirect()
-            ->route($route, [$trip])
-            ->with('success', $message);
+            ->route('branch.lorry-receipts.show', [$lorryReceipt])
+            ->with('info', 'OwnFleet trips are created automatically with the Own Vehicle Bilty.');
     }
 
     public function show(Request $request, Trip $trip, Company $company, Branch $branch): Response
@@ -335,7 +243,7 @@ class TripController extends Controller
         }
 
         return redirect()
-            ->route('branch.trips.index')
+            ->route('branch.lorry-receipts.index')
             ->with('success', 'Trip deleted.');
     }
 
@@ -663,14 +571,6 @@ class TripController extends Controller
     }
 
     /**
-     * @return list<array{id: string, name: string}>
-     */
-    private function driverOptions(Company $company, Branch $branch): array
-    {
-        return app(PartyOptionQuery::class)->forRoles($company, $branch, PartyRoleType::Driver);
-    }
-
-    /**
      * @return array<string, mixed>
      */
     private function detailPayload(Trip $trip, bool $maySeeFreight): array
@@ -917,7 +817,7 @@ class TripController extends Controller
             ],
             'permissions' => $this->tripPermissions($actor, $company, $branch, $maySeeFreight),
             'urls' => [
-                'index' => route('branch.trips.index', absolute: false),
+                'index' => route('branch.lorry-receipts.index', absolute: false),
                 'lr_show' => route('branch.lorry-receipts.show', [$trip->lorry_receipt_id], absolute: false),
                 'expenses' => route('branch.trips.expenses', [$trip], absolute: false),
                 'multi_point' => route('branch.trips.multi-point', [$trip], absolute: false),

@@ -42,6 +42,19 @@ final class FreightAmountPresentation
         return is_string($amount) ? $amount : (string) $amount;
     }
 
+    public function presentRate(mixed $rate, bool $maySeeFreight): ?string
+    {
+        if (! $maySeeFreight || $rate === null) {
+            return null;
+        }
+
+        if (is_numeric($rate)) {
+            return number_format((float) $rate, 2, '.', '');
+        }
+
+        return is_string($rate) ? $rate : (string) $rate;
+    }
+
     /**
      * @param  array<string, mixed>  $payload
      * @param  list<string>  $keys

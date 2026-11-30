@@ -1156,7 +1156,7 @@ export default function TripShow({
                                                     <Input
                                                         name="rate"
                                                         type="number"
-                                                        step="0.0001"
+                                                        step="0.01"
                                                         min="0"
                                                         placeholder="Rate (may be 0)"
                                                     />
@@ -1442,7 +1442,7 @@ export default function TripShow({
                                                         <Input
                                                             name="diesel_rate_per_litre"
                                                             type="number"
-                                                            step="0.0001"
+                                                            step="0.01"
                                                             min="0"
                                                             placeholder="Rate / litre"
                                                         />

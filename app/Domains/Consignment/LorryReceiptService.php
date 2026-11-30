@@ -15,6 +15,7 @@ use App\Domains\Consignment\Exceptions\LorryReceiptConflictException;
 use App\Domains\Consignment\Exceptions\LorryReceiptDomainException;
 use App\Domains\Consignment\Freight\FreightCalculator;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
+use App\Domains\Master\Party\Enums\DriverType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\Numbering\DocumentNumberAllocator;
@@ -110,6 +111,7 @@ final class LorryReceiptService
                 'fromStation',
                 'toStation',
                 'vehicle',
+                'driver',
                 'trip',
                 'lorryHire',
                 'linkedBiltyMembership.group',
@@ -209,6 +211,7 @@ final class LorryReceiptService
                     'consignor_party_id' => $normalized['consignor_party_id'],
                     'consignee_party_id' => $normalized['consignee_party_id'],
                     'vehicle_id' => $normalized['vehicle_id'],
+                    'driver_party_id' => $normalized['driver_party_id'],
                     'intended_payee_type' => $normalized['intended_payee_type'],
                     'intended_payee_party_id' => $normalized['intended_payee_party_id'],
                     'billing_customer_party_id' => $normalized['billing_customer_party_id'],
@@ -335,6 +338,7 @@ final class LorryReceiptService
                     'consignor_party_id' => $normalized['consignor_party_id'],
                     'consignee_party_id' => $normalized['consignee_party_id'],
                     // vehicle_id / workflow_context remain immutable after create
+                    'driver_party_id' => $normalized['driver_party_id'],
                     'billing_customer_party_id' => $normalized['billing_customer_party_id'],
                     'intended_payee_type' => $normalized['intended_payee_type'],
                     'intended_payee_party_id' => $normalized['intended_payee_party_id'],
@@ -602,6 +606,7 @@ final class LorryReceiptService
         $consignorId = $this->optionalUuid($payload['consignor_party_id'] ?? null);
         $consigneeId = $this->optionalUuid($payload['consignee_party_id'] ?? null);
         $vehicleId = $this->optionalUuid($payload['vehicle_id'] ?? null);
+        $driverPartyId = $this->optionalUuid($payload['driver_party_id'] ?? null);
         $billingCustomerId = $this->optionalUuid($payload['billing_customer_party_id'] ?? null);
         $intendedPayeeType = $this->normalizeIntendedPayeeType($payload['intended_payee_type'] ?? null);
         $intendedPayeePartyId = $this->optionalUuid($payload['intended_payee_party_id'] ?? null);
@@ -611,6 +616,8 @@ final class LorryReceiptService
         } else {
             $this->assertIntendedPayee($company, $vehicleId, $intendedPayeeType, $intendedPayeePartyId);
         }
+
+        $driverPartyId = $this->assertOptionalLrDriver($company, $branch, $context, $driverPartyId);
 
         [
             $fromText,
@@ -728,6 +735,7 @@ final class LorryReceiptService
             'consignor_party_id' => $consignorId,
             'consignee_party_id' => $consigneeId,
             'vehicle_id' => $vehicleId,
+            'driver_party_id' => $driverPartyId,
             'intended_payee_type' => $intendedPayeeType,
             'intended_payee_party_id' => $intendedPayeePartyId,
             'billing_customer_party_id' => $billingCustomerId,
@@ -961,6 +969,67 @@ final class LorryReceiptService
                 'intended_payee_party_id' => 'Selected Payee must have an active '.$requiredRole->label().' role.',
             ]);
         }
+    }
+
+    private function assertOptionalLrDriver(
+        Company $company,
+        Branch $branch,
+        LrWorkflowContext $context,
+        ?string $driverPartyId,
+    ): ?string {
+        if ($context === LrWorkflowContext::Partload) {
+            if ($driverPartyId !== null) {
+                throw ValidationException::withMessages([
+                    'driver_party_id' => 'Driver is not used for Partload LRs.',
+                ]);
+            }
+
+            return null;
+        }
+
+        if ($driverPartyId === null) {
+            return null;
+        }
+
+        $party = Party::query()
+            ->visibleInBranch($company->id, $branch->id)
+            ->whereKey($driverPartyId)
+            ->whereNull('deleted_at')
+            ->first();
+
+        if ($party === null) {
+            throw ValidationException::withMessages([
+                'driver_party_id' => 'Selected Driver is not available in this branch.',
+            ]);
+        }
+
+        $role = PartyRole::query()
+            ->where('company_id', $company->id)
+            ->where('party_id', $party->id)
+            ->where('role', PartyRoleType::Driver->value)
+            ->whereNull('deleted_at')
+            ->whereNull('deactivated_at')
+            ->first();
+
+        if ($role === null) {
+            throw ValidationException::withMessages([
+                'driver_party_id' => 'Selected party must have an active Driver role.',
+            ]);
+        }
+
+        if ($context === LrWorkflowContext::Broker) {
+            $driverType = is_array($role->role_attributes)
+                ? (string) ($role->role_attributes['driver_type'] ?? '')
+                : '';
+
+            if ($driverType !== DriverType::Temporary->value) {
+                throw ValidationException::withMessages([
+                    'driver_party_id' => 'Broker Bilty accepts Temporary drivers only.',
+                ]);
+            }
+        }
+
+        return $party->id;
     }
 
     /**

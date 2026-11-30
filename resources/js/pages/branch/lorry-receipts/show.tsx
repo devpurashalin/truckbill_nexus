@@ -27,10 +27,22 @@ import {
     type DocumentDrawerProps,
 } from '@/components/masters/document-drawer';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-import { formatAmount, formatKgAsMt } from '@/lib/display-format';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatQuantity,
+} from '@/lib/display-format';
 import { formatDisplayDate } from '@/lib/dates';
 import { workflowContextLabel } from '@/lib/workflow-context-label';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -47,10 +59,15 @@ type LorryReceipt = {
     consignor_name: string | null;
     consignee_name: string | null;
     billing_customer_name?: string | null;
+    vehicle_registration?: string | null;
+    driver_name?: string | null;
+    intended_payee_type?: string | null;
+    intended_payee_party_name?: string | null;
     goods_value: string | null;
     external_gr_number?: string | null;
     client_invoice_number?: string | null;
     reference_by?: string | null;
+    reference_by_party_name?: string | null;
     freight_total: string;
     additional_charges_total: string;
     cancellation_remark: string | null;
@@ -89,6 +106,7 @@ type PrimaryOperation = {
     expenses_url?: string;
     change_status_url?: string;
     next_status?: string | null;
+    default_starting_odometer?: string | null;
 };
 
 type Props = {
@@ -97,16 +115,29 @@ type Props = {
         can_edit: boolean;
         can_cancel: boolean;
         can_delete: boolean;
+        can_view_freight?: boolean;
     };
     primaryOperation?: PrimaryOperation | null;
     linkedTrip?: {
         id: string;
         status: string;
+        trip_type?: string;
         driver_party_id?: string | null;
         driver_name?: string | null;
         is_substitute_driver?: boolean;
+        start_at?: string | null;
+        expected_end_at?: string | null;
+        planned_starting_odometer?: string | null;
+        expected_distance?: string | null;
+        planned_diesel_liters?: string | null;
+        diesel_rate_per_liter?: string | null;
+        diesel_budget?: string | null;
+        planned_mileage_km_per_liter?: string | null;
+        planned_driver_advance?: string | null;
+        planning_notes?: string | null;
         show_url: string;
         expenses_url?: string;
+        multi_point_url?: string;
     } | null;
     linkedLorryHire?: {
         id: string;
@@ -163,7 +194,12 @@ export default function LorryReceiptShow({
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleteRemark, setDeleteRemark] = useState('');
     const [docsOpen, setDocsOpen] = useState(false);
+    const [statusModalOpen, setStatusModalOpen] = useState(false);
+    const [statusRemark, setStatusRemark] = useState('');
+    const [startingOdometer, setStartingOdometer] = useState('');
+    const [endingOdometer, setEndingOdometer] = useState('');
     const isPending = lorryReceipt.status === 'pending';
+    const mayViewFreight = permissions.can_view_freight !== false;
 
     const fromLabel =
         lorryReceipt.from_station_name || lorryReceipt.from_text || '—';
@@ -251,19 +287,14 @@ export default function LorryReceiptShow({
                                                 icon={ArrowRightLeft}
                                                 label="Change Status"
                                                 onClick={() => {
-                                                    if (
-                                                        !window.confirm(
-                                                            `Change status to ${primaryOperation.next_status?.replaceAll('_', ' ')}?`,
-                                                        )
-                                                    ) {
-                                                        return;
-                                                    }
-                                                    router.post(
-                                                        primaryOperation.change_status_url!,
-                                                        {
-                                                            status: primaryOperation.next_status,
-                                                        },
+                                                    setStatusRemark('');
+                                                    setStartingOdometer(
+                                                        primaryOperation.default_starting_odometer ??
+                                                            linkedTrip?.planned_starting_odometer ??
+                                                            '',
                                                     );
+                                                    setEndingOdometer('');
+                                                    setStatusModalOpen(true);
                                                 }}
                                                 variant="primary"
                                                 size="sm"
@@ -372,6 +403,36 @@ export default function LorryReceiptShow({
                                         label="Status"
                                         value={lorryReceipt.status}
                                     />
+                                    {lorryReceipt.vehicle_registration ? (
+                                        <FbInfoItem
+                                            label="Truck No."
+                                            value={
+                                                lorryReceipt.vehicle_registration
+                                            }
+                                        />
+                                    ) : null}
+                                    {lorryReceipt.driver_name ||
+                                    linkedTrip?.driver_name ? (
+                                        <FbInfoItem
+                                            label="Driver"
+                                            value={
+                                                linkedTrip?.is_substitute_driver &&
+                                                linkedTrip?.driver_name
+                                                    ? `${linkedTrip.driver_name} (Substitute)`
+                                                    : (lorryReceipt.driver_name ??
+                                                      linkedTrip?.driver_name ??
+                                                      '—')
+                                            }
+                                        />
+                                    ) : null}
+                                    {lorryReceipt.workflow_context ===
+                                        'broker' &&
+                                    lorryReceipt.intended_payee_type ? (
+                                        <FbInfoItem
+                                            label="Pay To"
+                                            value={`${lorryReceipt.intended_payee_type === 'owner' ? 'Truck Owner' : 'Agency'}${lorryReceipt.intended_payee_party_name ? ` — ${lorryReceipt.intended_payee_party_name}` : ''}`}
+                                        />
+                                    ) : null}
                                     <FbInfoItem
                                         label="Loading"
                                         value={fromLabel}
@@ -412,7 +473,11 @@ export default function LorryReceiptShow({
                                     />
                                     <FbInfoItem
                                         label="Reference By"
-                                        value={lorryReceipt.reference_by ?? '—'}
+                                        value={
+                                            lorryReceipt.reference_by_party_name ??
+                                            lorryReceipt.reference_by ??
+                                            '—'
+                                        }
                                     />
                                     <FbInfoItem
                                         label="Freight total"
@@ -428,6 +493,126 @@ export default function LorryReceiptShow({
                                     />
                                 </FbInfoGrid>
                             </FbDetailCard>
+
+                            {linkedTrip ? (
+                                <FbDetailCard
+                                    title="OwnFleet Trip Planning & Operations"
+                                    actions={
+                                        <div className="flex flex-wrap gap-2">
+                                            {linkedTrip.multi_point_url ? (
+                                                <Button
+                                                    asChild
+                                                    variant="outline"
+                                                    size="sm"
+                                                >
+                                                    <Link
+                                                        href={
+                                                            linkedTrip.multi_point_url
+                                                        }
+                                                    >
+                                                        Multi-Point
+                                                    </Link>
+                                                </Button>
+                                            ) : null}
+                                            {tripManageUrl ? (
+                                                <Button asChild size="sm">
+                                                    <Link href={tripManageUrl}>
+                                                        Manage Expenses
+                                                    </Link>
+                                                </Button>
+                                            ) : null}
+                                        </div>
+                                    }
+                                >
+                                    <FbInfoGrid>
+                                        <FbInfoItem
+                                            label="Trip Type"
+                                            value={(
+                                                linkedTrip.trip_type ??
+                                                'one_way'
+                                            ).replaceAll('_', ' ')}
+                                        />
+                                        <FbInfoItem
+                                            label="Start Date"
+                                            value={
+                                                linkedTrip.start_at
+                                                    ? linkedTrip.start_at.replace(
+                                                          'T',
+                                                          ' ',
+                                                      )
+                                                    : '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="Expected End"
+                                            value={
+                                                linkedTrip.expected_end_at
+                                                    ? linkedTrip.expected_end_at.replace(
+                                                          'T',
+                                                          ' ',
+                                                      )
+                                                    : '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="Starting Odometer"
+                                            value={
+                                                linkedTrip.planned_starting_odometer
+                                                    ? `${linkedTrip.planned_starting_odometer} KM`
+                                                    : '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="Expected Distance"
+                                            value={
+                                                linkedTrip.expected_distance
+                                                    ? `${linkedTrip.expected_distance} KM`
+                                                    : '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="Planned Fuel Qty"
+                                            value={
+                                                linkedTrip.planned_diesel_liters
+                                                    ? `${formatQuantity(linkedTrip.planned_diesel_liters)} LTR`
+                                                    : '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="Expected Efficiency"
+                                            value={
+                                                linkedTrip.planned_mileage_km_per_liter
+                                                    ? `${linkedTrip.planned_mileage_km_per_liter} KM/LTR`
+                                                    : '—'
+                                            }
+                                        />
+                                        {mayViewFreight ? (
+                                            <>
+                                                <FbInfoItem
+                                                    label="Diesel Budget"
+                                                    value={formatAmount(
+                                                        linkedTrip.diesel_budget,
+                                                    )}
+                                                />
+                                                <FbInfoItem
+                                                    label="Planned Driver Advance"
+                                                    value={formatAmount(
+                                                        linkedTrip.planned_driver_advance,
+                                                    )}
+                                                />
+                                            </>
+                                        ) : null}
+                                        {linkedTrip.planning_notes ? (
+                                            <FbInfoItem
+                                                label="Planning Notes"
+                                                value={
+                                                    linkedTrip.planning_notes
+                                                }
+                                            />
+                                        ) : null}
+                                    </FbInfoGrid>
+                                </FbDetailCard>
+                            ) : null}
 
                             <FbCompactTable
                                 title="Goods"
@@ -446,27 +631,27 @@ export default function LorryReceiptShow({
                                         key={row.id}
                                         className="border-t border-slate-100"
                                     >
-                                        <td className="px-3 py-2">
+                                        <td className="px-2.5 py-2 break-words">
                                             {row.goods_label ||
                                                 row.goods_description ||
                                                 row.goods_type_name ||
                                                 '—'}
                                         </td>
-                                        <td className="px-3 py-2">
+                                        <td className="px-2.5 py-2 whitespace-nowrap">
                                             {row.package_count ?? '—'}
                                         </td>
-                                        <td className="px-3 py-2 whitespace-nowrap">
+                                        <td className="px-2.5 py-2 whitespace-nowrap">
                                             {formatKgAsMt(row.actual_weight)} /{' '}
                                             {formatKgAsMt(row.charged_weight)}
                                         </td>
-                                        <td className="px-3 py-2">
+                                        <td className="px-2.5 py-2">
                                             {row.freight_rate_type.replaceAll(
                                                 '_',
                                                 ' ',
                                             )}{' '}
                                             @ {formatAmount(row.freight_rate)}
                                         </td>
-                                        <td className="px-3 py-2 font-medium">
+                                        <td className="px-2.5 py-2 text-right font-medium whitespace-nowrap tabular-nums">
                                             {formatAmount(row.freight_amount)}
                                         </td>
                                     </tr>
@@ -573,7 +758,8 @@ export default function LorryReceiptShow({
 
                             {permissions.can_cancel &&
                             lorryReceipt.status !== 'cancelled' &&
-                            lorryReceipt.status !== 'delivered' ? (
+                            lorryReceipt.status !== 'delivered' &&
+                            lorryReceipt.status !== 'invoiced' ? (
                                 <FbDetailCard title="Cancel bilty">
                                     <Form
                                         action={urls.cancel}
@@ -726,6 +912,9 @@ export default function LorryReceiptShow({
                                     lorryReceipt.workflow_context ===
                                         'broker' && linkedLorryHire === null
                                 }
+                                showTransporterSection={
+                                    lorryReceipt.workflow_context === 'broker'
+                                }
                                 transporterSummary={
                                     linkedLorryHire ? (
                                         <Link
@@ -831,6 +1020,119 @@ export default function LorryReceiptShow({
                     {...documentDrawer}
                 />
             ) : null}
+
+            <Dialog open={statusModalOpen} onOpenChange={setStatusModalOpen}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            Change Status →{' '}
+                            {primaryOperation?.next_status === 'in_progress'
+                                ? 'In Progress'
+                                : primaryOperation?.next_status === 'delivered'
+                                  ? 'Delivered'
+                                  : (primaryOperation?.next_status ?? '')}
+                        </DialogTitle>
+                        <DialogDescription>
+                            Current status: {lorryReceipt.status}. Associated
+                            Trip state will update with this change.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3">
+                        {primaryOperation?.next_status === 'in_progress' ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="show-starting-odo">
+                                    Starting odometer
+                                </Label>
+                                <Input
+                                    id="show-starting-odo"
+                                    value={startingOdometer}
+                                    onChange={(e) =>
+                                        setStartingOdometer(e.target.value)
+                                    }
+                                    inputMode="decimal"
+                                />
+                            </div>
+                        ) : null}
+                        {primaryOperation?.next_status === 'delivered' ? (
+                            <div className="space-y-1">
+                                <Label htmlFor="show-ending-odo">
+                                    Ending odometer
+                                </Label>
+                                <Input
+                                    id="show-ending-odo"
+                                    value={endingOdometer}
+                                    onChange={(e) =>
+                                        setEndingOdometer(e.target.value)
+                                    }
+                                    inputMode="decimal"
+                                />
+                            </div>
+                        ) : null}
+                        <div className="space-y-1">
+                            <Label htmlFor="show-status-remark">Remark</Label>
+                            <Input
+                                id="show-status-remark"
+                                value={statusRemark}
+                                onChange={(e) =>
+                                    setStatusRemark(e.target.value)
+                                }
+                                placeholder="Optional remark"
+                            />
+                        </div>
+                    </div>
+                    <DialogFooter>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setStatusModalOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={() => {
+                                if (
+                                    !primaryOperation?.change_status_url ||
+                                    !primaryOperation?.next_status
+                                ) {
+                                    return;
+                                }
+                                const payload: Record<string, string> = {
+                                    status: primaryOperation.next_status,
+                                    remark: statusRemark.trim(),
+                                };
+                                if (
+                                    primaryOperation.next_status ===
+                                        'in_progress' &&
+                                    startingOdometer.trim() !== ''
+                                ) {
+                                    payload.starting_odometer =
+                                        startingOdometer.trim();
+                                }
+                                if (
+                                    primaryOperation.next_status ===
+                                        'delivered' &&
+                                    endingOdometer.trim() !== ''
+                                ) {
+                                    payload.ending_odometer =
+                                        endingOdometer.trim();
+                                }
+                                router.post(
+                                    primaryOperation.change_status_url,
+                                    payload,
+                                    {
+                                        preserveScroll: true,
+                                        onSuccess: () =>
+                                            setStatusModalOpen(false),
+                                    },
+                                );
+                            }}
+                        >
+                            Confirm Status Change
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

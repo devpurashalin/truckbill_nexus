@@ -19,6 +19,12 @@ export type VehicleSelectOption = {
     owner_declaration_missing?: boolean;
     primary_driver_party_id?: string | null;
     primary_driver_name?: string | null;
+    primary_driver_type?: string | null;
+    capacity_mt?: string | null;
+    last_odometer_km?: string | null;
+    has_active_trip?: boolean;
+    selectable?: boolean;
+    ineligible_reason?: string | null;
 };
 
 type Props = {
@@ -48,13 +54,20 @@ type Props = {
     disabled?: boolean;
 };
 
-/** Secondary line: own vehicles stay identifiable; market vehicles show only recorded owner and driver. */
+/** Secondary line: own vehicles show ownership + capacity + driver; market vehicles show owner + driver. */
 function vehicleOptionDescription(option: VehicleSelectOption): string | null {
+    const ownTag =
+        option.ownership === 'own'
+            ? option.capacity_mt
+                ? `Own vehicle · ${option.capacity_mt} MT`
+                : 'Own vehicle'
+            : option.owner_name;
     const parts = [
-        option.ownership === 'own' ? 'Own vehicle' : option.owner_name,
+        ownTag,
         option.primary_driver_name
             ? `Driver: ${option.primary_driver_name}`
             : null,
+        option.has_active_trip ? 'On active trip' : null,
     ].filter((part): part is string => Boolean(part && part.trim() !== ''));
 
     return parts.length > 0 ? parts.join(' · ') : null;

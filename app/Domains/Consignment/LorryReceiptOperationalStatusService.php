@@ -147,9 +147,12 @@ final class LorryReceiptOperationalStatusService
         ): LorryReceipt {
             if ($target === LrStatus::InProgress) {
                 if ($trip->status === TripStatus::Pending) {
+                    $startingOdometer = filled($payload['starting_odometer'] ?? null)
+                        ? (string) $payload['starting_odometer']
+                        : ($trip->planned_starting_odometer !== null ? (string) $trip->planned_starting_odometer : '');
                     try {
                         $this->trips->dispatch($trip, $actor, [
-                            'starting_odometer' => (string) ($payload['starting_odometer'] ?? ''),
+                            'starting_odometer' => $startingOdometer,
                             'departure_at' => $payload['departure_at'] ?? null,
                         ]);
                     } catch (ValidationException $e) {

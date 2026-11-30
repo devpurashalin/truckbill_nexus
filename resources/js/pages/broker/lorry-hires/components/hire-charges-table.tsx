@@ -202,7 +202,7 @@ export function HireChargesTable({
                                         aria-label={`Transporter rate for ${row.label}`}
                                         type="number"
                                         min="0"
-                                        step="0.0001"
+                                        step="0.01"
                                         className="h-9 min-w-[7.5rem]"
                                         value={draft.rate}
                                         onChange={(event) =>
