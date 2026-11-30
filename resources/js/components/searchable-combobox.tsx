@@ -1,13 +1,16 @@
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    isOverlayLayerNode,
+    useAnchoredPanel,
+} from '@/hooks/use-anchored-panel';
 import { cn } from '@/lib/utils';
 import { ChevronDown, X } from 'lucide-react';
 import {
     useCallback,
     useEffect,
     useId,
-    useLayoutEffect,
     useMemo,
     useRef,
     useState,
@@ -65,19 +68,8 @@ type Props = {
     allowCustomValue?: boolean;
 };
 
-type PanelPosition = {
-    top: number;
-    left: number;
-    width: number;
-    maxHeight: number;
-    placement: 'below' | 'above';
-    container: HTMLElement;
-    anchor: 'absolute' | 'fixed';
-};
-
 const CUSTOM_ID_PREFIX = 'custom:';
-const PANEL_MAX_HEIGHT = 240;
-const VIEWPORT_GAP = 8;
+const PANEL_MAX_HEIGHT = 300;
 
 function findOption(
     options: ComboboxOption[],
@@ -138,75 +130,6 @@ function filterOptionsLocally(
     );
 }
 
-/**
- * Modal dialogs (Radix Dialog/Sheet) trap focus and block outside scrolling, so the
- * panel must live inside the dialog element for its search input and list to work.
- */
-function resolvePanelContainer(trigger: HTMLElement): HTMLElement {
-    return trigger.closest<HTMLElement>('[role="dialog"]') ?? document.body;
-}
-
-function computePanelPosition(
-    trigger: HTMLElement | null,
-): PanelPosition | null {
-    if (trigger === null || typeof window === 'undefined') {
-        return null;
-    }
-
-    const container = resolvePanelContainer(trigger);
-    const rect = trigger.getBoundingClientRect();
-    const anchor: 'absolute' | 'fixed' =
-        container === document.body ? 'fixed' : 'absolute';
-    const containerRect = container.getBoundingClientRect();
-    const spaceBelow =
-        anchor === 'fixed'
-            ? window.innerHeight - rect.bottom - VIEWPORT_GAP
-            : containerRect.bottom - rect.bottom - VIEWPORT_GAP;
-    const spaceAbove =
-        anchor === 'fixed'
-            ? rect.top - VIEWPORT_GAP
-            : rect.top - containerRect.top - VIEWPORT_GAP;
-    const preferBelow = spaceBelow >= Math.min(PANEL_MAX_HEIGHT, 160);
-    const placement: 'below' | 'above' =
-        preferBelow || spaceBelow >= spaceAbove ? 'below' : 'above';
-    const available =
-        placement === 'below'
-            ? Math.max(120, spaceBelow)
-            : Math.max(120, spaceAbove);
-    const maxHeight = Math.min(PANEL_MAX_HEIGHT, available);
-
-    const scrollTop =
-        container instanceof HTMLElement ? container.scrollTop : 0;
-    const scrollLeft =
-        container instanceof HTMLElement ? container.scrollLeft : 0;
-
-    let top: number;
-    let left: number;
-    if (anchor === 'fixed') {
-        top =
-            placement === 'below'
-                ? rect.bottom + 4
-                : Math.max(VIEWPORT_GAP, rect.top - 4 - maxHeight);
-        left = rect.left;
-    } else {
-        top =
-            placement === 'below'
-                ? rect.bottom - containerRect.top + scrollTop + 4
-                : rect.top - containerRect.top + scrollTop - 4 - maxHeight;
-        left = rect.left - containerRect.left + scrollLeft;
-    }
-
-    return {
-        top,
-        left,
-        width: rect.width,
-        maxHeight,
-        placement,
-        container,
-        anchor,
-    };
-}
-
 export function SearchableCombobox({
     id,
     name,
@@ -233,7 +156,9 @@ export function SearchableCombobox({
     const panelSearchId = useId();
     const rootRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
+    const anchorRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
+    const listRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
     const requestSeqRef = useRef(0);
     const [open, setOpen] = useState(false);
@@ -250,9 +175,14 @@ export function SearchableCombobox({
     const [optionCache, setOptionCache] = useState<
         Record<string, ComboboxOption>
     >({});
-    const [panelPosition, setPanelPosition] = useState<PanelPosition | null>(
-        null,
-    );
+    const { container: panelContainer, position: panelPosition } =
+        useAnchoredPanel({
+            open,
+            anchorRef,
+            panelRef,
+            scrollRegionRef: listRef,
+            maxHeight: PANEL_MAX_HEIGHT,
+        });
 
     const selected = value ?? internalValue;
     const resolvedPlaceholder =
@@ -423,52 +353,6 @@ export function SearchableCombobox({
         }
     }, [open]);
 
-    useLayoutEffect(() => {
-        if (!open) {
-            setPanelPosition(null);
-            return;
-        }
-
-        const update = () => {
-            setPanelPosition(computePanelPosition(triggerRef.current));
-        };
-        update();
-
-        const scrollRoots: (HTMLElement | Window)[] = [window];
-        let el = triggerRef.current?.parentElement;
-        while (el) {
-            const style = window.getComputedStyle(el);
-            if (
-                /(auto|scroll)/.test(style.overflowY) ||
-                /(auto|scroll)/.test(style.overflow)
-            ) {
-                scrollRoots.push(el);
-            }
-            if (el.getAttribute('role') === 'dialog') {
-                break;
-            }
-            el = el.parentElement;
-        }
-
-        window.addEventListener('resize', update);
-        window.addEventListener('scroll', update, true);
-        for (const root of scrollRoots) {
-            if (!(root instanceof Window)) {
-                root.addEventListener('scroll', update, { passive: true });
-            }
-        }
-
-        return () => {
-            window.removeEventListener('resize', update);
-            window.removeEventListener('scroll', update, true);
-            for (const root of scrollRoots) {
-                if (!(root instanceof Window)) {
-                    root.removeEventListener('scroll', update);
-                }
-            }
-        };
-    }, [open, filtered.length, loading]);
-
     useEffect(() => {
         if (!open) {
             return;
@@ -490,15 +374,24 @@ export function SearchableCombobox({
         if (!open) {
             return;
         }
-        const handlePointer = (event: MouseEvent) => {
-            const target = event.target as Node;
-            if (
-                rootRef.current?.contains(target) ||
-                panelRef.current?.contains(target)
-            ) {
-                return;
-            }
+        const isInside = (target: EventTarget | null): boolean =>
+            target instanceof Node &&
+            (rootRef.current?.contains(target) === true ||
+                panelRef.current?.contains(target) === true);
+        const close = () => {
             setOpen(false);
+            setQuery('');
+        };
+        const handlePointer = (event: MouseEvent) => {
+            if (!isInside(event.target)) {
+                close();
+            }
+        };
+        // Focus moving elsewhere (Tab, or a sheet/dialog auto-focusing its first field) ends the session.
+        const handleFocusIn = (event: FocusEvent) => {
+            if (!isInside(event.target)) {
+                close();
+            }
         };
         // Window capture runs before an enclosing dialog's Escape handler, so Escape closes only the panel.
         const handleEscape = (event: globalThis.KeyboardEvent) => {
@@ -507,14 +400,30 @@ export function SearchableCombobox({
             }
             event.preventDefault();
             event.stopPropagation();
-            setOpen(false);
-            setQuery('');
+            close();
             triggerRef.current?.focus();
         };
+        // Only the active overlay keeps an open dropdown: any newly mounted dialog or sheet closes this one.
+        const layerObserver = new MutationObserver((mutations) => {
+            const overlayOpened = mutations.some((mutation) =>
+                Array.from(mutation.addedNodes).some(
+                    (node) =>
+                        isOverlayLayerNode(node) &&
+                        !node.contains(rootRef.current),
+                ),
+            );
+            if (overlayOpened) {
+                close();
+            }
+        });
+        layerObserver.observe(document.body, { childList: true });
         document.addEventListener('mousedown', handlePointer);
+        document.addEventListener('focusin', handleFocusIn);
         window.addEventListener('keydown', handleEscape, true);
         return () => {
+            layerObserver.disconnect();
             document.removeEventListener('mousedown', handlePointer);
+            document.removeEventListener('focusin', handleFocusIn);
             window.removeEventListener('keydown', handleEscape, true);
         };
     }, [open]);
@@ -670,7 +579,11 @@ export function SearchableCombobox({
                     variant="link"
                     size="sm"
                     className="h-auto px-0 text-sm"
-                    onClick={addAction.onClick}
+                    onClick={() => {
+                        setOpen(false);
+                        setQuery('');
+                        addAction.onClick?.();
+                    }}
                 >
                     {addAction.label}
                 </Button>
@@ -678,28 +591,29 @@ export function SearchableCombobox({
         ) : null;
 
     const panel =
-        open && panelPosition !== null
+        open && panelContainer !== null
             ? createPortal(
                   <div
                       ref={panelRef}
                       data-searchable-combobox-panel=""
-                      className={cn(
-                          'pointer-events-auto z-[200] rounded-md border border-input bg-popover text-popover-foreground shadow-md',
-                          panelPosition.anchor === 'fixed'
-                              ? 'fixed'
-                              : 'absolute',
-                      )}
+                      data-placement={panelPosition?.placement}
+                      className="pointer-events-auto z-50 flex flex-col overflow-hidden rounded-md border border-input bg-popover text-popover-foreground shadow-md"
                       style={{
-                          top: panelPosition.top,
-                          left: panelPosition.left,
-                          width: panelPosition.width,
-                          maxHeight: panelPosition.maxHeight,
+                          position: panelPosition?.strategy ?? 'fixed',
+                          top: panelPosition?.top ?? 0,
+                          left: panelPosition?.left ?? 0,
+                          width: panelPosition?.width,
+                          maxHeight: panelPosition?.maxHeight,
+                          visibility:
+                              panelPosition === null || panelPosition.hidden
+                                  ? 'hidden'
+                                  : undefined,
                       }}
                       onPointerDown={(event) => event.stopPropagation()}
                       onMouseDown={(event) => event.stopPropagation()}
                       onKeyDown={onPanelKeyDown}
                   >
-                      <div className="border-b border-input p-2">
+                      <div className="shrink-0 border-b border-input p-2">
                           <Input
                               ref={searchRef}
                               id={panelSearchId}
@@ -717,13 +631,8 @@ export function SearchableCombobox({
                           id={listboxId}
                           role="listbox"
                           aria-labelledby={`${id}-label`}
-                          className="overflow-y-auto p-1"
-                          style={{
-                              maxHeight: Math.max(
-                                  80,
-                                  panelPosition.maxHeight - 52,
-                              ),
-                          }}
+                          ref={listRef}
+                          className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-1"
                       >
                           {loading ? (
                               <p className="px-2 py-3 text-sm text-muted-foreground">
@@ -773,14 +682,14 @@ export function SearchableCombobox({
                       </div>
                       {searchError ? (
                           <p
-                              className="border-t border-input px-2 py-2 text-xs text-destructive"
+                              className="shrink-0 border-t border-input px-2 py-2 text-xs text-destructive"
                               role="alert"
                           >
                               {searchError}
                           </p>
                       ) : null}
                   </div>,
-                  panelPosition.container,
+                  panelContainer,
               )
             : null;
 
@@ -826,7 +735,7 @@ export function SearchableCombobox({
                 {addActionControl}
             </div>
             <div className="relative">
-                <div className="flex gap-1">
+                <div className="flex gap-1" ref={anchorRef}>
                     <button
                         type="button"
                         ref={triggerRef}
