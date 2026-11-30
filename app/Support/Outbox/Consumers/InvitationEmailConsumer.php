@@ -34,6 +34,7 @@ final class InvitationEmailConsumer implements OutboxConsumer
         $company = Company::query()->find($invitation->company_id);
         $companyName = $company instanceof Company ? $company->name : 'TruckBill';
 
-        Mail::to($email)->send(new InvitationMail($acceptUrl, $companyName));
+        // Already inside a queued outbox job, which owns retries and dead-lettering.
+        Mail::to($email)->sendNow(new InvitationMail($acceptUrl, $companyName));
     }
 }

@@ -31,6 +31,7 @@ final class LeadService
     public function __construct(
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $auditWriter = new AuditWriter,
+        private readonly LeadCapturedNotifier $capturedNotifier = new LeadCapturedNotifier,
     ) {}
 
     /**
@@ -118,6 +119,7 @@ final class LeadService
                     before: null,
                     after: $this->snapshot($lead),
                 );
+                $this->capturedNotifier->notify($lead, $actor);
 
                 return $lead->refresh();
             });
@@ -424,6 +426,7 @@ final class LeadService
                     before: null,
                     after: $this->snapshot($lead),
                 );
+                $this->capturedNotifier->notify($lead);
 
                 $receipt = $this->receiptFor($lead);
                 Cache::put($cacheKey, ['lead_id' => $lead->id, 'receipt' => $receipt], $ttl);

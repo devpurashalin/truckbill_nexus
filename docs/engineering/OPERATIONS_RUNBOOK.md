@@ -43,6 +43,8 @@ php artisan queue:work redis --queue=outbox,default --sleep=1 --tries=1
 php artisan queue:restart
 ```
 
+Transactional emails are queued after commit on `default` and declare their own retries (5 attempts with backoff), which override the worker `--tries=1` default. The scheduler must run (`php artisan schedule:work` or a `schedule:run` cron) so `outbox:dispatch` moves outbox rows onto the `outbox` queue every minute.
+
 ## Failed job investigation
 
 ```bash

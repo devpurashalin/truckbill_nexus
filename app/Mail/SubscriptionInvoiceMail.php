@@ -2,20 +2,19 @@
 
 namespace App\Mail;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Mail\Mailable;
+use App\Domains\Subscription\Billing\SubscriptionInvoiceService;
+use App\Models\SubscriptionInvoice;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
-use Illuminate\Queue\SerializesModels;
+use Throwable;
 
-class SubscriptionInvoiceMail extends Mailable
+class SubscriptionInvoiceMail extends TransactionalMail
 {
-    use Queueable, SerializesModels;
-
     public function __construct(
         public readonly string $companyName,
         public readonly string $invoiceNumber,
         public readonly string $htmlBody,
+        public readonly ?string $invoiceId = null,
     ) {}
 
     public function envelope(): Envelope
@@ -33,5 +32,20 @@ class SubscriptionInvoiceMail extends Mailable
                 .'It is not a legally operative tax invoice.</p>'
                 .'<hr>'.$this->htmlBody,
         );
+    }
+
+    /**
+     * Exhausted retries mark the invoice email failed so the daily retry picks it up;
+     * approval and payment are never touched.
+     */
+    public function failed(Throwable $exception): void
+    {
+        $invoice = $this->invoiceId === null
+            ? null
+            : SubscriptionInvoice::query()->whereKey($this->invoiceId)->first();
+
+        if ($invoice !== null) {
+            app(SubscriptionInvoiceService::class)->recordEmailAttempt($invoice, false, $exception->getMessage());
+        }
     }
 }

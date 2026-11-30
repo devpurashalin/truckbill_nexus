@@ -294,6 +294,7 @@ HTML;
                 companyName: $company->name,
                 invoiceNumber: (string) ($invoice->invoice_number ?? $invoice->approved_number ?? $invoice->id),
                 htmlBody: $html,
+                invoiceId: $invoice->id,
             ));
 
             return $this->invoices->recordEmailAttempt($invoice, true);

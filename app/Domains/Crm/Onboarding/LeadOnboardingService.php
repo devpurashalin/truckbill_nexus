@@ -6,6 +6,8 @@ use App\Domains\Crm\Enums\LeadStatus;
 use App\Domains\Crm\Exceptions\CrmDomainException;
 use App\Domains\Identity\Enums\IdentityType;
 use App\Domains\Identity\IdentityLifecycleService;
+use App\Mail\OnboardingInvitationMail;
+use App\Mail\OnboardingWelcomeMail;
 use App\Models\Crm\Lead;
 use App\Models\Crm\LeadActivity;
 use App\Models\Crm\LeadOnboardingInvitation;
@@ -28,6 +30,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class LeadOnboardingService
 {
+    public const DELIVERY_QUEUED = 'queued';
+
     public function __construct(
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
@@ -92,23 +96,16 @@ final class LeadOnboardingService
 
                 $acceptUrl = $this->acceptUrl($plainToken);
 
-                try {
-                    Mail::raw(
-                        "You are invited to join TruckBill.\n\nOpen this link to continue onboarding:\n{$acceptUrl}\n\nThis invitation expires in {$ttlDays} days.",
-                        function ($message) use ($email): void {
-                            $message->to($email)->subject('TruckBill onboarding invitation');
-                        }
-                    );
-                    $invitation->forceFill([
-                        'sent_at' => now(),
-                        'delivery_status' => 'sent',
-                    ])->save();
-                } catch (\Throwable $e) {
-                    $invitation->forceFill([
-                        'delivery_status' => 'failed',
-                        'delivery_error' => Str::limit($e->getMessage(), 500),
-                    ])->save();
-                }
+                Mail::to($email)->send(new OnboardingInvitationMail(
+                    invitationId: $invitation->id,
+                    name: $lead->contact_name !== '' ? $lead->contact_name : 'there',
+                    url: $acceptUrl,
+                    expiryDays: $ttlDays,
+                ));
+                $invitation->forceFill([
+                    'sent_at' => now(),
+                    'delivery_status' => self::DELIVERY_QUEUED,
+                ])->save();
 
                 if ($lead->status !== LeadStatus::OnboardingInviteSent) {
                     $before = $lead->status;
@@ -388,10 +385,17 @@ final class LeadOnboardingService
                     'invitation_id' => $locked->id,
                 ]);
 
+                $loginUrl = (string) config('lead_onboarding.login_url');
+                Mail::to($user->email)->send(new OnboardingWelcomeMail(
+                    invitationId: $locked->id,
+                    name: $user->name,
+                    loginUrl: $loginUrl,
+                ));
+
                 return [
                     'user' => $user->fresh() ?? $user,
                     'lead' => $lead->fresh() ?? $lead,
-                    'login_url' => (string) config('lead_onboarding.login_url'),
+                    'login_url' => $loginUrl,
                 ];
             });
         });

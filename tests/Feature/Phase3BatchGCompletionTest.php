@@ -263,7 +263,7 @@ test('invoice html preview download and email do not reverse approval', function
 
     Mail::fake();
     $emailed = app(SubscriptionInvoiceDocumentService::class)->dispatchEmail($approved->fresh(), $owner);
-    Mail::assertSent(SubscriptionInvoiceMail::class);
+    Mail::assertQueued(SubscriptionInvoiceMail::class);
     expect($emailed->approved_number)->toBe($issuedNumber)
         ->and($emailed->email_status)->toBe('sent');
 });

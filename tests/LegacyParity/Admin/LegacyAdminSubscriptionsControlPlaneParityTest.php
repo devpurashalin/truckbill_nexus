@@ -409,7 +409,7 @@ test('LEG-ADM-01291 notifications toMail executions format templates correctly',
         $sent[] = [
             'subject' => $event->message->getSubject(),
             'to' => array_map(fn ($addr): string => $addr->getAddress(), $event->message->getTo() ?? []),
-            'body' => (string) $event->message->getTextBody(),
+            'body' => (string) $event->message->getHtmlBody(),
         ];
     });
 
@@ -426,10 +426,10 @@ test('LEG-ADM-01291 notifications toMail executions format templates correctly',
     $otp = app(EmailOtpService::class)->sendForInvitation($invite['invitation']);
 
     expect($sent)->toHaveCount(2)
-        ->and($sent[0]['subject'])->toBe('TruckBill onboarding invitation')
+        ->and($sent[0]['subject'])->toBe('Your TruckBill Onboarding Link')
         ->and($sent[0]['to'])->toContain('mailtmpl@example.com')
         ->and($sent[0]['body'])->toContain($invite['accept_url'])
-        ->and($sent[1]['subject'])->toBe('TruckBill onboarding verification code')
+        ->and($sent[1]['subject'])->toBe('Your TruckBill Email Verification OTP')
         ->and($sent[1]['to'])->toContain('mailtmpl@example.com')
         ->and($sent[1]['body'])->toContain($otp['plain_otp']);
 });

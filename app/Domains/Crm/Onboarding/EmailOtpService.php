@@ -3,6 +3,7 @@
 namespace App\Domains\Crm\Onboarding;
 
 use App\Domains\Crm\Exceptions\CrmDomainException;
+use App\Mail\OnboardingOtpMail;
 use App\Models\Crm\LeadOnboardingInvitation;
 use App\Models\EmailOtp;
 use Illuminate\Support\Facades\Mail;
@@ -58,13 +59,11 @@ final class EmailOtpService
             'expires_at' => now()->addMinutes($ttlMinutes),
         ]);
 
-        Mail::raw(
-            'Your TruckBill verification code is '.$plain.'. It expires in '.$ttlMinutes.' minutes.',
-            function ($message) use ($invitation): void {
-                $message->to($invitation->email)
-                    ->subject('TruckBill onboarding verification code');
-            }
-        );
+        Mail::to($invitation->email)->send(new OnboardingOtpMail(
+            otpId: $otp->id,
+            otp: $plain,
+            ttlMinutes: $ttlMinutes,
+        ));
 
         $payload = [
             'otp_id' => $otp->id,

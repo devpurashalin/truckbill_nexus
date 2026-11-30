@@ -17,7 +17,7 @@ class SubscriptionRetryInvoiceEmailsCommand extends Command
         $queued = 0;
 
         SubscriptionInvoice::query()
-            ->whereIn('status', ['approved', 'issued'])
+            ->whereIn('status', ['approved', 'issued', 'emailed'])
             ->where('email_status', 'failed')
             ->orderBy('id')
             ->chunkById(50, function ($invoices) use (&$queued): void {

@@ -2,16 +2,11 @@
 
 namespace App\Mail;
 
-use Illuminate\Bus\Queueable;
-use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
-use Illuminate\Queue\SerializesModels;
 
-class InvitationMail extends Mailable
+class InvitationMail extends TransactionalMail
 {
-    use Queueable, SerializesModels;
-
     public function __construct(
         public readonly string $acceptUrl,
         public readonly string $companyName,
@@ -27,11 +22,20 @@ class InvitationMail extends Mailable
     public function content(): Content
     {
         return new Content(
-            htmlString: '<p>You have been invited to join <strong>'
-                .e($this->companyName)
-                .'</strong> on TruckBill.</p><p><a href="'
-                .e($this->acceptUrl)
-                .'">Accept invitation</a></p><p>This link is single-use and time-limited.</p>',
+            view: 'emails.invitations.team',
+            with: [
+                'subject' => 'You are invited to TruckBill',
+                'companyName' => $this->companyName,
+                'url' => $this->acceptUrl,
+            ],
         );
+    }
+
+    /**
+     * The accept URL carries a single-use token, so each issued link is delivered once.
+     */
+    public function deliveryKey(): ?string
+    {
+        return $this->acceptUrl;
     }
 }
