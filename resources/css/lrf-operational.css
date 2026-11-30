@@ -2083,6 +2083,69 @@
     text-align: center;
 }
 
+/* Lorry Hire charges: customer freight (read-only) vs transporter freight (editable) */
+.lrf-hire-charges {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+}
+
+.lrf-hire-charges__table tbody td {
+    vertical-align: top;
+}
+
+.lrf-hire-charges__table thead .lrf-hire-charges__groups th {
+    padding-top: 0.4rem;
+    padding-bottom: 0.4rem;
+    border-bottom: none;
+    text-align: center;
+}
+
+.lrf-hire-charges__group--customer {
+    color: #0369a1 !important;
+    background: #f0f9ff !important;
+}
+
+.lrf-hire-charges__group--transporter {
+    color: #047857 !important;
+    background: #ecfdf5 !important;
+}
+
+.lrf-hire-charges__table tbody td.lrf-hire-charges__customer,
+.lrf-hire-charges__table tfoot td.lrf-hire-charges__customer {
+    background: #f8fcff;
+    color: #0c4a6e;
+}
+
+.lrf-hire-charges__table thead th.lrf-hire-charges__customer {
+    background: #f0f9ff;
+}
+
+.lrf-hire-charges__table thead th.lrf-hire-charges__transporter {
+    background: #f3fdf8;
+}
+
+.lrf-hire-charges__total td {
+    padding: 0.55rem 0.9rem;
+    font-weight: 800;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.lrf-metric--tinted-warning {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.lrf-metric--tinted-positive {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+}
+
+.lrf-metric--tinted-negative {
+    background: #fef2f2;
+    border-color: #fecaca;
+}
+
 .lrf-custom-remove {
     display: inline-flex;
     align-items: center;

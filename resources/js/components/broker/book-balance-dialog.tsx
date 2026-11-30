@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatInr, formatInrPlain } from '@/lib/money';
+import { formatInr } from '@/lib/money';
 
 type BankCashOption = {
     id: string;
@@ -292,7 +292,7 @@ export function BookBalanceDialog({
             availableBalance !== null &&
             amount > availableBalance + 0.0001
         ) {
-            errs.amount = `Amount cannot exceed the available Book Balance of ${formatInrPlain(availableBalance)}.`;
+            errs.amount = `Amount cannot exceed the available Book Balance of ${formatInr(availableBalance)}.`;
         }
         if (form.data.entry_date === '') {
             errs.entry_date = 'Select the transaction date.';
@@ -919,9 +919,7 @@ export function BookBalanceDialog({
                             },
                             {
                                 label: 'Amount',
-                                value: formatInrPlain(
-                                    Number(form.data.amount || 0),
-                                ),
+                                value: formatInr(Number(form.data.amount || 0)),
                             },
                             {
                                 label: 'Transaction Date',

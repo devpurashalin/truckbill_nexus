@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDateSmart } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
 
 type InvoiceRow = {
     id: string;
@@ -142,11 +143,11 @@ export default function AdminSubscriptionInvoices({
                 cell: (row) => (
                     <div className="text-xs">
                         <div className="font-medium">
-                            {row.currency} {row.amount}
+                            {formatAmount(row.amount)}
                         </div>
                         <div className="text-muted-foreground">
-                            Taxable {row.taxable_amount} + GST{' '}
-                            {row.total_tax_amount}
+                            Taxable {formatAmount(row.taxable_amount)} + GST{' '}
+                            {formatAmount(row.total_tax_amount)}
                         </div>
                     </div>
                 ),

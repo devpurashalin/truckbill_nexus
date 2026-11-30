@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type DebtorsAging = {
     as_of: string;
@@ -152,13 +153,13 @@ export default function AccountingOutstanding({
                                             {row.ledger_name}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.debit}
+                                            {formatAmount(row.debit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.credit}
+                                            {formatAmount(row.credit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.net} {row.side}
+                                            {formatAmount(row.net)} {row.side}
                                         </td>
                                     </tr>
                                 ))}
@@ -185,9 +186,14 @@ export default function AccountingOutstanding({
                                 </span>
                                 <span>
                                     Receivables:{' '}
-                                    {debtors_aging.totals.total_receivables} ·
-                                    MSME &gt;45d Overdue:{' '}
-                                    {debtors_aging.totals.total_msme_overdue} (
+                                    {formatAmount(
+                                        debtors_aging.totals.total_receivables,
+                                    )}{' '}
+                                    · MSME &gt;45d Overdue:{' '}
+                                    {formatAmount(
+                                        debtors_aging.totals.total_msme_overdue,
+                                    )}{' '}
+                                    (
                                     {
                                         debtors_aging.totals
                                             .msme_alert_customers_count
@@ -232,23 +238,33 @@ export default function AccountingOutstanding({
                                                     {c.customer_name}
                                                 </td>
                                                 <td className="py-1.5">
-                                                    {c.bucket_0_30}
+                                                    {formatAmount(
+                                                        c.bucket_0_30,
+                                                    )}
                                                 </td>
                                                 <td className="py-1.5">
-                                                    {c.bucket_31_60}
+                                                    {formatAmount(
+                                                        c.bucket_31_60,
+                                                    )}
                                                 </td>
                                                 <td className="py-1.5">
-                                                    {c.bucket_61_90}
+                                                    {formatAmount(
+                                                        c.bucket_61_90,
+                                                    )}
                                                 </td>
                                                 <td className="py-1.5">
-                                                    {c.bucket_90_plus}
+                                                    {formatAmount(
+                                                        c.bucket_90_plus,
+                                                    )}
                                                 </td>
                                                 <td className="py-1.5">
-                                                    {c.total_pending}
+                                                    {formatAmount(
+                                                        c.total_pending,
+                                                    )}
                                                 </td>
                                                 <td className="py-1.5">
                                                     {c.has_msme_alert
-                                                        ? `Alert (${c.msme_overdue_amount})`
+                                                        ? `Alert (${formatAmount(c.msme_overdue_amount)})`
                                                         : 'Within 45d'}
                                                 </td>
                                             </tr>
@@ -315,16 +331,24 @@ export default function AccountingOutstanding({
                                                             '—'}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.taxable_value}
+                                                        {formatAmount(
+                                                            inv.taxable_value,
+                                                        )}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.total_tax}
+                                                        {formatAmount(
+                                                            inv.total_tax,
+                                                        )}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.invoice_value}
+                                                        {formatAmount(
+                                                            inv.invoice_value,
+                                                        )}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.reverse_charge}
+                                                        {formatAmount(
+                                                            inv.reverse_charge,
+                                                        )}
                                                     </td>
                                                 </tr>
                                             ))}
@@ -381,16 +405,24 @@ export default function AccountingOutstanding({
                                                             '—'}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.taxable_value}
+                                                        {formatAmount(
+                                                            inv.taxable_value,
+                                                        )}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.total_tax}
+                                                        {formatAmount(
+                                                            inv.total_tax,
+                                                        )}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.invoice_value}
+                                                        {formatAmount(
+                                                            inv.invoice_value,
+                                                        )}
                                                     </td>
                                                     <td className="py-1.5">
-                                                        {inv.reverse_charge}
+                                                        {formatAmount(
+                                                            inv.reverse_charge,
+                                                        )}
                                                     </td>
                                                 </tr>
                                             ))}

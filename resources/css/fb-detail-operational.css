@@ -304,7 +304,7 @@
 
 .fb-financial-summary__stats {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
     gap: 0.55rem;
     margin-bottom: 0.9rem;
 }
@@ -337,7 +337,8 @@
     font-weight: 800;
     color: #0f172a;
     line-height: 1.25;
-    word-break: break-word;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
 }
 
 .fb-financial-summary__stat-value--muted {

@@ -15,6 +15,7 @@ import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { useState } from 'react';
 import { DisplayDate } from '@/components/display-date';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Props = {
     voucher: {
@@ -155,7 +156,7 @@ export default function VoucherShow({
                                 <FbInfoGrid>
                                     <FbInfoItem
                                         label="Amount"
-                                        value={voucher.amount}
+                                        value={formatAmount(voucher.amount)}
                                         accent
                                     />
                                     <FbInfoItem
@@ -221,65 +222,68 @@ export default function VoucherShow({
                                         />
                                         <FbInfoItem
                                             label="TR Freight"
-                                            value={hire.freight_total}
+                                            value={formatAmount(
+                                                hire.freight_total,
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="TDS"
                                             value={
                                                 hire.tds_percent
-                                                    ? `${hire.tds_amount ?? '—'} (${hire.tds_percent}%)`
-                                                    : hire.tds_amount
+                                                    ? `${formatAmount(hire.tds_amount)} (${formatPercent(hire.tds_percent)})`
+                                                    : formatAmount(
+                                                          hire.tds_amount,
+                                                      )
                                             }
                                         />
                                         <FbInfoItem
                                             label="Net payable"
-                                            value={hire.net_payable}
+                                            value={formatAmount(
+                                                hire.net_payable,
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="Paid amount"
-                                            value={
+                                            value={formatAmount(
                                                 hire.paid_voucher_amount ??
-                                                hire.paid_amount ??
-                                                '—'
-                                            }
+                                                    hire.paid_amount,
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="In Progress amount"
-                                            value={
+                                            value={formatAmount(
                                                 hire.in_progress_voucher_amount ??
-                                                '0.00'
-                                            }
+                                                    '0.00',
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="Available balance"
-                                            value={
+                                            value={formatAmount(
                                                 hire.remaining_payable ??
-                                                hire.outstanding_amount ??
-                                                '—'
-                                            }
+                                                    hire.outstanding_amount,
+                                            )}
                                             accent
                                         />
                                         <FbInfoItem
                                             label="Reserved (pending + in progress)"
-                                            value={
+                                            value={formatAmount(
                                                 hire.reserved_voucher_amount ??
-                                                '0.00'
-                                            }
+                                                    '0.00',
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="Remaining payable"
-                                            value={
+                                            value={formatAmount(
                                                 hire.remaining_payable ??
-                                                hire.outstanding_amount ??
-                                                '—'
-                                            }
+                                                    hire.outstanding_amount,
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="Negative Adjusted Amount"
-                                            value={
+                                            value={formatAmount(
                                                 hire.negative_adjusted_amount ??
-                                                '0.00'
-                                            }
+                                                    '0.00',
+                                            )}
                                         />
                                     </FbInfoGrid>
                                 </FbDetailCard>
@@ -298,7 +302,7 @@ export default function VoucherShow({
                                                 {row.type.replaceAll('_', ' ')}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.amount ?? '—'}
+                                                {formatAmount(row.amount)}
                                             </td>
                                             <td className="px-3 py-2">
                                                 {row.reason ?? '—'}
@@ -341,7 +345,7 @@ export default function VoucherShow({
                                                 {row.payment_type}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.amount ?? '—'}
+                                                {formatAmount(row.amount)}
                                             </td>
                                             <td className="px-3 py-2">
                                                 <WorkspaceStatusBadge
@@ -397,23 +401,25 @@ export default function VoucherShow({
                             <FbFinancialSummary
                                 balanceDue={balanceDue}
                                 cleared={cleared}
-                                trAmount={hire?.freight_total ?? '—'}
-                                deductions={hire?.tds_amount ?? '—'}
-                                balance={hire?.outstanding_amount ?? '—'}
+                                trAmount={formatAmount(hire?.freight_total)}
+                                deductions={formatAmount(hire?.tds_amount)}
+                                balance={formatAmount(hire?.outstanding_amount)}
                                 rows={[
                                     {
                                         label: 'Voucher amount',
-                                        value: voucher.amount ?? '—',
+                                        value: formatAmount(voucher.amount),
                                         tone: 'emphasis',
                                     },
                                     {
                                         label: 'TR Freight',
-                                        value: hire?.freight_total ?? '—',
+                                        value: formatAmount(
+                                            hire?.freight_total,
+                                        ),
                                         tone: 'info',
                                     },
                                     {
                                         label: 'TDS',
-                                        value: hire?.tds_amount ?? '—',
+                                        value: formatAmount(hire?.tds_amount),
                                         tone: toneWhenNonZero(
                                             hire?.tds_amount,
                                             'warning',
@@ -421,12 +427,14 @@ export default function VoucherShow({
                                     },
                                     {
                                         label: 'Net payable',
-                                        value: hire?.net_payable ?? '—',
+                                        value: formatAmount(hire?.net_payable),
                                         tone: 'emphasis',
                                     },
                                     {
                                         label: 'Outstanding',
-                                        value: hire?.outstanding_amount ?? '—',
+                                        value: formatAmount(
+                                            hire?.outstanding_amount,
+                                        ),
                                         tone: toneWhenNonZero(
                                             hire?.outstanding_amount,
                                             'warning',

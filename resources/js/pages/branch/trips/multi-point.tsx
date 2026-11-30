@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-import { formatMtLabel, kgToMt } from '@/lib/operational-weight';
+import { formatAmount, formatKgAsMt } from '@/lib/display-format';
 import {
     LrfPage,
     LrfSection,
@@ -260,10 +260,8 @@ export default function TripMultiPoint({
                                                         {pickup.station_name}
                                                     </p>
                                                     <p className="text-muted-foreground">
-                                                        {formatMtLabel(
-                                                            kgToMt(
-                                                                pickup.weight,
-                                                            ),
+                                                        {formatKgAsMt(
+                                                            pickup.weight,
                                                         )}{' '}
                                                         · {pickup.pickup_date}
                                                         {pickup.consignor_name
@@ -562,7 +560,9 @@ export default function TripMultiPoint({
                                 <dt className="text-muted-foreground">
                                     Total freight
                                 </dt>
-                                <dd>₹{reconciliation.total_freight}</dd>
+                                <dd>
+                                    {formatAmount(reconciliation.total_freight)}
+                                </dd>
                             </div>
                             <div className="flex justify-between gap-4">
                                 <dt className="text-muted-foreground">
@@ -579,8 +579,8 @@ export default function TripMultiPoint({
                             {reconciliation.pickups.map((row) => (
                                 <li key={row.id}>
                                     Pickup remaining{' '}
-                                    {formatMtLabel(kgToMt(row.remaining))} /{' '}
-                                    {formatMtLabel(kgToMt(row.weight))}
+                                    {formatKgAsMt(row.remaining)} /{' '}
+                                    {formatKgAsMt(row.weight)}
                                     {row.reconciled ? ' · OK' : ''}
                                 </li>
                             ))}
@@ -644,15 +644,14 @@ export default function TripMultiPoint({
                                                                 '—'}
                                                         </td>
                                                         <td className="px-3 py-2">
-                                                            {formatMtLabel(
-                                                                kgToMt(
-                                                                    allocation.allocation_weight,
-                                                                ),
+                                                            {formatKgAsMt(
+                                                                allocation.allocation_weight,
                                                             )}
                                                         </td>
                                                         <td className="px-3 py-2">
-                                                            ₹
-                                                            {allocation.freight}
+                                                            {formatAmount(
+                                                                allocation.freight,
+                                                            )}
                                                         </td>
                                                         {mutable ? (
                                                             <td className="px-3 py-2 text-right">
@@ -731,10 +730,8 @@ export default function TripMultiPoint({
                                                                 pickup.station_name
                                                             }{' '}
                                                             (
-                                                            {formatMtLabel(
-                                                                kgToMt(
-                                                                    pickup.weight,
-                                                                ),
+                                                            {formatKgAsMt(
+                                                                pickup.weight,
                                                             )}
                                                             )
                                                         </option>

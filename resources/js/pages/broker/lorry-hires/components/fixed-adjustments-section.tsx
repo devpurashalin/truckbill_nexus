@@ -1,7 +1,8 @@
 import InputError from '@/components/input-error';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatMtLabel, kgToMt, parseNumeric } from '@/lib/operational-weight';
+import { formatKgAsMt } from '@/lib/display-format';
+import { parseNumeric } from '@/lib/operational-weight';
 
 export type FixedAdjustmentsDraft = {
     detention: string;
@@ -47,7 +48,7 @@ export function FixedAdjustmentsSection({
     onChange,
 }: Props) {
     const kg = parseNumeric(chargedWeightKg);
-    const chargedMt = kg !== null ? formatMtLabel(kgToMt(kg)) : '—';
+    const chargedMt = kg !== null ? formatKgAsMt(kg) : '—';
 
     return (
         <section

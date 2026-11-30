@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Props = {
     invoice: {
@@ -101,14 +102,14 @@ export default function BrokerInvoicePrint({
                                         : ''}
                                 </td>
                                 <td className="py-2 text-right">
-                                    {line.line_total ?? '—'}
+                                    {formatAmount(line.line_total)}
                                 </td>
                             </tr>
                         ))}
                         <tr className="border-b">
                             <td className="py-2">Taxable</td>
                             <td className="py-2 text-right">
-                                {invoice.taxable_total ?? '—'}
+                                {formatAmount(invoice.taxable_total)}
                             </td>
                         </tr>
                         {invoice.cgst_amount &&
@@ -118,11 +119,11 @@ export default function BrokerInvoicePrint({
                                 <td className="py-2">
                                     CGST
                                     {invoice.cgst_rate
-                                        ? ` (${invoice.cgst_rate}%)`
+                                        ? ` (${formatPercent(invoice.cgst_rate)})`
                                         : ''}
                                 </td>
                                 <td className="py-2 text-right">
-                                    {invoice.cgst_amount}
+                                    {formatAmount(invoice.cgst_amount)}
                                 </td>
                             </tr>
                         ) : null}
@@ -133,11 +134,11 @@ export default function BrokerInvoicePrint({
                                 <td className="py-2">
                                     SGST
                                     {invoice.sgst_rate
-                                        ? ` (${invoice.sgst_rate}%)`
+                                        ? ` (${formatPercent(invoice.sgst_rate)})`
                                         : ''}
                                 </td>
                                 <td className="py-2 text-right">
-                                    {invoice.sgst_amount}
+                                    {formatAmount(invoice.sgst_amount)}
                                 </td>
                             </tr>
                         ) : null}
@@ -148,37 +149,37 @@ export default function BrokerInvoicePrint({
                                 <td className="py-2">
                                     IGST
                                     {invoice.igst_rate
-                                        ? ` (${invoice.igst_rate}%)`
+                                        ? ` (${formatPercent(invoice.igst_rate)})`
                                         : ''}
                                 </td>
                                 <td className="py-2 text-right">
-                                    {invoice.igst_amount}
+                                    {formatAmount(invoice.igst_amount)}
                                 </td>
                             </tr>
                         ) : null}
                         <tr className="border-b">
                             <td className="py-2">Total GST</td>
                             <td className="py-2 text-right">
-                                {invoice.gst_amount ?? '—'}
+                                {formatAmount(invoice.gst_amount)}
                             </td>
                         </tr>
                         <tr className="border-b">
                             <td className="py-2 font-semibold">Total</td>
                             <td className="py-2 text-right font-semibold">
-                                {invoice.invoice_total ?? '—'}
+                                {formatAmount(invoice.invoice_total)}
                             </td>
                         </tr>
                         <tr className="border-b">
                             <td className="py-2">Received / TDS</td>
                             <td className="py-2 text-right">
-                                {invoice.amount_received ?? '—'} /{' '}
-                                {invoice.customer_tds_amount ?? '—'}
+                                {formatAmount(invoice.amount_received)} /{' '}
+                                {formatAmount(invoice.customer_tds_amount)}
                             </td>
                         </tr>
                         <tr>
                             <td className="py-2 font-semibold">Balance due</td>
                             <td className="py-2 text-right font-semibold">
-                                {invoice.balance_due ?? '—'}
+                                {formatAmount(invoice.balance_due)}
                             </td>
                         </tr>
                     </tbody>
@@ -190,7 +191,7 @@ export default function BrokerInvoicePrint({
                             {invoice.payments.map((payment, index) => (
                                 <li key={`${payment.payment_date}-${index}`}>
                                     {payment.payment_date ?? '—'} · received{' '}
-                                    {payment.amount_received ?? '—'}
+                                    {formatAmount(payment.amount_received)}
                                     {payment.tds_amount
                                         ? ` · TDS ${payment.tds_amount}`
                                         : ''}

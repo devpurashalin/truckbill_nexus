@@ -425,6 +425,9 @@ export function LrfSummaryMetrics({
         value: string;
         hero?: boolean;
         tone?: FinancialTone;
+        /** Tints the whole card in its tone, not just the value. */
+        tinted?: boolean;
+        testId?: string;
     }>;
     className?: string;
 }) {
@@ -433,9 +436,13 @@ export function LrfSummaryMetrics({
             {items.map((item) => (
                 <div
                     key={item.name}
+                    data-testid={item.testId}
                     className={cn(
                         'lrf-metric',
                         item.hero && 'lrf-metric--hero',
+                        item.tinted &&
+                            item.tone &&
+                            `lrf-metric--tinted-${item.tone}`,
                     )}
                 >
                     <div>

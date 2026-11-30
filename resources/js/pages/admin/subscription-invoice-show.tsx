@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDateSmart } from '@/lib/dates';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type ActiveProfileOption = {
     id: string;
@@ -503,7 +504,7 @@ export default function AdminSubscriptionInvoiceShow({
                                         {item.quantity ?? 1}
                                     </td>
                                     <td className="px-3 py-2 text-right">
-                                        {totals.currency} {item.amount}
+                                        {formatAmount(item.amount)}
                                     </td>
                                 </tr>
                             ))}
@@ -517,7 +518,7 @@ export default function AdminSubscriptionInvoiceShow({
                                     Discounts
                                 </td>
                                 <td className="px-3 py-1.5 text-right">
-                                    - {totals.currency} {totals.discount_amount}
+                                    - {formatAmount(totals.discount_amount)}
                                 </td>
                             </tr>
                             <tr>
@@ -528,7 +529,7 @@ export default function AdminSubscriptionInvoiceShow({
                                     Taxable Amount
                                 </td>
                                 <td className="px-3 py-1.5 text-right">
-                                    {totals.currency} {totals.taxable_amount}
+                                    {formatAmount(totals.taxable_amount)}
                                 </td>
                             </tr>
                             <tr>
@@ -536,12 +537,13 @@ export default function AdminSubscriptionInvoiceShow({
                                     colSpan={3}
                                     className="px-3 py-1.5 text-right"
                                 >
-                                    GST ({totals.gst_rate_percent}%)
+                                    GST (
+                                    {formatPercent(totals.gst_rate_percent)})
                                 </td>
                                 <td className="px-3 py-1.5 text-right">
                                     {Number(totals.igst_amount) > 0
-                                        ? `IGST ${totals.currency} ${totals.igst_amount}`
-                                        : `CGST ${totals.currency} ${totals.cgst_amount} + SGST ${totals.currency} ${totals.sgst_amount}`}
+                                        ? `IGST ${formatAmount(totals.igst_amount)}`
+                                        : `CGST ${formatAmount(totals.cgst_amount)} + SGST ${formatAmount(totals.sgst_amount)}`}
                                 </td>
                             </tr>
                             <tr className="border-t border-border text-sm font-bold">
@@ -552,7 +554,7 @@ export default function AdminSubscriptionInvoiceShow({
                                     Grand Total
                                 </td>
                                 <td className="px-3 py-2 text-right">
-                                    {totals.currency} {totals.amount}
+                                    {formatAmount(totals.amount)}
                                 </td>
                             </tr>
                         </tfoot>
@@ -662,7 +664,7 @@ export default function AdminSubscriptionInvoiceShow({
                                     Total Amount
                                 </dt>
                                 <dd className="font-semibold">
-                                    {totals.currency} {totals.amount}
+                                    {formatAmount(totals.amount)}
                                 </dd>
                             </div>
                         </dl>

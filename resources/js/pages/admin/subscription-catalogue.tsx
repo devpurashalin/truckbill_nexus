@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatInr } from '@/lib/money';
+import { formatPercent, formatQuantity } from '@/lib/display-format';
 
 type ModuleOption = { value: string; label: string; capacity_label: string };
 
@@ -222,7 +223,7 @@ function SubscriptionGstSection({
                 <InputError message={form.errors.gst_rate_id} />
                 <p className="text-xs text-muted-foreground">
                     {isConfigured
-                        ? `Current rate: ${Number(gst.gst_rate_percent)}%`
+                        ? `Current rate: ${formatPercent(gst.gst_rate_percent)}`
                         : 'Not configured — subscription quotes carry no GST until a rate is selected.'}
                 </p>
             </div>
@@ -319,7 +320,7 @@ function PlanTable({
                 id: 'capacity',
                 header: `Included ${module.capacity_label}`,
                 priority: 1,
-                cell: (row) => row.capacity_units.toLocaleString('en-IN'),
+                cell: (row) => formatQuantity(row.capacity_units),
             },
             {
                 id: 'status',
@@ -404,7 +405,7 @@ function AddonTable({
                 priority: 2,
                 cell: (row) =>
                     row.credit_units_per_unit
-                        ? `${row.credit_units_per_unit.toLocaleString('en-IN')} credits`
+                        ? `${formatQuantity(row.credit_units_per_unit)} credits`
                         : row.storage_gb_per_unit
                           ? `${row.storage_gb_per_unit} GB`
                           : '—',
@@ -478,7 +479,7 @@ function PricingRules({ rules }: { rules: Props['pricingRules'] }) {
                 <ul className="text-muted-foreground">
                     {rules.bundle_discounts.map((d) => (
                         <li key={d.label}>
-                            {d.label}: {d.percent}%
+                            {d.label}: {formatPercent(d.percent)}
                         </li>
                     ))}
                 </ul>
@@ -488,7 +489,7 @@ function PricingRules({ rules }: { rules: Props['pricingRules'] }) {
                 <ul className="text-muted-foreground">
                     {rules.tenures.map((t) => (
                         <li key={t.value}>
-                            {t.label}: {t.discount_percent}% off
+                            {t.label}: {formatPercent(t.discount_percent)} off
                         </li>
                     ))}
                 </ul>

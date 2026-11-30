@@ -23,7 +23,7 @@ use App\Models\User;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
-use App\Support\Presentation\Money;
+use App\Support\Formatting\DisplayNumberFormatter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
@@ -272,10 +272,10 @@ final class LorryHireCancellationService
     {
         $parts = [];
         if (bccomp($eligiblePaid, '0', 2) === 1) {
-            $parts[] = 'transfer eligible paid voucher amount of '.Money::inr($eligiblePaid).' to the Transporter Book Balance';
+            $parts[] = 'transfer eligible paid voucher amount of '.DisplayNumberFormatter::amount($eligiblePaid).' to the Transporter Book Balance';
         }
         if (bccomp($eligibleAdvance, '0', 2) === 1) {
-            $parts[] = 'restore '.Money::inr($eligibleAdvance).' of previously consumed advance to the book balance';
+            $parts[] = 'restore '.DisplayNumberFormatter::amount($eligibleAdvance).' of previously consumed advance to the book balance';
         }
 
         return 'Yes — '.implode('; ', $parts).'.';

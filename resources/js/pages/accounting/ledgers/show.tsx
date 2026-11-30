@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type BillToBill = {
     entity_type: string;
@@ -144,15 +145,18 @@ export default function AccountingLedgerShow({
                     </AppIndexFilters>
                     {is_negative_cash ? (
                         <div className="border-b bg-destructive/10 px-4 py-2 text-sm text-destructive">
-                            Negative Cash Balance Alert (Cr {closing_credit}).
+                            Negative Cash Balance Alert (Cr{' '}
+                            {formatAmount(closing_credit)}).
                         </div>
                     ) : null}
                     <div className="grid gap-3 border-b p-4 md:grid-cols-3">
                         <div>
-                            Opening Dr {opening_debit} / Cr {opening_credit}
+                            Opening Dr {formatAmount(opening_debit)} / Cr{' '}
+                            {formatAmount(opening_credit)}
                         </div>
                         <div>
-                            Closing Dr {closing_debit} / Cr {closing_credit}
+                            Closing Dr {formatAmount(closing_debit)} / Cr{' '}
+                            {formatAmount(closing_credit)}
                         </div>
                         {typeof unfiltered_count === 'number' ? (
                             <div className="text-muted-foreground">
@@ -212,13 +216,14 @@ export default function AccountingLedgerShow({
                                                 {row.particulars}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.debit}
+                                                {formatAmount(row.debit)}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.credit}
+                                                {formatAmount(row.credit)}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.balance} {row.balance_side}
+                                                {formatAmount(row.balance)}{' '}
+                                                {row.balance_side}
                                             </td>
                                         </tr>
                                     ))
@@ -235,8 +240,10 @@ export default function AccountingLedgerShow({
                                     {bill_to_bill.unfiltered_count})
                                 </span>
                                 <span>
-                                    Pending {bill_to_bill.total_pending} /
-                                    Billed {bill_to_bill.total_billed}
+                                    Pending{' '}
+                                    {formatAmount(bill_to_bill.total_pending)} /
+                                    Billed{' '}
+                                    {formatAmount(bill_to_bill.total_billed)}
                                 </span>
                             </div>
                             <div className="overflow-x-auto">
@@ -273,10 +280,14 @@ export default function AccountingLedgerShow({
                                                     {bill.invoice_date}
                                                 </td>
                                                 <td className="py-1.5">
-                                                    {bill.invoice_total}
+                                                    {formatAmount(
+                                                        bill.invoice_total,
+                                                    )}
                                                 </td>
                                                 <td className="py-1.5">
-                                                    {bill.balance_due}
+                                                    {formatAmount(
+                                                        bill.balance_due,
+                                                    )}
                                                 </td>
                                                 <td className="py-1.5">
                                                     {bill.status}

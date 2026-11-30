@@ -3,7 +3,7 @@
 namespace App\Domains\Broker\LinkedBilty;
 
 use App\Domains\Broker\Exceptions\BrokerDomainException;
-use App\Support\Presentation\Money;
+use App\Support\Formatting\DisplayNumberFormatter;
 
 /**
  * Proportional Linked Bilty group payment allocation (Rules §11).
@@ -120,7 +120,7 @@ final class LinkedGroupPaymentAllocator
         }
 
         if (bccomp($payment, $net, 2) === 1) {
-            throw new BrokerDomainException('Combined payment cannot exceed the group payable balance of '.Money::inr($net).'.');
+            throw new BrokerDomainException('Combined payment cannot exceed the group payable balance of '.DisplayNumberFormatter::amount($net).'.');
         }
 
         $result = [];

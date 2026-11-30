@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { getCsrfToken } from '@/lib/csrf';
 import { formatInr } from '@/lib/money';
+import { formatPercent, formatQuantity } from '@/lib/display-format';
 
 type PlanOption = {
     id: string;
@@ -326,7 +327,7 @@ export default function SubscriptionCalculator({
                                         >
                                             {tenure.label}
                                             {Number(tenure.discount_percent) > 0
-                                                ? ` (${tenure.discount_percent}% off)`
+                                                ? ` (${formatPercent(tenure.discount_percent)} off)`
                                                 : ''}
                                         </option>
                                     ))}
@@ -542,9 +543,7 @@ function SummaryBody({
                         <>
                             <dt>Broker LR credits</dt>
                             <dd className="text-right">
-                                {capacity.lr_credits_broker.toLocaleString(
-                                    'en-IN',
-                                )}
+                                {formatQuantity(capacity.lr_credits_broker)}
                             </dd>
                         </>
                     ) : null}
@@ -552,9 +551,7 @@ function SummaryBody({
                         <>
                             <dt>Partload LR credits</dt>
                             <dd className="text-right">
-                                {capacity.lr_credits_partload.toLocaleString(
-                                    'en-IN',
-                                )}
+                                {formatQuantity(capacity.lr_credits_partload)}
                             </dd>
                         </>
                     ) : null}
@@ -580,13 +577,13 @@ function SummaryBody({
                     value={result.additional_charges}
                 />
                 <Row
-                    label={`Discounts (multi-module ${quote.discount_details.bundle_percent}%, period ${quote.discount_details.tenure_percent}%)`}
+                    label={`Discounts (multi-module ${formatPercent(quote.discount_details.bundle_percent)}, period ${formatPercent(quote.discount_details.tenure_percent)})`}
                     value={`-${quote.discount_amount}`}
                 />
                 <Row label="Taxable Amount" value={quote.taxable_amount} />
                 <div className="flex justify-between gap-3">
                     <dt>GST Rate</dt>
-                    <dd>{Number(gst.gst_rate_percent)}%</dd>
+                    <dd>{formatPercent(gst.gst_rate_percent)}</dd>
                 </div>
                 {gst.is_inter_state ? (
                     <Row label="IGST" value={gst.igst_amount} />
@@ -672,7 +669,7 @@ function summaryText(result: CalculationResult): string {
         `Additional charges: ${formatInr(result.additional_charges)}`,
         `Discounts: -${formatInr(quote.discount_amount)}`,
         `Taxable amount: ${formatInr(quote.taxable_amount)}`,
-        `GST (${Number(quote.gst.gst_rate_percent)}%): ${formatInr(quote.gst.total_tax_amount)}`,
+        `GST (${formatPercent(quote.gst.gst_rate_percent)}): ${formatInr(quote.gst.total_tax_amount)}`,
         `Total payable: ${formatInr(quote.total_payable)}`,
     ];
 

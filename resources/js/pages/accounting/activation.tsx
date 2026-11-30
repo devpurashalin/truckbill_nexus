@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type CutoverLine = {
     gl_ledger_id: string;
@@ -217,11 +218,10 @@ export default function AccountingActivation({ activation, urls }: Props) {
                                 Customer Receivables
                             </div>
                             <div className="font-semibold">
-                                ₹
-                                {
+                                {formatAmount(
                                     activation.operational_summary
-                                        .customer_receivables
-                                }
+                                        .customer_receivables,
+                                )}
                             </div>
                         </div>
                         <div>
@@ -229,11 +229,10 @@ export default function AccountingActivation({ activation, urls }: Props) {
                                 Transporter Payables
                             </div>
                             <div className="font-semibold">
-                                ₹
-                                {
+                                {formatAmount(
                                     activation.operational_summary
-                                        .transporter_payables
-                                }
+                                        .transporter_payables,
+                                )}
                             </div>
                         </div>
                         <div>
@@ -241,11 +240,10 @@ export default function AccountingActivation({ activation, urls }: Props) {
                                 Transporter Advances
                             </div>
                             <div className="font-semibold">
-                                ₹
-                                {
+                                {formatAmount(
                                     activation.operational_summary
-                                        .transporter_advances
-                                }
+                                        .transporter_advances,
+                                )}
                             </div>
                         </div>
                         <div>
@@ -253,8 +251,10 @@ export default function AccountingActivation({ activation, urls }: Props) {
                                 Vendor Payables
                             </div>
                             <div className="font-semibold">
-                                ₹
-                                {activation.operational_summary.vendor_payables}
+                                {formatAmount(
+                                    activation.operational_summary
+                                        .vendor_payables,
+                                )}
                             </div>
                         </div>
                         <div>
@@ -262,8 +262,10 @@ export default function AccountingActivation({ activation, urls }: Props) {
                                 Driver Advances
                             </div>
                             <div className="font-semibold">
-                                ₹
-                                {activation.operational_summary.driver_advances}
+                                {formatAmount(
+                                    activation.operational_summary
+                                        .driver_advances,
+                                )}
                             </div>
                         </div>
                     </div>
@@ -465,8 +467,8 @@ export default function AccountingActivation({ activation, urls }: Props) {
                                     {dryRun.balanced
                                         ? 'Balanced'
                                         : 'Unbalanced'}{' '}
-                                    · Dr ₹{dryRun.total_debit} / Cr ₹
-                                    {dryRun.total_credit}
+                                    · Dr {formatAmount(dryRun.total_debit)} / Cr{' '}
+                                    {formatAmount(dryRun.total_credit)}
                                 </div>
                                 {dryRun.double_recognition_risk ? (
                                     <p className="mt-1 text-xs text-amber-700">

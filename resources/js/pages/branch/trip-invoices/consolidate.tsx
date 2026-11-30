@@ -3,6 +3,7 @@ import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { useState } from 'react';
+import { formatAmount } from '@/lib/display-format';
 
 type Eligible = {
     id: string;
@@ -57,8 +58,8 @@ export default function TripInvoiceConsolidate({
                                         />
                                         <span>
                                             {lr.lr_number} —{' '}
-                                            {lr.billing_customer_name} (₹
-                                            {lr.freight_total})
+                                            {lr.billing_customer_name} (
+                                            {formatAmount(lr.freight_total)})
                                         </span>
                                     </label>
                                 ))}

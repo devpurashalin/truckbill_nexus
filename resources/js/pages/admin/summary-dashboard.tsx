@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { MetricCard } from '@/components/ui/metric-card';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatAmount } from '@/lib/display-format';
 
 type CompanyBreakdownRow = {
     id: string;
@@ -108,7 +109,9 @@ export default function AdminSummaryDashboard({
                 header: 'Customer Freight',
                 priority: 2,
                 cell: (row) => (
-                    <span className="tabular-nums">{row.lr_freight_total}</span>
+                    <span className="tabular-nums">
+                        {formatAmount(row.lr_freight_total)}
+                    </span>
                 ),
             },
             {
@@ -117,7 +120,7 @@ export default function AdminSummaryDashboard({
                 priority: 2,
                 cell: (row) => (
                     <span className="tabular-nums">
-                        {row.hire_freight_total}
+                        {formatAmount(row.hire_freight_total)}
                     </span>
                 ),
             },
@@ -150,7 +153,7 @@ export default function AdminSummaryDashboard({
                     />
                     <MetricCard
                         label="LR Freight Total"
-                        value={kpis.total_lr_freight}
+                        value={formatAmount(kpis.total_lr_freight)}
                         icon={FileText}
                     />
                 </div>

@@ -6,6 +6,12 @@ import {
 } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { formatInr } from '@/lib/money';
+import {
+    formatKgAsMt,
+    formatQuantity,
+    formatWeightMt,
+} from '@/lib/display-format';
 
 type PendingRow = {
     id: string;
@@ -47,19 +53,6 @@ type Props = {
         booking_register: string;
     };
 };
-
-function formatInr(value: string): string {
-    const amount = Number(value);
-    if (Number.isNaN(amount)) {
-        return value;
-    }
-
-    return new Intl.NumberFormat('en-IN', {
-        style: 'currency',
-        currency: 'INR',
-        maximumFractionDigits: 2,
-    }).format(amount);
-}
 
 export default function PartloadPendingLoadingIndex({
     filters,
@@ -170,14 +163,12 @@ export default function PartloadPendingLoadingIndex({
                             Pending: <strong>{totals.count}</strong>
                         </span>
                         <span>
-                            Packages: <strong>{totals.packages}</strong>
+                            Packages:{' '}
+                            <strong>{formatQuantity(totals.packages)}</strong>
                         </span>
                         <span>
                             Weight:{' '}
-                            <strong>
-                                {(Number(totals.weight_kg) / 1000).toFixed(3)}{' '}
-                                MT
-                            </strong>
+                            <strong>{formatKgAsMt(totals.weight_kg)}</strong>
                         </span>
                         <span>
                             Freight:{' '}
@@ -205,7 +196,7 @@ export default function PartloadPendingLoadingIndex({
                                         Packages
                                     </th>
                                     <th className="px-3 py-2 font-medium">
-                                        Weight (MT)
+                                        Weight
                                     </th>
                                     <th className="px-3 py-2 font-medium">
                                         Term
@@ -247,10 +238,10 @@ export default function PartloadPendingLoadingIndex({
                                                 {row.to_station_name ?? '—'}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.packages}
+                                                {formatQuantity(row.packages)}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.weight_mt}
+                                                {formatWeightMt(row.weight_mt)}
                                             </td>
                                             <td className="px-3 py-2">
                                                 {row.freight_payment_term_label ??

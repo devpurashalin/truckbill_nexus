@@ -24,8 +24,8 @@ import {
 } from '@/components/workflow-progress';
 import { Button } from '@/components/ui/button';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatAmount, formatKgAsMt } from '@/lib/display-format';
 import { formatDisplayDateTime } from '@/lib/dates';
-import { formatMtLabel, kgToMt } from '@/lib/operational-weight';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -419,7 +419,9 @@ export default function TripShow({
                                         label="LR freight"
                                         value={
                                             trip.lr_freight_total
-                                                ? `₹${trip.lr_freight_total}`
+                                                ? formatAmount(
+                                                      trip.lr_freight_total,
+                                                  )
                                                 : null
                                         }
                                     />
@@ -427,7 +429,9 @@ export default function TripShow({
                                         label="LR additional"
                                         value={
                                             trip.lr_additional_charges_total
-                                                ? `₹${trip.lr_additional_charges_total}`
+                                                ? formatAmount(
+                                                      trip.lr_additional_charges_total,
+                                                  )
                                                 : null
                                         }
                                     />
@@ -546,10 +550,8 @@ export default function TripShow({
                                                                         }
                                                                     </p>
                                                                     <p className="text-muted-foreground">
-                                                                        {formatMtLabel(
-                                                                            kgToMt(
-                                                                                pickup.weight,
-                                                                            ),
+                                                                        {formatKgAsMt(
+                                                                            pickup.weight,
                                                                         )}{' '}
                                                                         ·{' '}
                                                                         {
@@ -896,7 +898,9 @@ export default function TripShow({
                                                 Total freight
                                             </dt>
                                             <dd>
-                                                ₹{reconciliation.total_freight}
+                                                {formatAmount(
+                                                    reconciliation.total_freight,
+                                                )}
                                             </dd>
                                         </div>
                                         <div className="flex justify-between gap-4">
@@ -914,13 +918,8 @@ export default function TripShow({
                                         {reconciliation.pickups.map((row) => (
                                             <li key={row.id}>
                                                 Pickup remaining{' '}
-                                                {formatMtLabel(
-                                                    kgToMt(row.remaining),
-                                                )}{' '}
-                                                /{' '}
-                                                {formatMtLabel(
-                                                    kgToMt(row.weight),
-                                                )}
+                                                {formatKgAsMt(row.remaining)} /{' '}
+                                                {formatKgAsMt(row.weight)}
                                                 {row.reconciled ? ' · OK' : ''}
                                             </li>
                                         ))}
@@ -987,17 +986,14 @@ export default function TripShow({
                                                                             '—'}
                                                                     </td>
                                                                     <td className="px-3 py-2">
-                                                                        {formatMtLabel(
-                                                                            kgToMt(
-                                                                                allocation.allocation_weight,
-                                                                            ),
+                                                                        {formatKgAsMt(
+                                                                            allocation.allocation_weight,
                                                                         )}
                                                                     </td>
                                                                     <td className="px-3 py-2">
-                                                                        ₹
-                                                                        {
-                                                                            allocation.freight
-                                                                        }
+                                                                        {formatAmount(
+                                                                            allocation.freight,
+                                                                        )}
                                                                     </td>
                                                                     {mutable ? (
                                                                         <td className="px-3 py-2 text-right">
@@ -1087,10 +1083,8 @@ export default function TripShow({
                                                                             pickup.station_name
                                                                         }{' '}
                                                                         (
-                                                                        {formatMtLabel(
-                                                                            kgToMt(
-                                                                                pickup.weight,
-                                                                            ),
+                                                                        {formatKgAsMt(
+                                                                            pickup.weight,
                                                                         )}
                                                                         )
                                                                     </option>
@@ -1268,7 +1262,11 @@ export default function TripShow({
                                                         {expense.diesel_rate_per_litre ??
                                                             '—'}
                                                     </td>
-                                                    <td>₹{expense.amount}</td>
+                                                    <td>
+                                                        {formatAmount(
+                                                            expense.amount,
+                                                        )}
+                                                    </td>
                                                     <td className="text-muted-foreground">
                                                         {expense.remarks ?? '—'}
                                                     </td>

@@ -10,6 +10,7 @@ import { formatDisplayDate } from '@/lib/dates';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type VehicleOption = {
     id: string;
@@ -105,7 +106,7 @@ export default function TripCreate({
                             <span className="font-semibold text-slate-700">
                                 Freight:
                             </span>{' '}
-                            ₹{lorryReceipt.freight_total}
+                            {formatAmount(lorryReceipt.freight_total)}
                         </p>
                     </div>
                 </LrfSection>

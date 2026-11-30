@@ -7,6 +7,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     voucher: {
@@ -86,8 +87,8 @@ export default function AccountingVoucherShow({
                                 Totals
                             </div>
                             <div className="font-medium">
-                                Dr {voucher.total_debit} / Cr{' '}
-                                {voucher.total_credit}
+                                Dr {formatAmount(voucher.total_debit)} / Cr{' '}
+                                {formatAmount(voucher.total_credit)}
                             </div>
                         </div>
                         <div>
@@ -149,10 +150,10 @@ export default function AccountingVoucherShow({
                                             {line.ledger_name}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.debit_amount}
+                                            {formatAmount(line.debit_amount)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.credit_amount}
+                                            {formatAmount(line.credit_amount)}
                                         </td>
                                         <td className="px-3 py-2">
                                             {line.narration}

@@ -10,6 +10,7 @@ import {
     LrfPage,
     LrfSection,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     voucher: {
@@ -91,7 +92,7 @@ export default function VoucherEdit({
                                 <Label htmlFor="amount" required>
                                     Payment amount
                                     {voucher.max_amount
-                                        ? ` (Max ₹${voucher.max_amount})`
+                                        ? ` (Max ${formatAmount(voucher.max_amount)})`
                                         : ''}
                                 </Label>
                                 <Input

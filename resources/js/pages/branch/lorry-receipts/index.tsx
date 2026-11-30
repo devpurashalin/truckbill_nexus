@@ -18,8 +18,8 @@ import {
     AppIndexListCard,
     AppIndexPage,
 } from '@/components/app-index-page';
+import { formatAmount, formatKgAsMt } from '@/lib/display-format';
 import { formatDisplayDate } from '@/lib/dates';
-import { formatMtLabel, kgToMt } from '@/lib/operational-weight';
 import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -567,15 +567,15 @@ export default function LorryReceiptsIndex({
                                                     {routeLabel(row)}
                                                 </td>
                                                 <td className="tabular-nums">
-                                                    {formatMtLabel(
-                                                        kgToMt(
-                                                            row.charged_weight_total,
-                                                        ),
+                                                    {formatKgAsMt(
+                                                        row.charged_weight_total,
                                                     )}
                                                 </td>
                                                 {mayViewFreight ? (
                                                     <td className="tabular-nums">
-                                                        {row.freight_total}
+                                                        {formatAmount(
+                                                            row.freight_total,
+                                                        )}
                                                     </td>
                                                 ) : null}
                                                 <td>

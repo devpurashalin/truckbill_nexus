@@ -17,7 +17,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
-import { formatInr, formatInrPlain, formatPercent } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/display-format';
+import { formatInr } from '@/lib/money';
 
 type Option = { value: string; label: string };
 
@@ -99,10 +100,6 @@ function toNumber(value: string | null | undefined): number | null {
     const parsed = Number(value);
 
     return Number.isFinite(parsed) ? parsed : null;
-}
-
-function money(value: string | number | null | undefined): string {
-    return value === null || value === undefined ? '—' : formatInr(value);
 }
 
 function sum(values: Array<number | null>): number {
@@ -254,7 +251,7 @@ export function VoucherPaymentDialog({
                     'Payment amount must be greater than zero.';
             } else if (remaining !== null && amount > remaining + 0.0001) {
                 errors[`lines.${index}.amount`] =
-                    `Payment amount cannot exceed the remaining payable of ${formatInrPlain(remaining)}.`;
+                    `Payment amount cannot exceed the remaining payable of ${formatInr(remaining)}.`;
             } else if (
                 isAdjustment &&
                 !isBulk &&
@@ -262,7 +259,7 @@ export function VoucherPaymentDialog({
                 amount > bookBalance + 0.0001
             ) {
                 errors[`lines.${index}.amount`] =
-                    `Adjustment amount cannot exceed the available Book Balance of ${formatInrPlain(bookBalance)}.`;
+                    `Adjustment amount cannot exceed the available Book Balance of ${formatInr(bookBalance)}.`;
             }
         });
         if (
@@ -271,7 +268,7 @@ export function VoucherPaymentDialog({
             bookBalance !== null &&
             totalPayment > bookBalance + 0.0001
         ) {
-            errors.lines = `Total adjustment of ${formatInrPlain(totalPayment)} cannot exceed the available Book Balance of ${formatInrPlain(bookBalance)}.`;
+            errors.lines = `Total adjustment of ${formatInr(totalPayment)} cannot exceed the available Book Balance of ${formatInr(bookBalance)}.`;
         }
         if (form.data.payment_mode === '') {
             errors.payment_mode = 'Select the payment mode.';
@@ -370,7 +367,7 @@ export function VoucherPaymentDialog({
             >
                 <DialogContent
                     className={cn(
-                        'fb-pay-dialog relative gap-0 overflow-hidden border border-slate-200 p-0',
+                        'fb-pay-dialog gap-0 overflow-hidden border border-slate-200 p-0',
                         isBulk ? 'sm:max-w-6xl' : 'sm:max-w-3xl',
                     )}
                     data-testid="voucher-payment-modal"
@@ -506,7 +503,7 @@ export function VoucherPaymentDialog({
                                                                 ) : null}
                                                             </td>
                                                             <td className="px-2 py-1 text-end tabular-nums">
-                                                                {money(
+                                                                {formatAmount(
                                                                     payment.amount,
                                                                 )}
                                                             </td>
@@ -553,7 +550,9 @@ export function VoucherPaymentDialog({
                                     />
                                     <Fact
                                         label="Book Balance"
-                                        value={money(context.book_balance)}
+                                        value={formatAmount(
+                                            context.book_balance,
+                                        )}
                                     />
                                 </div>
                             </LegacyPayPanel>
@@ -614,7 +613,7 @@ export function VoucherPaymentDialog({
                                                                     '—'}
                                                             </td>
                                                             <td className="px-3 py-2 text-end tabular-nums">
-                                                                {money(
+                                                                {formatAmount(
                                                                     hire?.remaining_payable,
                                                                 )}
                                                             </td>
@@ -785,11 +784,13 @@ export function VoucherPaymentDialog({
                                         >
                                             Available Book Balance{' '}
                                             <strong>
-                                                {money(context.book_balance)}
+                                                {formatAmount(
+                                                    context.book_balance,
+                                                )}
                                             </strong>{' '}
                                             · Maximum adjustment{' '}
                                             <strong>
-                                                {money(maxAdjustment)}
+                                                {formatAmount(maxAdjustment)}
                                             </strong>
                                             . Posts Dr Transporter Payable / Cr
                                             Transporter Advance; no Bank or Cash
@@ -1042,7 +1043,7 @@ export function VoucherPaymentDialog({
 
                                     return [
                                         hire?.hire_number ?? '—',
-                                        money(remaining),
+                                        formatAmount(remaining),
                                         formatInr(amount),
                                         remaining === null
                                             ? '—'

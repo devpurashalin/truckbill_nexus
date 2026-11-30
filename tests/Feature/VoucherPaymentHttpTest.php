@@ -92,7 +92,7 @@ test('adjust in advance above the book balance returns the row error and records
         'payment_mode' => 'adjust_in_advance',
         'voucher_date' => now()->toDateString(),
     ])->assertSessionHasErrors([
-        'lines.0.amount' => 'Adjustment amount cannot exceed the available Book Balance of ₹0.',
+        'lines.0.amount' => 'Adjustment amount cannot exceed the available Book Balance of ₹0.00.',
     ]);
 
     expect(TransporterVoucher::query()->where('lorry_hire_id', $hire->id)->count())->toBe(0);

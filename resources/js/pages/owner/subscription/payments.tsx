@@ -10,6 +10,7 @@ import { CompanyOwnerPageShell } from '@/components/owner/owner-page-header';
 import { Button } from '@/components/ui/button';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDateSmart } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
 
 type PaymentRow = {
     id: string;
@@ -63,7 +64,7 @@ export default function SubscriptionPayments({
                 id: 'amount',
                 header: 'Amount',
                 priority: 1,
-                cell: (row) => `${row.currency} ${row.amount}`,
+                cell: (row) => formatAmount(row.amount),
             },
             {
                 id: 'invoice',

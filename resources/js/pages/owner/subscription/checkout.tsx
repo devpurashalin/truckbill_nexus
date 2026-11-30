@@ -2,6 +2,7 @@ import { Form, Head, Link, router, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { CompanyOwnerPageShell } from '@/components/owner/owner-page-header';
 import { Button } from '@/components/ui/button';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type QuoteLineItem = {
     description?: string;
@@ -320,27 +321,30 @@ export default function SubscriptionCheckout({
                                         Taxable Value
                                     </dt>
                                     <dd>
-                                        {payment.currency}{' '}
-                                        {quote.taxable_amount}
+                                        {formatAmount(quote.taxable_amount)}
                                     </dd>
                                 </div>
                             ) : null}
                             {quote?.gst?.configured ? (
                                 <div className="flex justify-between gap-4">
                                     <dt className="text-muted-foreground">
-                                        GST ({quote.gst.gst_rate_percent}%)
+                                        GST (
+                                        {formatPercent(
+                                            quote.gst.gst_rate_percent,
+                                        )}
+                                        )
                                     </dt>
                                     <dd>
                                         {quote.gst.is_inter_state
-                                            ? `IGST ₹${quote.gst.igst_amount}`
-                                            : `CGST ₹${quote.gst.cgst_amount} + SGST ₹${quote.gst.sgst_amount}`}
+                                            ? `IGST ${formatAmount(quote.gst.igst_amount)}`
+                                            : `CGST ${formatAmount(quote.gst.cgst_amount)} + SGST ${formatAmount(quote.gst.sgst_amount)}`}
                                     </dd>
                                 </div>
                             ) : null}
                             <div className="flex justify-between gap-4 border-t border-border pt-2">
                                 <dt className="font-semibold">Total Payable</dt>
                                 <dd className="text-lg font-bold">
-                                    {payment.currency} {payment.amount}
+                                    {formatAmount(payment.amount)}
                                 </dd>
                             </div>
                         </dl>
@@ -383,7 +387,7 @@ export default function SubscriptionCheckout({
                                     <span>{item.description || item.name}</span>
                                     {item.amount ? (
                                         <span className="font-medium">
-                                            ₹{item.amount}
+                                            {formatAmount(item.amount)}
                                         </span>
                                     ) : null}
                                 </li>

@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import { formatKgAsMt, formatQuantity } from '@/lib/display-format';
 
 type ReportRow = {
     serial: number;
@@ -142,14 +143,18 @@ export default function PartloadLoadingReportPrint({
                                         <td className="py-1.5">
                                             {row.private_marka || '—'}
                                         </td>
-                                        <td className="py-1.5">{row.nugs}</td>
+                                        <td className="py-1.5">
+                                            {formatQuantity(row.nugs)}
+                                        </td>
                                         <td className="py-1.5">
                                             {row.goods_name}
                                         </td>
                                         <td className="py-1.5">
                                             {row.consignee_name}
                                         </td>
-                                        <td className="py-1.5">{row.weight}</td>
+                                        <td className="py-1.5">
+                                            {formatKgAsMt(row.weight)}
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>
@@ -159,11 +164,11 @@ export default function PartloadLoadingReportPrint({
                                         Station Subtotal
                                     </td>
                                     <td className="py-1.5">
-                                        {group.subtotal.nugs}
+                                        {formatQuantity(group.subtotal.nugs)}
                                     </td>
                                     <td colSpan={2} />
                                     <td className="py-1.5">
-                                        {group.subtotal.weight}
+                                        {formatKgAsMt(group.subtotal.weight)}
                                     </td>
                                 </tr>
                             </tfoot>
@@ -172,8 +177,9 @@ export default function PartloadLoadingReportPrint({
                 ))}
 
                 <footer className="border-t border-border pt-4 text-sm font-semibold">
-                    Grand Total — Nugs: {printData.grand_total.nugs} · Weight:{' '}
-                    {printData.grand_total.weight} kg
+                    Grand Total — Nugs:{' '}
+                    {formatQuantity(printData.grand_total.nugs)} · Weight:{' '}
+                    {formatKgAsMt(printData.grand_total.weight)}
                 </footer>
             </div>
         </>

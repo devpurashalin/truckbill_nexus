@@ -6,6 +6,8 @@ type LorryReceiptSummary = {
     lr_number: string | null;
     lr_date: string | null;
     customer_name: string | null;
+    consignor_name: string | null;
+    consignee_name: string | null;
     vehicle_registration: string | null;
     vehicle_owner_name: string | null;
     loading_station: string | null;
@@ -57,11 +59,11 @@ export function LinkedBiltyContextPanel({
                     { label: 'Payee', value: dash(payeeName) },
                     {
                         label: 'Consignor',
-                        value: '—',
+                        value: dash(lorryReceipt.consignor_name),
                     },
                     {
                         label: 'Consignee',
-                        value: '—',
+                        value: dash(lorryReceipt.consignee_name),
                     },
                 ]}
                 vehicleRoute={[

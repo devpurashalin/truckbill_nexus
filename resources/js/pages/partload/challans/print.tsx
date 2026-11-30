@@ -1,5 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatQuantity,
+} from '@/lib/display-format';
 
 type Props = {
     company: {
@@ -136,26 +141,32 @@ export default function PartloadChallanPrint({
                                 <td className="py-2">
                                     {line.to_station_name ?? '—'}
                                 </td>
-                                <td className="py-2">{line.packages}</td>
-                                <td className="py-2">{line.weight_kg}</td>
+                                <td className="py-2">
+                                    {formatQuantity(line.packages)}
+                                </td>
+                                <td className="py-2">
+                                    {formatKgAsMt(line.weight_kg)}
+                                </td>
                                 <td className="py-2">
                                     {line.freight_payment_term}
                                 </td>
-                                <td className="py-2">{line.freight_amount}</td>
+                                <td className="py-2">
+                                    {formatAmount(line.freight_amount)}
+                                </td>
                             </tr>
                         ))}
                     </tbody>
                 </table>
 
                 <section className="grid gap-2 border-t border-border pt-4 text-sm md:grid-cols-4">
-                    <p>Packages: {challan.total_packages}</p>
-                    <p>Weight: {challan.total_weight_kg} kg</p>
-                    <p>Paid Frt: {challan.paid_amount}</p>
-                    <p>To Pay Frt: {challan.to_pay_amount}</p>
-                    <p>Truck Freight: {challan.truck_freight}</p>
-                    <p>Labour: {challan.labour_charge}</p>
-                    <p>Kat: {challan.kat}</p>
-                    <p>Total Amount: {challan.total_amount}</p>
+                    <p>Packages: {formatQuantity(challan.total_packages)}</p>
+                    <p>Weight: {formatKgAsMt(challan.total_weight_kg)}</p>
+                    <p>Paid Frt: {formatAmount(challan.paid_amount)}</p>
+                    <p>To Pay Frt: {formatAmount(challan.to_pay_amount)}</p>
+                    <p>Truck Freight: {formatAmount(challan.truck_freight)}</p>
+                    <p>Labour: {formatAmount(challan.labour_charge)}</p>
+                    <p>Kat: {formatAmount(challan.kat)}</p>
+                    <p>Total Amount: {formatAmount(challan.total_amount)}</p>
                 </section>
 
                 <footer className="flex justify-between pt-8 text-xs">

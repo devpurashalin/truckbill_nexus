@@ -13,6 +13,7 @@ import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Option = { value: string; label: string };
 
@@ -233,7 +234,7 @@ export default function AccountingDayBook({
                                                 {row.narration ?? '—'}
                                             </td>
                                             <td className="text-right tabular-nums">
-                                                {row.total_debit}
+                                                {formatAmount(row.total_debit)}
                                             </td>
                                             <td className="text-right">
                                                 <AppIconAction

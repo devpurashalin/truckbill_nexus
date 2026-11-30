@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     invoice: {
@@ -78,7 +79,9 @@ export default function PartloadInvoiceShow({
     });
 
     const money = (value: string | null) =>
-        permissions.can_view_freight && value !== null ? `₹${value}` : '—';
+        permissions.can_view_freight && value !== null
+            ? formatAmount(value)
+            : '—';
 
     const submitPayment = (e: FormEvent) => {
         e.preventDefault();

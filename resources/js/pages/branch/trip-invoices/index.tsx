@@ -3,6 +3,7 @@ import { Eye } from 'lucide-react';
 import { AppIconAction } from '@/components/app-icon-action';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
+import { formatAmount } from '@/lib/display-format';
 
 type InvoiceRow = {
     id: string;
@@ -120,10 +121,10 @@ export default function TripInvoicesIndex({
                                         {row.invoice_type.replace('_', ' ')}
                                     </td>
                                     <td className="px-3 py-2">
-                                        ₹{row.invoice_total}
+                                        {formatAmount(row.invoice_total)}
                                     </td>
                                     <td className="px-3 py-2">
-                                        ₹{row.balance_due}
+                                        {formatAmount(row.balance_due)}
                                     </td>
                                     <td className="px-3 py-2 capitalize">
                                         {row.payment_status}

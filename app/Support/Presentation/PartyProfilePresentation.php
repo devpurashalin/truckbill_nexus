@@ -9,6 +9,7 @@ use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Tax\Enums\PanStatus;
 use App\Models\Party;
 use App\Models\PartyRole;
+use App\Support\Formatting\DisplayNumberFormatter;
 
 /**
  * Role-driven, read-only Party profile sections; empty values and empty sections are omitted.
@@ -155,7 +156,7 @@ final class PartyProfilePresentation
 
     private function percent(mixed $value): ?string
     {
-        return is_numeric($value) ? rtrim(rtrim(number_format((float) $value, 3, '.', ''), '0'), '.').'%' : null;
+        return is_numeric($value) ? DisplayNumberFormatter::percent($value) : null;
     }
 
     private function charge(mixed $amount, mixed $type): ?string
@@ -166,7 +167,7 @@ final class PartyProfilePresentation
 
         return $type === PartloadChargeType::Percentage->value
             ? $this->percent($amount)
-            : Money::inr($amount);
+            : DisplayNumberFormatter::amount($amount);
     }
 
     private function masked(mixed $value): ?string

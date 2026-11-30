@@ -383,6 +383,8 @@ test('edit screen, preview and update work over http and the register and detail
             ->where('hire.goods_lines.0.rate', '1000')
             ->has('hire.custom_amounts', 0)
             ->where('payee.id', $hire->transporter_party_id)
+            ->where('lorryReceipt.consignor_name', $hire->lorryReceipt->consignor->name)
+            ->where('lorryReceipt.consignee_name', $hire->lorryReceipt->consignee->name)
             ->has('goodsRows', 1)
             ->where('operational_delivery.can_mark_delivered', true)
             ->where(

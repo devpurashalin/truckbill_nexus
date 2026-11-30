@@ -27,8 +27,8 @@ import {
     type DocumentDrawerProps,
 } from '@/components/masters/document-drawer';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatAmount, formatKgAsMt } from '@/lib/display-format';
 import { formatDisplayDate } from '@/lib/dates';
-import { formatMtLabel, kgToMt } from '@/lib/operational-weight';
 import { workflowContextLabel } from '@/lib/workflow-context-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -144,7 +144,7 @@ function formatTotal(freight: string, additional: string): string {
         return '—';
     }
 
-    return ((freightAmount ?? 0) + (additionalAmount ?? 0)).toFixed(2);
+    return formatAmount((freightAmount ?? 0) + (additionalAmount ?? 0));
 }
 
 export default function LorryReceiptShow({
@@ -392,7 +392,9 @@ export default function LorryReceiptShow({
                                     />
                                     <FbInfoItem
                                         label="Goods value"
-                                        value={lorryReceipt.goods_value}
+                                        value={formatAmount(
+                                            lorryReceipt.goods_value,
+                                        )}
                                     />
                                     <FbInfoItem
                                         label="GR Number"
@@ -414,13 +416,15 @@ export default function LorryReceiptShow({
                                     />
                                     <FbInfoItem
                                         label="Freight total"
-                                        value={lorryReceipt.freight_total}
+                                        value={formatAmount(
+                                            lorryReceipt.freight_total,
+                                        )}
                                     />
                                     <FbInfoItem
                                         label="Additional charges"
-                                        value={
-                                            lorryReceipt.additional_charges_total
-                                        }
+                                        value={formatAmount(
+                                            lorryReceipt.additional_charges_total,
+                                        )}
                                     />
                                 </FbInfoGrid>
                             </FbDetailCard>
@@ -452,23 +456,18 @@ export default function LorryReceiptShow({
                                             {row.package_count ?? '—'}
                                         </td>
                                         <td className="px-3 py-2 whitespace-nowrap">
-                                            {formatMtLabel(
-                                                kgToMt(row.actual_weight),
-                                            )}{' '}
-                                            /{' '}
-                                            {formatMtLabel(
-                                                kgToMt(row.charged_weight),
-                                            )}
+                                            {formatKgAsMt(row.actual_weight)} /{' '}
+                                            {formatKgAsMt(row.charged_weight)}
                                         </td>
                                         <td className="px-3 py-2">
                                             {row.freight_rate_type.replaceAll(
                                                 '_',
                                                 ' ',
                                             )}{' '}
-                                            @ {row.freight_rate}
+                                            @ {formatAmount(row.freight_rate)}
                                         </td>
                                         <td className="px-3 py-2 font-medium">
-                                            {row.freight_amount}
+                                            {formatAmount(row.freight_amount)}
                                         </td>
                                     </tr>
                                 ))}
@@ -526,7 +525,9 @@ export default function LorryReceiptShow({
                                                             {charge.description}
                                                         </span>
                                                         <span className="font-medium tabular-nums">
-                                                            {charge.amount}
+                                                            {formatAmount(
+                                                                charge.amount,
+                                                            )}
                                                         </span>
                                                     </li>
                                                 ),
@@ -711,12 +712,16 @@ export default function LorryReceiptShow({
                                 billingCustomerName={
                                     lorryReceipt.billing_customer_name
                                 }
-                                customerFreight={lorryReceipt.freight_total}
-                                additionalCharges={
-                                    lorryReceipt.additional_charges_total
-                                }
+                                customerFreight={formatAmount(
+                                    lorryReceipt.freight_total,
+                                )}
+                                additionalCharges={formatAmount(
+                                    lorryReceipt.additional_charges_total,
+                                )}
                                 totalBillable={freightGrandTotal}
-                                goodsValue={lorryReceipt.goods_value ?? '—'}
+                                goodsValue={formatAmount(
+                                    lorryReceipt.goods_value,
+                                )}
                                 hirePending={
                                     lorryReceipt.workflow_context ===
                                         'broker' && linkedLorryHire === null

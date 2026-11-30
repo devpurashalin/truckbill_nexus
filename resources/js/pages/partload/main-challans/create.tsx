@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount, formatQuantity } from '@/lib/display-format';
 
 type StationOption = {
     id: string;
@@ -370,10 +371,14 @@ export default function PartloadMainChallanCreate({
                                                             }
                                                         </td>
                                                         <td className="px-3 py-2">
-                                                            {row.total_packages}
+                                                            {formatQuantity(
+                                                                row.total_packages,
+                                                            )}
                                                         </td>
                                                         <td className="px-3 py-2">
-                                                            {row.to_pay_amount}
+                                                            {formatAmount(
+                                                                row.to_pay_amount,
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 ))}

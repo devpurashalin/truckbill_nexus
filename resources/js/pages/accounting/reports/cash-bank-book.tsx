@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Row = {
     date: string;
@@ -99,9 +100,10 @@ export default function AccountingCashBankBook({
                     </AppIndexFilters>
 
                     <div className="border-b px-4 py-2 text-sm">
-                        Opening Dr {opening_debit} · Opening Cr {opening_credit}{' '}
-                        · Closing Dr {closing_debit} · Closing Cr{' '}
-                        {closing_credit}
+                        Opening Dr {formatAmount(opening_debit)} · Opening Cr{' '}
+                        {formatAmount(opening_credit)} · Closing Dr{' '}
+                        {formatAmount(closing_debit)} · Closing Cr{' '}
+                        {formatAmount(closing_credit)}
                     </div>
 
                     <div className="overflow-x-auto">
@@ -145,13 +147,14 @@ export default function AccountingCashBankBook({
                                             {row.particulars}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.debit}
+                                            {formatAmount(row.debit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.credit}
+                                            {formatAmount(row.credit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.balance} {row.balance_side}
+                                            {formatAmount(row.balance)}{' '}
+                                            {row.balance_side}
                                         </td>
                                     </tr>
                                 ))}

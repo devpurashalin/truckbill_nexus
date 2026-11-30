@@ -293,8 +293,8 @@ test('adjust in advance above the book balance is rejected with the available am
 
     expect(TransporterVoucher::query()->where('lorry_hire_id', $hire->id)->count())->toBe(0);
 })->with([
-    'above balance' => ['1000.00', '1000.01', 'Adjustment amount cannot exceed the available Book Balance of ₹1,000.'],
-    'zero balance' => [null, '1.00', 'Adjustment amount cannot exceed the available Book Balance of ₹0.'],
+    'above balance' => ['1000.00', '1000.01', 'Adjustment amount cannot exceed the available Book Balance of ₹1,000.00.'],
+    'zero balance' => [null, '1.00', 'Adjustment amount cannot exceed the available Book Balance of ₹0.00.'],
 ]);
 
 test('adjust in advance cannot exceed the remaining hire payable even with a larger book balance', function () {
@@ -325,7 +325,7 @@ test('bulk adjust in advance validates the combined amount and creates nothing w
         $this->fail('Combined adjustment above the Book Balance was accepted.');
     } catch (ValidationException $e) {
         expect($e->errors()['lines'][0])
-            ->toBe('Total adjustment of ₹400 cannot exceed the available Book Balance of ₹300.');
+            ->toBe('Total adjustment of ₹400.00 cannot exceed the available Book Balance of ₹300.00.');
     }
 
     expect(TransporterVoucher::query()->whereIn('lorry_hire_id', [$hireA->id, $hireB->id])->count())->toBe(0);
@@ -349,7 +349,7 @@ test('book balance consumption is serialized with a transporter row lock', funct
     expect($lockedParties)->toBeGreaterThan(0);
 
     expect(fn () => adjustInAdvance($ctx, $hireB, '300.00'))
-        ->toThrow(ValidationException::class, 'Adjustment amount cannot exceed the available Book Balance of ₹200.');
+        ->toThrow(ValidationException::class, 'Adjustment amount cannot exceed the available Book Balance of ₹200.00.');
 });
 
 test('adjust in advance reduces hire outstanding once, not twice', function () {

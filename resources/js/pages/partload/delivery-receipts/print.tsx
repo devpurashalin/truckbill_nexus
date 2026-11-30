@@ -1,5 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import { formatAmount, formatQuantity } from '@/lib/display-format';
 
 type Props = {
     company: {
@@ -98,7 +99,10 @@ export default function PartloadDeliveryReceiptPrint({
                             </p>
                             <p>
                                 Goods: {deliveryReceipt.lr.goods_name ?? '—'} (
-                                {deliveryReceipt.lr.packages ?? 0} pkgs)
+                                {formatQuantity(
+                                    deliveryReceipt.lr.packages ?? 0,
+                                )}{' '}
+                                pkgs)
                             </p>
                         </>
                     ) : null}
@@ -109,19 +113,19 @@ export default function PartloadDeliveryReceiptPrint({
                         <tr className="border-b border-border/60">
                             <td className="py-1.5">Freight</td>
                             <td className="py-1.5 text-right">
-                                {deliveryReceipt.freight}
+                                {formatAmount(deliveryReceipt.freight)}
                             </td>
                         </tr>
                         <tr className="border-b border-border/60">
                             <td className="py-1.5">Handling</td>
                             <td className="py-1.5 text-right">
-                                {deliveryReceipt.handling_charge}
+                                {formatAmount(deliveryReceipt.handling_charge)}
                             </td>
                         </tr>
                         <tr className="border-b border-border/60">
                             <td className="py-1.5">Delivery</td>
                             <td className="py-1.5 text-right">
-                                {deliveryReceipt.delivery_charge}
+                                {formatAmount(deliveryReceipt.delivery_charge)}
                             </td>
                         </tr>
                         <tr className="border-b border-border/60">
@@ -129,12 +133,12 @@ export default function PartloadDeliveryReceiptPrint({
                                 Stationery / Demurrage / Cartage / Other
                             </td>
                             <td className="py-1.5 text-right">
-                                {(
+                                {formatAmount(
                                     Number(deliveryReceipt.stationery_charge) +
-                                    Number(deliveryReceipt.demurrage) +
-                                    Number(deliveryReceipt.cartage_charge) +
-                                    Number(deliveryReceipt.other_charge)
-                                ).toFixed(2)}
+                                        Number(deliveryReceipt.demurrage) +
+                                        Number(deliveryReceipt.cartage_charge) +
+                                        Number(deliveryReceipt.other_charge),
+                                )}
                             </td>
                         </tr>
                         <tr className="border-b border-border/60">
@@ -142,19 +146,19 @@ export default function PartloadDeliveryReceiptPrint({
                                 GST ({deliveryReceipt.gst_pay_by})
                             </td>
                             <td className="py-1.5 text-right">
-                                {deliveryReceipt.gst_amount}
+                                {formatAmount(deliveryReceipt.gst_amount)}
                             </td>
                         </tr>
                         <tr className="border-b border-border/60">
                             <td className="py-1.5">Less</td>
                             <td className="py-1.5 text-right">
-                                {deliveryReceipt.less_amount}
+                                {formatAmount(deliveryReceipt.less_amount)}
                             </td>
                         </tr>
                         <tr className="font-semibold">
                             <td className="py-2">Final Amount</td>
                             <td className="py-2 text-right">
-                                {deliveryReceipt.final_amount}
+                                {formatAmount(deliveryReceipt.final_amount)}
                             </td>
                         </tr>
                     </tbody>

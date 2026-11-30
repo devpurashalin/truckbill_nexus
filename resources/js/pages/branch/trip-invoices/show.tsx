@@ -11,6 +11,7 @@ import { Label } from '@/components/ui/label';
 import { MetricCard } from '@/components/ui/metric-card';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDate } from '@/lib/dates';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Props = {
     invoice: {
@@ -59,7 +60,7 @@ function moneyLabel(
         return '—';
     }
 
-    return `₹${value}`;
+    return formatAmount(value);
 }
 
 export default function TripInvoiceShow({
@@ -137,8 +138,8 @@ export default function TripInvoiceShow({
                     />
                     <MetricCard
                         label="TDS rate"
-                        value={`${invoice.invoice_tds_rate_percent}%`}
-                        hint={`Basis freight ₹${invoice.tds_basis_freight}`}
+                        value={formatPercent(invoice.invoice_tds_rate_percent)}
+                        hint={`Basis freight ${formatAmount(invoice.tds_basis_freight)}`}
                         tone="neutral"
                     />
                 </div>

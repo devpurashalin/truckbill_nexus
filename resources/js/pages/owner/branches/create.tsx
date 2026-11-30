@@ -22,6 +22,7 @@ import { StateCityFields } from '@/components/geography/state-city-fields';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { WorkspaceContextAction } from '@/components/workspace-context-action';
 import { CreditCard } from 'lucide-react';
+import { formatPercent } from '@/lib/display-format';
 
 type MemberOption = {
     user_id: number;
@@ -661,7 +662,9 @@ export default function OwnerBranchesCreate({
                                                                 value={rate.id}
                                                             >
                                                                 {rate.label ??
-                                                                    `${rate.rate_percent}%`}
+                                                                    formatPercent(
+                                                                        rate.rate_percent,
+                                                                    )}
                                                             </option>
                                                         ))}
                                                     </select>

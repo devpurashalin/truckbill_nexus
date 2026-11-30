@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     company: { name: string; gstin: string | null };
@@ -81,7 +82,7 @@ export default function VoucherPaymentPrint({
                             <td>{voucher.bank_cash_account_name ?? '—'}</td>
                             <th className="text-end">Amount Paid</th>
                             <td className="text-end">
-                                {voucher.amount ?? '—'}
+                                {formatAmount(voucher.amount)}
                             </td>
                         </tr>
                     </tbody>

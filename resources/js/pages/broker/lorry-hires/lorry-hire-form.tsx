@@ -10,25 +10,37 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatPercent,
+    formatQuantity,
+    formatRate,
+} from '@/lib/display-format';
 import { formatDisplayDate } from '@/lib/dates';
 import { toneWhenNonZero } from '@/lib/financial-tone';
+import type { FinancialTone } from '@/lib/financial-tone';
 import { freightRateTypeLabel } from '@/lib/freight-rate-type-options';
 import {
     customAmountsTotal,
+    hireProfitOrLoss,
     lineTransporterFreight,
     summarizeHireFinancials,
 } from '@/lib/lorry-hire-financials';
-import type { HireRateBasis } from '@/lib/lorry-hire-financials';
-import { formatInr } from '@/lib/money';
-import { formatMtLabel, kgToMt, parseNumeric } from '@/lib/operational-weight';
+import { parseNumeric } from '@/lib/operational-weight';
 import { CustomAmountsSection } from '@/pages/broker/lorry-hires/components/custom-amounts-section';
 import {
     FixedAdjustmentsSection,
     type FixedAdjustmentsDraft,
     emptyFixedAdjustments,
 } from '@/pages/broker/lorry-hires/components/fixed-adjustments-section';
-import { FreightProfitabilitySection } from '@/pages/broker/lorry-hires/components/freight-profitability-section';
 import { MemoPodDialog } from '@/components/broker/memo-pod-dialog';
+import { HireChargesTable } from '@/pages/broker/lorry-hires/components/hire-charges-table';
+import type {
+    CustomerFreightLine,
+    HireGoodsRow,
+    HireLineDraft,
+} from '@/pages/broker/lorry-hires/components/hire-charges-table';
 import { HireEditMarkDelivered } from '@/pages/broker/lorry-hires/components/hire-edit-mark-delivered';
 import { LinkedBiltyContextPanel } from '@/pages/broker/lorry-hires/components/linked-bilty-context-panel';
 import {
@@ -40,16 +52,9 @@ import {
 
 type RateOption = { value: string; label: string };
 
-type GoodsRow = HireRateBasis & {
-    id: string;
-    label: string;
-};
+type GoodsRow = HireGoodsRow;
 
-type LineDraft = {
-    lr_goods_row_id: string;
-    rate_type: string;
-    rate: string;
-};
+type LineDraft = HireLineDraft;
 
 type CustomAmountDraft = {
     id?: string;
@@ -132,6 +137,8 @@ export type LorryHireFormProps = {
         lr_number: string | null;
         lr_date: string | null;
         customer_name: string | null;
+        consignor_name: string | null;
+        consignee_name: string | null;
         vehicle_registration: string | null;
         vehicle_owner_name: string | null;
         loading_station: string | null;
@@ -150,15 +157,7 @@ export type LorryHireFormProps = {
         can_view_customer_freight?: boolean;
     };
     customer_freight?: {
-        lines: Array<{
-            label: string;
-            rate_type: string;
-            rate: string | null;
-            actual_weight: string | null;
-            charged_weight: string | null;
-            package_count: string | null;
-            customer_freight_amount: string | null;
-        }>;
+        lines: CustomerFreightLine[];
         total: string;
     } | null;
     hire?: EditableHire;
@@ -176,11 +175,6 @@ export type LorryHireFormProps = {
     };
 };
 
-const SELECT_CLASS =
-    'flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm';
-
-const FIXED_RATE = 'fixed_amount';
-
 function dash(value: string | null | undefined): string {
     return value !== null && value !== undefined && value !== '' ? value : '—';
 }
@@ -192,7 +186,7 @@ function sumKgAsMtLabel(values: Array<string | null>): string {
 
     return present.length === 0
         ? '—'
-        : formatMtLabel(kgToMt(present.reduce((sum, v) => sum + v, 0)));
+        : formatKgAsMt(present.reduce((sum, v) => sum + v, 0));
 }
 
 function sumUnits(values: Array<string | null>): string {
@@ -202,24 +196,19 @@ function sumUnits(values: Array<string | null>): string {
 
     return present.length === 0
         ? '—'
-        : String(present.reduce((sum, v) => sum + v, 0));
+        : formatQuantity(present.reduce((sum, v) => sum + v, 0));
 }
 
-function rateUnitHint(rateType: string, semantics: string): string {
-    switch (rateType) {
-        case FIXED_RATE:
-            return 'Total amount (₹)';
-        case 'per_package_unit':
-            return '₹ per unit';
-        default:
-            return semantics === 'weight_mt' ? '₹ per MT' : '₹ per KG';
+/** One transporter rate for the summary card; differing goods rates are detailed in the table. */
+function transporterRateSummary(lines: LineDraft[]): string {
+    const rates = new Set(
+        lines.map((line) => `${line.rate_type}|${parseNumeric(line.rate)}`),
+    );
+    if (rates.size > 1) {
+        return 'Multiple rates';
     }
-}
 
-function money(value: string | number | null | undefined): string {
-    return value === null || value === undefined || value === ''
-        ? '—'
-        : formatInr(value);
+    return formatRate(lines[0]?.rate);
 }
 
 function initialLines(
@@ -301,47 +290,47 @@ function revisionChanges(
         );
         push(
             'Rate',
-            previous ? Number(previous.rate).toString() : '—',
-            Number(line.rate).toString(),
+            previous ? formatRate(previous.rate) : '—',
+            formatRate(line.rate),
             group,
         );
         push(
             'Transporter Freight',
-            money(previous?.freight_amount),
-            money(line.freight_amount),
+            formatAmount(previous?.freight_amount),
+            formatAmount(line.freight_amount),
             group,
         );
     }
 
     push(
         'Custom Amounts Total',
-        formatInr(plan.before.custom_amounts_total),
-        formatInr(plan.after.custom_amounts_total),
+        formatAmount(plan.before.custom_amounts_total),
+        formatAmount(plan.after.custom_amounts_total),
         'Custom Amounts',
     );
 
     push(
         'Transporter Freight',
-        money(plan.before.freight_total),
-        money(plan.after.freight_total),
+        formatAmount(plan.before.freight_total),
+        formatAmount(plan.after.freight_total),
         'Financial impact',
     );
     push(
         'TDS',
-        money(plan.before.tds_amount),
-        money(plan.after.tds_amount),
+        formatAmount(plan.before.tds_amount),
+        formatAmount(plan.after.tds_amount),
         'Financial impact',
     );
     push(
         'Net Payable',
-        money(plan.before.net_payable),
-        money(plan.after.net_payable),
+        formatAmount(plan.before.net_payable),
+        formatAmount(plan.after.net_payable),
         'Financial impact',
     );
     push(
         'Outstanding Balance',
-        money(plan.before.outstanding_amount),
-        money(plan.after.outstanding_amount),
+        formatAmount(plan.before.outstanding_amount),
+        formatAmount(plan.after.outstanding_amount),
         'Financial impact',
     );
 
@@ -455,10 +444,25 @@ export default function LorryHireForm({
         goodsRows.map((row) => row.charged_weight ?? row.actual_weight),
     );
     const tdsPercentLabel = tdsPreview
-        ? `${tdsPreview.applicable_percent}%`
+        ? formatPercent(tdsPreview.applicable_percent)
         : '—';
     const tdsAmountLabel =
-        financials.tdsAmount !== null ? formatInr(financials.tdsAmount) : '—';
+        financials.tdsAmount !== null
+            ? formatAmount(financials.tdsAmount)
+            : '—';
+    const visibleCustomerFreight =
+        permissions.can_view_customer_freight && customer_freight
+            ? customer_freight
+            : null;
+    const profitOrLoss = visibleCustomerFreight
+        ? hireProfitOrLoss(
+              visibleCustomerFreight.total,
+              netPayable,
+              financials.tdsAmount,
+          )
+        : null;
+    const profitTone: FinancialTone =
+        profitOrLoss !== null && profitOrLoss < 0 ? 'negative' : 'positive';
 
     const updateLine = (index: number, patch: Partial<LineDraft>) => {
         form.setData(
@@ -543,28 +547,32 @@ export default function LorryHireForm({
                 : undefined,
     });
 
+    const biltySummarySection = (): FieldReviewSection => ({
+        title: 'Bilty summary',
+        fields: [
+            { label: 'Bilty Number', value: dash(lorryReceipt.lr_number) },
+            {
+                label: 'Bilty Date',
+                value: formatDisplayDate(lorryReceipt.lr_date),
+            },
+            { label: 'Customer', value: dash(lorryReceipt.customer_name) },
+            { label: 'Consignor', value: dash(lorryReceipt.consignor_name) },
+            { label: 'Consignee', value: dash(lorryReceipt.consignee_name) },
+            {
+                label: 'Truck Number',
+                value: dash(lorryReceipt.vehicle_registration),
+            },
+            { label: 'Payee', value: dash(payee?.name) },
+            {
+                label: 'Payee Type',
+                value: dash(lorryReceipt.payee_type_label),
+            },
+            { label: 'Route', value: route },
+        ],
+    });
+
     const createReviewSections = (): FieldReviewSection[] => [
-        {
-            title: 'Bilty summary',
-            fields: [
-                { label: 'Bilty Number', value: dash(lorryReceipt.lr_number) },
-                {
-                    label: 'Bilty Date',
-                    value: formatDisplayDate(lorryReceipt.lr_date),
-                },
-                { label: 'Customer', value: dash(lorryReceipt.customer_name) },
-                {
-                    label: 'Truck Number',
-                    value: dash(lorryReceipt.vehicle_registration),
-                },
-                { label: 'Payee', value: dash(payee?.name) },
-                {
-                    label: 'Payee Type',
-                    value: dash(lorryReceipt.payee_type_label),
-                },
-                { label: 'Route', value: route },
-            ],
-        },
+        biltySummarySection(),
         {
             title: 'Hire details',
             layout: 'full',
@@ -578,15 +586,33 @@ export default function LorryHireForm({
                     : []),
             ],
             table: {
-                headers: ['Goods', 'Rate Type', 'Rate', 'Transporter Freight'],
+                headers: [
+                    'Goods',
+                    'Charged Weight',
+                    ...(visibleCustomerFreight ? ['Customer Freight'] : []),
+                    'Rate Type',
+                    'Transporter Rate',
+                    'Transporter Freight',
+                ],
                 rows: goodsRows.map((row, index) => {
                     const line = form.data.goods_lines[index];
+                    const customerLine = visibleCustomerFreight?.lines.find(
+                        (candidate) => candidate.lr_goods_row_id === row.id,
+                    );
 
                     return [
                         row.label,
+                        formatKgAsMt(row.charged_weight ?? row.actual_weight),
+                        ...(visibleCustomerFreight
+                            ? [
+                                  formatAmount(
+                                      customerLine?.customer_freight_amount,
+                                  ),
+                              ]
+                            : []),
                         freightRateTypeLabel(line.rate_type),
-                        dash(line.rate),
-                        money(lineFreights[index]),
+                        formatRate(line.rate),
+                        formatAmount(lineFreights[index]),
                     ];
                 }),
             },
@@ -599,7 +625,7 @@ export default function LorryHireForm({
                           headers: ['Particulars', 'Amount (+/−)'],
                           rows: form.data.custom_amounts.map((row) => [
                               row.description.trim() || '—',
-                              money(row.amount),
+                              formatAmount(row.amount),
                           ]),
                       },
                   },
@@ -610,13 +636,13 @@ export default function LorryHireForm({
             fields: [
                 {
                     label: 'Transporter Freight',
-                    value: formatInr(financials.transporterFreight),
+                    value: formatAmount(financials.transporterFreight),
                 },
                 ...(customTotal !== 0
                     ? [
                           {
                               label: 'Custom Amounts',
-                              value: formatInr(customTotal),
+                              value: formatAmount(customTotal),
                           },
                       ]
                     : []),
@@ -626,9 +652,17 @@ export default function LorryHireForm({
                 },
                 {
                     label: 'Net Payable',
-                    value: formatInr(financials.netPayable),
+                    value: formatAmount(financials.netPayable),
                     emphasis: 'total',
                 },
+                ...(profitOrLoss !== null
+                    ? [
+                          {
+                              label: profitOrLoss < 0 ? 'Loss' : 'Profit',
+                              value: formatAmount(Math.abs(profitOrLoss)),
+                          },
+                      ]
+                    : []),
             ],
         },
     ];
@@ -636,20 +670,21 @@ export default function LorryHireForm({
     const editSupplementarySections = (
         revision: RevisionPlan,
     ): FieldReviewSection[] => [
+        biltySummarySection(),
         {
             title: 'Payments',
             fields: [
                 {
                     label: 'Paid / adjusted so far',
-                    value: money(revision.settled_amount),
+                    value: formatAmount(revision.settled_amount),
                 },
                 {
                     label: 'Reserved in pending vouchers',
-                    value: money(revision.reserved_voucher_amount),
+                    value: formatAmount(revision.reserved_voucher_amount),
                 },
                 {
                     label: 'Revised Outstanding Balance',
-                    value: money(revision.after.outstanding_amount),
+                    value: formatAmount(revision.after.outstanding_amount),
                     emphasis: 'total',
                 },
                 ...(revision.tds_locked_reason
@@ -855,32 +890,14 @@ export default function LorryHireForm({
                 ) : (
                     <form
                         id="lorry-hire-form"
-                        className="grid w-full gap-3"
+                        className="grid w-full grid-cols-1 gap-3"
                         onSubmit={handleSubmit}
                         noValidate={isEdit}
                     >
-                        {permissions.can_view_customer_freight &&
-                        customer_freight ? (
-                            <FreightProfitabilitySection
-                                canViewCustomerFreight
-                                customerGoodsLines={customer_freight.lines}
-                                customerFreightTotal={customer_freight.total}
-                                transporterFreight={
-                                    financials.transporterFreight
-                                }
-                                transporterNetPayable={netPayable}
-                                adjustmentImpact={
-                                    baselineAdjustmentsNet +
-                                    fixedAdjustmentImpact
-                                }
-                            />
-                        ) : null}
-
                         <div data-testid="lorry-hire-section-hire-charges">
                             <LrfSection
-                                step={2}
+                                step={1}
                                 title="Hire Charges"
-                                description="TR rate, amount, TDS and balance"
                                 tone="goods"
                             >
                                 <div className="lrf-grid lrf-grid--4">
@@ -911,180 +928,19 @@ export default function LorryHireForm({
                                     </div>
                                 </div>
 
-                                <div className="mt-3 space-y-3">
-                                    {goodsRows.map((row, index) => {
-                                        const draft =
-                                            form.data.goods_lines[index];
-                                        const isFixed =
-                                            draft.rate_type === FIXED_RATE;
-                                        const freight = lineFreights[index];
-                                        const multiGoods = goodsRows.length > 1;
-
-                                        return (
-                                            <div
-                                                key={row.id}
-                                                className={
-                                                    multiGoods
-                                                        ? 'rounded-md border border-border/70 bg-muted/10 p-2'
-                                                        : undefined
-                                                }
-                                            >
-                                                {multiGoods ? (
-                                                    <p className="mb-2 text-xs font-semibold text-slate-700">
-                                                        {row.label} ·{' '}
-                                                        {dash(
-                                                            row.package_count,
-                                                        )}{' '}
-                                                        units ·{' '}
-                                                        {sumKgAsMtLabel([
-                                                            row.charged_weight ??
-                                                                row.actual_weight,
-                                                        ])}{' '}
-                                                        charged
-                                                    </p>
-                                                ) : null}
-                                                <div className="lrf-grid lrf-grid--4">
-                                                    {!multiGoods ? (
-                                                        <div className="lrf-pf md:col-span-1">
-                                                            <span className="lrf-pf__lbl">
-                                                                Goods
-                                                            </span>
-                                                            <p className="text-sm font-medium">
-                                                                {row.label}
-                                                            </p>
-                                                            <p className="lrf-pf__hint">
-                                                                {dash(
-                                                                    row.package_count,
-                                                                )}{' '}
-                                                                units ·{' '}
-                                                                {sumKgAsMtLabel(
-                                                                    [
-                                                                        row.charged_weight ??
-                                                                            row.actual_weight,
-                                                                    ],
-                                                                )}{' '}
-                                                                charged
-                                                            </p>
-                                                        </div>
-                                                    ) : null}
-                                                    <div className="lrf-pf">
-                                                        <Label
-                                                            htmlFor={`rate_type_${index}`}
-                                                            className="lrf-pf__lbl"
-                                                            required
-                                                        >
-                                                            Rate Type
-                                                        </Label>
-                                                        <select
-                                                            id={`rate_type_${index}`}
-                                                            className={
-                                                                SELECT_CLASS
-                                                            }
-                                                            value={
-                                                                draft.rate_type
-                                                            }
-                                                            onChange={(event) =>
-                                                                updateLine(
-                                                                    index,
-                                                                    {
-                                                                        rate_type:
-                                                                            event
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                )
-                                                            }
-                                                            required
-                                                        >
-                                                            {rateTypeOptions.map(
-                                                                (option) => (
-                                                                    <option
-                                                                        key={
-                                                                            option.value
-                                                                        }
-                                                                        value={
-                                                                            option.value
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            option.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                        <InputError
-                                                            message={lineError(
-                                                                index,
-                                                                'rate_type',
-                                                            )}
-                                                        />
-                                                    </div>
-                                                    <div className="lrf-pf">
-                                                        <Label
-                                                            htmlFor={`rate_${index}`}
-                                                            className="lrf-pf__lbl"
-                                                            required
-                                                        >
-                                                            {isFixed
-                                                                ? 'Amount'
-                                                                : 'Rate'}
-                                                        </Label>
-                                                        <Input
-                                                            id={`rate_${index}`}
-                                                            type="number"
-                                                            min="0"
-                                                            step="0.0001"
-                                                            className="h-9"
-                                                            value={draft.rate}
-                                                            onChange={(event) =>
-                                                                updateLine(
-                                                                    index,
-                                                                    {
-                                                                        rate: event
-                                                                            .target
-                                                                            .value,
-                                                                    },
-                                                                )
-                                                            }
-                                                            placeholder={rateUnitHint(
-                                                                draft.rate_type,
-                                                                row.rate_semantics,
-                                                            )}
-                                                            required
-                                                        />
-                                                        <p className="lrf-pf__hint">
-                                                            {rateUnitHint(
-                                                                draft.rate_type,
-                                                                row.rate_semantics,
-                                                            )}
-                                                        </p>
-                                                        <InputError
-                                                            message={lineError(
-                                                                index,
-                                                                'rate',
-                                                            )}
-                                                        />
-                                                    </div>
-                                                    <div className="lrf-pf">
-                                                        <span className="lrf-pf__lbl">
-                                                            Transporter Freight
-                                                        </span>
-                                                        <p
-                                                            className="flex h-9 items-center text-sm font-semibold tabular-nums"
-                                                            data-testid={`line_freight_${index}`}
-                                                        >
-                                                            {money(freight)}
-                                                        </p>
-                                                        <p className="lrf-pf__hint">
-                                                            Auto-calculated from
-                                                            rate × weight
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
+                                <div className="mt-3">
+                                    <HireChargesTable
+                                        goodsRows={goodsRows}
+                                        lines={form.data.goods_lines}
+                                        lineFreights={lineFreights}
+                                        rateTypeOptions={rateTypeOptions}
+                                        customerFreight={visibleCustomerFreight}
+                                        transporterFreightTotal={
+                                            financials.transporterFreight
+                                        }
+                                        lineError={lineError}
+                                        onChange={updateLine}
+                                    />
                                 </div>
                                 <InputError
                                     message={form.errors.goods_lines}
@@ -1093,24 +949,54 @@ export default function LorryHireForm({
 
                                 <div className="mt-4">
                                     <LrfSummaryMetrics
+                                        className="lrf-summary-metrics--4"
                                         items={[
                                             {
                                                 name: 'TR Rate',
-                                                value: money(
-                                                    form.data.goods_lines[0]
-                                                        ?.rate,
+                                                value: transporterRateSummary(
+                                                    form.data.goods_lines,
                                                 ),
+                                                testId: 'hire-card-tr-rate',
                                             },
                                             {
-                                                name: 'TDS',
+                                                name: tdsPreview
+                                                    ? `TDS (${tdsPercentLabel})`
+                                                    : 'TDS',
                                                 value: tdsAmountLabel,
                                                 tone: 'warning',
+                                                tinted: true,
+                                                testId: 'hire-card-tds',
                                             },
                                             {
                                                 name: 'Balance',
-                                                value: formatInr(netPayable),
-                                                hero: true,
+                                                value: formatAmount(netPayable),
+                                                tone:
+                                                    netPayable > 0
+                                                        ? 'positive'
+                                                        : netPayable < 0
+                                                          ? 'negative'
+                                                          : undefined,
+                                                tinted: netPayable !== 0,
+                                                testId: 'hire-card-balance',
                                             },
+                                            ...(profitOrLoss !== null
+                                                ? [
+                                                      {
+                                                          name:
+                                                              profitOrLoss < 0
+                                                                  ? 'Loss'
+                                                                  : 'Profit',
+                                                          value: formatAmount(
+                                                              Math.abs(
+                                                                  profitOrLoss,
+                                                              ),
+                                                          ),
+                                                          tone: profitTone,
+                                                          tinted: true,
+                                                          testId: 'hire-card-profit-loss',
+                                                      },
+                                                  ]
+                                                : []),
                                         ]}
                                     />
                                 </div>
@@ -1150,7 +1036,7 @@ export default function LorryHireForm({
 
                         <div data-testid="lorry-hire-section-optional-details">
                             <LrfSection
-                                step={isEdit ? 4 : 3}
+                                step={2}
                                 title={
                                     isEdit
                                         ? 'Remarks & Edit Reason'
@@ -1217,7 +1103,7 @@ export default function LorryHireForm({
                         {isEdit ? (
                             <div data-testid="lorry-hire-section-financial-summary">
                                 <LrfSection
-                                    step={5}
+                                    step={3}
                                     title="Financial summary"
                                     description="Effective freight, TDS, payable and revised balance after payments"
                                     tone="optional"
@@ -1226,7 +1112,7 @@ export default function LorryHireForm({
                                         items={[
                                             {
                                                 name: 'Transporter Freight',
-                                                value: formatInr(
+                                                value: formatAmount(
                                                     financials.transporterFreight,
                                                 ),
                                                 tone: 'info',
@@ -1235,7 +1121,7 @@ export default function LorryHireForm({
                                                 ? [
                                                       {
                                                           name: 'Custom Amounts',
-                                                          value: formatInr(
+                                                          value: formatAmount(
                                                               customTotal,
                                                           ),
                                                       },
@@ -1253,7 +1139,7 @@ export default function LorryHireForm({
                                                 ? [
                                                       {
                                                           name: 'Freight Adjustments',
-                                                          value: formatInr(
+                                                          value: formatAmount(
                                                               baselineAdjustmentsNet +
                                                                   fixedAdjustmentImpact,
                                                           ),
@@ -1262,14 +1148,14 @@ export default function LorryHireForm({
                                                 : []),
                                             {
                                                 name: 'Net Payable',
-                                                value: formatInr(netPayable),
+                                                value: formatAmount(netPayable),
                                                 hero: !isEdit,
                                             },
                                             ...(isEdit
                                                 ? [
                                                       {
                                                           name: 'Paid / adjusted',
-                                                          value: money(
+                                                          value: formatAmount(
                                                               hire.settled_amount,
                                                           ),
                                                           tone: toneWhenNonZero(
@@ -1279,7 +1165,7 @@ export default function LorryHireForm({
                                                       },
                                                       {
                                                           name: 'Negative Adjusted Amount',
-                                                          value: money(
+                                                          value: formatAmount(
                                                               hire.negative_adjusted_amount ??
                                                                   '0.00',
                                                           ),
@@ -1290,7 +1176,7 @@ export default function LorryHireForm({
                                                       },
                                                       {
                                                           name: 'Revised Outstanding',
-                                                          value: formatInr(
+                                                          value: formatAmount(
                                                               netPayable -
                                                                   Number(
                                                                       hire.settled_amount,

@@ -33,6 +33,7 @@ import {
     LrfPage,
     LrfSection,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import { formatAmount, formatRate } from '@/lib/display-format';
 
 type ExpenseRow = {
     id: string;
@@ -340,7 +341,9 @@ export default function TripExpensesWorkspace({
                                             value={
                                                 permissions.can_view_freight &&
                                                 trip.lr_freight_total
-                                                    ? `₹${trip.lr_freight_total}`
+                                                    ? formatAmount(
+                                                          trip.lr_freight_total,
+                                                      )
                                                     : null
                                             }
                                         />
@@ -409,10 +412,15 @@ export default function TripExpensesWorkspace({
                                                         : '—'}
                                                 </td>
                                                 <td>
-                                                    {expense.diesel_rate_per_litre ??
-                                                        '—'}
+                                                    {formatRate(
+                                                        expense.diesel_rate_per_litre,
+                                                    )}
                                                 </td>
-                                                <td>₹{expense.amount}</td>
+                                                <td>
+                                                    {formatAmount(
+                                                        expense.amount,
+                                                    )}
+                                                </td>
                                                 <td className="text-muted-foreground">
                                                     {expense.remarks ?? '—'}
                                                 </td>
@@ -1009,7 +1017,9 @@ export default function TripExpensesWorkspace({
                                                                 )
                                                             </span>
                                                             <span className="font-medium">
-                                                                ₹{entry.amount}
+                                                                {formatAmount(
+                                                                    entry.amount,
+                                                                )}
                                                             </span>
                                                         </li>
                                                     ),
@@ -1073,10 +1083,10 @@ export default function TripExpensesWorkspace({
                                                                         {
                                                                             v.vendor_name
                                                                         }{' '}
-                                                                        (Due ₹
-                                                                        {
-                                                                            v.balance_due
-                                                                        }
+                                                                        (Due{' '}
+                                                                        {formatAmount(
+                                                                            v.balance_due,
+                                                                        )}
                                                                         )
                                                                     </option>
                                                                 ))}

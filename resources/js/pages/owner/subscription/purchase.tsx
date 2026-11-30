@@ -12,6 +12,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDateSmart } from '@/lib/dates';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Plan = {
     id: string;
@@ -558,10 +559,9 @@ export default function SubscriptionPurchase({
                                                                     ) : null}
                                                                 </div>
                                                                 <span className="font-semibold whitespace-nowrap">
-                                                                    ₹
-                                                                    {
-                                                                        plan.annual_price
-                                                                    }
+                                                                    {formatAmount(
+                                                                        plan.annual_price,
+                                                                    )}
                                                                     /yr
                                                                 </span>
                                                             </button>
@@ -629,7 +629,9 @@ export default function SubscriptionPurchase({
                                                         ) : null}
                                                     </div>
                                                     <p className="text-xs text-muted-foreground">
-                                                        ₹{addon.annual_price}
+                                                        {formatAmount(
+                                                            addon.annual_price,
+                                                        )}
                                                         {addon.unit_label
                                                             ? ` / ${addon.unit_label}`
                                                             : '/yr'}
@@ -765,7 +767,7 @@ export default function SubscriptionPurchase({
                                             <span className="text-[11px] text-muted-foreground">
                                                 {Number(opt.discount_percent) >
                                                 0
-                                                    ? `${opt.discount_percent}% tenure discount`
+                                                    ? `${formatPercent(opt.discount_percent)} tenure discount`
                                                     : `${opt.months} mo`}
                                             </span>
                                         </button>
@@ -882,7 +884,9 @@ export default function SubscriptionPurchase({
                                                         {item.description}
                                                     </span>
                                                     <span className="font-medium whitespace-nowrap">
-                                                        ₹{item.amount}
+                                                        {formatAmount(
+                                                            item.amount,
+                                                        )}
                                                     </span>
                                                 </li>
                                             ))}
@@ -961,29 +965,45 @@ export default function SubscriptionPurchase({
                                             <dt className="text-muted-foreground">
                                                 Base Amount
                                             </dt>
-                                            <dd>₹{quote.subtotal_amount}</dd>
+                                            <dd>
+                                                {formatAmount(
+                                                    quote.subtotal_amount,
+                                                )}
+                                            </dd>
                                         </div>
                                         <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
                                             <dt>Applicable Discounts</dt>
-                                            <dd>- ₹{quote.discount_amount}</dd>
+                                            <dd>
+                                                -{' '}
+                                                {formatAmount(
+                                                    quote.discount_amount,
+                                                )}
+                                            </dd>
                                         </div>
                                         <div className="flex justify-between font-medium">
                                             <dt>Taxable Amount</dt>
-                                            <dd>₹{quote.taxable_amount}</dd>
+                                            <dd>
+                                                {formatAmount(
+                                                    quote.taxable_amount,
+                                                )}
+                                            </dd>
                                         </div>
                                         {quote.gst.configured ? (
                                             quote.gst.is_inter_state ? (
                                                 <div className="flex justify-between">
                                                     <dt className="text-muted-foreground">
                                                         IGST (
-                                                        {
+                                                        {formatPercent(
                                                             quote.gst
-                                                                .gst_rate_percent
-                                                        }
-                                                        %)
+                                                                .gst_rate_percent,
+                                                        )}
+                                                        )
                                                     </dt>
                                                     <dd>
-                                                        ₹{quote.gst.igst_amount}
+                                                        {formatAmount(
+                                                            quote.gst
+                                                                .igst_amount,
+                                                        )}
                                                     </dd>
                                                 </div>
                                             ) : (
@@ -991,35 +1011,37 @@ export default function SubscriptionPurchase({
                                                     <div className="flex justify-between">
                                                         <dt className="text-muted-foreground">
                                                             CGST (
-                                                            {Number(
-                                                                quote.gst
-                                                                    .gst_rate_percent,
-                                                            ) / 2}
-                                                            %)
+                                                            {formatPercent(
+                                                                Number(
+                                                                    quote.gst
+                                                                        .gst_rate_percent,
+                                                                ) / 2,
+                                                            )}
+                                                            )
                                                         </dt>
                                                         <dd>
-                                                            ₹
-                                                            {
+                                                            {formatAmount(
                                                                 quote.gst
-                                                                    .cgst_amount
-                                                            }
+                                                                    .cgst_amount,
+                                                            )}
                                                         </dd>
                                                     </div>
                                                     <div className="flex justify-between">
                                                         <dt className="text-muted-foreground">
                                                             SGST (
-                                                            {Number(
-                                                                quote.gst
-                                                                    .gst_rate_percent,
-                                                            ) / 2}
-                                                            %)
+                                                            {formatPercent(
+                                                                Number(
+                                                                    quote.gst
+                                                                        .gst_rate_percent,
+                                                                ) / 2,
+                                                            )}
+                                                            )
                                                         </dt>
                                                         <dd>
-                                                            ₹
-                                                            {
+                                                            {formatAmount(
                                                                 quote.gst
-                                                                    .sgst_amount
-                                                            }
+                                                                    .sgst_amount,
+                                                            )}
                                                         </dd>
                                                     </div>
                                                 </>
@@ -1033,8 +1055,9 @@ export default function SubscriptionPurchase({
                                         <div className="flex items-center justify-between border-t border-border pt-2 text-base font-bold">
                                             <dt>Total Payable</dt>
                                             <dd>
-                                                {quote.currency}{' '}
-                                                {quote.total_payable}
+                                                {formatAmount(
+                                                    quote.total_payable,
+                                                )}
                                             </dd>
                                         </div>
                                     </dl>

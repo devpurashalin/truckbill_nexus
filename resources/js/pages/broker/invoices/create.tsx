@@ -11,6 +11,7 @@ import { SearchablePartySelect } from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type EligibleLr = {
     id: string;
@@ -100,7 +101,7 @@ function ReceiptChecklist({
                             <span className="text-muted-foreground">
                                 {lr.billing_customer_name ?? 'No customer'}{' '}
                                 {lr.freight_total
-                                    ? `· ${lr.freight_total}`
+                                    ? `· ${formatAmount(lr.freight_total)}`
                                     : ''}
                             </span>
                         </span>
@@ -191,19 +192,19 @@ export default function BrokerInvoiceCreate({
             { label: 'Bilties selected', value: String(selected.length) },
             {
                 label: 'Freight',
-                value: preview?.freight_total ?? '—',
+                value: formatAmount(preview?.freight_total),
             },
             {
                 label: 'Charges',
-                value: preview?.charges_total ?? '—',
+                value: formatAmount(preview?.charges_total),
             },
             {
                 label: 'GST',
-                value: preview?.gst_amount ?? '—',
+                value: formatAmount(preview?.gst_amount),
             },
             {
                 label: 'Invoice total',
-                value: preview?.invoice_total ?? '—',
+                value: formatAmount(preview?.invoice_total),
             },
         ]);
         setConfirmOpen(true);
@@ -413,11 +414,13 @@ export default function BrokerInvoiceCreate({
                                                     <dt className="text-muted-foreground">
                                                         CGST
                                                         {preview.cgst_rate
-                                                            ? ` (${preview.cgst_rate}%)`
+                                                            ? ` (${formatPercent(preview.cgst_rate)})`
                                                             : ''}
                                                     </dt>
                                                     <dd>
-                                                        {preview.cgst_amount}
+                                                        {formatAmount(
+                                                            preview.cgst_amount,
+                                                        )}
                                                     </dd>
                                                 </div>
                                             ) : null}
@@ -427,11 +430,13 @@ export default function BrokerInvoiceCreate({
                                                     <dt className="text-muted-foreground">
                                                         SGST
                                                         {preview.sgst_rate
-                                                            ? ` (${preview.sgst_rate}%)`
+                                                            ? ` (${formatPercent(preview.sgst_rate)})`
                                                             : ''}
                                                     </dt>
                                                     <dd>
-                                                        {preview.sgst_amount}
+                                                        {formatAmount(
+                                                            preview.sgst_amount,
+                                                        )}
                                                     </dd>
                                                 </div>
                                             ) : null}
@@ -441,11 +446,13 @@ export default function BrokerInvoiceCreate({
                                                     <dt className="text-muted-foreground">
                                                         IGST
                                                         {preview.igst_rate
-                                                            ? ` (${preview.igst_rate}%)`
+                                                            ? ` (${formatPercent(preview.igst_rate)})`
                                                             : ''}
                                                     </dt>
                                                     <dd>
-                                                        {preview.igst_amount}
+                                                        {formatAmount(
+                                                            preview.igst_amount,
+                                                        )}
                                                     </dd>
                                                 </div>
                                             ) : null}
@@ -454,7 +461,9 @@ export default function BrokerInvoiceCreate({
                                                     Total GST
                                                 </dt>
                                                 <dd>
-                                                    {preview.gst_amount ?? '—'}
+                                                    {formatAmount(
+                                                        preview.gst_amount,
+                                                    )}
                                                 </dd>
                                             </div>
                                             <div className="col-span-2">

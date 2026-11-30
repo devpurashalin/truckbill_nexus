@@ -10,6 +10,7 @@ import { CompanyOwnerPageShell } from '@/components/owner/owner-page-header';
 import { Button } from '@/components/ui/button';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDateSmart } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
 
 type InvoiceRow = {
     id: string;
@@ -84,21 +85,19 @@ export default function SubscriptionInvoices({
                 id: 'taxable',
                 header: 'Taxable',
                 priority: 2,
-                cell: (row) =>
-                    `${row.currency} ${row.taxable_amount || row.amount}`,
+                cell: (row) => formatAmount(row.taxable_amount || row.amount),
             },
             {
                 id: 'tax',
                 header: 'GST',
                 priority: 2,
-                cell: (row) =>
-                    `${row.currency} ${row.total_tax_amount || '0.00'}`,
+                cell: (row) => formatAmount(row.total_tax_amount || '0.00'),
             },
             {
                 id: 'amount',
                 header: 'Grand Total',
                 priority: 1,
-                cell: (row) => `${row.currency} ${row.amount}`,
+                cell: (row) => formatAmount(row.amount),
             },
             {
                 id: 'issued',

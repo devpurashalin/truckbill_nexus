@@ -1,6 +1,7 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { CompanyOwnerPageShell } from '@/components/owner/owner-page-header';
 import { Button } from '@/components/ui/button';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Props = {
     company: { id: string; name: string; status: string };
@@ -245,8 +246,7 @@ export default function InvoicePreview({
                                         {item.quantity ?? 1}
                                     </td>
                                     <td className="px-3 py-2 text-right">
-                                        {totals.currency}{' '}
-                                        {item.amount || '0.00'}
+                                        {formatAmount(item.amount || '0.00')}
                                     </td>
                                 </tr>
                             ))}
@@ -260,7 +260,7 @@ export default function InvoicePreview({
                                     Subtotal
                                 </td>
                                 <td className="px-3 py-1.5 text-right">
-                                    {totals.currency} {totals.subtotal_amount}
+                                    {formatAmount(totals.subtotal_amount)}
                                 </td>
                             </tr>
                             <tr>
@@ -271,7 +271,7 @@ export default function InvoicePreview({
                                     Discounts
                                 </td>
                                 <td className="px-3 py-1.5 text-right">
-                                    - {totals.currency} {totals.discount_amount}
+                                    - {formatAmount(totals.discount_amount)}
                                 </td>
                             </tr>
                             <tr>
@@ -282,7 +282,7 @@ export default function InvoicePreview({
                                     Taxable Value
                                 </td>
                                 <td className="px-3 py-1.5 text-right font-medium">
-                                    {totals.currency} {totals.taxable_amount}
+                                    {formatAmount(totals.taxable_amount)}
                                 </td>
                             </tr>
                             {Number(totals.igst_amount) > 0 ? (
@@ -291,10 +291,12 @@ export default function InvoicePreview({
                                         colSpan={3}
                                         className="px-3 py-1.5 text-right"
                                     >
-                                        IGST ({totals.gst_rate_percent}%)
+                                        IGST (
+                                        {formatPercent(totals.gst_rate_percent)}
+                                        )
                                     </td>
                                     <td className="px-3 py-1.5 text-right">
-                                        {totals.currency} {totals.igst_amount}
+                                        {formatAmount(totals.igst_amount)}
                                     </td>
                                 </tr>
                             ) : Number(totals.cgst_amount) > 0 ? (
@@ -305,13 +307,15 @@ export default function InvoicePreview({
                                             className="px-3 py-1.5 text-right"
                                         >
                                             CGST (
-                                            {Number(totals.gst_rate_percent) /
-                                                2}
-                                            %)
+                                            {formatPercent(
+                                                Number(
+                                                    totals.gst_rate_percent,
+                                                ) / 2,
+                                            )}
+                                            )
                                         </td>
                                         <td className="px-3 py-1.5 text-right">
-                                            {totals.currency}{' '}
-                                            {totals.cgst_amount}
+                                            {formatAmount(totals.cgst_amount)}
                                         </td>
                                     </tr>
                                     <tr>
@@ -320,13 +324,15 @@ export default function InvoicePreview({
                                             className="px-3 py-1.5 text-right"
                                         >
                                             SGST (
-                                            {Number(totals.gst_rate_percent) /
-                                                2}
-                                            %)
+                                            {formatPercent(
+                                                Number(
+                                                    totals.gst_rate_percent,
+                                                ) / 2,
+                                            )}
+                                            )
                                         </td>
                                         <td className="px-3 py-1.5 text-right">
-                                            {totals.currency}{' '}
-                                            {totals.sgst_amount}
+                                            {formatAmount(totals.sgst_amount)}
                                         </td>
                                     </tr>
                                 </>
@@ -339,7 +345,7 @@ export default function InvoicePreview({
                                     Grand Total
                                 </td>
                                 <td className="px-3 py-2.5 text-right">
-                                    {totals.currency} {totals.amount}
+                                    {formatAmount(totals.amount)}
                                 </td>
                             </tr>
                         </tfoot>

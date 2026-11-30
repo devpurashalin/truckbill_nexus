@@ -8,6 +8,7 @@ import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     filters: {
@@ -250,7 +251,7 @@ export default function PartloadMainChallansIndex({
                                             {row.status_label}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.total_amount}
+                                            {formatAmount(row.total_amount)}
                                         </td>
                                     </tr>
                                 ))}

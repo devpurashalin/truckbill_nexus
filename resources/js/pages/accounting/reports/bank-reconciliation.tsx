@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type BrsRow = {
     line_id: string;
@@ -148,7 +149,7 @@ export default function AccountingBankReconciliation({
                                 Balance as per Books
                             </div>
                             <div className="font-semibold">
-                                {reconciliation.book_balance}
+                                {formatAmount(reconciliation.book_balance)}
                             </div>
                         </div>
                         <div>
@@ -156,7 +157,7 @@ export default function AccountingBankReconciliation({
                                 Uncleared Receipts
                             </div>
                             <div className="font-semibold">
-                                {reconciliation.uncleared_debits}
+                                {formatAmount(reconciliation.uncleared_debits)}
                             </div>
                         </div>
                         <div>
@@ -164,7 +165,7 @@ export default function AccountingBankReconciliation({
                                 Uncleared Payments
                             </div>
                             <div className="font-semibold">
-                                {reconciliation.uncleared_credits}
+                                {formatAmount(reconciliation.uncleared_credits)}
                             </div>
                         </div>
                         <div>
@@ -172,7 +173,7 @@ export default function AccountingBankReconciliation({
                                 Balance as per Bank
                             </div>
                             <div className="font-semibold">
-                                {reconciliation.bank_balance}
+                                {formatAmount(reconciliation.bank_balance)}
                             </div>
                         </div>
                     </div>
@@ -217,10 +218,10 @@ export default function AccountingBankReconciliation({
                                             {row.particulars}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.debit}
+                                            {formatAmount(row.debit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.credit}
+                                            {formatAmount(row.credit)}
                                         </td>
                                         <td className="px-3 py-2">
                                             {row.reconciliation_date ??

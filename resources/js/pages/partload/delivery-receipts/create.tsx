@@ -13,6 +13,7 @@ import { SearchablePartySelect } from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type PartyOption = {
     id: string;
@@ -548,10 +549,14 @@ export default function PartloadDeliveryReceiptCreate({
                                 </div>
 
                                 <div className="rounded border bg-muted/30 px-3 py-2 text-sm">
-                                    Estimated GST ({gst_rate}%):{' '}
-                                    <strong>{estimatedGst.toFixed(2)}</strong> ·
-                                    Final Total:{' '}
-                                    <strong>{estimatedFinal.toFixed(2)}</strong>
+                                    Estimated GST ({formatPercent(gst_rate)}):{' '}
+                                    <strong>
+                                        {formatAmount(estimatedGst)}
+                                    </strong>{' '}
+                                    · Final Total:{' '}
+                                    <strong>
+                                        {formatAmount(estimatedFinal)}
+                                    </strong>
                                 </div>
 
                                 {errors.lorry_receipt_id ? (

@@ -12,6 +12,7 @@ import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type VoucherRow = {
     id: string;
@@ -242,7 +243,7 @@ export default function DailyPaymentsIndex({
                                                     '—'}
                                             </td>
                                             <td className="text-end tabular-nums">
-                                                {row.amount ?? '—'}
+                                                {formatAmount(row.amount)}
                                             </td>
                                             <td>
                                                 <WorkspaceStatusBadge

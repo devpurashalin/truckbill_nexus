@@ -110,3 +110,19 @@ export function summarizeHireFinancials(
         ),
     };
 }
+
+/**
+ * Customer freight minus the transporter liability before TDS withholding.
+ * TDS is withheld on the transporter's behalf and is never profit.
+ */
+export function hireProfitOrLoss(
+    customerFreight: string | number | null,
+    netPayable: number,
+    tdsAmount: number | null,
+): number | null {
+    const customer = parseNumeric(customerFreight);
+
+    return customer === null
+        ? null
+        : roundMoney(customer - (netPayable + (tdsAmount ?? 0)));
+}

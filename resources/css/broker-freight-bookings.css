@@ -341,7 +341,6 @@
     max-width: min(1140px, 96vw) !important;
     padding: 0 !important;
     gap: 0 !important;
-    position: relative;
 }
 
 .fb-pay-dialog > [data-slot='dialog-header'] {

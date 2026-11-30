@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 import { formatInr } from '@/lib/money';
 
 type MemoContext = {
@@ -41,10 +42,6 @@ type Props = {
     urls: MemoPodUrls;
     onAssigned?: (lorryReceiptIds: string[]) => void;
 };
-
-function money(value: string | number | null | undefined): string {
-    return value === null || value === undefined ? '—' : formatInr(value);
-}
 
 /** Legacy "Memo / POD": one memo reference for Bilties of one customer; assigning it marks them Delivered. */
 export function MemoPodDialog({
@@ -289,7 +286,7 @@ export function MemoPodDialog({
                                                             '—'}
                                                     </td>
                                                     <td className="px-3 py-2 text-end tabular-nums">
-                                                        {money(
+                                                        {formatAmount(
                                                             row.freight_total,
                                                         )}
                                                     </td>
@@ -424,7 +421,7 @@ export function MemoPodDialog({
                                     row.lr_number,
                                     row.lr_date ?? '—',
                                     row.vehicle_registration ?? '—',
-                                    money(row.freight_total),
+                                    formatAmount(row.freight_total),
                                 ]),
                             },
                             fields: [

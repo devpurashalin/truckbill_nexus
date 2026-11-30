@@ -32,7 +32,7 @@ use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
 use App\Support\Database\CaseInsensitiveLike;
-use App\Support\Presentation\Money;
+use App\Support\Formatting\DisplayNumberFormatter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
@@ -495,7 +495,7 @@ final class TransporterVoucherService
 
                 if (bccomp($amount, $maxAllowed, 2) === 1) {
                     throw new BrokerConflictException(
-                        'Payment amount cannot exceed the remaining payable of '.Money::inr($maxAllowed)
+                        'Payment amount cannot exceed the remaining payable of '.DisplayNumberFormatter::amount($maxAllowed)
                         .' for Lorry Hire '.$lockedHire->hire_number.'.',
                     );
                 }
@@ -747,7 +747,7 @@ final class TransporterVoucherService
         $remaining = $this->allocatableAmount($hire);
         if (bccomp($amount, $remaining, 2) === 1) {
             throw new BrokerConflictException(
-                'Payment amount cannot exceed the remaining payable of '.Money::inr($remaining)
+                'Payment amount cannot exceed the remaining payable of '.DisplayNumberFormatter::amount($remaining)
                 .' for Lorry Hire '.$hire->hire_number.'.',
             );
         }
@@ -774,7 +774,7 @@ final class TransporterVoucherService
 
         if ($exists) {
             throw ValidationException::withMessages([
-                'confirm_duplicate' => 'A '.Money::inr($amount).' '.$mode->label().' voucher was already recorded for Lorry Hire '
+                'confirm_duplicate' => 'A '.DisplayNumberFormatter::amount($amount).' '.$mode->label().' voucher was already recorded for Lorry Hire '
                     .$hire->hire_number.' on '.$voucherDate->format('d-m-Y').'. Confirm to record it again.',
             ]);
         }

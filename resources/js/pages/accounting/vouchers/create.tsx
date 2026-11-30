@@ -7,6 +7,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Ledger = { id: string; name: string };
 type AccountGroup = { id: string; name: string; nature: string };
@@ -542,8 +543,8 @@ export default function AccountingVoucherCreate({
                                         </table>
                                     </div>
                                     <div className="text-sm">
-                                        Debit {totalDebit.toFixed(2)} · Credit{' '}
-                                        {totalCredit.toFixed(2)}
+                                        Debit {formatAmount(totalDebit)} ·
+                                        Credit {formatAmount(totalCredit)}
                                         {hasCircularLedger ? (
                                             <span className="ml-2 text-destructive">
                                                 Circular Entry Warning: Debit

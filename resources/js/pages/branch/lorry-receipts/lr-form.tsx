@@ -69,6 +69,13 @@ import {
     LrfSection,
     LrfSummaryMetrics,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import {
+    formatAmount,
+    formatPercent,
+    formatQuantity,
+    formatRate,
+    formatWeightMt,
+} from '@/lib/display-format';
 
 type Option = { value: string; label: string };
 type NamedOption = {
@@ -205,13 +212,6 @@ function todayIsoLocal(): string {
     return `${y}-${m}-${day}`;
 }
 
-function formatPreviewAmount(value: number | null): string {
-    if (value === null) {
-        return '—';
-    }
-    return formatFixed(value, 2);
-}
-
 function sumNumericStrings(values: string[]): number {
     return values.reduce((total, raw) => {
         const n = parseNumeric(raw);
@@ -262,16 +262,14 @@ function formatGoodsRowReview(
         goodsLabel,
         `Pkg ${packageLabel}`,
         `Units ${row.package_count || '—'}`,
-        `Wt/Unit ${row.weight_per_unit || '—'} MT`,
-        `Actual ${row.actual_weight || '—'} MT`,
-        `Charged ${row.charged_weight || '—'} MT`,
+        `Wt/Unit ${formatWeightMt(row.weight_per_unit)}`,
+        `Actual ${formatWeightMt(row.actual_weight)}`,
+        `Charged ${formatWeightMt(row.charged_weight)}`,
         mayViewFreight
-            ? `Rate ${row.freight_rate || '—'} (${freightRateTypeLabel(row.freight_rate_type || '')})`
+            ? `Rate ${formatRate(row.freight_rate)} (${freightRateTypeLabel(row.freight_rate_type || '')})`
             : null,
-        mayViewFreight
-            ? `Freight ${freightPreview !== null ? formatFixed(freightPreview, 2) : '—'}`
-            : null,
-        row.goods_value ? `Value ${row.goods_value}` : null,
+        mayViewFreight ? `Freight ${formatAmount(freightPreview)}` : null,
+        row.goods_value ? `Value ${formatAmount(row.goods_value)}` : null,
         row.goods_description ? `Desc ${row.goods_description}` : null,
     ]
         .filter((part): part is string => part !== null)
@@ -292,7 +290,7 @@ function formatChargesReview(chargeRows: ChargeRow[]): string {
     return chargeRows
         .map(
             (row) =>
-                `${row.description.trim() || 'Charge'}: ${row.amount || '—'}`,
+                `${row.description.trim() || 'Charge'}: ${formatAmount(row.amount)}`,
         )
         .join('; ');
 }
@@ -850,7 +848,9 @@ export default function LrForm({
                     };
                     const percent = payload.applicable_percent?.trim();
                     setTdsPreviewLabel(
-                        percent && percent !== '' ? `${percent}%` : '—',
+                        percent && percent !== ''
+                            ? formatPercent(percent)
+                            : '—',
                     );
                     setPayeeTdsMeta({
                         party_id: payeeId,
@@ -933,8 +933,8 @@ export default function LrForm({
         return {
             totalUnits: formatPackageCount(String(totalUnits)),
             totalGoodsValue: formatFixed(totalGoodsValue, 2),
-            totalActual: formatFixed(Number(freightTotals.totalActual), 2),
-            totalCharged: formatFixed(Number(freightTotals.totalCharged), 2),
+            totalActual: freightTotals.totalActual,
+            totalCharged: freightTotals.totalCharged,
             totalFreight: formatFixed(Number(freightTotals.totalFreight), 2),
             totalAdditional: formatFixed(
                 Number(freightTotals.totalAdditional),
@@ -1220,16 +1220,16 @@ export default function LrForm({
             );
             pushScalarChange(
                 changes,
-                'Total Actual Weight (MT)',
-                originalSummary.totalActual,
-                summary.totalActual,
+                'Total Actual Weight',
+                formatWeightMt(originalSummary.totalActual),
+                formatWeightMt(summary.totalActual),
                 'Goods and Freight',
             );
             pushScalarChange(
                 changes,
-                'Total Charged Weight (MT)',
-                originalSummary.totalCharged,
-                summary.totalCharged,
+                'Total Charged Weight',
+                formatWeightMt(originalSummary.totalCharged),
+                formatWeightMt(summary.totalCharged),
                 'Goods and Freight',
             );
             pushScalarChange(
@@ -1249,22 +1249,22 @@ export default function LrForm({
                 pushScalarChange(
                     changes,
                     'Freight',
-                    originalSummary.totalFreight,
-                    summary.totalFreight,
+                    formatAmount(originalSummary.totalFreight),
+                    formatAmount(summary.totalFreight),
                     'Goods and Freight',
                 );
                 pushScalarChange(
                     changes,
                     'Additional Charges',
-                    originalSummary.totalAdditional,
-                    summary.totalAdditional,
+                    formatAmount(originalSummary.totalAdditional),
+                    formatAmount(summary.totalAdditional),
                     'Goods and Freight',
                 );
                 pushScalarChange(
                     changes,
                     'Final Amount',
-                    originalSummary.totalAmount,
-                    summary.totalAmount,
+                    formatAmount(originalSummary.totalAmount),
+                    formatAmount(summary.totalAmount),
                     'Goods and Freight',
                 );
             }
@@ -1296,8 +1296,8 @@ export default function LrForm({
         const goodsTableHeaders = [
             'Goods Type',
             'Units',
-            'Actual Wt (MT)',
-            'Charged Wt (MT)',
+            'Actual Wt',
+            'Charged Wt',
             'Rate Type',
             ...(mayViewFreight ? ['Rate', 'Freight'] : []),
         ];
@@ -1309,16 +1309,14 @@ export default function LrForm({
             const base = [
                 goodsLabel,
                 row.package_count || '—',
-                row.actual_weight || '—',
-                row.charged_weight || '—',
+                formatWeightMt(row.actual_weight),
+                formatWeightMt(row.charged_weight),
                 freightRateTypeLabel(row.freight_rate_type || ''),
             ];
             if (mayViewFreight) {
                 base.push(
-                    row.freight_rate || '—',
-                    freightPreview !== null
-                        ? formatFixed(freightPreview, 2)
-                        : '—',
+                    formatRate(row.freight_rate),
+                    formatAmount(freightPreview),
                 );
             }
             return base;
@@ -1326,31 +1324,31 @@ export default function LrForm({
 
         const financialSummaryFields: FieldReview[] = [
             {
-                label: 'Total Actual Weight (MT)',
-                value: String(summary.totalActual),
+                label: 'Total Actual Weight',
+                value: formatWeightMt(summary.totalActual),
             },
             {
-                label: 'Total Charged Weight (MT)',
-                value: String(summary.totalCharged),
+                label: 'Total Charged Weight',
+                value: formatWeightMt(summary.totalCharged),
             },
             {
                 label: 'Total Units',
-                value: String(summary.totalUnits),
+                value: formatQuantity(summary.totalUnits),
             },
         ];
         if (mayViewFreight) {
             financialSummaryFields.push(
                 {
                     label: 'Freight',
-                    value: String(summary.totalFreight),
+                    value: formatAmount(summary.totalFreight),
                 },
                 {
                     label: 'Additional Charges',
-                    value: String(summary.totalAdditional),
+                    value: formatAmount(summary.totalAdditional),
                 },
                 {
                     label: 'Final Amount',
-                    value: String(summary.totalAmount),
+                    value: formatAmount(summary.totalAmount),
                     emphasis: 'total',
                 },
             );
@@ -1385,7 +1383,7 @@ export default function LrForm({
         if (goodsValue !== '' && goodsValue !== '0' && goodsValue !== '0.00') {
             additionalFields.push({
                 label: 'Goods Value',
-                value: goodsValue,
+                value: formatAmount(goodsValue),
             });
         }
         const notes = data.get('remarks');
@@ -2980,7 +2978,7 @@ export default function LrForm({
                                                                         Amount
                                                                     </Label>
                                                                     <span className="flex h-9 items-center text-muted-foreground tabular-nums">
-                                                                        {formatPreviewAmount(
+                                                                        {formatAmount(
                                                                             computeFreightPreview(
                                                                                 row,
                                                                             ),
@@ -3607,29 +3605,39 @@ export default function LrForm({
                                         }
                                         items={[
                                             {
-                                                name: 'Weight (MT)',
-                                                value: summary.totalCharged,
+                                                name: 'Weight',
+                                                value: formatWeightMt(
+                                                    summary.totalCharged,
+                                                ),
                                             },
                                             {
                                                 name: 'Units',
-                                                value: summary.totalUnits,
+                                                value: formatQuantity(
+                                                    summary.totalUnits,
+                                                ),
                                             },
                                             ...(mayViewFreight
                                                 ? [
                                                       {
                                                           name: 'Freight',
-                                                          value: `₹${summary.totalFreight}`,
+                                                          value: formatAmount(
+                                                              summary.totalFreight,
+                                                          ),
                                                       },
                                                       {
                                                           name: 'Total Amount',
-                                                          value: `₹${summary.totalAmount}`,
+                                                          value: formatAmount(
+                                                              summary.totalAmount,
+                                                          ),
                                                           hero: true,
                                                       },
                                                   ]
                                                 : [
                                                       {
                                                           name: 'Goods Value',
-                                                          value: `₹${summary.totalGoodsValue}`,
+                                                          value: formatAmount(
+                                                              summary.totalGoodsValue,
+                                                          ),
                                                           hero: true,
                                                       },
                                                   ]),
@@ -3694,7 +3702,7 @@ export default function LrForm({
                                             placeholder={
                                                 summary.totalGoodsValue !==
                                                 '0.00'
-                                                    ? `Sum of rows ₹${summary.totalGoodsValue}`
+                                                    ? `Sum of rows ${formatAmount(summary.totalGoodsValue)}`
                                                     : 'Declared cargo value'
                                             }
                                         />
@@ -3831,7 +3839,7 @@ export default function LrForm({
                                             payload.applicable_percent?.trim();
                                         setTdsPreviewLabel(
                                             percent && percent !== ''
-                                                ? `${percent}%`
+                                                ? formatPercent(percent)
                                                 : '—',
                                         );
                                     },

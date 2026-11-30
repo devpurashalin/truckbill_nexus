@@ -1,4 +1,5 @@
 import { Head } from '@inertiajs/react';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     invoice: {
@@ -69,7 +70,7 @@ export default function TripInvoicePrint({
                                     )
                                 </td>
                                 <td className="py-2 text-right">
-                                    {invoice.base_freight_total}
+                                    {formatAmount(invoice.base_freight_total)}
                                 </td>
                             </tr>
                         ) : (
@@ -79,7 +80,7 @@ export default function TripInvoicePrint({
                                         LR {line.lr_number}
                                     </td>
                                     <td className="py-2 text-right">
-                                        {line.base_freight}
+                                        {formatAmount(line.base_freight)}
                                     </td>
                                 </tr>
                             ))
@@ -87,13 +88,13 @@ export default function TripInvoicePrint({
                         <tr className="border-b">
                             <td className="py-2">GST</td>
                             <td className="py-2 text-right">
-                                {invoice.gst_amount}
+                                {formatAmount(invoice.gst_amount)}
                             </td>
                         </tr>
                         <tr>
                             <td className="py-2 font-semibold">Total</td>
                             <td className="py-2 text-right font-semibold">
-                                {invoice.invoice_total}
+                                {formatAmount(invoice.invoice_total)}
                             </td>
                         </tr>
                     </tbody>

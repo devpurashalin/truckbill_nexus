@@ -21,10 +21,14 @@ trait PresentsLorryHireForm
      *         lr_number: string|null,
      *         lr_date: string|null,
      *         customer_name: string|null,
+     *         consignor_name: string|null,
+     *         consignee_name: string|null,
      *         vehicle_registration: string|null,
      *         vehicle_owner_name: string|null,
      *         loading_station: string|null,
-     *         unloading_station: string|null
+     *         unloading_station: string|null,
+     *         payee_type: string|null,
+     *         payee_type_label: string|null
      *     },
      *     goodsRows: list<array{
      *         id: string,
@@ -43,6 +47,8 @@ trait PresentsLorryHireForm
             'fromStation',
             'toStation',
             'billingCustomer',
+            'consignor',
+            'consignee',
             'vehicle.ownerParty',
             'goodsRows.goodsType',
         ]);
@@ -53,6 +59,8 @@ trait PresentsLorryHireForm
                 'lr_number' => $lorryReceipt->lr_number,
                 'lr_date' => $lorryReceipt->lr_date?->toDateString(),
                 'customer_name' => $lorryReceipt->billingCustomer?->name,
+                'consignor_name' => $lorryReceipt->consignor?->name,
+                'consignee_name' => $lorryReceipt->consignee?->name,
                 'vehicle_registration' => $lorryReceipt->vehicle?->registration_number,
                 'vehicle_owner_name' => $lorryReceipt->vehicle?->ownerParty?->name,
                 'loading_station' => $this->loadingStationLabel($lorryReceipt),
@@ -95,6 +103,7 @@ trait PresentsLorryHireForm
             $amount = $presentation->presentAmount($freightDecimal, true) ?? '0.00';
             $total = bcadd($total, $freightDecimal, 2);
             $lines[] = [
+                'lr_goods_row_id' => $row->id,
                 'label' => $this->goodsRowLabel($row),
                 'rate_type' => $row->freight_rate_type->value,
                 'rate' => number_format((float) $row->freight_rate, 4, '.', ''),

@@ -461,7 +461,11 @@ export async function recordTripInvoicePayments(
     await page.locator('#amount_received').fill(partialAmount);
     await page.locator('#tds_amount').fill('0');
     await page.getByRole('button', { name: 'Save payment' }).click();
-    await expect(page.getByText(partialAmount).first()).toBeVisible({
+    const formattedAmount = Number(partialAmount).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    await expect(page.getByText(formattedAmount).first()).toBeVisible({
         timeout: 15_000,
     });
 

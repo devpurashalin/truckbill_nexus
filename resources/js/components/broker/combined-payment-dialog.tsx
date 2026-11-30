@@ -21,7 +21,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatInr, formatPercent } from '@/lib/money';
+import { formatAmount, formatPercent } from '@/lib/display-format';
+import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 type Option = { value: string; label: string };
@@ -142,10 +143,6 @@ function toNumber(value: string | null | undefined): number | null {
     const parsed = Number(value);
 
     return Number.isFinite(parsed) ? parsed : null;
-}
-
-function money(value: string | number | null | undefined): string {
-    return value === null || value === undefined ? '—' : formatInr(value);
 }
 
 function newIdempotencyKey(): string {
@@ -360,7 +357,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                 }}
             >
                 <DialogContent
-                    className="fb-pay-dialog relative gap-0 overflow-hidden border border-slate-200 p-0 sm:max-w-6xl"
+                    className="fb-pay-dialog gap-0 overflow-hidden border border-slate-200 p-0 sm:max-w-6xl"
                     data-testid="combined-payment-modal"
                 >
                     <DialogHeader className="border-b border-slate-200 bg-slate-50 px-4 py-3 text-left">
@@ -441,11 +438,15 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                     />
                                     <Fact
                                         label="Book Balance"
-                                        value={money(context.book_balance)}
+                                        value={formatAmount(
+                                            context.book_balance,
+                                        )}
                                     />
                                     <Fact
                                         label="Group Payable"
-                                        value={money(context.group_payable)}
+                                        value={formatAmount(
+                                            context.group_payable,
+                                        )}
                                         accent
                                     />
                                 </div>
@@ -519,7 +520,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                                                     '—'}
                                                             </td>
                                                             <td className="px-2 py-1 text-end tabular-nums">
-                                                                {money(
+                                                                {formatAmount(
                                                                     payment.amount,
                                                                 )}
                                                             </td>
@@ -640,7 +641,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                                                     'text-destructive',
                                                             )}
                                                         >
-                                                            {money(
+                                                            {formatAmount(
                                                                 member.balance,
                                                             )}
                                                             {negative ? (
@@ -651,7 +652,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                                         </td>
                                                         <td className="px-3 py-2 text-end tabular-nums">
                                                             {line
-                                                                ? money(
+                                                                ? formatAmount(
                                                                       line.allocation,
                                                                   )
                                                                 : '—'}
@@ -659,7 +660,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                                         {hasOffsets ? (
                                                             <td className="px-3 py-2 text-end tabular-nums">
                                                                 {line
-                                                                    ? money(
+                                                                    ? formatAmount(
                                                                           line.offset,
                                                                       )
                                                                     : '—'}
@@ -667,7 +668,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                                         ) : null}
                                                         <td className="px-3 py-2 text-end font-semibold tabular-nums">
                                                             {line
-                                                                ? money(
+                                                                ? formatAmount(
                                                                       line.cash,
                                                                   )
                                                                 : '—'}
@@ -682,7 +683,9 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                     <span>Total Payment Amount</span>
                                     <strong>
                                         {preview
-                                            ? money(preview.payment_amount)
+                                            ? formatAmount(
+                                                  preview.payment_amount,
+                                              )
                                             : formatInr(amount ?? 0)}
                                     </strong>
                                 </div>
@@ -794,7 +797,9 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                         <p className="rounded-md border border-[#bae6fd] bg-[#f0f9ff] px-3 py-2 text-sm text-slate-700 sm:col-span-2 lg:col-span-3">
                                             Available Book Balance{' '}
                                             <strong>
-                                                {money(context.book_balance)}
+                                                {formatAmount(
+                                                    context.book_balance,
+                                                )}
                                             </strong>
                                             . Adjusts the transporter advance;
                                             no Bank or Cash payment.
@@ -1046,16 +1051,18 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                 rows: preview.lines.map((line) => [
                                     line.hire_number ?? '—',
                                     line.lr_number ?? '—',
-                                    money(line.balance),
-                                    money(line.allocation),
-                                    ...(hasOffsets ? [money(line.offset)] : []),
-                                    money(line.cash),
+                                    formatAmount(line.balance),
+                                    formatAmount(line.allocation),
+                                    ...(hasOffsets
+                                        ? [formatAmount(line.offset)]
+                                        : []),
+                                    formatAmount(line.cash),
                                 ]),
                             },
                             fields: [
                                 {
                                     label: 'Total Payment Amount',
-                                    value: money(preview.payment_amount),
+                                    value: formatAmount(preview.payment_amount),
                                     emphasis: 'total',
                                 },
                             ],

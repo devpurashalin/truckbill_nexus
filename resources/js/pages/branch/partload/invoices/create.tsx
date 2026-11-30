@@ -5,6 +5,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type EligibleLr = {
     id: string;
@@ -168,7 +169,9 @@ export default function PartloadInvoicesCreate({
                                                 <td>
                                                     {permissions.can_view_freight &&
                                                     row.freight_total !== null
-                                                        ? `₹${row.freight_total}`
+                                                        ? formatAmount(
+                                                              row.freight_total,
+                                                          )
                                                         : '—'}
                                                 </td>
                                             </tr>

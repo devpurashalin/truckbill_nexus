@@ -3,6 +3,7 @@ import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount, formatQuantity } from '@/lib/display-format';
 
 type Props = {
     permissions: {
@@ -146,7 +147,10 @@ export default function PartloadDeliveryReceiptShow({
                                         {deliveryReceipt.lr.to_station_name ??
                                             '—'}{' '}
                                         ({deliveryReceipt.lr.goods_name ?? '—'},{' '}
-                                        {deliveryReceipt.lr.packages ?? 0} pkgs)
+                                        {formatQuantity(
+                                            deliveryReceipt.lr.packages ?? 0,
+                                        )}{' '}
+                                        pkgs)
                                     </div>
                                 </div>
                             </>
@@ -154,21 +158,38 @@ export default function PartloadDeliveryReceiptShow({
                     </div>
 
                     <div className="grid gap-2 border-t px-4 py-3 text-sm md:grid-cols-4">
-                        <p>Freight: {deliveryReceipt.freight}</p>
-                        <p>Handling: {deliveryReceipt.handling_charge}</p>
-                        <p>Delivery: {deliveryReceipt.delivery_charge}</p>
-                        <p>Stationery: {deliveryReceipt.stationery_charge}</p>
-                        <p>Demurrage: {deliveryReceipt.demurrage}</p>
-                        <p>Cartage: {deliveryReceipt.cartage_charge}</p>
-                        <p>Other: {deliveryReceipt.other_charge}</p>
+                        <p>Freight: {formatAmount(deliveryReceipt.freight)}</p>
+                        <p>
+                            Handling:{' '}
+                            {formatAmount(deliveryReceipt.handling_charge)}
+                        </p>
+                        <p>
+                            Delivery:{' '}
+                            {formatAmount(deliveryReceipt.delivery_charge)}
+                        </p>
+                        <p>
+                            Stationery:{' '}
+                            {formatAmount(deliveryReceipt.stationery_charge)}
+                        </p>
+                        <p>
+                            Demurrage: {formatAmount(deliveryReceipt.demurrage)}
+                        </p>
+                        <p>
+                            Cartage:{' '}
+                            {formatAmount(deliveryReceipt.cartage_charge)}
+                        </p>
+                        <p>
+                            Other: {formatAmount(deliveryReceipt.other_charge)}
+                        </p>
                         <p>
                             GST ({deliveryReceipt.gst_pay_by},{' '}
                             {deliveryReceipt.gst_on}):{' '}
-                            {deliveryReceipt.gst_amount}
+                            {formatAmount(deliveryReceipt.gst_amount)}
                         </p>
-                        <p>Less: {deliveryReceipt.less_amount}</p>
+                        <p>Less: {formatAmount(deliveryReceipt.less_amount)}</p>
                         <p className="font-semibold">
-                            Final Amount: {deliveryReceipt.final_amount}
+                            Final Amount:{' '}
+                            {formatAmount(deliveryReceipt.final_amount)}
                         </p>
                     </div>
 
@@ -187,7 +208,10 @@ export default function PartloadDeliveryReceiptShow({
                                 }
                             </Link>{' '}
                             ({deliveryReceipt.accounting_voucher.voucher_type} ·{' '}
-                            {deliveryReceipt.accounting_voucher.total_debit})
+                            {formatAmount(
+                                deliveryReceipt.accounting_voucher.total_debit,
+                            )}
+                            )
                         </div>
                     ) : null}
 

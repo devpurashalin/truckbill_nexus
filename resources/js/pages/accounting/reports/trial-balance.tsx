@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     filters: { from_date: string | null; to_date: string | null };
@@ -133,22 +134,22 @@ export default function AccountingTrialBalance({
                                             {row.group_name}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.opening_debit}
+                                            {formatAmount(row.opening_debit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.opening_credit}
+                                            {formatAmount(row.opening_credit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.period_debit}
+                                            {formatAmount(row.period_debit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.period_credit}
+                                            {formatAmount(row.period_credit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.closing_debit}
+                                            {formatAmount(row.closing_debit)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.closing_credit}
+                                            {formatAmount(row.closing_credit)}
                                         </td>
                                     </tr>
                                 ))}
@@ -168,10 +169,10 @@ export default function AccountingTrialBalance({
                                         )}
                                     </td>
                                     <td className="px-3 py-2">
-                                        {totals.closing_debit}
+                                        {formatAmount(totals.closing_debit)}
                                     </td>
                                     <td className="px-3 py-2">
-                                        {totals.closing_credit}
+                                        {formatAmount(totals.closing_credit)}
                                     </td>
                                 </tr>
                             </tfoot>

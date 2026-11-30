@@ -23,6 +23,7 @@ import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { formatDisplayDate } from '@/lib/dates';
+import { formatWeightMt } from '@/lib/display-format';
 
 type VehicleDetail = {
     id: string;
@@ -113,13 +114,6 @@ function ownershipLabel(value: string | null): string {
         return 'Market Vehicle';
     }
     return value;
-}
-
-function formatCapacity(value: string | number | null): string {
-    if (value === null || value === '') {
-        return '—';
-    }
-    return `${value} MT`;
 }
 
 export default function VehicleShow({
@@ -242,7 +236,7 @@ export default function VehicleShow({
                                 />
                                 <FbInfoItem
                                     label="Capacity"
-                                    value={formatCapacity(vehicle.capacity_mt)}
+                                    value={formatWeightMt(vehicle.capacity_mt)}
                                 />
                                 <FbInfoItem
                                     label="Chassis"

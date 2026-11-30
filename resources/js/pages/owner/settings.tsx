@@ -14,6 +14,7 @@ import { MobileNumberInput } from '@/components/ui/mobile-number-input';
 import { StateCityFields } from '@/components/geography/state-city-fields';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { CompanyOwnerPageShell } from '@/components/owner/owner-page-header';
+import { formatPercent } from '@/lib/display-format';
 
 type DeferredSection = {
     key: string;
@@ -377,7 +378,9 @@ export default function OwnerSettings({
                                                                         }
                                                                     >
                                                                         {rate.label ??
-                                                                            `${rate.rate_percent}%`}
+                                                                            formatPercent(
+                                                                                rate.rate_percent,
+                                                                            )}
                                                                     </option>
                                                                 ),
                                                             )}

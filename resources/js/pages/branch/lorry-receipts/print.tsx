@@ -1,6 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
-import { formatMtLabel, kgToMt } from '@/lib/operational-weight';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatPercent,
+} from '@/lib/display-format';
 
 type PrintCopy = {
     key: string;
@@ -258,17 +262,19 @@ export default function LorryReceiptPrint({
                                                 {row.package_count || '—'}
                                             </td>
                                             <td className="py-2">
-                                                {formatMtLabel(
-                                                    kgToMt(row.actual_weight),
+                                                {formatKgAsMt(
+                                                    row.actual_weight,
                                                 )}{' '}
                                                 /{' '}
-                                                {formatMtLabel(
-                                                    kgToMt(row.charged_weight),
+                                                {formatKgAsMt(
+                                                    row.charged_weight,
                                                 )}
                                             </td>
                                             {copy.show_amount ? (
                                                 <td className="py-2">
-                                                    {row.freight_amount}
+                                                    {formatAmount(
+                                                        row.freight_amount,
+                                                    )}
                                                 </td>
                                             ) : null}
                                         </tr>
@@ -301,31 +307,38 @@ export default function LorryReceiptPrint({
                                 <p>
                                     Freight total:{' '}
                                     <strong>
-                                        {lorryReceipt.freight_total}
+                                        {formatAmount(
+                                            lorryReceipt.freight_total,
+                                        )}
                                     </strong>
                                 </p>
                                 <p>
                                     Additional charges:{' '}
                                     <strong>
-                                        {lorryReceipt.additional_charges_total}
+                                        {formatAmount(
+                                            lorryReceipt.additional_charges_total,
+                                        )}
                                     </strong>
                                 </p>
                                 {gstSummary && !gstSummary.exempted ? (
                                     <>
                                         <p>
-                                            GST ({gstSummary.gst_rate_percent}
-                                            %):{' '}
+                                            GST (
+                                            {formatPercent(
+                                                gstSummary.gst_rate_percent,
+                                            )}
+                                            ):{' '}
                                             <strong>
-                                                {gstSummary.gst_amount.toFixed(
-                                                    2,
+                                                {formatAmount(
+                                                    gstSummary.gst_amount,
                                                 )}
                                             </strong>
                                         </p>
                                         <p>
                                             Grand total:{' '}
                                             <strong>
-                                                {gstSummary.grand_total.toFixed(
-                                                    2,
+                                                {formatAmount(
+                                                    gstSummary.grand_total,
                                                 )}
                                             </strong>
                                         </p>
@@ -334,7 +347,9 @@ export default function LorryReceiptPrint({
                                     <p>
                                         Goods value:{' '}
                                         <strong>
-                                            {lorryReceipt.goods_value || '—'}
+                                            {formatAmount(
+                                                lorryReceipt.goods_value,
+                                            )}
                                         </strong>
                                     </p>
                                 )}

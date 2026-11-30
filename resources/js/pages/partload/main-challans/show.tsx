@@ -3,6 +3,7 @@ import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Props = {
     permissions: { can_dispatch: boolean; can_cancel: boolean };
@@ -105,7 +106,7 @@ export default function PartloadMainChallanShow({
                         <div>
                             <div className="text-muted-foreground">Total</div>
                             <div className="font-medium">
-                                {mainChallan.total_amount}
+                                {formatAmount(mainChallan.total_amount)}
                             </div>
                         </div>
                     </div>

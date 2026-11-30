@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type LedgerOption = { id: string; name: string };
 
@@ -28,13 +29,6 @@ function emptyLine(): LineDraft {
         credit_amount: '',
         narration: '',
     };
-}
-
-function formatAmount(value: number): string {
-    return value.toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
 }
 
 export default function AccountingOpeningBalanceCreate({

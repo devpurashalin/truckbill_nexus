@@ -12,6 +12,7 @@ import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatAmount } from '@/lib/display-format';
 
 type VoucherRow = {
     id: string;
@@ -340,7 +341,7 @@ export default function VouchersIndex({
                                                 />
                                             </td>
                                             <td className="tabular-nums">
-                                                {row.amount ?? '—'}
+                                                {formatAmount(row.amount)}
                                             </td>
                                             <td>
                                                 <WorkspaceStatusBadge

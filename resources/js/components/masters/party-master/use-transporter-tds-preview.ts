@@ -1,6 +1,7 @@
 import { useHttp } from '@inertiajs/react';
 import { useEffect, useMemo, useState } from 'react';
 import type { TransporterAttrs } from '@/components/masters/party-master/party-master-types';
+import { formatPercent } from '@/lib/display-format';
 
 type TdsPreviewRequest = {
     pan: string;
@@ -56,7 +57,7 @@ export function formatTdsPercent(rate: string | null | undefined): string {
         rate === '' ||
         Number.isNaN(value)
         ? ''
-        : `${value}%`;
+        : formatPercent(value);
 }
 
 function unwrap(response: TdsPreviewResponse): TdsPreviewPayload {

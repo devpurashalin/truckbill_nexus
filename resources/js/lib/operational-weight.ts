@@ -142,11 +142,3 @@ export function formatPackageCount(
     const rounded = Math.max(1, Math.round(n));
     return String(rounded);
 }
-
-export function formatMtLabel(mt: string | number | null | undefined): string {
-    const n = parseNumeric(mt);
-    if (n === null) {
-        return '—';
-    }
-    return `${formatFixed(n, 2)} MT`;
-}

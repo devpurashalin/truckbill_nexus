@@ -12,6 +12,7 @@ import {
     formatTdsPercent,
     type TransporterTdsPreview,
 } from '@/components/masters/party-master/use-transporter-tds-preview';
+import { formatPercent } from '@/lib/display-format';
 
 const PAN_STATUS_OPTIONS = [
     { value: 'active', label: 'Active' },
@@ -217,9 +218,10 @@ export function TransporterTdsPanel({
                 >
                     <div className="space-y-1 text-sm">
                         <p className="font-medium text-foreground">
-                            Stored TDS % ({tdsRefresh.stored_rate}%) differs
+                            Stored TDS % (
+                            {formatPercent(tdsRefresh.stored_rate)}) differs
                             from applicable rule rate (
-                            {tdsRefresh.calculated_rate}%).
+                            {formatPercent(tdsRefresh.calculated_rate)}).
                         </p>
                         {tdsRefresh.explanation ? (
                             <p className="text-xs text-muted-foreground">

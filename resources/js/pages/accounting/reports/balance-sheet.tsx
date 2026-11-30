@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Line = { ledger_id: string; ledger_name: string; amount: string };
 
@@ -45,12 +46,16 @@ function Section({
                     {rows.map((row) => (
                         <tr key={row.ledger_id} className="border-b">
                             <td className="py-1.5">{row.ledger_name}</td>
-                            <td className="py-1.5 text-right">{row.amount}</td>
+                            <td className="py-1.5 text-right">
+                                {formatAmount(row.amount)}
+                            </td>
                         </tr>
                     ))}
                     <tr className="font-medium">
                         <td className="py-2">{totalLabel}</td>
-                        <td className="py-2 text-right">{total}</td>
+                        <td className="py-2 text-right">
+                            {formatAmount(total)}
+                        </td>
                     </tr>
                 </tbody>
             </table>

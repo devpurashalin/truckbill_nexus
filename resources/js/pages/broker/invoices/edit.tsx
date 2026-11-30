@@ -10,6 +10,7 @@ import {
     LrfPage,
     LrfSection,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import { formatAmount } from '@/lib/display-format';
 
 type EligibleLr = {
     id: string;
@@ -89,7 +90,9 @@ function ReceiptChecklist({
                             {lr.lr_date ? ` · ${lr.lr_date}` : ''}
                             {lr.memo_number ? ` · Memo ${lr.memo_number}` : ''}
                             {lr.pod_number ? ` · POD ${lr.pod_number}` : ''}
-                            {lr.freight_total ? ` · ${lr.freight_total}` : ''}
+                            {lr.freight_total
+                                ? ` · ${formatAmount(lr.freight_total)}`
+                                : ''}
                         </span>
                     </label>
                 </li>
@@ -179,8 +182,9 @@ export default function BrokerInvoiceEdit({
                 },
                 {
                     label: 'Invoice total',
-                    value:
-                        preview?.invoice_total ?? invoice.invoice_total ?? '—',
+                    value: formatAmount(
+                        preview?.invoice_total ?? invoice.invoice_total,
+                    ),
                 },
             ]);
             setConfirmOpen(true);
@@ -340,8 +344,9 @@ export default function BrokerInvoiceEdit({
                                                     Taxable
                                                 </dt>
                                                 <dd>
-                                                    {preview.taxable_total ??
-                                                        '—'}
+                                                    {formatAmount(
+                                                        preview.taxable_total,
+                                                    )}
                                                 </dd>
                                             </div>
                                             <div>
@@ -349,7 +354,9 @@ export default function BrokerInvoiceEdit({
                                                     Total GST
                                                 </dt>
                                                 <dd>
-                                                    {preview.gst_amount ?? '—'}
+                                                    {formatAmount(
+                                                        preview.gst_amount,
+                                                    )}
                                                 </dd>
                                             </div>
                                             <div>
@@ -357,8 +364,9 @@ export default function BrokerInvoiceEdit({
                                                     Invoice total
                                                 </dt>
                                                 <dd className="font-semibold">
-                                                    {preview.invoice_total ??
-                                                        '—'}
+                                                    {formatAmount(
+                                                        preview.invoice_total,
+                                                    )}
                                                 </dd>
                                             </div>
                                         </dl>

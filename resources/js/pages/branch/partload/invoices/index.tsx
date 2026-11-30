@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { formatAmount } from '@/lib/display-format';
 
 type InvoiceRow = {
     id: string;
@@ -109,13 +110,17 @@ export default function PartloadInvoicesIndex({
                                             <td>
                                                 {permissions.can_view_freight &&
                                                 row.invoice_total !== null
-                                                    ? `₹${row.invoice_total}`
+                                                    ? formatAmount(
+                                                          row.invoice_total,
+                                                      )
                                                     : '—'}
                                             </td>
                                             <td>
                                                 {permissions.can_view_freight &&
                                                 row.balance_due !== null
-                                                    ? `₹${row.balance_due}`
+                                                    ? formatAmount(
+                                                          row.balance_due,
+                                                      )
                                                     : '—'}
                                             </td>
                                             <td className="text-right">

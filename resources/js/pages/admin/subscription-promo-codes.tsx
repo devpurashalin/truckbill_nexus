@@ -23,6 +23,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatInr } from '@/lib/money';
+import { formatPercent } from '@/lib/display-format';
 
 type ModuleOption = { value: string; label: string };
 type DiscountTypeOption = { value: string; label: string };
@@ -103,7 +104,7 @@ export default function SubscriptionPromoCodes({
                 priority: 0,
                 cell: (row) => {
                     if (row.discount_type === 'percentage') {
-                        return `${Number(row.discount_value)}% off`;
+                        return `${formatPercent(row.discount_value)} off`;
                     }
                     if (row.discount_type === 'fixed') {
                         return `${formatInr(row.discount_value)} off`;

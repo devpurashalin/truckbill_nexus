@@ -3,6 +3,11 @@ import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatQuantity,
+} from '@/lib/display-format';
 
 type Props = {
     permissions: {
@@ -134,11 +139,11 @@ export default function PartloadChallanShow({
                         </div>
                         <div>
                             <div className="text-xs text-muted-foreground">
-                                Packages / Weight (kg)
+                                Packages / Weight
                             </div>
                             <div className="font-medium">
-                                {challan.total_packages} /{' '}
-                                {challan.total_weight_kg}
+                                {formatQuantity(challan.total_packages)} /{' '}
+                                {formatKgAsMt(challan.total_weight_kg)}
                             </div>
                         </div>
                         <div>
@@ -146,7 +151,8 @@ export default function PartloadChallanShow({
                                 To Pay / Paid
                             </div>
                             <div className="font-medium">
-                                {challan.to_pay_amount} / {challan.paid_amount}
+                                {formatAmount(challan.to_pay_amount)} /{' '}
+                                {formatAmount(challan.paid_amount)}
                             </div>
                         </div>
                         <div>
@@ -154,7 +160,7 @@ export default function PartloadChallanShow({
                                 TOTAL
                             </div>
                             <div className="font-medium">
-                                {challan.total_amount}
+                                {formatAmount(challan.total_amount)}
                             </div>
                         </div>
                     </div>
@@ -202,13 +208,13 @@ export default function PartloadChallanShow({
                                             {line.to_station_name}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.packages}
+                                            {formatQuantity(line.packages)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.weight_kg}
+                                            {formatKgAsMt(line.weight_kg)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.freight_amount}
+                                            {formatAmount(line.freight_amount)}
                                         </td>
                                         <td className="px-3 py-2">
                                             {line.freight_payment_term ?? '—'}

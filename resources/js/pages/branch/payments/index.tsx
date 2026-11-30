@@ -9,6 +9,7 @@ import {
 import { PageShell } from '@/components/page-shell';
 import { MetricCard } from '@/components/ui/metric-card';
 import { formatDisplayDate } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
 
 type PaymentRow = {
     id: string;
@@ -27,10 +28,6 @@ type PaymentRow = {
 type Props = {
     payments: PaymentRow[];
 };
-
-function formatMoney(value: string): string {
-    return `₹${value}`;
-}
 
 export default function PaymentsIndex({ payments }: Props) {
     const settlementTotal = useMemo(
@@ -66,19 +63,19 @@ export default function PaymentsIndex({ payments }: Props) {
                 id: 'received',
                 header: 'Received',
                 priority: 2,
-                cell: (row) => formatMoney(row.amount_received),
+                cell: (row) => formatAmount(row.amount_received),
             },
             {
                 id: 'tds',
                 header: 'TDS',
                 priority: 2,
-                cell: (row) => formatMoney(row.tds_amount),
+                cell: (row) => formatAmount(row.tds_amount),
             },
             {
                 id: 'settlement',
                 header: 'Settlement',
                 priority: 1,
-                cell: (row) => formatMoney(row.settlement_amount),
+                cell: (row) => formatAmount(row.settlement_amount),
             },
             {
                 id: 'mode',
@@ -107,7 +104,7 @@ export default function PaymentsIndex({ payments }: Props) {
                         label="Settlement total"
                         value={
                             Number.isFinite(settlementTotal)
-                                ? formatMoney(settlementTotal.toFixed(2))
+                                ? formatAmount(settlementTotal)
                                 : '—'
                         }
                         tone="green"

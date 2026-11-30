@@ -17,7 +17,7 @@ import {
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import { Button } from '@/components/ui/button';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-import { formatKgAsMt2 } from '@/lib/decimal-format';
+import { formatKgAsMt } from '@/lib/display-format';
 import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
@@ -317,13 +317,13 @@ export default function LinkedBiltyShow({
                                     />
                                     <FbInfoItem
                                         label="Actual (MT)"
-                                        value={formatKgAsMt2(
+                                        value={formatKgAsMt(
                                             group.totals.actual_weight_kg,
                                         )}
                                     />
                                     <FbInfoItem
                                         label="Charged (MT)"
-                                        value={formatKgAsMt2(
+                                        value={formatKgAsMt(
                                             group.totals.charged_weight_kg,
                                         )}
                                     />
@@ -364,7 +364,7 @@ export default function LinkedBiltyShow({
                             'Customer',
                             'Consignor → Consignee',
                             'Route',
-                            'Charged (MT)',
+                            'Charged Weight',
                             'Freight',
                             'Lorry Hire',
                             'Net Payable',
@@ -403,7 +403,7 @@ export default function LinkedBiltyShow({
                                     {member.lorry_receipt.to_text ?? '—'}
                                 </td>
                                 <td className="px-3 py-2 text-end tabular-nums">
-                                    {formatKgAsMt2(
+                                    {formatKgAsMt(
                                         member.lorry_receipt.charged_weight_kg,
                                     )}
                                 </td>
@@ -452,7 +452,7 @@ export default function LinkedBiltyShow({
                                 Total ({group.totals.count} Bilties)
                             </td>
                             <td className="px-3 py-2 text-end tabular-nums">
-                                {formatKgAsMt2(group.totals.charged_weight_kg)}
+                                {formatKgAsMt(group.totals.charged_weight_kg)}
                             </td>
                             <td className="px-3 py-2 text-end tabular-nums">
                                 {money(group.totals.freight)}

@@ -12,6 +12,7 @@ import { SearchablePartySelect } from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type InvoiceRow = {
     id: string;
@@ -131,7 +132,7 @@ export default function CustomerInvoicesIndex({
                 className: 'whitespace-nowrap tabular-nums',
                 cell: (row) =>
                     permissions.can_view_freight
-                        ? `₹${row.invoice_total}`
+                        ? formatAmount(row.invoice_total)
                         : '—',
             },
             {
@@ -141,7 +142,7 @@ export default function CustomerInvoicesIndex({
                 className: 'whitespace-nowrap tabular-nums',
                 cell: (row) =>
                     permissions.can_view_freight && row.paid_amount
-                        ? `₹${row.paid_amount}`
+                        ? formatAmount(row.paid_amount)
                         : '—',
             },
             {
@@ -150,7 +151,9 @@ export default function CustomerInvoicesIndex({
                 priority: 2,
                 className: 'whitespace-nowrap tabular-nums',
                 cell: (row) =>
-                    permissions.can_view_freight ? `₹${row.balance_due}` : '—',
+                    permissions.can_view_freight
+                        ? formatAmount(row.balance_due)
+                        : '—',
             },
             {
                 id: 'status',

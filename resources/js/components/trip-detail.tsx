@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Gauge } from 'lucide-react';
+import { formatPercent } from '@/lib/display-format';
+import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
 export function TripDetailPage({
@@ -132,17 +134,6 @@ export type TripProfitProps = {
     diesel_expected_vs_actual_available?: boolean;
 };
 
-function formatInr(value: string): string {
-    const n = Number(value);
-    if (!Number.isFinite(n)) {
-        return value;
-    }
-    return n.toLocaleString('en-IN', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-    });
-}
-
 export function TripFinancialSummary({
     profit,
     distanceKm,
@@ -159,7 +150,7 @@ export function TripFinancialSummary({
     const freightBarPct = Math.min(100, (revenue / scale) * 100);
     const expenseBarPct = Math.min(100, (expenseAmount / scale) * 100);
     const marginLabel =
-        revenue > 0 ? `${((profitAmount / revenue) * 100).toFixed(1)}%` : '—';
+        revenue > 0 ? formatPercent((profitAmount / revenue) * 100) : '—';
     const distance = distanceKm ? Number(distanceKm) : 0;
 
     const perKmRows =
@@ -167,15 +158,15 @@ export function TripFinancialSummary({
             ? [
                   {
                       label: 'Revenue / KM',
-                      value: `₹${formatInr(String(revenue / distance))}`,
+                      value: formatInr(revenue / distance),
                   },
                   {
                       label: 'Expense / KM',
-                      value: `₹${formatInr(String(expenseAmount / distance))}`,
+                      value: formatInr(expenseAmount / distance),
                   },
                   {
                       label: 'Profit / KM',
-                      value: `₹${formatInr(String(profitAmount / distance))}`,
+                      value: formatInr(profitAmount / distance),
                   },
               ]
             : [];
@@ -204,8 +195,8 @@ export function TripFinancialSummary({
                         isProfit ? 'is-profit' : 'is-loss',
                     )}
                 >
-                    {isProfit ? 'Profit' : 'Loss'} ₹
-                    {formatInr(String(Math.abs(profitAmount)))}
+                    {isProfit ? 'Profit' : 'Loss'}{' '}
+                    {formatInr(Math.abs(profitAmount))}
                 </span>
             </div>
             <div className="trip-financial-summary__body">
@@ -215,7 +206,7 @@ export function TripFinancialSummary({
                             Freight
                         </span>
                         <span className="trip-financial-summary__stat-value">
-                            ₹{formatInr(profit.agreed_freight)}
+                            {formatInr(profit.agreed_freight)}
                         </span>
                     </div>
                     {Number(profit.additional_charges) > 0 ? (
@@ -224,7 +215,7 @@ export function TripFinancialSummary({
                                 Additional
                             </span>
                             <span className="trip-financial-summary__stat-value">
-                                ₹{formatInr(profit.additional_charges)}
+                                {formatInr(profit.additional_charges)}
                             </span>
                         </div>
                     ) : null}
@@ -233,7 +224,7 @@ export function TripFinancialSummary({
                             Expenses
                         </span>
                         <span className="trip-financial-summary__stat-value trip-financial-summary__stat-value--expense">
-                            ₹{formatInr(profit.total_expenses)}
+                            {formatInr(profit.total_expenses)}
                         </span>
                     </div>
                     <div className="trip-financial-summary__stat trip-financial-summary__stat--result">
@@ -246,7 +237,7 @@ export function TripFinancialSummary({
                                 isProfit ? 'is-profit' : 'is-loss',
                             )}
                         >
-                            ₹{formatInr(profit.trip_profit)}
+                            {formatInr(profit.trip_profit)}
                         </span>
                     </div>
                 </div>
@@ -273,13 +264,13 @@ export function TripFinancialSummary({
                     <div className="trip-financial-summary__row">
                         <span className="text-slate-500">Diesel</span>
                         <span className="font-semibold text-slate-800 tabular-nums">
-                            ₹{formatInr(profit.diesel_cost)}
+                            {formatInr(profit.diesel_cost)}
                         </span>
                     </div>
                     <div className="trip-financial-summary__row">
                         <span className="text-slate-500">Other expenses</span>
                         <span className="font-semibold text-slate-800 tabular-nums">
-                            ₹{formatInr(profit.other_expenses)}
+                            {formatInr(profit.other_expenses)}
                         </span>
                     </div>
                     {perKmRows.map((row) => (
@@ -342,7 +333,7 @@ export function TripDieselCard({
                             Diesel cost
                         </span>
                         <span className="trip-performance-metrics__value">
-                            ₹{formatInr(profit.diesel_cost)}
+                            {formatInr(profit.diesel_cost)}
                         </span>
                     </div>
                     <div className="trip-performance-metrics__item">
@@ -389,7 +380,7 @@ export function TripDieselCard({
                             <span>Expected amount</span>
                             <span className="font-medium text-slate-800 tabular-nums">
                                 {profit.planned_diesel_amount
-                                    ? `₹${formatInr(profit.planned_diesel_amount)}`
+                                    ? formatInr(profit.planned_diesel_amount)
                                     : '—'}
                             </span>
                         </div>
@@ -398,7 +389,7 @@ export function TripDieselCard({
                             <span className="font-medium text-slate-800 tabular-nums">
                                 {profit.diesel_amount_variance !== null &&
                                 profit.diesel_amount_variance !== undefined
-                                    ? `₹${formatInr(profit.diesel_amount_variance)}`
+                                    ? formatInr(profit.diesel_amount_variance)
                                     : '—'}
                             </span>
                         </div>
@@ -461,14 +452,14 @@ export function TripKmBar({
                         <span className="trip-detail-km-bar__label">
                             Allocated freight
                         </span>
-                        <strong>₹{formatInr(totalFreight)}</strong>
+                        <strong>{formatInr(totalFreight)}</strong>
                     </div>
                     {lrFreight ? (
                         <div className="trip-detail-km-bar__item">
                             <span className="trip-detail-km-bar__label">
                                 LR freight
                             </span>
-                            <strong>₹{formatInr(lrFreight)}</strong>
+                            <strong>{formatInr(lrFreight)}</strong>
                         </div>
                     ) : null}
                     {additionalCharges && Number(additionalCharges) > 0 ? (
@@ -476,14 +467,14 @@ export function TripKmBar({
                             <span className="trip-detail-km-bar__label">
                                 LR additional
                             </span>
-                            <strong>₹{formatInr(additionalCharges)}</strong>
+                            <strong>{formatInr(additionalCharges)}</strong>
                         </div>
                     ) : null}
                     <div className="trip-detail-km-bar__item">
                         <span className="trip-detail-km-bar__label">
                             Total expenses
                         </span>
-                        <strong>₹{formatInr(totalExpenses)}</strong>
+                        <strong>{formatInr(totalExpenses)}</strong>
                     </div>
                     <div className="trip-detail-km-bar__item">
                         <span className="trip-detail-km-bar__label">

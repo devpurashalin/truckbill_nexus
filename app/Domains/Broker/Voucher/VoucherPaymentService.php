@@ -16,7 +16,7 @@ use App\Models\LorryHire;
 use App\Models\TransporterVoucher;
 use App\Models\User;
 use App\Support\Audit\AuditedTransaction;
-use App\Support\Presentation\Money;
+use App\Support\Formatting\DisplayNumberFormatter;
 use Illuminate\Support\Collection;
 use Illuminate\Validation\ValidationException;
 
@@ -109,7 +109,7 @@ final class VoucherPaymentService
         $available = $this->bookBalance->availableBalance($company, $branch, $transporterId);
         if (bccomp($total, $available, 2) === 1) {
             throw ValidationException::withMessages([
-                'lines' => TransporterBookBalanceService::exceedsBalanceMessage('Total adjustment of '.Money::inr($total), $available),
+                'lines' => TransporterBookBalanceService::exceedsBalanceMessage('Total adjustment of '.DisplayNumberFormatter::amount($total), $available),
             ]);
         }
     }

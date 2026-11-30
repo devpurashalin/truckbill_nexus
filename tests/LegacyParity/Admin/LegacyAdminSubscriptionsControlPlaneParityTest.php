@@ -52,8 +52,8 @@ use App\Models\SubscriptionPromoCode;
 use App\Models\SubscriptionTaxSetting;
 use App\Models\User;
 use App\Support\Audit\AuditEntry;
+use App\Support\Formatting\DisplayNumberFormatter;
 use App\Support\Idempotency\IdempotencyRecord;
-use App\Support\Presentation\Money;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
 use Database\Seeders\RbacSeeder;
@@ -183,9 +183,9 @@ test('LEG-ADM-01269 money helper formats rupees with 2 decimal places as string'
 });
 
 test('LEG-ADM-01270 money helper displays formatted rupees with currency symbol and commas', function (): void {
-    expect(Money::inr('25164.24'))->toBe('₹25,164.24')
-        ->and(Money::inr('1000000'))->toBe('₹10,00,000')
-        ->and(Money::inr('0'))->toBe('₹0');
+    expect(DisplayNumberFormatter::amount('25164.24'))->toBe('₹25,164.24')
+        ->and(DisplayNumberFormatter::amount('1000000'))->toBe('₹10,00,000.00')
+        ->and(DisplayNumberFormatter::amount('0'))->toBe('₹0.00');
 });
 
 test('LEG-ADM-01271 money helper converts rupees to paise and vice versa with precision', function (): void {

@@ -154,7 +154,7 @@ test('party view shows partload default charges only for entitled customer parti
         ->assertInertia(fn (Assert $page) => $page
             ->where('party.sections', fn ($sections): bool => collect($sections)->contains(
                 fn (array $section): bool => $section['key'] === 'partload_charges'
-                    && $section['items'][0] === ['label' => 'Bilty Charge', 'value' => '₹50']
+                    && $section['items'][0] === ['label' => 'Bilty Charge', 'value' => '₹50.00']
                     && $section['items'][1] === ['label' => 'Surcharge', 'value' => '2.5%'],
             )));
 

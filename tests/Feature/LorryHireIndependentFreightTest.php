@@ -1,9 +1,15 @@
 <?php
 
 use App\Domains\Broker\LorryHire\LorryHireService;
+use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Support\FreightRateTypeCatalog;
+use App\Domains\Rbac\Enums\PermissionDomain;
+use App\Domains\Rbac\PermissionCodes;
+use App\Domains\Rbac\RoleAssignmentService;
 use App\Models\LorryHire;
+use App\Models\Role;
+use App\Models\User;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
@@ -76,6 +82,7 @@ test('create form presents inherited bilty summary, payee and catalog rate types
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $lr = brokerCreateBrokerLr($ctx);
+    $lr->load(['consignor', 'consignee', 'goodsRows']);
 
     rbacHttpAs($ctx['member'], $ctx);
 
@@ -87,6 +94,9 @@ test('create form presents inherited bilty summary, payee and catalog rate types
             ->where('lorryReceipt.loading_station', 'Mumbai City, Maharashtra')
             ->where('lorryReceipt.unloading_station', 'Pune, Maharashtra')
             ->where('lorryReceipt.customer_name', 'Broker Billing Customer')
+            ->where('lorryReceipt.consignor_name', $lr->consignor->name)
+            ->where('lorryReceipt.consignee_name', $lr->consignee->name)
+            ->where('customer_freight.lines.0.lr_goods_row_id', $lr->goodsRows->first()->id)
             ->where('payee.id', $lr->intended_payee_party_id)
             ->where('payeeBlockedReason', null)
             ->has('goodsRows.0.id')
@@ -96,6 +106,32 @@ test('create form presents inherited bilty summary, payee and catalog rate types
             ->has('defaults.hire_date')
             ->missing('transporterOptions')
             ->missing('payeeRequired'));
+});
+
+test('create form hides customer freight from a No-Freight viewer but keeps bilty parties', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $lr = brokerCreateBrokerLr($ctx);
+    $lr->load(['consignor', 'consignee']);
+
+    $viewer = User::factory()->customer()->create();
+    $workspace = app(CompanyWorkspaceService::class);
+    $membership = $workspace->addMembership($ctx['company'], $viewer, 'Join no freight viewer');
+    $assignment = $workspace->assignBranch($membership, $ctx['branch'], 'Assign no freight viewer');
+    $role = Role::query()->where('slug', 'customer.viewer_no_freight')->where('domain', PermissionDomain::Customer->value)->firstOrFail();
+    app(RoleAssignmentService::class)->assignCustomerBranchRole($ctx['owner'], $membership, $ctx['branch'], $assignment, $role, 'Grant no-freight viewer');
+    tripGrant('customer.viewer_no_freight', PermissionCodes::LR_VIEW);
+    tripGrant('customer.viewer_no_freight', PermissionCodes::BROKER_LORRY_HIRE_CREATE);
+
+    rbacHttpAs($viewer, $ctx);
+
+    $this->get(route('branch.broker.lorry-hires.create-from-lr', [$lr]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('permissions.can_view_customer_freight', false)
+            ->where('customer_freight', null)
+            ->where('lorryReceipt.consignor_name', $lr->consignor->name)
+            ->where('lorryReceipt.consignee_name', $lr->consignee->name));
 });
 
 test('create form blocks hire when the bilty has no resolvable payee', function () {

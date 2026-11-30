@@ -19,6 +19,7 @@ import InputError from '@/components/input-error';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { formatAmount, formatPercent } from '@/lib/display-format';
 
 type Props = {
     invoice: {
@@ -287,27 +288,37 @@ export default function BrokerInvoiceShow({
                                 <FbInfoGrid>
                                     <FbInfoItem
                                         label="Base Amount (Taxable)"
-                                        value={invoice.taxable_total}
+                                        value={formatAmount(
+                                            invoice.taxable_total,
+                                        )}
                                     />
                                     <FbInfoItem
-                                        label={`CGST${invoice.cgst_rate ? ` (${invoice.cgst_rate}%)` : ''}`}
-                                        value={invoice.cgst_amount ?? '0.00'}
+                                        label={`CGST${invoice.cgst_rate ? ` (${formatPercent(invoice.cgst_rate)})` : ''}`}
+                                        value={formatAmount(
+                                            invoice.cgst_amount ?? '0.00',
+                                        )}
                                     />
                                     <FbInfoItem
-                                        label={`SGST${invoice.sgst_rate ? ` (${invoice.sgst_rate}%)` : ''}`}
-                                        value={invoice.sgst_amount ?? '0.00'}
+                                        label={`SGST${invoice.sgst_rate ? ` (${formatPercent(invoice.sgst_rate)})` : ''}`}
+                                        value={formatAmount(
+                                            invoice.sgst_amount ?? '0.00',
+                                        )}
                                     />
                                     <FbInfoItem
-                                        label={`IGST${invoice.igst_rate ? ` (${invoice.igst_rate}%)` : ''}`}
-                                        value={invoice.igst_amount ?? '0.00'}
+                                        label={`IGST${invoice.igst_rate ? ` (${formatPercent(invoice.igst_rate)})` : ''}`}
+                                        value={formatAmount(
+                                            invoice.igst_amount ?? '0.00',
+                                        )}
                                     />
                                     <FbInfoItem
                                         label="Total GST"
-                                        value={invoice.gst_amount}
+                                        value={formatAmount(invoice.gst_amount)}
                                     />
                                     <FbInfoItem
                                         label="Net Amount (After GST)"
-                                        value={invoice.invoice_total}
+                                        value={formatAmount(
+                                            invoice.invoice_total,
+                                        )}
                                         accent
                                     />
                                 </FbInfoGrid>
@@ -345,7 +356,9 @@ export default function BrokerInvoiceShow({
                                                     {line.memo_number ?? '—'}
                                                 </td>
                                                 <td className="px-3 py-2 text-right tabular-nums">
-                                                    {line.line_total ?? '—'}
+                                                    {formatAmount(
+                                                        line.line_total,
+                                                    )}
                                                 </td>
                                             </tr>
                                         ))}
@@ -440,13 +453,17 @@ export default function BrokerInvoiceShow({
                         <FbFinancialSummary
                             balanceDue={balanceDueFlag}
                             cleared={cleared}
-                            trAmount={invoice.invoice_total ?? '—'}
-                            deductions={invoice.customer_tds_amount ?? '—'}
-                            balance={invoice.balance_due ?? '—'}
+                            trAmount={formatAmount(invoice.invoice_total)}
+                            deductions={formatAmount(
+                                invoice.customer_tds_amount,
+                            )}
+                            balance={formatAmount(invoice.balance_due)}
                             rows={[
                                 {
                                     label: 'Received',
-                                    value: invoice.amount_received ?? '—',
+                                    value: formatAmount(
+                                        invoice.amount_received,
+                                    ),
                                     tone: toneWhenNonZero(
                                         invoice.amount_received,
                                         'positive',
@@ -454,7 +471,9 @@ export default function BrokerInvoiceShow({
                                 },
                                 {
                                     label: 'Customer TDS',
-                                    value: invoice.customer_tds_amount ?? '—',
+                                    value: formatAmount(
+                                        invoice.customer_tds_amount,
+                                    ),
                                     tone: toneWhenNonZero(
                                         invoice.customer_tds_amount,
                                         'warning',
@@ -462,11 +481,11 @@ export default function BrokerInvoiceShow({
                                 },
                                 {
                                     label: 'Taxable',
-                                    value: invoice.taxable_total ?? '—',
+                                    value: formatAmount(invoice.taxable_total),
                                 },
                                 {
                                     label: 'GST',
-                                    value: invoice.gst_amount ?? '—',
+                                    value: formatAmount(invoice.gst_amount),
                                     tone: 'info',
                                 },
                             ]}
@@ -508,11 +527,11 @@ function PaymentsPanel({
             },
             {
                 label: 'Invoice total',
-                value: invoice.invoice_total ?? '—',
+                value: formatAmount(invoice.invoice_total),
             },
             {
                 label: 'Current outstanding',
-                value: invoice.balance_due ?? '—',
+                value: formatAmount(invoice.balance_due),
             },
             { label: 'Proposed receipt', value: read('amount_received', '—') },
             { label: 'Customer TDS', value: read('tds_amount', '0') },
@@ -558,13 +577,15 @@ function PaymentsPanel({
                                         {p.payment_mode ?? '—'}
                                     </td>
                                     <td className="px-3 py-2">
-                                        {p.amount_received ?? '—'}
+                                        {formatAmount(p.amount_received)}
                                     </td>
                                     <td className="px-3 py-2">
-                                        {p.tds_amount ?? '—'}
+                                        {formatAmount(p.tds_amount)}
                                     </td>
                                     <td className="px-3 py-2">
-                                        {p.deduction_amount ?? '0.00'}
+                                        {formatAmount(
+                                            p.deduction_amount ?? '0.00',
+                                        )}
                                         {p.deduction_reason
                                             ? ` (${p.deduction_reason})`
                                             : ''}
@@ -605,8 +626,10 @@ function PaymentsPanel({
                                     Record payment
                                 </h3>
                                 <span className="text-xs font-medium text-muted-foreground">
-                                    Remaining Balance: ₹
-                                    {invoice.balance_due ?? '0.00'}
+                                    Remaining Balance:{' '}
+                                    {formatAmount(
+                                        invoice.balance_due ?? '0.00',
+                                    )}
                                 </span>
                             </div>
                             <div className="space-y-1.5">

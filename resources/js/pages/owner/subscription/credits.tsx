@@ -7,6 +7,7 @@ import {
 import { CompanyOwnerPageShell } from '@/components/owner/owner-page-header';
 import { Button } from '@/components/ui/button';
 import { formatDisplayDateSmart } from '@/lib/dates';
+import { formatPercent, formatQuantity } from '@/lib/display-format';
 
 type Props = {
     company: { id: string; name: string; status: string };
@@ -71,7 +72,7 @@ export default function SubscriptionCredits({
                 header: 'Amount',
                 priority: 2,
                 className: 'font-mono',
-                cell: (row) => row.amount,
+                cell: (row) => formatQuantity(row.amount),
             },
             {
                 id: 'reason',
@@ -121,7 +122,7 @@ export default function SubscriptionCredits({
                                     <p className="mt-1 text-xs text-muted-foreground">
                                         {quota.period_start || '—'} →{' '}
                                         {quota.period_end || '—'} ·{' '}
-                                        {quota.percent_used}%
+                                        {formatPercent(quota.percent_used)}
                                         {quota.alert ? ' · alert' : ''}
                                         {quota.block ? ' · block' : ''}
                                     </p>
@@ -141,7 +142,7 @@ export default function SubscriptionCredits({
                                 {ledger.unit}
                             </p>
                             <p className="text-2xl font-semibold">
-                                {ledger.balance}
+                                {formatQuantity(ledger.balance)}
                             </p>
                             <p className="mt-1 text-xs text-muted-foreground">
                                 {ledger.ledger_type}

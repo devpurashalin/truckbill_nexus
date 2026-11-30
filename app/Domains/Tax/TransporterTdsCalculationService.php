@@ -5,6 +5,7 @@ namespace App\Domains\Tax;
 use App\Domains\Tax\Enums\PanStatus;
 use App\Domains\Tax\Exceptions\TaxDomainException;
 use App\Domains\Tax\Exceptions\TdsNoMatchException;
+use App\Support\Formatting\DisplayNumberFormatter;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -130,10 +131,10 @@ final class TransporterTdsCalculationService
             goodsVehicleCount: $goodsVehicleCount,
             overrideState: false,
             explanation: sprintf(
-                'Matched rule %s (priority %d) at %s%%.',
+                'Matched rule %s (priority %d) at %s.',
                 $rule->code,
                 (int) $rule->priority,
-                $calculatedRate,
+                DisplayNumberFormatter::percent($calculatedRate),
             ),
         );
     }

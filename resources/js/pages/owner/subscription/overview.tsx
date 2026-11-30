@@ -5,6 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import {
+    formatAmount,
+    formatPercent,
+    formatQuantity,
+} from '@/lib/display-format';
 
 type Props = {
     company: { id: string; name: string; status: string };
@@ -370,7 +375,9 @@ export default function SubscriptionOverview({
                                 </dt>
                                 <dd>
                                     {storage.percent_of_allocation != null
-                                        ? `${storage.percent_of_allocation}%`
+                                        ? formatPercent(
+                                              storage.percent_of_allocation,
+                                          )
                                         : '—'}
                                     {storage.threshold_warning
                                         ? ' · warning'
@@ -406,7 +413,7 @@ export default function SubscriptionOverview({
                                     <p className="text-xs text-muted-foreground">
                                         Period {quota.period_start || '—'} →{' '}
                                         {quota.period_end || '—'} ·{' '}
-                                        {quota.percent_used}%
+                                        {formatPercent(quota.percent_used)}
                                         {quota.alert ? ' · alert' : ''}
                                         {quota.block ? ' · block' : ''}
                                     </p>
@@ -467,14 +474,20 @@ export default function SubscriptionOverview({
                                     <dt className="text-muted-foreground">
                                         List annual
                                     </dt>
-                                    <dd>₹ {subscription.list_annual_total}</dd>
+                                    <dd>
+                                        {formatAmount(
+                                            subscription.list_annual_total,
+                                        )}
+                                    </dd>
                                 </div>
                                 <div className="flex justify-between gap-4">
                                     <dt className="text-muted-foreground">
                                         Discounted annual
                                     </dt>
                                     <dd>
-                                        ₹ {subscription.discounted_annual_total}
+                                        {formatAmount(
+                                            subscription.discounted_annual_total,
+                                        )}
                                     </dd>
                                 </div>
                             </dl>
@@ -616,7 +629,7 @@ export default function SubscriptionOverview({
                                         {ledger.unit}
                                     </p>
                                     <p className="text-xl font-semibold">
-                                        {ledger.balance}
+                                        {formatQuantity(ledger.balance)}
                                     </p>
                                 </li>
                             ))}

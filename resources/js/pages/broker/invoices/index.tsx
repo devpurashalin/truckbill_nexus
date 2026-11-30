@@ -9,6 +9,7 @@ import {
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type InvoiceRow = {
     id: string;
@@ -145,10 +146,12 @@ export default function BrokerInvoicesIndex({
                                                 />
                                             </td>
                                             <td className="text-end tabular-nums">
-                                                {row.invoice_total ?? '—'}
+                                                {formatAmount(
+                                                    row.invoice_total,
+                                                )}
                                             </td>
                                             <td className="text-end tabular-nums">
-                                                {row.balance_due ?? '—'}
+                                                {formatAmount(row.balance_due)}
                                             </td>
                                             <td>
                                                 <div className="flex justify-center">

@@ -1,5 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatQuantity,
+} from '@/lib/display-format';
 
 type ChildLine = {
     id: string;
@@ -150,19 +155,23 @@ export default function PartloadMainChallanPrint({
                                     <td className="py-2">
                                         {line.to_station_name ?? '—'}
                                     </td>
-                                    <td className="py-2">{line.paid_amount}</td>
                                     <td className="py-2">
-                                        {line.to_pay_amount}
+                                        {formatAmount(line.paid_amount)}
                                     </td>
                                     <td className="py-2">
-                                        {labCro.toFixed(2)}
-                                    </td>
-                                    <td className="py-2">{katHd.toFixed(2)}</td>
-                                    <td className="py-2">
-                                        {line.to_pay_amount}
+                                        {formatAmount(line.to_pay_amount)}
                                     </td>
                                     <td className="py-2">
-                                        {totalBooking.toFixed(2)}
+                                        {formatAmount(labCro)}
+                                    </td>
+                                    <td className="py-2">
+                                        {formatAmount(katHd)}
+                                    </td>
+                                    <td className="py-2">
+                                        {formatAmount(line.to_pay_amount)}
+                                    </td>
+                                    <td className="py-2">
+                                        {formatAmount(totalBooking)}
                                     </td>
                                 </tr>
                             );
@@ -171,16 +180,29 @@ export default function PartloadMainChallanPrint({
                 </table>
 
                 <section className="grid gap-2 border-t border-border pt-4 text-sm md:grid-cols-3">
-                    <p>Total Packages: {mainChallan.total_packages}</p>
-                    <p>Total Weight: {mainChallan.total_weight_kg} kg</p>
-                    <p>Truck Freight: {mainChallan.truck_freight}</p>
-                    <p>Paid Freight: {mainChallan.paid_amount}</p>
-                    <p>To Pay Freight: {mainChallan.to_pay_amount}</p>
-                    <p>Total Amount: {mainChallan.total_amount}</p>
+                    <p>
+                        Total Packages:{' '}
+                        {formatQuantity(mainChallan.total_packages)}
+                    </p>
+                    <p>
+                        Total Weight:{' '}
+                        {formatKgAsMt(mainChallan.total_weight_kg)}
+                    </p>
+                    <p>
+                        Truck Freight: {formatAmount(mainChallan.truck_freight)}
+                    </p>
+                    <p>Paid Freight: {formatAmount(mainChallan.paid_amount)}</p>
+                    <p>
+                        To Pay Freight:{' '}
+                        {formatAmount(mainChallan.to_pay_amount)}
+                    </p>
+                    <p>
+                        Total Amount: {formatAmount(mainChallan.total_amount)}
+                    </p>
                     {mainChallan.to_account_party_name ? (
                         <p className="md:col-span-3">
                             To Account ({mainChallan.to_account_party_name}):{' '}
-                            {mainChallan.net_settlement_amount}{' '}
+                            {formatAmount(mainChallan.net_settlement_amount)}{' '}
                             {mainChallan.dr_cr_label}
                         </p>
                     ) : null}

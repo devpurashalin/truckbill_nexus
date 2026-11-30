@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { MobileNumberInput } from '@/components/ui/mobile-number-input';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDateSmart } from '@/lib/dates';
+import { formatPercent } from '@/lib/display-format';
 
 type GstRateOption = {
     id: string;
@@ -622,7 +623,9 @@ export default function OwnerBranchesShow({
                                                                 value={rate.id}
                                                             >
                                                                 {rate.label ??
-                                                                    `${rate.rate_percent}%`}
+                                                                    formatPercent(
+                                                                        rate.rate_percent,
+                                                                    )}
                                                             </option>
                                                         ),
                                                     )}

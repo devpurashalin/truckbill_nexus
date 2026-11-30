@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type Line = { ledger_id: string; ledger_name: string; amount: string };
 
@@ -149,14 +150,14 @@ export default function AccountingProfitAndLoss({
                                                 {row.ledger_name}
                                             </td>
                                             <td className="py-1.5 text-right">
-                                                {row.amount}
+                                                {formatAmount(row.amount)}
                                             </td>
                                         </tr>
                                     ))}
                                     <tr className="font-medium">
                                         <td className="py-2">Total Income</td>
                                         <td className="py-2 text-right">
-                                            {report.total_income}
+                                            {formatAmount(report.total_income)}
                                         </td>
                                     </tr>
                                 </tbody>
@@ -177,14 +178,16 @@ export default function AccountingProfitAndLoss({
                                                 {row.ledger_name}
                                             </td>
                                             <td className="py-1.5 text-right">
-                                                {row.amount}
+                                                {formatAmount(row.amount)}
                                             </td>
                                         </tr>
                                     ))}
                                     <tr className="font-medium">
                                         <td className="py-2">Total Expenses</td>
                                         <td className="py-2 text-right">
-                                            {report.total_expenses}
+                                            {formatAmount(
+                                                report.total_expenses,
+                                            )}
                                         </td>
                                     </tr>
                                 </tbody>
@@ -192,7 +195,7 @@ export default function AccountingProfitAndLoss({
                         </section>
                     </div>
                     <div className="border-t px-4 py-3 text-sm font-semibold">
-                        Net Profit / Loss: {report.net_profit}
+                        Net Profit / Loss: {formatAmount(report.net_profit)}
                     </div>
                 </AppIndexListCard>
             </AppIndexPage>

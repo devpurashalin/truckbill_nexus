@@ -1,6 +1,11 @@
 import { Head, Link } from '@inertiajs/react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
+import {
+    formatKgAsMt,
+    formatQuantity,
+    formatWeightMt,
+} from '@/lib/display-format';
 
 type PendingDeliveryRow = {
     id: string;
@@ -63,14 +68,12 @@ export default function PartloadPendingDeliveryIndex({
                             Pending: <strong>{totals.count}</strong>
                         </span>
                         <span>
-                            Packages: <strong>{totals.packages}</strong>
+                            Packages:{' '}
+                            <strong>{formatQuantity(totals.packages)}</strong>
                         </span>
                         <span>
                             Weight:{' '}
-                            <strong>
-                                {(Number(totals.weight_kg) / 1000).toFixed(3)}{' '}
-                                MT
-                            </strong>
+                            <strong>{formatKgAsMt(totals.weight_kg)}</strong>
                         </span>
                     </div>
 
@@ -94,7 +97,7 @@ export default function PartloadPendingDeliveryIndex({
                                         Packages
                                     </th>
                                     <th className="px-3 py-2 font-medium">
-                                        Weight (MT)
+                                        Weight
                                     </th>
                                     <th className="px-3 py-2 font-medium" />
                                 </tr>
@@ -130,10 +133,10 @@ export default function PartloadPendingDeliveryIndex({
                                                 {row.to_station_name ?? '—'}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.packages}
+                                                {formatQuantity(row.packages)}
                                             </td>
                                             <td className="px-3 py-2">
-                                                {row.weight_mt}
+                                                {formatWeightMt(row.weight_mt)}
                                             </td>
                                             <td className="px-3 py-2 text-right">
                                                 {permissions.can_create_dr ? (

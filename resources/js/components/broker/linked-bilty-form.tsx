@@ -44,7 +44,7 @@ import {
     freightRateTypeLabel,
 } from '@/lib/freight-rate-type-options';
 import { formatInr } from '@/lib/money';
-import { formatFixed, parseNumeric } from '@/lib/operational-weight';
+import { parseNumeric } from '@/lib/operational-weight';
 import {
     LrfActions,
     LrfDriverTdsSummary,
@@ -58,6 +58,12 @@ import {
     LrfSection,
     LrfSummaryMetrics,
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import {
+    formatPercent,
+    formatQuantity,
+    formatRate,
+    formatWeightMt,
+} from '@/lib/display-format';
 
 type NamedOption = { id: string; name: string };
 type PayeeType = 'owner' | 'agency' | '';
@@ -220,10 +226,10 @@ function goodsSummaryText(
             [
                 goodsTypes.find((option) => option.id === row.goods_type_id)
                     ?.name ?? `Goods ${index + 1}`,
-                `Units ${row.package_count || '—'}`,
-                `Actual ${row.actual_weight || '—'} MT`,
-                `Charged ${row.charged_weight || '—'} MT`,
-                `Rate ${row.freight_rate || '—'} (${freightRateTypeLabel(row.freight_rate_type)})`,
+                `Units ${row.package_count ? formatQuantity(row.package_count) : '—'}`,
+                `Actual ${formatWeightMt(row.actual_weight)}`,
+                `Charged ${formatWeightMt(row.charged_weight)}`,
+                `Rate ${formatRate(row.freight_rate)} (${freightRateTypeLabel(row.freight_rate_type)})`,
                 row.goods_description ? `Desc ${row.goods_description}` : null,
             ]
                 .filter((part): part is string => part !== null)
@@ -420,7 +426,7 @@ export function LinkedBiltyForm({
                         party_edit_url?: string | null;
                     };
                     const percent = payload.applicable_percent?.trim();
-                    setTdsLabel(percent ? `${percent}%` : '—');
+                    setTdsLabel(percent ? formatPercent(percent) : '—');
                     setTdsMeta({
                         party_id: resolvedPayeePartyId,
                         declaration_received:
@@ -641,8 +647,8 @@ export function LinkedBiltyForm({
                     'Consignor → Consignee',
                     'From → To',
                     'Units',
-                    'Actual (MT)',
-                    'Charged (MT)',
+                    'Actual',
+                    'Charged',
                     ...(permissions.can_view_freight ? ['Freight'] : []),
                 ],
                 rows: cards.map((card, index) => [
@@ -651,23 +657,20 @@ export function LinkedBiltyForm({
                     partyName(card.billing_customer_party_id),
                     `${partyName(card.consignor_party_id)} → ${partyName(card.consignee_party_id)}`,
                     `${card.from_text || '—'} → ${card.to_text || '—'}`,
-                    formatFixed(
+                    formatQuantity(
                         sumBy(card.goods, (row) =>
                             parseNumeric(row.package_count),
                         ),
-                        0,
                     ),
-                    formatFixed(
+                    formatWeightMt(
                         sumBy(card.goods, (row) =>
                             parseNumeric(row.actual_weight),
                         ),
-                        2,
                     ),
-                    formatFixed(
+                    formatWeightMt(
                         sumBy(card.goods, (row) =>
                             parseNumeric(row.charged_weight),
                         ),
-                        2,
                     ),
                     ...(permissions.can_view_freight
                         ? [formatInr(cardFreight(card))]
@@ -679,14 +682,14 @@ export function LinkedBiltyForm({
             title: 'Consolidated Summary',
             tone: 'financial',
             fields: [
-                { label: 'Total Units', value: formatFixed(totals.units, 0) },
+                { label: 'Total Units', value: formatQuantity(totals.units) },
                 {
                     label: 'Total Actual Weight',
-                    value: `${formatFixed(totals.actual, 2)} MT`,
+                    value: formatWeightMt(totals.actual),
                 },
                 {
                     label: 'Total Charged Weight',
-                    value: `${formatFixed(totals.charged, 2)} MT`,
+                    value: formatWeightMt(totals.charged),
                 },
                 ...(permissions.can_view_freight
                     ? [
@@ -1272,15 +1275,15 @@ export function LinkedBiltyForm({
                                 },
                                 {
                                     name: 'Total Units',
-                                    value: formatFixed(totals.units, 0),
+                                    value: formatQuantity(totals.units),
                                 },
                                 {
                                     name: 'Actual Weight',
-                                    value: `${formatFixed(totals.actual, 2)} MT`,
+                                    value: formatWeightMt(totals.actual),
                                 },
                                 {
                                     name: 'Charged Weight',
-                                    value: `${formatFixed(totals.charged, 2)} MT`,
+                                    value: formatWeightMt(totals.charged),
                                 },
                                 ...(permissions.can_view_freight
                                     ? [

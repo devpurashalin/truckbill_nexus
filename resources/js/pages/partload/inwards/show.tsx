@@ -1,6 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
+import { formatKgAsMt, formatQuantity } from '@/lib/display-format';
 
 type Props = {
     inward: {
@@ -99,10 +100,10 @@ export default function PartloadInwardShow({ inward, urls }: Props) {
                                             {line.lr_number}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.packages}
+                                            {formatQuantity(line.packages)}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {line.weight_kg}
+                                            {formatKgAsMt(line.weight_kg)}
                                         </td>
                                         <td className="px-3 py-2">
                                             {(line.shortage_packages &&
@@ -112,7 +113,7 @@ export default function PartloadInwardShow({ inward, urls }: Props) {
                                                 Number(
                                                     line.shortage_weight_kg,
                                                 ) > 0)
-                                                ? `${line.shortage_packages ?? '0'} pkg / ${line.shortage_weight_kg ?? '0'} kg`
+                                                ? `${formatQuantity(line.shortage_packages ?? '0')} pkg / ${formatKgAsMt(line.shortage_weight_kg ?? '0')}`
                                                 : 'None'}
                                             {line.is_damaged
                                                 ? ' · Damaged'

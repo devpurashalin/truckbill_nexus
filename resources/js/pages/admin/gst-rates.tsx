@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatPercent } from '@/lib/display-format';
 
 type GstRateRow = {
     id: string;
@@ -52,7 +53,7 @@ export default function AdminGstRates({
                     <>
                         <div className="font-medium">{row.label}</div>
                         <div className="text-xs text-muted-foreground">
-                            {row.rate_percent}%
+                            {formatPercent(row.rate_percent)}
                             {row.version > 1 ? ` · v${row.version}` : ''}
                         </div>
                     </>
@@ -146,7 +147,7 @@ export default function AdminGstRates({
                                         name="remark"
                                         required
                                         placeholder="Deactivate remark"
-                                        aria-label={`Deactivate remark for ${rate.rate_percent}%`}
+                                        aria-label={`Deactivate remark for ${formatPercent(rate.rate_percent)}`}
                                         className="h-8 max-w-[10rem] text-xs"
                                     />
                                     <Button

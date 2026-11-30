@@ -23,7 +23,7 @@ import { AppIconAction } from '@/components/app-icon-action';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatMtLabel } from '@/lib/operational-weight';
+import { formatWeightMt } from '@/lib/display-format';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 
 type Props = {
@@ -150,7 +150,7 @@ export default function BranchEnquiryCreate({
                     },
                     {
                         label: 'Weight (MT)',
-                        value: formatMtLabel(
+                        value: formatWeightMt(
                             (data.get('weight_mt') as string) ?? '',
                         ),
                     },

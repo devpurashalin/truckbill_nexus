@@ -124,7 +124,7 @@ test.describe('Bilty UI + Lorry Hire financial workflow', () => {
             .first()
             .click();
         await expect(
-            page.getByRole('heading', { name: 'Create Lorry Hire' }),
+            page.getByRole('heading', { name: /Add New Good Hire/i }),
         ).toBeVisible({ timeout: 15_000 });
         await page.locator('#rate_type_0').selectOption('per_charged_weight');
         // Loading/charged weight is inherited read-only from Bilty (8.000 MT).

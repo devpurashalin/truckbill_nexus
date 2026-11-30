@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
+import { formatPercent } from '@/lib/display-format';
 
 type ConditionJson = {
     field: string;
@@ -344,7 +345,7 @@ export default function AdminTdsRules({
                 id: 'rate',
                 header: 'TDS rate',
                 priority: 2,
-                cell: (row) => `${row.rate_percent}%`,
+                cell: (row) => formatPercent(row.rate_percent),
             },
             {
                 id: 'priority',
@@ -798,7 +799,7 @@ export default function AdminTdsRules({
                                 <p className="text-sm font-medium">
                                     {previewResult.rule_name ?? 'No match'}
                                     {previewResult.rate_percent
-                                        ? ` · ${previewResult.rate_percent}%`
+                                        ? ` · ${formatPercent(previewResult.rate_percent)}`
                                         : ''}
                                 </p>
                                 {previewResult.explanation ? (

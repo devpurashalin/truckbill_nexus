@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/tooltip';
 import { useCrossPageSelection } from '@/hooks/use-cross-page-selection';
 import { DisplayDate } from '@/components/display-date';
-import { formatRate2, formatWeightMt2 } from '@/lib/decimal-format';
+import { formatRate, formatWeightMt } from '@/lib/display-format';
 import { financialToneClass } from '@/lib/financial-tone';
 
 type HireRow = {
@@ -682,19 +682,19 @@ export default function LorryHiresIndex({
                                             </td>
                                             <td>
                                                 {row.weight_mt
-                                                    ? formatWeightMt2(
+                                                    ? formatWeightMt(
                                                           row.weight_mt,
                                                       )
                                                     : '—'}
                                             </td>
                                             <td>
                                                 {row.rate
-                                                    ? formatRate2(row.rate)
+                                                    ? formatRate(row.rate)
                                                     : '—'}
                                             </td>
                                             <td>
                                                 {row.freight_total
-                                                    ? formatRate2(
+                                                    ? formatRate(
                                                           row.freight_total,
                                                       )
                                                     : '—'}

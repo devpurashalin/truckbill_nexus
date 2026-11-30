@@ -22,7 +22,7 @@ use App\Models\User;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
 use App\Support\Audit\AuditWriter;
-use App\Support\Presentation\Money;
+use App\Support\Formatting\DisplayNumberFormatter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
@@ -837,7 +837,7 @@ final class TransporterBookBalanceService
      */
     public static function exceedsBalanceMessage(string $subject, string $available): string
     {
-        return $subject.' cannot exceed the available Book Balance of '.Money::inr($available).'.';
+        return $subject.' cannot exceed the available Book Balance of '.DisplayNumberFormatter::amount($available).'.';
     }
 
     public function assertCanViewBookBalance(User $actor, Company $company, Branch $branch): void

@@ -22,10 +22,16 @@ import {
 } from 'lucide-react';
 import { DisplayDate } from '@/components/display-date';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-import { formatKgAsMt2 } from '@/lib/decimal-format';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatPercent,
+    formatQuantity,
+    formatRate,
+    formatWeightMt,
+} from '@/lib/display-format';
 import { financialToneClass, toneWhenNonZero } from '@/lib/financial-tone';
 import type { FinancialTone } from '@/lib/financial-tone';
-import { formatInr } from '@/lib/money';
 import { cn } from '@/lib/utils';
 import { useMemo, useRef, useState } from 'react';
 import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
@@ -288,32 +294,33 @@ export default function LorryHireShow({
             },
             {
                 label: 'Transporter freight',
-                value: cancelPreview.freight_total,
+                value: formatAmount(cancelPreview.freight_total),
             },
             {
                 label: 'TDS',
-                value: cancelPreview.tds_amount,
+                value: formatAmount(cancelPreview.tds_amount),
             },
             {
                 label: 'Net payable',
-                value: cancelPreview.net_payable,
+                value: formatAmount(cancelPreview.net_payable),
             },
             {
                 label: 'Paid voucher amount',
-                value: cancelPreview.paid_voucher_amount ?? '0.00',
+                value: formatAmount(cancelPreview.paid_voucher_amount ?? 0),
             },
             {
                 label: 'Unpaid balance',
-                value:
+                value: formatAmount(
                     cancelPreview.unpaid_balance ??
-                    cancelPreview.outstanding_amount,
+                        cancelPreview.outstanding_amount,
+                ),
             },
             {
                 label: 'Eligible book settlement',
                 value:
                     cancelPreview.eligible_settlement_total &&
                     cancelPreview.eligible_settlement_total !== '0.00'
-                        ? formatInr(cancelPreview.eligible_settlement_total)
+                        ? formatAmount(cancelPreview.eligible_settlement_total)
                         : 'None',
             },
             ...(cancelPreview.can_settle_to_book
@@ -366,7 +373,7 @@ export default function LorryHireShow({
             (sum, line) => sum + Number(line.loading_weight ?? 0),
             0,
         );
-        return formatKgAsMt2(kg);
+        return formatKgAsMt(kg);
     }, [lorryHire.goods_lines]);
 
     const balanceDueNumber = Number(
@@ -509,7 +516,7 @@ export default function LorryHireShow({
                                         value={lorryHire.transporter_name}
                                         sub={
                                             lorryHire.tds_percent
-                                                ? `TDS ${lorryHire.tds_percent}%`
+                                                ? `TDS ${formatPercent(lorryHire.tds_percent)}`
                                                 : undefined
                                         }
                                     />
@@ -564,7 +571,13 @@ export default function LorryHireShow({
                                     lorryHire.billing_customer_name ?? '—'
                                 }
                                 payee={lorryHire.transporter_name ?? '—'}
-                                lrAmount={lorryHire.customer_freight_total}
+                                lrAmount={
+                                    lorryHire.customer_freight_total
+                                        ? formatAmount(
+                                              lorryHire.customer_freight_total,
+                                          )
+                                        : null
+                                }
                             />
 
                             <FbDetailCard title="Hire Charges">
@@ -607,16 +620,19 @@ export default function LorryHireShow({
                                                                 line.rate_type}
                                                         </td>
                                                         <td className="px-2 py-2 tabular-nums">
-                                                            {line.rate ?? '—'}
+                                                            {formatRate(
+                                                                line.rate,
+                                                            )}
                                                         </td>
                                                         <td className="px-2 py-2">
-                                                            {line.loading_weight
-                                                                ? `${(Number(line.loading_weight) / 1000).toFixed(3)} MT`
-                                                                : '—'}
+                                                            {formatKgAsMt(
+                                                                line.loading_weight,
+                                                            )}
                                                         </td>
                                                         <td className="px-2 py-2 font-medium tabular-nums">
-                                                            {line.freight_amount ??
-                                                                '—'}
+                                                            {formatAmount(
+                                                                line.freight_amount,
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 ),
@@ -653,8 +669,9 @@ export default function LorryHireShow({
                                                                 }
                                                             </td>
                                                             <td className="px-2 py-1 tabular-nums">
-                                                                {row.amount ??
-                                                                    '—'}
+                                                                {formatAmount(
+                                                                    row.amount,
+                                                                )}
                                                             </td>
                                                         </tr>
                                                     ),
@@ -664,7 +681,9 @@ export default function LorryHireShow({
                                         {lorryHire.custom_amounts_total ? (
                                             <p className="mt-2 text-xs text-slate-600">
                                                 Custom Amounts total:{' '}
-                                                {lorryHire.custom_amounts_total}
+                                                {formatAmount(
+                                                    lorryHire.custom_amounts_total,
+                                                )}
                                             </p>
                                         ) : null}
                                     </div>
@@ -828,13 +847,15 @@ export default function LorryHireShow({
                                                             {row.type}
                                                         </td>
                                                         <td className="px-2 py-2">
-                                                            {row.amount ?? '—'}
+                                                            {formatAmount(
+                                                                row.amount,
+                                                            )}
                                                         </td>
                                                         <td className="px-2 py-2 text-xs text-muted-foreground">
                                                             {row.previous_weight
-                                                                ? `${row.previous_weight} → ${row.new_weight}`
+                                                                ? `${formatWeightMt(row.previous_weight)} → ${formatWeightMt(row.new_weight)}`
                                                                 : row.quantity
-                                                                  ? `Qty ${row.quantity} @ ${row.rate}`
+                                                                  ? `Qty ${formatQuantity(row.quantity)} @ ${formatRate(row.rate)}`
                                                                   : '—'}
                                                         </td>
                                                         <td className="px-2 py-2">
@@ -995,23 +1016,21 @@ export default function LorryHireShow({
                                         />
                                         <FbInfoItem
                                             label="Combined Amount"
-                                            value={
-                                                linkedGroup.combined_amount ??
-                                                '—'
-                                            }
+                                            value={formatAmount(
+                                                linkedGroup.combined_amount,
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="Shortage Amount"
-                                            value={
-                                                linkedGroup.shortage_amount ??
-                                                '—'
-                                            }
+                                            value={formatAmount(
+                                                linkedGroup.shortage_amount,
+                                            )}
                                         />
                                         <FbInfoItem
                                             label="Damage Amount"
-                                            value={
-                                                linkedGroup.damage_amount ?? '—'
-                                            }
+                                            value={formatAmount(
+                                                linkedGroup.damage_amount,
+                                            )}
                                         />
                                     </FbInfoGrid>
                                     {permissions.can_pay_combined ? (
@@ -1112,8 +1131,9 @@ export default function LorryHireShow({
                                                                 </span>
                                                             </td>
                                                             <td className="px-2 py-2 text-end tabular-nums">
-                                                                {voucher.amount ??
-                                                                    '—'}
+                                                                {formatAmount(
+                                                                    voucher.amount,
+                                                                )}
                                                             </td>
                                                         </tr>
                                                     ),
@@ -1155,12 +1175,16 @@ export default function LorryHireShow({
                                         <dl className="grid gap-2 rounded-md border border-border bg-background p-3 text-sm sm:grid-cols-2">
                                             <PreviewField
                                                 label="Transporter freight"
-                                                value={lorryHire.freight_total}
+                                                value={formatAmount(
+                                                    lorryHire.freight_total,
+                                                )}
                                                 tone="info"
                                             />
                                             <PreviewField
                                                 label="TDS"
-                                                value={lorryHire.tds_amount}
+                                                value={formatAmount(
+                                                    lorryHire.tds_amount,
+                                                )}
                                                 tone={toneWhenNonZero(
                                                     lorryHire.tds_amount,
                                                     'warning',
@@ -1168,7 +1192,9 @@ export default function LorryHireShow({
                                             />
                                             <PreviewField
                                                 label="Net payable"
-                                                value={lorryHire.net_payable}
+                                                value={formatAmount(
+                                                    lorryHire.net_payable,
+                                                )}
                                                 tone="emphasis"
                                             />
                                             <PreviewField
@@ -1177,21 +1203,21 @@ export default function LorryHireShow({
                                                     cancelPreview.paid_voucher_amount,
                                                     'positive',
                                                 )}
-                                                value={
+                                                value={formatAmount(
                                                     cancelPreview.paid_voucher_amount ??
-                                                    '0.00'
-                                                }
+                                                        0,
+                                                )}
                                             />
                                             <PreviewField
                                                 label="Pending / In Progress"
-                                                value={`${cancelPreview.pending_voucher_amount ?? '0.00'} / ${cancelPreview.in_progress_voucher_amount ?? '0.00'}`}
+                                                value={`${formatAmount(cancelPreview.pending_voucher_amount ?? 0)} / ${formatAmount(cancelPreview.in_progress_voucher_amount ?? 0)}`}
                                             />
                                             <PreviewField
                                                 label="Unpaid balance"
-                                                value={
+                                                value={formatAmount(
                                                     cancelPreview.unpaid_balance ??
-                                                    cancelPreview.outstanding_amount
-                                                }
+                                                        cancelPreview.outstanding_amount,
+                                                )}
                                             />
                                             <PreviewField
                                                 label="Eligible book settlement"
@@ -1199,7 +1225,7 @@ export default function LorryHireShow({
                                                     cancelPreview.eligible_settlement_total &&
                                                     cancelPreview.eligible_settlement_total !==
                                                         '0.00'
-                                                        ? formatInr(
+                                                        ? formatAmount(
                                                               cancelPreview.eligible_settlement_total,
                                                           )
                                                         : 'None'
@@ -1304,31 +1330,36 @@ export default function LorryHireShow({
                             <FbFinancialSummary
                                 balanceDue={balanceDue}
                                 cleared={cleared}
-                                trAmount={lorryHire.freight_total ?? '—'}
-                                deductions={lorryHire.tds_amount ?? '—'}
-                                balance={
+                                trAmount={formatAmount(lorryHire.freight_total)}
+                                deductions={formatAmount(lorryHire.tds_amount)}
+                                balance={formatAmount(
                                     lorryHire.balance_due ??
-                                    lorryHire.outstanding_amount ??
-                                    '—'
-                                }
+                                        lorryHire.outstanding_amount,
+                                )}
                                 rows={[
                                     {
                                         label: 'TR Freight',
-                                        value: lorryHire.freight_total ?? '—',
+                                        value: formatAmount(
+                                            lorryHire.freight_total,
+                                        ),
                                         tone: 'info',
                                     },
                                     ...(lorryHire.tds_percent
                                         ? [
                                               {
                                                   label: 'TDS Rate',
-                                                  value: `${lorryHire.tds_percent}%`,
+                                                  value: formatPercent(
+                                                      lorryHire.tds_percent,
+                                                  ),
                                                   tone: 'warning' as const,
                                               },
                                           ]
                                         : []),
                                     {
                                         label: 'TDS',
-                                        value: lorryHire.tds_amount ?? '—',
+                                        value: formatAmount(
+                                            lorryHire.tds_amount,
+                                        ),
                                         tone: toneWhenNonZero(
                                             lorryHire.tds_amount,
                                             'warning',
@@ -1350,15 +1381,17 @@ export default function LorryHireShow({
                                           ]),
                                     {
                                         label: 'Net payable',
-                                        value: lorryHire.net_payable ?? '—',
+                                        value: formatAmount(
+                                            lorryHire.net_payable,
+                                        ),
                                         tone: 'emphasis',
                                     },
                                     {
                                         label: 'Balance Due',
-                                        value:
+                                        value: formatAmount(
                                             lorryHire.balance_due ??
-                                            lorryHire.outstanding_amount ??
-                                            '—',
+                                                lorryHire.outstanding_amount,
+                                        ),
                                         tone: balanceDue
                                             ? 'warning'
                                             : cleared
@@ -1367,9 +1400,10 @@ export default function LorryHireShow({
                                     },
                                     {
                                         label: 'Negative Adjusted Amount',
-                                        value:
+                                        value: formatAmount(
                                             lorryHire.negative_adjusted_amount ??
-                                            '0.00',
+                                                0,
+                                        ),
                                         tone: toneWhenNonZero(
                                             lorryHire.negative_adjusted_amount,
                                             'negative',
@@ -1377,9 +1411,9 @@ export default function LorryHireShow({
                                     },
                                     {
                                         label: 'Paid amount',
-                                        value:
-                                            lorryHire.paid_voucher_amount ??
-                                            '—',
+                                        value: formatAmount(
+                                            lorryHire.paid_voucher_amount,
+                                        ),
                                         tone: toneWhenNonZero(
                                             lorryHire.paid_voucher_amount,
                                             'positive',
@@ -1387,15 +1421,17 @@ export default function LorryHireShow({
                                     },
                                     {
                                         label: 'In Progress amount',
-                                        value:
+                                        value: formatAmount(
                                             lorryHire.in_progress_voucher_amount ??
-                                            '0.00',
+                                                0,
+                                        ),
                                     },
                                     {
                                         label: 'Reserved (pending + in progress)',
-                                        value:
+                                        value: formatAmount(
                                             lorryHire.reserved_voucher_amount ??
-                                            '0.00',
+                                                0,
+                                        ),
                                         tone: toneWhenNonZero(
                                             lorryHire.reserved_voucher_amount,
                                             'warning',
@@ -1403,16 +1439,16 @@ export default function LorryHireShow({
                                     },
                                     {
                                         label: 'Available balance',
-                                        value:
+                                        value: formatAmount(
                                             lorryHire.remaining_payable ??
-                                            lorryHire.outstanding_amount ??
-                                            '—',
+                                                lorryHire.outstanding_amount,
+                                        ),
                                     },
                                     {
                                         label: 'Customer freight',
-                                        value:
-                                            lorryHire.customer_freight_total ??
-                                            '—',
+                                        value: formatAmount(
+                                            lorryHire.customer_freight_total,
+                                        ),
                                         tone: 'info',
                                     },
                                 ]}

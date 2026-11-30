@@ -9,6 +9,7 @@ use App\Models\SubscriptionInvoice;
 use App\Models\User;
 use App\Support\Files\PrivateFileService;
 use App\Support\Files\StoredFile;
+use App\Support\Formatting\DisplayNumberFormatter;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
@@ -137,16 +138,22 @@ final class SubscriptionInvoiceDocumentService
         $sup = $data['supplier'];
         $cus = $data['customer'];
         $totals = $data['totals'];
-        $cur = e((string) $totals['currency']);
+        $money = static fn (mixed $value): string => e(DisplayNumberFormatter::amount($value));
+        $gstPercent = e(DisplayNumberFormatter::percent($totals['gst_rate_percent']));
+        $halfGstPercent = e(DisplayNumberFormatter::percent((float) $totals['gst_rate_percent'] / 2));
+        $subtotal = $money($totals['subtotal_amount']);
+        $discount = $money($totals['discount_amount']);
+        $taxable = $money($totals['taxable_amount']);
+        $grandTotal = $money($totals['amount']);
 
         $lines = '';
         foreach ($data['line_items'] as $idx => $item) {
             $sr = $idx + 1;
             $desc = e((string) ($item['description'] ?? $item['name'] ?? 'Subscription Item'));
-            $qty = e((string) ($item['quantity'] ?? 1));
+            $qty = e(DisplayNumberFormatter::quantity($item['quantity'] ?? 1));
             $sac = e((string) ($item['sac_code'] ?? $inv['sac_code'] ?? '998314'));
-            $amt = e((string) ($item['amount'] ?? '0.00'));
-            $lines .= "<tr><td>{$sr}</td><td>{$desc}</td><td>{$sac}</td><td class=\"r\">{$qty}</td><td class=\"r\">{$cur} {$amt}</td></tr>";
+            $amt = $money($item['amount'] ?? '0.00');
+            $lines .= "<tr><td>{$sr}</td><td>{$desc}</td><td>{$sac}</td><td class=\"r\">{$qty}</td><td class=\"r\">{$amt}</td></tr>";
         }
 
         $logoHtml = $data['supplier_logo_data_uri']
@@ -180,11 +187,10 @@ final class SubscriptionInvoiceDocumentService
 
         $taxRows = '';
         if ((float) $totals['igst_amount'] > 0) {
-            $taxRows .= "<tr><td colspan=\"4\" class=\"r\">IGST ({$totals['gst_rate_percent']}%)</td><td class=\"r\">{$cur} {$totals['igst_amount']}</td></tr>";
+            $taxRows .= "<tr><td colspan=\"4\" class=\"r\">IGST ({$gstPercent})</td><td class=\"r\">{$money($totals['igst_amount'])}</td></tr>";
         } elseif ((float) $totals['cgst_amount'] > 0 || (float) $totals['sgst_amount'] > 0) {
-            $halfRate = number_format(((float) $totals['gst_rate_percent']) / 2, 2);
-            $taxRows .= "<tr><td colspan=\"4\" class=\"r\">CGST ({$halfRate}%)</td><td class=\"r\">{$cur} {$totals['cgst_amount']}</td></tr>";
-            $taxRows .= "<tr><td colspan=\"4\" class=\"r\">SGST ({$halfRate}%)</td><td class=\"r\">{$cur} {$totals['sgst_amount']}</td></tr>";
+            $taxRows .= "<tr><td colspan=\"4\" class=\"r\">CGST ({$halfGstPercent})</td><td class=\"r\">{$money($totals['cgst_amount'])}</td></tr>";
+            $taxRows .= "<tr><td colspan=\"4\" class=\"r\">SGST ({$halfGstPercent})</td><td class=\"r\">{$money($totals['sgst_amount'])}</td></tr>";
         }
 
         $bankHtml = '';
@@ -262,11 +268,11 @@ final class SubscriptionInvoiceDocumentService
     </thead>
     <tbody>{$lines}</tbody>
     <tfoot>
-      <tr><td colspan="4" class="r">Subtotal</td><td class="r">{$cur} {$totals['subtotal_amount']}</td></tr>
-      <tr><td colspan="4" class="r">Discounts</td><td class="r">- {$cur} {$totals['discount_amount']}</td></tr>
-      <tr><td colspan="4" class="r">Taxable Value</td><td class="r">{$cur} {$totals['taxable_amount']}</td></tr>
+      <tr><td colspan="4" class="r">Subtotal</td><td class="r">{$subtotal}</td></tr>
+      <tr><td colspan="4" class="r">Discounts</td><td class="r">- {$discount}</td></tr>
+      <tr><td colspan="4" class="r">Taxable Value</td><td class="r">{$taxable}</td></tr>
       {$taxRows}
-      <tr class="grand"><td colspan="4" class="r">Grand Total</td><td class="r">{$cur} {$totals['amount']}</td></tr>
+      <tr class="grand"><td colspan="4" class="r">Grand Total</td><td class="r">{$grandTotal}</td></tr>
     </tfoot>
   </table>
   {$bankHtml}

@@ -2,6 +2,7 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
+import { formatAmount } from '@/lib/display-format';
 
 type EligibleReceipt = {
     id: string;
@@ -115,7 +116,7 @@ export default function CustomerInvoicesCreate({
                                                         : null}
                                                     {permissions.can_view_freight &&
                                                     row.freight_total
-                                                        ? ` · ₹${row.freight_total}`
+                                                        ? ` · ${formatAmount(row.freight_total)}`
                                                         : null}
                                                 </span>
                                             </label>

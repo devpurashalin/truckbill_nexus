@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type BalanceRow = {
     key: string;
@@ -119,10 +120,14 @@ export default function AccountingReconciliation({
                                         <td className="font-medium">
                                             {row.label}
                                         </td>
-                                        <td>₹{row.operational_amount}</td>
-                                        <td>₹{row.gl_amount}</td>
+                                        <td>
+                                            {formatAmount(
+                                                row.operational_amount,
+                                            )}
+                                        </td>
+                                        <td>{formatAmount(row.gl_amount)}</td>
                                         <td className="font-medium">
-                                            ₹{row.variance}
+                                            {formatAmount(row.variance)}
                                         </td>
                                         <td>
                                             <Badge
@@ -152,12 +157,14 @@ export default function AccountingReconciliation({
                                 Operational Revenue vs GL Income
                             </div>
                             <div className="font-medium">
-                                ₹
-                                {
+                                {formatAmount(
                                     reconciliation.profitability
-                                        .operational_revenue
-                                }{' '}
-                                / ₹{reconciliation.profitability.gl_income}
+                                        .operational_revenue,
+                                )}{' '}
+                                /{' '}
+                                {formatAmount(
+                                    reconciliation.profitability.gl_income,
+                                )}
                             </div>
                         </div>
                         <div>
@@ -165,12 +172,14 @@ export default function AccountingReconciliation({
                                 Operational Expenses vs GL Expenses
                             </div>
                             <div className="font-medium">
-                                ₹
-                                {
+                                {formatAmount(
                                     reconciliation.profitability
-                                        .operational_expenses
-                                }{' '}
-                                / ₹{reconciliation.profitability.gl_expenses}
+                                        .operational_expenses,
+                                )}{' '}
+                                /{' '}
+                                {formatAmount(
+                                    reconciliation.profitability.gl_expenses,
+                                )}
                             </div>
                         </div>
                         <div>
@@ -178,14 +187,20 @@ export default function AccountingReconciliation({
                                 Operational vs GL Net Profit (Variance)
                             </div>
                             <div className="font-medium">
-                                ₹
-                                {
+                                {formatAmount(
                                     reconciliation.profitability
-                                        .operational_profit
-                                }{' '}
-                                vs ₹{reconciliation.profitability.gl_net_profit}{' '}
-                                (₹
-                                {reconciliation.profitability.profit_variance})
+                                        .operational_profit,
+                                )}{' '}
+                                vs{' '}
+                                {formatAmount(
+                                    reconciliation.profitability.gl_net_profit,
+                                )}{' '}
+                                (
+                                {formatAmount(
+                                    reconciliation.profitability
+                                        .profit_variance,
+                                )}
+                                )
                             </div>
                         </div>
                         <p className="text-xs text-muted-foreground md:col-span-3">

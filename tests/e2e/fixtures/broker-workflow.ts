@@ -590,7 +590,11 @@ export async function recordBrokerInvoicePayments(
     await page.locator('input[name="deduction_amount"]').fill('0');
     await page.getByRole('button', { name: 'Save payment' }).click();
     await confirmFormDialog(page);
-    await expect(page.getByText(partialAmount).first()).toBeVisible({
+    const formattedAmount = Number(partialAmount).toLocaleString('en-IN', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+    });
+    await expect(page.getByText(formattedAmount).first()).toBeVisible({
         timeout: 15_000,
     });
 
@@ -598,7 +602,7 @@ export async function recordBrokerInvoicePayments(
     if (await balanceDue.isVisible()) {
         const balanceText =
             (await balanceDue.locator('xpath=../..').textContent()) ?? '';
-        const numeric = balanceText.match(/[\d,.]+/)?.[0];
+        const numeric = balanceText.match(/[\d,.]+/)?.[0]?.replaceAll(',', '');
         if (numeric && numeric !== '0' && numeric !== '0.00') {
             await page.locator('input[name="amount_received"]').fill(numeric);
             await page.getByRole('button', { name: 'Save payment' }).click();

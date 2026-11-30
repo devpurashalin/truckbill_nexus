@@ -35,6 +35,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { formatDisplayDate } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
 
 type RegisterRow = {
     vehicle_id: string;
@@ -709,7 +710,7 @@ export default function VehicleDriversIndex({
                 {permissions.can_view_freight && driverAdvanceSummary ? (
                     <div className="mt-6">
                         <AppIndexListCard
-                            title={`Driver Advance Balances & Settlement${driverAdvanceSummary.total_outstanding ? ` · Total ₹${driverAdvanceSummary.total_outstanding}` : ''}`}
+                            title={`Driver Advance Balances & Settlement${driverAdvanceSummary.total_outstanding ? ` · Total ${formatAmount(driverAdvanceSummary.total_outstanding)}` : ''}`}
                         >
                             {permissions.can_record_advance &&
                             urls.driver_advance_store ? (
@@ -854,13 +855,25 @@ export default function VehicleDriversIndex({
                                                         <td className="font-medium">
                                                             {b.driver_name}
                                                         </td>
-                                                        <td>₹{b.advances}</td>
                                                         <td>
-                                                            ₹{b.settlements}
+                                                            {formatAmount(
+                                                                b.advances,
+                                                            )}
                                                         </td>
-                                                        <td>₹{b.recoveries}</td>
+                                                        <td>
+                                                            {formatAmount(
+                                                                b.settlements,
+                                                            )}
+                                                        </td>
+                                                        <td>
+                                                            {formatAmount(
+                                                                b.recoveries,
+                                                            )}
+                                                        </td>
                                                         <td className="font-semibold">
-                                                            ₹{b.net_balance}
+                                                            {formatAmount(
+                                                                b.net_balance,
+                                                            )}
                                                         </td>
                                                     </tr>
                                                 ),

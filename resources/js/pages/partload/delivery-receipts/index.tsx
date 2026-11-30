@@ -8,6 +8,7 @@ import { TablePagination } from '@/components/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type DrRow = {
     id: string;
@@ -200,7 +201,7 @@ export default function PartloadDeliveryReceiptsIndex({
                                             {row.payment_mode_label}
                                         </td>
                                         <td className="px-3 py-2">
-                                            {row.final_amount}
+                                            {formatAmount(row.final_amount)}
                                         </td>
                                         <td className="flex gap-2 px-3 py-2">
                                             <Link

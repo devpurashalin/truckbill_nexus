@@ -18,6 +18,7 @@ import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDateTime } from '@/lib/dates';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatAmount } from '@/lib/display-format';
 
 type GoodsRow = {
     id: string;
@@ -831,8 +832,11 @@ export default function BranchEnquiryShow({
                                             <span>
                                                 {quote.transporter_name ??
                                                     quote.transporter_party_id}{' '}
-                                                · ₹{quote.quoted_freight} ·{' '}
-                                                {quote.selection_status}
+                                                ·{' '}
+                                                {formatAmount(
+                                                    quote.quoted_freight,
+                                                )}{' '}
+                                                · {quote.selection_status}
                                             </span>
                                             {quote.selection_status !==
                                             'preferred' ? (

@@ -28,8 +28,8 @@ use App\Models\Company;
 use App\Models\LinkedBiltyGroup;
 use App\Models\LinkedBiltyGroupPayment;
 use App\Models\User;
+use App\Support\Formatting\DisplayNumberFormatter;
 use App\Support\Presentation\FreightAmountPresentation;
-use App\Support\Presentation\Money;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -370,7 +370,7 @@ class LinkedBiltyGroupController extends Controller
 
         return redirect()
             ->route('branch.broker.linked-bilties.show', [$group])
-            ->with('success', 'Combined Payment of '.Money::inr(number_format((float) $payment->amount, 2, '.', '')).' recorded across '
+            ->with('success', 'Combined Payment of '.DisplayNumberFormatter::amount($payment->amount).' recorded across '
                 .$voucherCount.' Lorry Hire '.($voucherCount === 1 ? 'voucher.' : 'vouchers.'));
     }
 

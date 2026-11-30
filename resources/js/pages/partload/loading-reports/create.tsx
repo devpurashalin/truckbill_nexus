@@ -4,6 +4,7 @@ import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatKgAsMt, formatQuantity } from '@/lib/display-format';
 
 type StationOption = { id: string; name: string };
 type VehicleOption = {
@@ -291,10 +292,10 @@ export default function PartloadLoadingReportCreate({
                                                 {row.goods_name}
                                             </td>
                                             <td className="px-2 py-2">
-                                                {row.packages}
+                                                {formatQuantity(row.packages)}
                                             </td>
                                             <td className="px-2 py-2">
-                                                {row.weight_kg}
+                                                {formatKgAsMt(row.weight_kg)}
                                             </td>
                                             <td className="px-2 py-2">
                                                 <Input
