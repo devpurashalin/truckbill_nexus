@@ -43,6 +43,14 @@ use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
 use App\Domains\OwnFleet\Invoice\TripInvoiceService;
 use App\Domains\OwnFleet\Trip\TripMovementService;
 use App\Domains\OwnFleet\Trip\TripService;
+use App\Domains\Partload\Challan\PartloadChallanService;
+use App\Domains\Partload\Delivery\PartloadDeliveryReceiptService;
+use App\Domains\Partload\Enums\PartloadDeliveryPaymentMode;
+use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
+use App\Domains\Partload\Enums\PartloadInwardDisposition;
+use App\Domains\Partload\Invoice\PartloadInvoiceService;
+use App\Domains\Partload\Inward\PartloadInwardService;
+use App\Domains\Partload\MainChallan\PartloadMainChallanService;
 use App\Domains\Rbac\Enums\PermissionDomain;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Rbac\RoleAssignmentService;
@@ -746,6 +754,26 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 $consigneeParty,
                 $catalogues,
             );
+            $this->ensurePartloadOperationalFixtures(
+                $lorryReceipts,
+                app(PartloadChallanService::class),
+                app(PartloadMainChallanService::class),
+                app(PartloadInwardService::class),
+                app(PartloadDeliveryReceiptService::class),
+                app(PartloadInvoiceService::class),
+                $company,
+                $head,
+                $owner,
+                $customerParty,
+                $consignorParty,
+                $consigneeParty,
+                $marketVehicle,
+                $substituteDriver,
+                $fromStation,
+                $toStation,
+                $catalogues,
+                $bank,
+            );
         }
 
         TenantContextHolder::inject(new TenantContext(
@@ -848,6 +876,23 @@ class LocalDemoWorkspaceSeeder extends Seeder
                     PermissionCodes::BROKER_LINKED_BILTY_PAY,
                     PermissionCodes::BROKER_BOOK_BALANCE_VIEW,
                     PermissionCodes::BROKER_BOOK_BALANCE_MANAGE,
+                    PermissionCodes::PARTLOAD_CHALLAN_VIEW,
+                    PermissionCodes::PARTLOAD_CHALLAN_CREATE,
+                    PermissionCodes::PARTLOAD_CHALLAN_DISPATCH,
+                    PermissionCodes::PARTLOAD_CHALLAN_CANCEL,
+                    PermissionCodes::PARTLOAD_INWARD_VIEW,
+                    PermissionCodes::PARTLOAD_INWARD_CREATE,
+                    PermissionCodes::PARTLOAD_DR_VIEW,
+                    PermissionCodes::PARTLOAD_DR_CREATE,
+                    PermissionCodes::PARTLOAD_DR_EDIT,
+                    PermissionCodes::PARTLOAD_DR_DELETE,
+                    PermissionCodes::BRANCH_ACCOUNTING_VIEW,
+                    PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE,
+                    PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW,
+                    PermissionCodes::BRANCH_ACCOUNTING_APPROVE,
+                    PermissionCodes::BRANCH_ACCOUNTING_REVERSE,
+                    PermissionCodes::BRANCH_ACCOUNTING_MASTER_MANAGE,
+                    PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL,
                 ],
             ],
             self::ROLE_OPERATOR => [
@@ -2997,6 +3042,157 @@ class LocalDemoWorkspaceSeeder extends Seeder
         }
 
         return $lines;
+    }
+
+    /**
+     * Independent Partload workflow fixtures (Booking → Challan → Inward → DR → Invoice) for Company A.
+     *
+     * @param  array{truck: OwnerCatalogueItem, goods: OwnerCatalogueItem, package: OwnerCatalogueItem}  $catalogues
+     */
+    private function ensurePartloadOperationalFixtures(
+        LorryReceiptService $lorryReceipts,
+        PartloadChallanService $challans,
+        PartloadMainChallanService $mainChallans,
+        PartloadInwardService $inwards,
+        PartloadDeliveryReceiptService $deliveryReceipts,
+        PartloadInvoiceService $invoices,
+        Company $company,
+        Branch $branch,
+        User $owner,
+        Party $customer,
+        Party $consignor,
+        Party $consignee,
+        Vehicle $vehicle,
+        Party $driver,
+        Station $fromStation,
+        Station $toStation,
+        array $catalogues,
+        BankCashAccount $bank,
+    ): void {
+        $markerPrefix = 'demo-partload:'.$company->id.':';
+        $alreadySeeded = LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('workflow_context', LrWorkflowContext::Partload->value)
+            ->where('external_gr_number', 'like', $markerPrefix.'%')
+            ->whereNull('deleted_at')
+            ->exists();
+
+        if ($alreadySeeded) {
+            return;
+        }
+
+        $makePartloadBilty = fn (string $key, PartloadFreightPaymentTerm $term, string $desc, float $amount): LorryReceipt => $lorryReceipts->create(
+            $company,
+            $branch,
+            $owner,
+            [
+                'workflow_context' => LrWorkflowContext::Partload->value,
+                'lr_date' => CarbonImmutable::now()->subDays(2)->toDateString(),
+                'from_station_id' => $fromStation->id,
+                'to_station_id' => $toStation->id,
+                'billing_customer_party_id' => $customer->id,
+                'consignor_party_id' => $consignor->id,
+                'consignee_party_id' => $consignee->id,
+                'external_gr_number' => $markerPrefix.$key,
+                'freight_payment_term' => $term->value,
+                'goods' => [[
+                    'goods_type_id' => $catalogues['goods']->id,
+                    'package_type_id' => $catalogues['package']->id,
+                    'goods_description' => $desc,
+                    'package_count' => 8,
+                    'actual_weight' => 400,
+                    'charged_weight' => 400,
+                    'freight_rate_type' => FreightRateType::FixedAmount->value,
+                    'freight_rate' => $amount,
+                    'freight_amount' => $amount,
+                ]],
+            ],
+        );
+
+        // 1. Pending Loading & Paid Bilties
+        $makePartloadBilty('pending', PartloadFreightPaymentTerm::ToPay, 'Partload pending cargo', 1800);
+        $makePartloadBilty('paid', PartloadFreightPaymentTerm::Paid, 'Partload paid booking cartons', 1200);
+
+        // 2. Dispatched Challan in In-Transit
+        $transitLr = $makePartloadBilty('transit', PartloadFreightPaymentTerm::ToPay, 'Partload in-transit parcels', 2200);
+        $challans->create($company, $branch, $owner, [
+            'challan_date' => CarbonImmutable::now()->subDay()->toDateString(),
+            'from_station_id' => $fromStation->id,
+            'to_station_id' => $toStation->id,
+            'vehicle_id' => $vehicle->id,
+            'driver_party_id' => $driver->id,
+            'lorry_receipt_ids' => [$transitLr->id],
+            'truck_freight' => 1100,
+            'dispatch' => true,
+        ]);
+
+        // 3. Dispatched Main Challan fixture
+        $mainLr = $makePartloadBilty('main', PartloadFreightPaymentTerm::ToPay, 'Partload main challan batch', 2600);
+        $childChallan = $challans->create($company, $branch, $owner, [
+            'challan_date' => CarbonImmutable::now()->subDay()->toDateString(),
+            'from_station_id' => $fromStation->id,
+            'to_station_id' => $toStation->id,
+            'vehicle_id' => $vehicle->id,
+            'driver_party_id' => $driver->id,
+            'lorry_receipt_ids' => [$mainLr->id],
+        ]);
+        $mainChallans->create($company, $branch, $owner, [
+            'main_challan_date' => CarbonImmutable::now()->subDay()->toDateString(),
+            'from_station_id' => $fromStation->id,
+            'to_station_id' => $toStation->id,
+            'vehicle_id' => $vehicle->id,
+            'driver_party_id' => $driver->id,
+            'partload_challan_ids' => [$childChallan->id],
+            'truck_freight' => 1300,
+            'dispatch' => true,
+        ]);
+
+        // 4. Inwarded Pending Delivery + Delivered Due DR + Partload Invoice
+        $pendingDrLr = $makePartloadBilty('pending-dr', PartloadFreightPaymentTerm::ToPay, 'Partload awaiting delivery receipt', 1600);
+        $deliveredLr = $makePartloadBilty('delivered', PartloadFreightPaymentTerm::ToPay, 'Partload delivered DR billed', 2400);
+        $inwardChallan = $challans->create($company, $branch, $owner, [
+            'challan_date' => CarbonImmutable::now()->subDays(2)->toDateString(),
+            'from_station_id' => $fromStation->id,
+            'to_station_id' => $toStation->id,
+            'vehicle_id' => $vehicle->id,
+            'driver_party_id' => $driver->id,
+            'lorry_receipt_ids' => [$pendingDrLr->id, $deliveredLr->id],
+            'dispatch' => true,
+        ]);
+        $inward = $inwards->createFromChallan($company, $branch, $owner, [
+            'partload_challan_id' => $inwardChallan->id,
+            'inward_date' => CarbonImmutable::now()->subDay()->toDateString(),
+            'lines' => [
+                ['lorry_receipt_id' => $pendingDrLr->id, 'disposition' => PartloadInwardDisposition::Delivery->value],
+                ['lorry_receipt_id' => $deliveredLr->id, 'disposition' => PartloadInwardDisposition::Delivery->value],
+            ],
+        ]);
+        $deliveredInwardLine = $inward->lines()->where('lorry_receipt_id', $deliveredLr->id)->firstOrFail();
+
+        $dr = $deliveryReceipts->create($company, $branch, $owner, [
+            'lorry_receipt_id' => $deliveredLr->id,
+            'partload_inward_line_id' => $deliveredInwardLine->id,
+            'dr_date' => CarbonImmutable::now()->subDay()->toDateString(),
+            'payment_mode' => PartloadDeliveryPaymentMode::Due->value,
+            'payment_due_from_party_id' => $customer->id,
+            'freight' => 2400,
+            'handling_charge' => 100,
+            'gst_amount' => 0,
+        ]);
+
+        $tbbLr = $makePartloadBilty('tbb', PartloadFreightPaymentTerm::ToBeBilled, 'Partload TBB corporate freight', 3000);
+        $invoice = $invoices->create($company, $branch, $owner, [
+            'lorry_receipt_ids' => [$tbbLr->id],
+            'partload_delivery_receipt_ids' => [$dr->id],
+            'billing_customer_party_id' => $customer->id,
+            'invoice_date' => CarbonImmutable::now()->toDateString(),
+        ]);
+        $invoices->recordPayment($invoice, $owner, [
+            'amount_received' => '1500.00',
+            'payment_mode' => 'bank',
+            'bank_cash_account_id' => $bank->id,
+            'payment_date' => CarbonImmutable::now()->toDateString(),
+        ]);
     }
 
     private function slugCompany(string $name): string

@@ -41,7 +41,14 @@ List columns: source, status, customer, route, goods/weight, vehicle requirement
 - Compact full-width goods table, E-Way Bill and Additional Charges layouts for daily transport-office entry.
 - Register rows expose ownership-specific actions: Own → **Manage Expenses**; Market → **Manage Lorry Hire**.
 
-Context-aware Bilty form with common goods grid, EWB, numbering and workflow panels. Show Loading/Unloading Station and party requirements by workflow. OwnFleet Trip detail (opened from Bilty): vehicle/driver, multi-point route/allocation, dispatch/completion odometer, expenses, POD/docs, invoice, financial summary and history. Broker Lorry Hire detail (opened from Bilty): transporter freight, TDS basis, vouchers, outstanding, adjustments, POD/Memo and invoice. Partload screens: Bilty, Loading Report, Challan, Main Challan, Inward Register, DR. Print-friendly operational documents. Challan computed fields and manual overrides visibly differentiated. QR/Exchange Code data preview before inward creation.  
+**Authoritative Operational Reconstruction UI Standards:**
+
+- **Vehicle-first Bilty entry:** `/lorry-receipts/create` renders only Truck selection, Quick Add Vehicle, and navigation controls until a valid truck is selected, then loads either the **Broker** (Market Vehicle) or **OwnFleet** (Own Vehicle with embedded Trip planning & Driver assignment) form.
+- **Unified FTL Bilty Register (`/lorry-receipts`):** Single FTL register with no standalone Trip Create, Start Trip, or Active Trips navigation; OwnFleet transitions (`Pending → In Progress → Delivered → Invoiced`, with `Invoiced` automated via invoice creation) and **Manage Expenses** launch directly from Bilty Register / Bilty View.
+- **Independent Partload (`/partload/*`):** Dedicated Booking/Bilty (`/partload/bilties`), Pending Loading, Loading Report, Challan, Main Challan, In Transit, Inward Register, Pending Delivery, Delivery Receipt, Customer Billing/Invoices, and Partload Reports — strictly isolated from FTL Bilty.
+- **Global numeric precision:** Editable inputs and read-only displays enforce max 2 decimals for Amount/Rate/Percentage, max 3 decimals for Weight/Weight per Unit, and integer Units (no raw 4-decimal rate strings).
+
+Context-aware Bilty form with common goods grid (`Per Charged Weight` default → `Per Actual Weight` → `Fixed` → `Per Unit`), EWB, numbering and workflow panels. Show Loading/Unloading Station and party requirements by workflow. OwnFleet Trip detail (opened from Bilty): vehicle/driver, multi-point route/allocation, dispatch/completion odometer, expenses, POD/docs, invoice, financial summary and history. Broker Lorry Hire detail (opened from Bilty): transporter freight, TDS basis, vouchers, outstanding, adjustments, POD/Memo and invoice. Partload screens: Bilty, Loading Report, Challan, Main Challan, Inward Register, DR, Invoices, Reports. Print-friendly operational documents. Challan computed fields and manual overrides visibly differentiated. QR/Exchange Code data preview before inward creation.  
 Partload Expense Management UI is out of scope (DEC-005).
 
 ## 7. Accounting UI

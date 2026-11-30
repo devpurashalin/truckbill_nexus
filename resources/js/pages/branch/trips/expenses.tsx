@@ -550,7 +550,7 @@ export default function TripExpensesWorkspace({
                                                     <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" />
                                                     {trip.next_lr_status ===
                                                     'in_progress'
-                                                        ? 'Start Trip'
+                                                        ? 'Mark In Progress'
                                                         : 'Mark Delivered'}
                                                 </Button>
                                             ) : null}
@@ -1695,7 +1695,7 @@ export default function TripExpensesWorkspace({
                     <DialogHeader>
                         <DialogTitle>
                             {trip.next_lr_status === 'in_progress'
-                                ? 'Start Trip (Move to In Progress)'
+                                ? 'Mark In Progress (Dispatch Trip)'
                                 : 'Mark Delivered & Complete Trip'}
                         </DialogTitle>
                         <DialogDescription>

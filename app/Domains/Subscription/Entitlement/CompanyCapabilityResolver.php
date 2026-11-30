@@ -405,7 +405,6 @@ final class CompanyCapabilityResolver
             // Operations sidebar
             'bilty_register' => $capRead(CompanyCapabilities::LR_UNIFIED) && $perm(PermissionCodes::LR_VIEW),
             'create_bilty' => $capMutate(CompanyCapabilities::LR_UNIFIED) && $perm(PermissionCodes::LR_CREATE),
-            'partload_bilty_shortcut' => false,
             'partload_bilties' => $canPartload && $perm(PermissionCodes::LR_VIEW),
             'partload_create_bilty' => $canPartload && $capMutate(CompanyCapabilities::PARTLOAD_LR) && $perm(PermissionCodes::LR_CREATE),
             'partload_inwards' => $canPartload && $perm(PermissionCodes::PARTLOAD_INWARD_VIEW),

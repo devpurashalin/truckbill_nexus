@@ -192,11 +192,22 @@ final class AccountingActivationLifecycleService
             2,
         );
 
-        $transporterPayable = $this->money(LorryHire::query()
+        $unpaidActiveVoucherTotal = TransporterVoucher::query()
             ->where('company_id', $company->id)
-            ->where('status', '!=', LorryHireStatus::Cancelled->value)
+            ->whereIn('status', [VoucherStatus::Pending->value, VoucherStatus::InProgress->value])
             ->whereNull('deleted_at')
-            ->sum('outstanding_amount'));
+            ->whereHas('lorryHire', fn ($q) => $q->where('status', '!=', LorryHireStatus::Cancelled->value)->whereNull('deleted_at'))
+            ->sum('amount');
+
+        $transporterPayable = bcadd(
+            $this->money(LorryHire::query()
+                ->where('company_id', $company->id)
+                ->where('status', '!=', LorryHireStatus::Cancelled->value)
+                ->whereNull('deleted_at')
+                ->sum('outstanding_amount')),
+            $this->money($unpaidActiveVoucherTotal),
+            2,
+        );
 
         $openAdvanceVouchers = TransporterVoucher::query()
             ->where('company_id', $company->id)
