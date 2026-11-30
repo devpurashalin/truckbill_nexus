@@ -548,7 +548,7 @@ test.describe
             .click();
         const confirmBiltyBtn = page
             .getByRole('dialog')
-            .getByRole('button', { name: 'Save Bilty', exact: true });
+            .getByRole('button', { name: 'Confirm & Create', exact: true });
         await expect(confirmBiltyBtn).toBeVisible({ timeout: 10_000 });
         await confirmBiltyBtn.click();
 

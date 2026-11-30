@@ -306,6 +306,7 @@ final class LorryReceiptService
         }
 
         $payload['workflow_context'] = $lockedContext->value;
+        $payload['vehicle_id'] = $lorryReceipt->vehicle_id;
         $normalized = $this->normalizePayload($company, $branch, $payload, forUpdate: true, lockedContext: $lockedContext);
         $this->financialImmutability->assertFinancialMutationAllowed($lorryReceipt, $normalized);
 

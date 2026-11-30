@@ -606,7 +606,10 @@ test.describe('Subscription administration, Party Master and validation UX', () 
             );
         await packageCount.fill('');
         await page.getByRole('button', { name: 'Save Bilty' }).first().click();
-        await page.getByRole('button', { name: 'Save Bilty' }).last().click();
+        await page
+            .getByRole('dialog')
+            .getByRole('button', { name: 'Confirm & Create' })
+            .click();
         await expect(packageCount).toHaveAttribute('aria-invalid', 'true', {
             timeout: 15_000,
         });

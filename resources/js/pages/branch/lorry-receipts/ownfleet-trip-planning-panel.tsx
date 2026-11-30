@@ -44,6 +44,15 @@ export type OwnFleetTripPlanningState = {
     multi_point_drops: MultiPointDropDraft[];
 };
 
+export const TRIP_TYPE_LABEL: Record<
+    OwnFleetTripPlanningState['trip_type'],
+    string
+> = {
+    one_way: 'One Way',
+    round_trip: 'Round Trip',
+    multi_point: 'Multi-Point',
+};
+
 export function emptyOwnFleetPlanningState(
     todayDate: string,
 ): OwnFleetTripPlanningState {
@@ -139,11 +148,10 @@ export function OwnFleetTripPlanningPanel({
                 action={
                     <div className="flex items-center gap-1.5">
                         {(
-                            [
-                                ['one_way', 'One Way'],
-                                ['round_trip', 'Round Trip'],
-                                ['multi_point', 'Multi-Point'],
-                            ] as const
+                            Object.entries(TRIP_TYPE_LABEL) as [
+                                OwnFleetTripPlanningState['trip_type'],
+                                string,
+                            ][]
                         ).map(([value, label]) => (
                             <Button
                                 key={value}

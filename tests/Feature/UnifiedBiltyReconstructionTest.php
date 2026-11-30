@@ -178,6 +178,59 @@ test('broker bilty accepts temporary driver, rejects permanent driver, and forma
             ->where('lorryReceipt.intended_payee_party_name', $market['transporter']->name));
 });
 
+test('broker market bilty edit keeps Pay To valid against the persisted vehicle', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $market = brokerCreateTransporterAndMarketVehicle($ctx);
+    $partyService = app(PartyService::class);
+    $parties = [];
+    foreach ([PartyRoleType::Consignor, PartyRoleType::Consignee, PartyRoleType::Customer] as $index => $role) {
+        $parties[$role->value] = $partyService->create($ctx['owner'], $ctx['company'], null, [
+            'name' => 'Edit Bilty '.$role->value,
+            'contact_number' => '982200220'.$index,
+            'state' => 'MH',
+            'city' => 'Pune',
+            'is_gst_applicable' => false,
+        ], [['role' => $role->value]]);
+    }
+    $payload = [
+        'form_mode' => 'truck',
+        'intended_payee_type' => 'owner',
+        'intended_payee_party_id' => $market['transporter']->id,
+        'billing_customer_party_id' => $parties[PartyRoleType::Customer->value]->id,
+        'consignor_party_id' => $parties[PartyRoleType::Consignor->value]->id,
+        'consignee_party_id' => $parties[PartyRoleType::Consignee->value]->id,
+        'goods' => [[
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Steel Bars',
+            'actual_weight' => 5000,
+            'charged_weight' => 5000,
+            'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+            'freight_rate' => 1200,
+        ]],
+    ];
+
+    biltyHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), [
+        ...$payload,
+        'vehicle_id' => $market['vehicle']->id,
+    ])->assertSessionHasNoErrors()->assertRedirect();
+    $lr = LorryReceipt::query()->where('company_id', $ctx['company']->id)->latest('created_at')->firstOrFail();
+
+    // The edit form locks the Truck field, so browsers omit vehicle_id from the update.
+    $payload['goods'][0]['goods_description'] = 'Steel Bars Revised';
+    biltyHttpAs($ctx['member'], $ctx);
+    $this->patch(route('branch.lorry-receipts.update', [$lr]), $payload)
+        ->assertSessionHasNoErrors()
+        ->assertRedirect();
+
+    $lr->refresh();
+    expect($lr->vehicle_id)->toBe($market['vehicle']->id)
+        ->and($lr->intended_payee_party_id)->toBe($market['transporter']->id)
+        ->and($lr->goodsRows()->firstOrFail()->goods_description)->toBe('Steel Bars Revised');
+});
+
 test('ownfleet bilty creates and edits atomic trip planning without planning-budget expenses or separate trip create', function () {
     $ctx = tripWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);

@@ -19,7 +19,7 @@ function todayIsoDate(): string {
  */
 async function confirmFormDialog(page: Page): Promise<void> {
     const confirm = page.getByRole('button', {
-        name: /Confirm (create|save|delete)|Save changes|Save Bilty/i,
+        name: /Confirm (create|save|delete)|Confirm & (Create|Update)|Save changes/i,
     });
     const visible = await confirm
         .waitFor({ state: 'visible', timeout: 5_000 })
@@ -43,7 +43,7 @@ async function confirmFormDialogSecondary(
     await confirm.click();
 }
 
-async function selectOptionAt(
+export async function selectOptionAt(
     page: Page,
     selector: string,
     index: number,
@@ -316,7 +316,7 @@ export async function editBrokerLrWithChangeReview(
 
     await page.getByRole('button', { name: 'Save Bilty' }).click();
     await expect(
-        page.getByRole('heading', { name: 'Save Bilty changes?' }),
+        page.getByRole('heading', { name: 'Confirm Broker Bilty Update' }),
     ).toBeVisible({ timeout: 5_000 });
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Previous')).toBeVisible();
@@ -327,10 +327,10 @@ export async function editBrokerLrWithChangeReview(
     await expect(
         dialog.getByText(next, { exact: false }).first(),
     ).toBeVisible();
-    await expect(dialog.getByText(/modified|Goods 1/i).first()).toBeVisible();
-    await dialog.getByRole('button', { name: 'Confirm save' }).click();
+    await expect(dialog.getByText(/Changed|Goods 1/i).first()).toBeVisible();
+    await dialog.getByRole('button', { name: 'Confirm & Update' }).click();
     await expect(
-        page.getByRole('heading', { name: 'Save Bilty changes?' }),
+        page.getByRole('heading', { name: 'Confirm Broker Bilty Update' }),
     ).toBeHidden({ timeout: 10_000 });
     // Persist may redirect to show; when update validation returns to edit,
     // confirmation UX itself is still the certified behaviour.

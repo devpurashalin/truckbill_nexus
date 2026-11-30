@@ -1,15 +1,15 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import {
+    BiltyConfirmationDialog,
+    type BiltyConfirmationReview,
+    type BiltyGoodsReview,
+} from '@/components/lorry-receipts/bilty-confirmation-dialog';
 import { PayeeConfirmationDialog } from '@/components/lorry-receipts/payee-confirmation-dialog';
 import { usePayeeTdsPreview } from '@/components/lorry-receipts/use-payee-tds-preview';
 import { normalizeComparable } from '@/components/form-confirmation/diff';
-import type {
-    ChangeReview,
-    FieldReview,
-    FieldReviewSection,
-} from '@/components/form-confirmation/types';
+import type { ChangeReview } from '@/components/form-confirmation/types';
 import InputError from '@/components/input-error';
 import {
     FREIGHT_RATE_TYPE_OPTIONS,
@@ -81,10 +81,12 @@ import {
 } from '@/pages/branch/lorry-receipts/lr-form-sections';
 import {
     OwnFleetTripPlanningPanel,
+    TRIP_TYPE_LABEL,
     emptyOwnFleetPlanningState,
     type BankCashAccountOption,
     type OwnFleetTripPlanningState,
 } from '@/pages/branch/lorry-receipts/ownfleet-trip-planning-panel';
+import { formatDisplayDateTime } from '@/lib/dates';
 import {
     formatAmount,
     formatQuantity,
@@ -488,11 +490,9 @@ export default function LrForm({
     const redirectToTrip = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [formProcessing, setFormProcessing] = useState(false);
-    const [reviewFields, setReviewFields] = useState<FieldReview[]>([]);
-    const [reviewSections, setReviewSections] = useState<FieldReviewSection[]>(
-        [],
-    );
-    const [reviewChanges, setReviewChanges] = useState<ChangeReview[]>([]);
+    const [biltyReview, setBiltyReview] =
+        useState<BiltyConfirmationReview | null>(null);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
     const initialGoodsRowCount = useRef(
         lorryReceipt?.goods?.length ? lorryReceipt.goods.length : 1,
     );
@@ -1260,6 +1260,9 @@ export default function LrForm({
             return;
         }
         setPayeeGateError(null);
+        setConfirmErrors([]);
+        const workflow =
+            resolvedContext === 'own_fleet' ? 'own_fleet' : 'broker';
         const data = new FormData(form);
         const selectedOptionLabel = (fieldId: string): string => {
             const element = form.querySelector(
@@ -1332,22 +1335,6 @@ export default function LrForm({
 
         if (mode === 'edit' && lorryReceipt) {
             const changes: ChangeReview[] = [];
-            const originalVehicleId = lorryReceipt.vehicle_id ?? '';
-            const originalVehicleLabel =
-                formOptions.vehicles?.find(
-                    (option) => option.id === originalVehicleId,
-                )?.label ??
-                formOptions.vehicles?.find(
-                    (option) => option.id === originalVehicleId,
-                )?.registration_number ??
-                '—';
-            pushScalarChange(
-                changes,
-                'Vehicle',
-                originalVehicleLabel,
-                vehicleLabel,
-                'Bilty Information',
-            );
             const originalDriverLabel =
                 lorryReceipt.driver_name ??
                 lorryReceipt.trip_planning?.driver_name ??
@@ -1438,15 +1425,15 @@ export default function LrForm({
                 pushScalarChange(
                     changes,
                     'Trip Type',
-                    origTrip.trip_type ?? 'one_way',
-                    ownFleetPlanning.trip_type,
+                    TRIP_TYPE_LABEL[origTrip.trip_type ?? 'one_way'],
+                    TRIP_TYPE_LABEL[ownFleetPlanning.trip_type],
                     'Trip Planning',
                 );
                 pushScalarChange(
                     changes,
                     'Start Date & Time',
-                    origTrip.start_at ?? '—',
-                    ownFleetPlanning.start_at || '—',
+                    formatDisplayDateTime(origTrip.start_at),
+                    formatDisplayDateTime(ownFleetPlanning.start_at),
                     'Trip Planning',
                 );
                 pushScalarChange(
@@ -1631,264 +1618,135 @@ export default function LrForm({
                 );
             }
 
-            setReviewChanges(changes);
-            setReviewFields([]);
-            setReviewSections([]);
+            setBiltyReview({
+                mode: 'edit',
+                workflow: workflow,
+                biltyNumber: lorryReceipt.lr_number ?? '—',
+                biltyDate: lrDate,
+                customer: customerName,
+                vehicle: vehicleLabel,
+                changes,
+            });
             setConfirmOpen(true);
             return;
         }
 
         const lrNumberValue = data.get('lr_number');
         const lrDateValue = data.get('lr_date');
-        const ownershipLabel =
-            selectedVehicle?.ownership === 'own'
-                ? 'Own Vehicle'
-                : selectedVehicle?.ownership === 'market'
-                  ? 'Market Vehicle'
-                  : '—';
-        const primaryDriverLabel =
-            selectedVehicle?.primary_driver_name?.trim() ||
-            (isOwnVehicle ? effectiveDriverName : '—');
         const substituteDriverLabel =
             useSubstituteDriver && substituteDriverPartyId !== ''
                 ? effectiveDriverName
                 : null;
 
-        const goodsTableHeaders = [
-            'Goods Type',
-            'Units',
-            'Actual Wt',
-            'Charged Wt',
-            'Rate Type',
-            ...(mayViewFreight ? ['Rate', 'Freight'] : []),
-        ];
-        const goodsTableRows = goods.map((row, index) => {
-            const goodsLabel =
+        const goodsReview: BiltyGoodsReview[] = goods.map((row, index) => ({
+            goodsType:
                 goodsTypes.find((option) => option.id === row.goods_type_id)
-                    ?.name ?? `Row ${index + 1}`;
-            const freightPreview = computeFreightPreview(row);
-            const base = [
-                goodsLabel,
-                row.package_count || '—',
-                formatWeightMt(row.actual_weight),
-                formatWeightMt(row.charged_weight),
-                freightRateTypeLabel(row.freight_rate_type || ''),
-            ];
-            if (mayViewFreight) {
-                base.push(
-                    formatRate(row.freight_rate),
-                    formatAmount(freightPreview),
-                );
-            }
-            return base;
-        });
+                    ?.name ?? `Row ${index + 1}`,
+            description: row.goods_description.trim(),
+            units: row.package_count,
+            actualWeightMt: row.actual_weight,
+            chargedWeightMt: row.charged_weight,
+            rateType: freightRateTypeLabel(row.freight_rate_type || ''),
+            rate: mayViewFreight ? row.freight_rate : null,
+            freight: mayViewFreight ? computeFreightPreview(row) : null,
+        }));
 
-        const financialSummaryFields: FieldReview[] = [
-            {
-                label: 'Total Actual Weight',
-                value: formatWeightMt(summary.totalActual),
-            },
-            {
-                label: 'Total Charged Weight',
-                value: formatWeightMt(summary.totalCharged),
-            },
-            {
-                label: 'Total Units',
-                value: formatQuantity(summary.totalUnits),
-            },
-        ];
-        if (mayViewFreight) {
-            financialSummaryFields.push(
-                {
-                    label: 'Freight',
-                    value: formatAmount(summary.totalFreight),
-                },
-                {
-                    label: 'Additional Charges',
-                    value: formatAmount(summary.totalAdditional),
-                },
-                {
-                    label: 'Final Amount',
-                    value: formatAmount(summary.totalAmount),
-                    emphasis: 'total',
-                },
-            );
-        }
-
-        const additionalFields: FieldReview[] = [];
+        const additional: { label: string; value: string }[] = [];
         if (externalGrNumber.trim() !== '') {
-            additionalFields.push({
+            additional.push({
                 label: 'GR Number',
                 value: externalGrNumber.trim(),
             });
         }
         if (clientInvoiceNumber.trim() !== '') {
-            additionalFields.push({
+            additional.push({
                 label: 'Material Invoice Number',
                 value: clientInvoiceNumber.trim(),
             });
         }
         if (ewbs.length > 0) {
-            additionalFields.push({
+            additional.push({
                 label: 'E-Way Bill',
                 value: formatEwbReview(ewbs),
             });
         }
-        if (charges.length > 0) {
-            additionalFields.push({
+        if (mayViewFreight && charges.length > 0) {
+            additional.push({
                 label: 'Additional Charge Lines',
                 value: formatChargesReview(charges),
             });
         }
         const goodsValue = declaredGoodsValue.trim() || summary.totalGoodsValue;
         if (goodsValue !== '' && goodsValue !== '0' && goodsValue !== '0.00') {
-            additionalFields.push({
+            additional.push({
                 label: 'Goods Value',
                 value: formatAmount(goodsValue),
             });
         }
         const notes = data.get('remarks');
         if (typeof notes === 'string' && notes.trim() !== '') {
-            additionalFields.push({
-                label: 'Notes',
-                value: notes.trim(),
-            });
+            additional.push({ label: 'Notes', value: notes.trim() });
         }
 
-        const sections: FieldReviewSection[] = [
-            {
-                title: 'Bilty Information',
-                fields: [
-                    {
-                        label: 'Bilty Number',
-                        value:
-                            (typeof lrNumberValue === 'string'
-                                ? lrNumberValue.trim()
-                                : '') || 'Auto',
-                    },
-                    {
-                        label: 'Bilty Date',
-                        value:
-                            (typeof lrDateValue === 'string'
-                                ? lrDateValue.trim()
-                                : '') || '—',
-                    },
-                    { label: 'Customer', value: customerName },
-                    { label: 'Vehicle Number', value: vehicleLabel },
-                    { label: 'Vehicle Ownership', value: ownershipLabel },
-                    {
-                        label: 'Driver',
-                        value: effectiveDriverName,
-                    },
-                ],
+        setBiltyReview({
+            mode: 'create',
+            workflow: workflow,
+            biltyNumber:
+                (typeof lrNumberValue === 'string'
+                    ? lrNumberValue.trim()
+                    : '') || 'Auto',
+            biltyDate: typeof lrDateValue === 'string' ? lrDateValue : '',
+            customer: customerName,
+            referenceBy: referenceBy.trim(),
+            vehicle: vehicleLabel,
+            driver: effectiveDriverName,
+            consignor: consignorName,
+            consignee: consigneeName,
+            from: loadingStation,
+            to: unloadingStation,
+            goods: goodsReview,
+            totals: {
+                actualWeightMt: summary.totalActual,
+                chargedWeightMt: summary.totalCharged,
+                units: summary.totalUnits,
+                freight: mayViewFreight ? summary.totalFreight : null,
+                additional: mayViewFreight ? summary.totalAdditional : null,
+                total: mayViewFreight ? summary.totalAmount : null,
             },
-            {
-                title: 'Route Information',
-                fields: [
-                    { label: 'Consignor', value: consignorName },
-                    { label: 'Consignee', value: consigneeName },
-                    { label: 'From', value: loadingStation },
-                    { label: 'To', value: unloadingStation },
-                    {
-                        label: 'Reference By',
-                        value: referenceBy.trim() || '—',
-                    },
-                ],
-            },
-            {
-                title: 'Goods and Freight',
-                layout: 'full',
-                table: {
-                    headers: goodsTableHeaders,
-                    rows: goodsTableRows,
-                },
-                fields: financialSummaryFields,
-            },
-        ];
-
-        if (selectedVehicle?.ownership === 'market' && showPayTo) {
-            sections.push({
-                title: 'Market Vehicle Information',
-                fields: [
-                    {
-                        label: 'Truck Owner',
-                        value: selectedVehicle?.owner_name ?? '—',
-                    },
-                    { label: 'Pay To', value: payeeTypeLabel },
-                    { label: 'Payee', value: payeePartyLabel },
-                ],
-            });
-        }
-
-        if (selectedVehicle?.ownership === 'own') {
-            const ownFields: FieldReview[] = [
-                {
-                    label: 'Trip Type',
-                    value: ownFleetPlanning.trip_type.replaceAll('_', ' '),
-                },
-                {
-                    label: 'Assigned Driver',
-                    value: primaryDriverLabel,
-                },
-                ...(ownFleetPlanning.planned_starting_odometer
-                    ? [
-                          {
-                              label: 'Starting Odometer',
-                              value: `${ownFleetPlanning.planned_starting_odometer} KM`,
-                          },
-                      ]
-                    : []),
-                ...(ownFleetPlanning.expected_distance
-                    ? [
-                          {
-                              label: 'Expected Distance',
-                              value: `${ownFleetPlanning.expected_distance} KM`,
-                          },
-                      ]
-                    : []),
-                ...(mayViewFreight && ownFleetPlanning.diesel_budget
-                    ? [
-                          {
-                              label: 'Diesel Budget',
-                              value: formatAmount(
-                                  ownFleetPlanning.diesel_budget,
-                              ),
-                          },
-                      ]
-                    : []),
-                ...(mayViewFreight && ownFleetPlanning.planned_driver_advance
-                    ? [
-                          {
-                              label: 'Driver Advance',
-                              value: formatAmount(
-                                  ownFleetPlanning.planned_driver_advance,
-                              ),
-                          },
-                      ]
-                    : []),
-            ];
-            if (substituteDriverLabel) {
-                ownFields.push({
-                    label: 'Substitute Driver',
-                    value: substituteDriverLabel,
-                });
-            }
-            sections.push({
-                title: 'OwnFleet Trip Planning',
-                fields: ownFields,
-            });
-        }
-
-        if (additionalFields.length > 0) {
-            sections.push({
-                title: 'Additional Information',
-                fields: additionalFields,
-            });
-        }
-
-        setReviewSections(sections);
-        setReviewFields([]);
-        setReviewChanges([]);
+            additional,
+            payee:
+                selectedVehicle?.ownership === 'market' && showPayTo
+                    ? {
+                          truckOwner: selectedVehicle.owner_name ?? '—',
+                          payTo: payeeTypeLabel,
+                          payee: payeePartyLabel,
+                      }
+                    : null,
+            tripPlanning:
+                selectedVehicle?.ownership === 'own'
+                    ? {
+                          tripType: TRIP_TYPE_LABEL[ownFleetPlanning.trip_type],
+                          assignedDriver:
+                              selectedVehicle.primary_driver_name?.trim() ||
+                              effectiveDriverName,
+                          substituteDriver: substituteDriverLabel,
+                          startAt: formatDisplayDateTime(
+                              ownFleetPlanning.start_at,
+                          ),
+                          startingOdometerKm:
+                              ownFleetPlanning.planned_starting_odometer,
+                          expectedDistanceKm:
+                              ownFleetPlanning.expected_distance,
+                          fuelLitres: ownFleetPlanning.planned_diesel_liters,
+                          dieselBudget: mayViewFreight
+                              ? ownFleetPlanning.diesel_budget || null
+                              : null,
+                          driverAdvance: mayViewFreight
+                              ? ownFleetPlanning.planned_driver_advance || null
+                              : null,
+                      }
+                    : null,
+        });
         setConfirmOpen(true);
     };
 
@@ -1908,7 +1766,7 @@ export default function LrForm({
         redirectToHire.current = continuation === 'hire';
         redirectToTrip.current = continuation === 'trip';
         submitAllowed.current = true;
-        setConfirmOpen(false);
+        setConfirmErrors([]);
         window.setTimeout(() => {
             const form = document.getElementById(
                 'lorry-receipt-form',
@@ -2007,6 +1865,10 @@ export default function LrForm({
                     method={method}
                     className="w-full space-y-3"
                     onBefore={handleBeforeSubmit}
+                    onSuccess={() => setConfirmOpen(false)}
+                    onError={(errors) =>
+                        setConfirmErrors([...new Set(Object.values(errors))])
+                    }
                 >
                     {({ errors, processing }) => (
                         <>
@@ -4390,46 +4252,43 @@ export default function LrForm({
                     />
                 ) : null}
 
-                <FormConfirmationDialog
+                <BiltyConfirmationDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
+                    review={biltyReview}
+                    payeeCompliance={
+                        payeeTdsMeta
+                            ? {
+                                  tdsPercent:
+                                      payeeTdsMeta.applicable_percent ?? null,
+                                  declarationReceived:
+                                      intendedPayeeType === 'owner'
+                                          ? (payeeTdsMeta.declaration_received ??
+                                            null)
+                                          : null,
+                                  panStatus:
+                                      payeeTdsMeta.payee?.pan_status ?? null,
+                              }
+                            : null
+                    }
                     processing={formProcessing}
-                    mode={mode === 'create' ? 'create' : 'edit'}
-                    title={
-                        mode === 'create'
-                            ? 'Create this Bilty?'
-                            : 'Save Bilty changes?'
-                    }
-                    description="Review vehicle, customer, weights, and freight before submitting."
-                    fields={reviewFields}
-                    sections={
-                        reviewSections.length > 0 ? reviewSections : undefined
-                    }
-                    changes={reviewChanges}
+                    errors={confirmErrors}
                     onConfirm={handleConfirm}
-                    confirmLabel={
-                        mode === 'create' ? 'Save Bilty' : 'Confirm save'
-                    }
-                    onSecondaryConfirm={
+                    secondaryAction={
                         mode === 'create' &&
                         resolvedContext === 'broker' &&
                         canCreateLorryHire
-                            ? handleConfirmAndCreateHire
+                            ? {
+                                  label: 'Save & Create Lorry Hire',
+                                  onClick: handleConfirmAndCreateHire,
+                              }
                             : mode === 'create' &&
                                 resolvedContext === 'own_fleet' &&
                                 canManageExpenses
-                              ? handleConfirmAndCreateTrip
-                              : undefined
-                    }
-                    secondaryConfirmLabel={
-                        mode === 'create' &&
-                        resolvedContext === 'broker' &&
-                        canCreateLorryHire
-                            ? 'Save & Create Lorry Hire'
-                            : mode === 'create' &&
-                                resolvedContext === 'own_fleet' &&
-                                canManageExpenses
-                              ? 'Save & Manage Expenses'
+                              ? {
+                                    label: 'Save & Manage Expenses',
+                                    onClick: handleConfirmAndCreateTrip,
+                                }
                               : undefined
                     }
                 />

@@ -37,6 +37,21 @@ export function formatAmount(
     return n === null ? EMPTY : amountFormatter.format(n);
 }
 
+/** Amount with an explicit sign for differences (+₹1,000.00 / −₹250.00); zero stays unsigned. */
+export function formatSignedAmount(
+    value: string | number | null | undefined,
+): string {
+    const n = parseNumeric(value);
+    if (n === null) {
+        return EMPTY;
+    }
+    if (n === 0) {
+        return amountFormatter.format(0);
+    }
+
+    return `${n > 0 ? '+' : '−'}${amountFormatter.format(Math.abs(n))}`;
+}
+
 /** Rates follow the amount rule (2 decimals) whatever precision is stored. */
 export function formatRate(value: string | number | null | undefined): string {
     return formatAmount(value);

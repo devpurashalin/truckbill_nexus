@@ -10,7 +10,7 @@ export const ownFleetDemoPassword = (): string => demoCredentials().password;
 async function confirmFormDialog(page: Page): Promise<void> {
     const dialog = page.getByRole('dialog');
     const confirm = dialog.getByRole('button', {
-        name: /Confirm (create|save|delete)|Save Bilty/i,
+        name: /Confirm (create|save|delete)|Confirm & (Create|Update)/i,
     });
     const visible = await confirm
         .waitFor({ state: 'visible', timeout: 5_000 })

@@ -1,3 +1,9 @@
+import type {
+    ConfirmationSectionTone,
+    ConfirmationSize,
+    ConfirmationTone,
+} from './confirmation-theme';
+
 /** Semantic emphasis for a reviewed value: warning (amber), danger (red), success (green), info (blue). */
 export type ReviewTone = 'warning' | 'danger' | 'success' | 'info';
 
@@ -18,18 +24,10 @@ export type FieldReviewTable = {
     rows: string[][];
 };
 
-export type FormConfirmationSize =
-    | 'compact'
-    | 'standard'
-    | 'large'
-    | 'extraWide';
+/** `standard` and `extraWide` are legacy aliases of `medium` and `xl`. */
+export type FormConfirmationSize = ConfirmationSize | 'standard' | 'extraWide';
 
-export type FormConfirmationSectionTone =
-    | 'business'
-    | 'route'
-    | 'financial'
-    | 'success'
-    | 'destructive';
+export type FormConfirmationSectionTone = ConfirmationSectionTone;
 
 export type FieldReviewSection = {
     title: string;
@@ -67,6 +65,8 @@ export type FormConfirmationProps = {
     title: string;
     description?: string;
     mode: FormConfirmationMode;
+    /** Operation identity; defaults from `mode` (create, update, delete). */
+    tone?: ConfirmationTone;
     fields?: FieldReview[];
     /** Optional pre-grouped sections (takes precedence over flat fields when provided). */
     sections?: FieldReviewSection[];

@@ -774,7 +774,7 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
             .click();
         const confirmBtn = page
             .getByRole('dialog')
-            .getByRole('button', { name: 'Save Bilty', exact: true });
+            .getByRole('button', { name: 'Confirm & Create', exact: true });
         await expect(confirmBtn).toBeVisible({ timeout: 10_000 });
         await confirmBtn.click();
         await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/, {

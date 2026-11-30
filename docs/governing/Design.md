@@ -20,6 +20,18 @@ Owner can return to Owner Panel without new login. Navigation hides inaccessible
 
 Page title/context, primary action, search/filter, server-side pagination, accessible status, loading/empty/error/permission states, confirmation for irreversible action, mandatory remark dialog for edit/delete/cancel. Detail tabs as relevant: Overview, Goods/Operations, Documents, Financials, History, Audit. Export only with permission and audit. Bulk actions validate records individually and report partial failures. Financial bulk actions require per-record amount preview.
 
+### Global Confirmation Dialog Standard
+
+Business rules: `Rules.md` §49. Every confirmation is built from the shared foundation in `resources/js/components/form-confirmation/`:
+
+- **Shell** `ConfirmationDialog`: tone accent bar and icon, compact header and footer, scrollable body slot, error slot, optional mandatory remark, loading and duplicate-submit guard, and focus handling (initial focus on the remark, the dismiss action for destructive tones, otherwise the confirm action).
+- **Layout** (`confirmation-layout.tsx`): `ConfirmationSection` (semantic tints: business, route, financial, success, warning, destructive), `ConfirmationInfoGrid` (1–4 columns), `ConfirmationRoute`, `ConfirmationNotice`, `ConfirmationStatusChange`, `ConfirmationEditRemark` and `ConfirmationErrorSummary`.
+- **Financials** (`confirmation-financials.tsx`, `financial-role.ts`): `FinancialValue` and `ConfirmationSummaryCards` colour values by financial role (customer freight, TDS, GST, total, net payable, book balance, profit/loss and others) and format them through `resources/js/lib/display-format.ts`.
+- **Badges** (`confirmation-badges.tsx`): `ConfirmationBadge`, `PanStatusBadge` and `DeclarationBadge`, each pairing an icon and text with colour.
+- **Tables:** `ChangeComparisonTable` (Field | Previous | Revised) for edits and `ConfirmationDataTable` (typed columns, in-review pagination) for line items.
+
+Layouts are workflow-specific rather than generic field lists. The Bilty reference (`resources/js/components/lorry-receipts/bilty-confirmation-dialog.tsx`) gives Broker a Vehicle & Payee panel (Pay To, Payee, TDS, PAN, declaration) and OwnFleet a Vehicle & Driver panel plus a Trip Planning section badged **Planned — not posted to accounts**. Both use a three-column summary row, a goods table and summary cards that fit the standard viewports without scrolling.
+
 ## 4. Form standards
 
 Group by business meaning; required labels; searchable dropdowns; conditional workflow fields; preserve values on validation error; formula and inputs visible for calculated values; server validation authoritative; duplicate-submit prevention; financial preview before posting. Date/time fields use company timezone and explain defaults.  
