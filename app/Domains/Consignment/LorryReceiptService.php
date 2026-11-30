@@ -947,17 +947,18 @@ final class LorryReceiptService
             ]);
         }
 
-        $hasTransporter = PartyRole::query()
+        $requiredRole = $payeeType === 'owner' ? PartyRoleType::TruckOwner : PartyRoleType::Transporter;
+        $hasRequiredRole = PartyRole::query()
             ->where('company_id', $company->id)
             ->where('party_id', $party->id)
-            ->where('role', PartyRoleType::Transporter->value)
+            ->where('role', $requiredRole->value)
             ->whereNull('deleted_at')
             ->whereNull('deactivated_at')
             ->exists();
 
-        if (! $hasTransporter) {
+        if (! $hasRequiredRole) {
             throw ValidationException::withMessages([
-                'intended_payee_party_id' => 'Selected Payee must have an active Transporter role.',
+                'intended_payee_party_id' => 'Selected Payee must have an active '.$requiredRole->label().' role.',
             ]);
         }
     }

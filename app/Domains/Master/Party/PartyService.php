@@ -39,6 +39,7 @@ use Carbon\CarbonImmutable;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -482,11 +483,7 @@ final class PartyService
      */
     public function transporterTdsMismatch(Party $party): ?array
     {
-        $role = $party->roles()
-            ->where('role', PartyRoleType::Transporter->value)
-            ->whereNull('deleted_at')
-            ->whereNull('deactivated_at')
-            ->first();
+        $role = $this->activePayableRoles($party)->first();
 
         if ($role === null) {
             return null;
@@ -548,34 +545,31 @@ final class PartyService
             ]);
         }
 
-        /** @var PartyRole $role */
-        $role = $party->roles()
-            ->where('role', PartyRoleType::Transporter->value)
-            ->whereNull('deleted_at')
-            ->whereNull('deactivated_at')
-            ->firstOrFail();
+        $roles = $this->activePayableRoles($party);
 
         $result = $mismatch['result'];
 
-        $this->auditedTransaction->run(function () use ($actor, $company, $branch, $role, $result, $mismatch): void {
-            $this->withTenant($actor, $company, $branch, function () use ($role, $result, $mismatch): void {
-                $before = $role->toArray();
-                $attrs = is_array($role->role_attributes) ? $role->role_attributes : [];
-                unset($attrs['tds_percentage'], $attrs['tds_override'], $attrs['tds_adjustment_remark']);
-                $attrs['calculated_tds_rate'] = $result->calculatedRate;
-                $attrs['applicable_tds_rate'] = $result->calculatedRate;
+        $this->auditedTransaction->run(function () use ($actor, $company, $branch, $roles, $result, $mismatch): void {
+            $this->withTenant($actor, $company, $branch, function () use ($roles, $result, $mismatch): void {
+                foreach ($roles as $role) {
+                    $before = $role->toArray();
+                    $attrs = is_array($role->role_attributes) ? $role->role_attributes : [];
+                    unset($attrs['tds_percentage'], $attrs['tds_override'], $attrs['tds_adjustment_remark']);
+                    $attrs['calculated_tds_rate'] = $result->calculatedRate;
+                    $attrs['applicable_tds_rate'] = $result->calculatedRate;
 
-                $role->role_attributes = $attrs;
-                $role->save();
+                    $role->role_attributes = $attrs;
+                    $role->save();
 
-                $this->audit->write(
-                    AuditAction::Updated,
-                    PartyRole::class,
-                    $role->id,
-                    remark: 'Refreshed transporter TDS % from '.$mismatch['stored_rate'].'% to '.$result->calculatedRate.'%',
-                    before: $before,
-                    after: $role->fresh()?->toArray(),
-                );
+                    $this->audit->write(
+                        AuditAction::Updated,
+                        PartyRole::class,
+                        $role->id,
+                        remark: 'Refreshed TDS % from '.$mismatch['stored_rate'].'% to '.$result->calculatedRate.'%',
+                        before: $before,
+                        after: $role->fresh()?->toArray(),
+                    );
+                }
             });
         });
 
@@ -585,6 +579,21 @@ final class PartyService
             'new_rate' => $result->calculatedRate,
             'result' => $result,
         ];
+    }
+
+    /**
+     * Active Truck Owner / Transporter roles. A Party holding both shares one TDS profile, so both are kept in sync.
+     *
+     * @return Collection<int, PartyRole>
+     */
+    private function activePayableRoles(Party $party): Collection
+    {
+        return $party->roles()
+            ->whereIn('role', PartyRoleType::payableFamilyValues())
+            ->whereNull('deleted_at')
+            ->whereNull('deactivated_at')
+            ->orderBy('role')
+            ->get();
     }
 
     /**
@@ -675,7 +684,7 @@ final class PartyService
     }
 
     /**
-     * A newly added Transporter role starts with zero goods vehicles; existing roles keep their stored count.
+     * A newly added Truck Owner or Transporter role starts with zero goods vehicles; existing roles keep their stored count.
      *
      * @param  list<array{role?: string, attributes?: array<string, mixed>}>  $roles
      * @param  array<string, mixed>  $partyAttributes
@@ -707,7 +716,7 @@ final class PartyService
             $roleType = PartyRoleType::from($role);
             $submittedAttributes = $rolePayload['attributes'] ?? [];
             if (
-                $roleType === PartyRoleType::Transporter
+                $roleType->isPayableFamily()
                 && ! in_array($role, $existingRoleValues, true)
                 && ! filled($submittedAttributes['goods_vehicles_count'] ?? null)
             ) {
@@ -761,7 +770,7 @@ final class PartyService
         array $attributes,
         array $partyAttributes,
     ): array {
-        if ($role !== PartyRoleType::Transporter) {
+        if (! $role->isPayableFamily()) {
             return $attributes;
         }
 

@@ -161,7 +161,7 @@ class PartyController extends Controller
         if ($mayViewBookBalance && $status === 'active') {
             foreach ($items as $party) {
                 $isTransporter = $party->roles->contains(
-                    static fn (PartyRole $role): bool => (string) $role->role === PartyRoleType::Transporter->value
+                    static fn (PartyRole $role): bool => in_array((string) $role->role, PartyRoleType::payableFamilyValues(), true)
                         && $role->deactivated_at === null,
                 );
                 if ($isTransporter) {
@@ -196,7 +196,7 @@ class PartyController extends Controller
                 'data' => collect($items)->map(function (Party $party) use ($balances, $mayViewBookBalance): array {
                     $payload = $this->partyListPayload($party);
                     $isTransporter = $party->roles->contains(
-                        static fn (PartyRole $role): bool => (string) $role->role === PartyRoleType::Transporter->value
+                        static fn (PartyRole $role): bool => in_array((string) $role->role, PartyRoleType::payableFamilyValues(), true)
                             && $role->deactivated_at === null,
                     );
                     $payload['is_transporter'] = $isTransporter;
@@ -315,9 +315,10 @@ class PartyController extends Controller
         $role = PartyRole::query()
             ->where('company_id', $company->id)
             ->where('party_id', $party->id)
-            ->where('role', PartyRoleType::Transporter->value)
+            ->whereIn('role', PartyRoleType::payableFamilyValues())
             ->whereNull('deleted_at')
             ->whereNull('deactivated_at')
+            ->orderBy('role')
             ->first();
 
         $roleAttrs = is_array($role?->role_attributes) ? $role->role_attributes : [];
@@ -611,7 +612,7 @@ class PartyController extends Controller
         }
 
         $isTransporter = $party->roles->contains(
-            fn (PartyRole $role): bool => (string) $role->role === PartyRoleType::Transporter->value
+            fn (PartyRole $role): bool => in_array((string) $role->role, PartyRoleType::payableFamilyValues(), true)
                 && $role->deactivated_at === null,
         );
 

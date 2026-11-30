@@ -26,6 +26,7 @@ use App\Models\CustomerWebSession;
 use App\Models\LorryReceipt;
 use App\Models\OwnerCatalogueItem;
 use App\Models\Party;
+use App\Models\PartyRole;
 use App\Models\Permission;
 use App\Models\Role;
 use App\Models\RolePermission;
@@ -205,15 +206,12 @@ function lrWorkspace(bool $withPermissions = true): array
             'city' => 'Thane',
             'is_gst_applicable' => false,
         ],
-        roles: [[
-            'role' => PartyRoleType::Transporter->value,
-            'attributes' => [
-                'pan' => 'ABCDE1234F',
-                'pan_status' => 'active',
-                'declaration' => true,
-                'goods_vehicles_count' => 2,
-            ],
-        ]],
+        roles: payeeRolesFor([
+            'pan' => 'ABCDE1234F',
+            'pan_status' => 'active',
+            'declaration' => true,
+            'goods_vehicles_count' => 2,
+        ]),
         remark: 'Create transporter',
     );
 
@@ -389,6 +387,33 @@ test('market bilty requires a payee when the vehicle master has no truck owner',
     ]));
 
     expect($lr->intended_payee_party_id)->toBe($ctx['transporter']->id);
+});
+
+test('bilty payee must hold the role matching the Pay To type', function () {
+    $ctx = lrWorkspace();
+    lrActivate($ctx['company'], $ctx['branch']);
+    $service = app(LorryReceiptService::class);
+
+    PartyRole::query()
+        ->where('party_id', $ctx['transporter']->id)
+        ->where('role', PartyRoleType::TruckOwner->value)
+        ->update(['deactivated_at' => now()]);
+
+    expect(fn () => $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrPayload($ctx)))
+        ->toThrow(ValidationException::class, 'Selected Payee must have an active Truck Owner role.');
+
+    PartyRole::query()
+        ->where('party_id', $ctx['transporter']->id)
+        ->where('role', PartyRoleType::TruckOwner->value)
+        ->update(['deactivated_at' => null]);
+    PartyRole::query()
+        ->where('party_id', $ctx['transporter']->id)
+        ->where('role', PartyRoleType::Transporter->value)
+        ->update(['deactivated_at' => now()]);
+
+    expect(fn () => $service->create($ctx['company'], $ctx['branch'], $ctx['member'], lrPayload($ctx, [
+        'intended_payee_type' => 'agency',
+    ])))->toThrow(ValidationException::class, 'Selected Payee must have an active Transporter role.');
 });
 
 test('blank bilty number allocates automatically without client number_mode', function () {

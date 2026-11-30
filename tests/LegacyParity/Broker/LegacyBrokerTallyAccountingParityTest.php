@@ -180,15 +180,12 @@ function tallyCreateLrAndHire(array $ctx, array $opts = []): LorryHire
             'bank_name' => $opts['bank_name'] ?? null,
             'bank_ifsc' => $opts['bank_ifsc'] ?? null,
         ],
-        roles: [[
-            'role' => PartyRoleType::Transporter->value,
-            'attributes' => [
-                'pan' => $opts['pan'] ?? 'ABCPY1234D',
-                'pan_status' => 'active',
-                'declaration' => $declaration,
-                'goods_vehicles_count' => $declaration ? 2 : 12,
-            ],
-        ]],
+        roles: payeeRolesFor([
+            'pan' => $opts['pan'] ?? 'ABCPY1234D',
+            'pan_status' => 'active',
+            'declaration' => $declaration,
+            'goods_vehicles_count' => $declaration ? 2 : 12,
+        ]),
         remark: 'Tally parity transporter',
     );
 

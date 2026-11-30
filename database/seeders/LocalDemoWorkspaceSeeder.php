@@ -408,17 +408,12 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $masterScopeBranch,
             'demo-party:'.$company->id.':transporter-1',
             $companyName === self::COMPANY_A_NAME ? 'Konkan Transporters' : 'Saurashtra Carriers',
-            [
-                [
-                    'role' => PartyRoleType::Transporter->value,
-                    'attributes' => [
-                        'pan' => 'ABCDE'.str_pad(substr((string) abs(crc32($company->id)), 0, 4), 4, '0').'F',
-                        'pan_status' => 'active',
-                        'declaration' => true,
-                        'goods_vehicles_count' => 4,
-                    ],
-                ],
-            ],
+            $this->payeeRoles([
+                'pan' => 'ABCDE'.str_pad(substr((string) abs(crc32($company->id)), 0, 4), 4, '0').'F',
+                'pan_status' => 'active',
+                'declaration' => true,
+                'goods_vehicles_count' => 4,
+            ], truckOwner: true, transporter: true),
             $companyName === self::COMPANY_A_NAME ? 'Thane' : 'Rajkot',
             [
                 'short_name' => $companyName === self::COMPANY_A_NAME ? 'Konkan' : 'Saurashtra',
@@ -968,15 +963,12 @@ class LocalDemoWorkspaceSeeder extends Seeder
             null,
             'demo-party:'.$company->id.':broker-transporter',
             'Broker Express Transporter',
-            [[
-                'role' => PartyRoleType::Transporter->value,
-                'attributes' => [
-                    'pan' => 'BEXPT1234K',
-                    'pan_status' => 'active',
-                    'declaration' => true,
-                    'goods_vehicles_count' => 3,
-                ],
-            ]],
+            $this->payeeRoles([
+                'pan' => 'BEXPT1234K',
+                'pan_status' => 'active',
+                'declaration' => true,
+                'goods_vehicles_count' => 3,
+            ], truckOwner: true),
             'Pune',
         );
         $driver = $this->ensurePartyWithRoles(
@@ -1413,7 +1405,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
 
         $pan = null;
         foreach ($rolePayload as $role) {
-            if ($role['role'] === PartyRoleType::Transporter->value) {
+            if (in_array($role['role'], PartyRoleType::payableFamilyValues(), true)) {
                 $pan = $role['attributes']['pan'] ?? null;
                 break;
             }
@@ -2517,17 +2509,12 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $branch,
             'demo-party:'.$company->id.':broker-owner-transporter',
             'Demo Broker Owner Transporter',
-            [
-                [
-                    'role' => PartyRoleType::Transporter->value,
-                    'attributes' => [
-                        'pan' => 'BRKOW1234A',
-                        'pan_status' => 'active',
-                        'declaration' => true,
-                        'goods_vehicles_count' => 5,
-                    ],
-                ],
-            ],
+            $this->payeeRoles([
+                'pan' => 'BRKOW1234A',
+                'pan_status' => 'active',
+                'declaration' => true,
+                'goods_vehicles_count' => 5,
+            ], truckOwner: true),
             'Thane',
         );
 
@@ -2843,6 +2830,25 @@ class LocalDemoWorkspaceSeeder extends Seeder
     }
 
     /**
+     * Truck Owner and Transporter are independent roles sharing one tax / TDS profile.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @return list<array{role: string, attributes: array<string, mixed>}>
+     */
+    private function payeeRoles(array $attributes, bool $truckOwner = false, bool $transporter = false): array
+    {
+        $roles = [];
+        if ($truckOwner) {
+            $roles[] = ['role' => PartyRoleType::TruckOwner->value, 'attributes' => $attributes];
+        }
+        if ($transporter) {
+            $roles[] = ['role' => PartyRoleType::Transporter->value, 'attributes' => $attributes];
+        }
+
+        return $roles;
+    }
+
+    /**
      * No-declaration (2% TDS) agency transporter and its Market truck shared by the Broker fixtures.
      *
      * @return array{transporter: Party, vehicle: Vehicle}
@@ -2856,17 +2862,12 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $branch,
             'demo-party:'.$company->id.':broker-agency-transporter',
             'Demo Broker No Declaration Transporter',
-            [
-                [
-                    'role' => PartyRoleType::Transporter->value,
-                    'attributes' => [
-                        'pan' => 'BRKAG5678C',
-                        'pan_status' => 'active',
-                        'declaration' => false,
-                        'goods_vehicles_count' => 3,
-                    ],
-                ],
-            ],
+            $this->payeeRoles([
+                'pan' => 'BRKAG5678C',
+                'pan_status' => 'active',
+                'declaration' => false,
+                'goods_vehicles_count' => 3,
+            ], truckOwner: true, transporter: true),
             'Nashik',
         );
 

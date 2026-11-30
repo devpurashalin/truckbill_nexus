@@ -32,7 +32,8 @@ export type TdsRefreshInfo = {
 };
 
 export type TransporterTdsPanelProps = {
-    roleIndex: number;
+    /** Payee role indexes (Truck Owner and/or Transporter) that all receive the same TDS attributes. */
+    roleIndexes: number[];
     pan: string;
     setPan: (value: string) => void;
     transporter: TransporterAttrs;
@@ -52,7 +53,7 @@ export type TransporterTdsPanelProps = {
 };
 
 export function TransporterTdsPanel({
-    roleIndex,
+    roleIndexes,
     pan,
     setPan,
     transporter,
@@ -67,13 +68,28 @@ export function TransporterTdsPanel({
 }: TransporterTdsPanelProps) {
     const [refreshing, setRefreshing] = useState(false);
     const attrName = (key: string) =>
-        nativeForm ? `roles[${roleIndex}][attributes][${key}]` : undefined;
+        nativeForm ? `roles[${roleIndexes[0]}][attributes][${key}]` : undefined;
+    /** A Party holding both payee roles stores one identical TDS profile on each. */
+    const mirrorInputs = (key: string, value: string) =>
+        nativeForm
+            ? roleIndexes
+                  .slice(1)
+                  .map((index) => (
+                      <input
+                          key={index}
+                          type="hidden"
+                          name={`roles[${index}][attributes][${key}]`}
+                          value={value}
+                      />
+                  ))
+            : null;
 
     const body = (
         <AppFormGrid cols={2}>
             {nativeForm ? (
                 <input type="hidden" name={attrName('pan')} value={pan} />
             ) : null}
+            {mirrorInputs('pan', pan)}
             <div className="space-y-2">
                 <Label htmlFor={`${idPrefix}transporter_pan`} required>
                     PAN
@@ -110,6 +126,7 @@ export function TransporterTdsPanel({
                         }))
                     }
                 />
+                {mirrorInputs('pan_status', transporter.pan_status)}
                 <InputError message={errors['roles.attributes.pan_status']} />
             </div>
             <div className="space-y-2">
@@ -135,6 +152,12 @@ export function TransporterTdsPanel({
                         value={transporter.goods_vehicles_count}
                     />
                 ) : null}
+                {transporter.goods_vehicles_count !== ''
+                    ? mirrorInputs(
+                          'goods_vehicles_count',
+                          transporter.goods_vehicles_count,
+                      )
+                    : null}
             </div>
             <div className="space-y-2">
                 <Label id={`${idPrefix}declaration_label`} required>
@@ -155,6 +178,7 @@ export function TransporterTdsPanel({
                         }))
                     }
                 />
+                {mirrorInputs('declaration', transporter.declaration)}
                 <InputError message={errors['roles.attributes.declaration']} />
             </div>
 
@@ -270,6 +294,10 @@ export function TransporterTdsPanel({
                         value={transporter.tds_override ? '1' : '0'}
                     />
                 ) : null}
+                {mirrorInputs(
+                    'tds_override',
+                    transporter.tds_override ? '1' : '0',
+                )}
             </label>
             {transporter.tds_override ? (
                 <>
@@ -295,6 +323,12 @@ export function TransporterTdsPanel({
                                 value={transporter.tds_percentage}
                             />
                         ) : null}
+                        {transporter.tds_percentage !== ''
+                            ? mirrorInputs(
+                                  'tds_percentage',
+                                  transporter.tds_percentage,
+                              )
+                            : null}
                         <InputError
                             message={errors['roles.attributes.tds_percentage']}
                         />
@@ -324,6 +358,10 @@ export function TransporterTdsPanel({
                                 value={transporter.tds_adjustment_remark}
                             />
                         ) : null}
+                        {mirrorInputs(
+                            'tds_adjustment_remark',
+                            transporter.tds_adjustment_remark,
+                        )}
                         <InputError
                             message={
                                 errors['roles.attributes.tds_adjustment_remark']
@@ -332,11 +370,14 @@ export function TransporterTdsPanel({
                     </div>
                 </>
             ) : nativeForm && transporter.tds_percentage !== '' ? (
-                <input
-                    type="hidden"
-                    name={attrName('tds_percentage')}
-                    value={transporter.tds_percentage}
-                />
+                <>
+                    <input
+                        type="hidden"
+                        name={attrName('tds_percentage')}
+                        value={transporter.tds_percentage}
+                    />
+                    {mirrorInputs('tds_percentage', transporter.tds_percentage)}
+                </>
             ) : null}
         </AppFormGrid>
     );
@@ -344,7 +385,7 @@ export function TransporterTdsPanel({
     if (variant === 'sheet') {
         return (
             <FormSection
-                title="Transporter TDS"
+                title="Payee TDS"
                 description="PAN and TDS declaration details required for hire settlement."
                 className="border-info/20"
                 data-testid="transporter-tds-panel"
@@ -356,7 +397,7 @@ export function TransporterTdsPanel({
 
     return (
         <AppFormSection
-            title="Transporter TDS"
+            title="Payee TDS"
             description="PAN status, declaration and vehicle count drive the live applicable TDS preview."
             className="border-info/20"
         >

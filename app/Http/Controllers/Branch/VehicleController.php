@@ -509,7 +509,7 @@ class VehicleController extends Controller
      *     truckTypesAvailable: bool,
      *     truckTypes: array<int, array{id: string, name: string}>,
      *     tyreLayouts: array<int, array{id: string, name: string}>,
-     *     transporters: array<int, array{id: string, name: string}>,
+     *     truckOwners: array<int, array{id: string, name: string}>,
      *     drivers: array<int, array{id: string, name: string}>
      * }
      */
@@ -555,8 +555,8 @@ class VehicleController extends Controller
                 'id' => $item->id,
                 'name' => $item->name,
             ])->values()->all(),
-            'transporters' => $allowsMarket
-                ? $partyOptions->forRoles($company, $branch, PartyRoleType::Transporter)
+            'truckOwners' => $allowsMarket
+                ? $partyOptions->forRoles($company, $branch, PartyRoleType::TruckOwner)
                 : [],
             'drivers' => $this->capabilities->allowsRead($company, CompanyCapabilities::MASTERS_PARTIES_DRIVER_ROLE)
                 ? $partyOptions->forRoles($company, $branch, PartyRoleType::Driver)

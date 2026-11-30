@@ -35,6 +35,7 @@ export type QuickCreatePartyRole =
     | 'consignor'
     | 'consignee'
     | 'transporter'
+    | 'truck_owner'
     | 'driver'
     | 'pump_vendor'
     | 'general_vendor';
@@ -56,7 +57,8 @@ const ROLE_TITLES: Record<QuickCreatePartyRole, string> = {
     customer: 'Customer',
     consignor: 'Consignor',
     consignee: 'Consignee',
-    transporter: 'Agency / Transporter (Truck owner)',
+    transporter: 'Agency / Transporter',
+    truck_owner: 'Truck Owner',
     driver: 'Driver',
     pump_vendor: 'Pump Vendor',
     general_vendor: 'General Vendor',

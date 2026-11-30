@@ -60,7 +60,7 @@ class TransporterBookBalanceController extends Controller
         $query = filled($validated['q'] ?? null) ? trim((string) $validated['q']) : '';
 
         $transporters = app(PartyOptionQuery::class)
-            ->forRoles($company, $branch, PartyRoleType::Transporter, limit: 300, selectedId: $transporterId);
+            ->forRoles($company, $branch, PartyRoleType::payableFamily(), limit: 300, selectedId: $transporterId);
 
         $statement = null;
         $summaries = [];

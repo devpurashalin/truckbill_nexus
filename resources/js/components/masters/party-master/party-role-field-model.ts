@@ -1,5 +1,8 @@
 export const CUSTOMER_FAMILY = new Set(['customer', 'consignor', 'consignee']);
 
+/** Truck Owner and Transporter share one tax / TDS / bank profile. */
+export const PAYEE_ROLES = ['truck_owner', 'transporter'];
+
 export const VENDOR_ROLES = new Set(['general_vendor', 'pump_vendor']);
 
 export type PartyFieldModel = {
@@ -26,7 +29,9 @@ export function derivePartyFieldModel(
     const needsCustomerFamily = selectedRoles.some((role) =>
         CUSTOMER_FAMILY.has(role),
     );
-    const needsTransporter = selectedRoles.includes('transporter');
+    const needsTransporter = selectedRoles.some((role) =>
+        PAYEE_ROLES.includes(role),
+    );
     const needsDriver = selectedRoles.includes('driver');
     const needsVendor = selectedRoles.some((role) => VENDOR_ROLES.has(role));
     const driverOnly =

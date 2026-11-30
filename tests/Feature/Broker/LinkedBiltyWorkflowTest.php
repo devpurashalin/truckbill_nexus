@@ -105,10 +105,7 @@ function lbwActors(array $ctx): array
         'state' => 'Gujarat',
         'city' => 'Surat',
         'is_gst_applicable' => false,
-    ], [[
-        'role' => PartyRoleType::Transporter->value,
-        'attributes' => ['pan' => 'ABCDE1234F', 'pan_status' => 'active', 'declaration' => true, 'goods_vehicles_count' => 2],
-    ]], 'Transporter');
+    ], payeeRolesFor(['pan' => 'ABCDE1234F', 'pan_status' => 'active', 'declaration' => true, 'goods_vehicles_count' => 2]), 'Transporter');
 
     return [
         'customerA' => $party('Customer A', PartyRoleType::Customer, 'Surat'),

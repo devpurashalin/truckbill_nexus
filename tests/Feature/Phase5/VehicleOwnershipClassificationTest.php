@@ -224,7 +224,7 @@ test('vehicle master requires truck type for own but keeps market master fields 
             'city' => 'Pune',
         ],
         roles: [[
-            'role' => PartyRoleType::Transporter->value,
+            'role' => PartyRoleType::TruckOwner->value,
             'attributes' => [
                 'pan' => 'CCCCC1234C',
                 'pan_status' => 'active',

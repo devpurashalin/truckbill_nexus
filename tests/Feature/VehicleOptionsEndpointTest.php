@@ -116,7 +116,7 @@ test('json vehicle store returns option payload for quick create', function () {
             'city' => 'Pune',
         ],
         roles: [[
-            'role' => PartyRoleType::Transporter->value,
+            'role' => PartyRoleType::TruckOwner->value,
             'attributes' => [
                 'pan_status' => 'active',
                 'declaration' => true,
@@ -167,7 +167,7 @@ test('vehicle options flag a Pay To owner whose declaration is not submitted', f
                 'state' => 'MH',
                 'city' => 'Pune',
             ],
-            roles: [['role' => PartyRoleType::Transporter->value, 'attributes' => $attributes]],
+            roles: [['role' => PartyRoleType::TruckOwner->value, 'attributes' => $attributes]],
             remark: 'Declaration owner',
         );
         Vehicle::query()->create([

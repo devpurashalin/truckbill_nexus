@@ -212,12 +212,12 @@ test('Market vehicles accept only Temporary drivers while own vehicles accept bo
         $ctx['company'],
         null,
         ['name' => 'Vehicle Owner Transporter', 'contact_person' => 'Contact', 'contact_number' => '9876500777', 'pan' => 'ABCDE7777F', 'state' => 'MH', 'city' => 'Pune'],
-        [['role' => PartyRoleType::Transporter->value, 'attributes' => [
+        payeeRolesFor([
             'pan' => 'ABCDE7777F',
             'pan_status' => 'active',
             'declaration' => true,
             'goods_vehicles_count' => 1,
-        ]]],
+        ]),
         'Create transporter',
     );
     $vehicles = app(VehicleService::class);

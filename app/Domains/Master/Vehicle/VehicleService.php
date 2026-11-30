@@ -358,7 +358,7 @@ final class VehicleService
         } elseif ($ownership === VehicleOwnership::Market) {
             // Truck Owner is optional on the master; Bilty / Lorry Hire enforce the payee.
             if ($ownerPartyId !== null) {
-                $this->assertTransporterParty($company, $branch, $ownerPartyId);
+                $this->assertTruckOwnerParty($company, $branch, $ownerPartyId);
             }
             if ($truckTypeId !== null) {
                 $this->assertCatalogue($company, $truckTypeId, OwnerCatalogueType::TruckType, 'truck_type_id');
@@ -410,7 +410,7 @@ final class VehicleService
         }
     }
 
-    private function assertTransporterParty(Company $company, ?Branch $branch, string $partyId): void
+    private function assertTruckOwnerParty(Company $company, ?Branch $branch, string $partyId): void
     {
         $party = Party::query()
             ->where('company_id', $company->id)
@@ -435,14 +435,14 @@ final class VehicleService
         $hasRole = PartyRole::query()
             ->where('company_id', $company->id)
             ->where('party_id', $party->id)
-            ->where('role', PartyRoleType::Transporter->value)
+            ->where('role', PartyRoleType::TruckOwner->value)
             ->whereNull('deleted_at')
             ->whereNull('deactivated_at')
             ->exists();
 
         if (! $hasRole) {
             throw ValidationException::withMessages([
-                'owner_party_id' => 'Vehicle Owner must have an active Transporter role.',
+                'owner_party_id' => 'Vehicle Owner must have an active Truck Owner role.',
             ]);
         }
     }

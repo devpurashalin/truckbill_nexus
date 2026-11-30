@@ -215,15 +215,12 @@ function lrContextWorkspace(): array
             'city' => 'Thane',
             'is_gst_applicable' => false,
         ],
-        roles: [[
-            'role' => PartyRoleType::Transporter->value,
-            'attributes' => [
-                'pan' => 'CTXTR1234A',
-                'pan_status' => 'active',
-                'declaration' => true,
-                'goods_vehicles_count' => 2,
-            ],
-        ]],
+        roles: payeeRolesFor([
+            'pan' => 'CTXTR1234A',
+            'pan_status' => 'active',
+            'declaration' => true,
+            'goods_vehicles_count' => 2,
+        ]),
         remark: 'Create transporter',
     );
 

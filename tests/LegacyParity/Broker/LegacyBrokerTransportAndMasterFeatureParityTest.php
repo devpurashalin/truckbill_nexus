@@ -110,6 +110,8 @@ function transportParityGeo(): array
  */
 function transportParityBrokerLrForPayee(array $ctx, Party $transporter): LorryReceipt
 {
+    ensureTruckOwnerRole($transporter);
+
     $vehicle = Vehicle::query()->create([
         'company_id' => $ctx['company']->id,
         'registration_number' => validVehicleRegistration('trn'.(string) microtime(true)),
@@ -589,10 +591,16 @@ test('[LEG-BRO-00091] transporter update does not mutate tds on settled lorry hi
         'contact_person' => 'Updated Name',
         'contact_number' => '7777777777',
         'remark' => 'Updated declaration',
-        'roles' => [[
-            'role' => PartyRoleType::Transporter->value,
-            'attributes' => ['pan_status' => 'active', 'declaration' => '1', 'goods_vehicles_count' => 2],
-        ]],
+        'roles' => [
+            [
+                'role' => PartyRoleType::TruckOwner->value,
+                'attributes' => ['pan_status' => 'active', 'declaration' => '1', 'goods_vehicles_count' => 2],
+            ],
+            [
+                'role' => PartyRoleType::Transporter->value,
+                'attributes' => ['pan_status' => 'active', 'declaration' => '1', 'goods_vehicles_count' => 2],
+            ],
+        ],
     ])->assertRedirect(route('branch.parties.show', [$transporter], false));
 
     expect((float) $hire->fresh()->tds_amount)->toBe($originalTds);

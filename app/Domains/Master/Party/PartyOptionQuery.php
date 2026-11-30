@@ -142,7 +142,7 @@ final class PartyOptionQuery
             'default_handling_charge_type' => $party->default_handling_charge_type ?: 'fixed',
         ];
 
-        if (in_array(PartyRoleType::Transporter->value, $roleValues, true)) {
+        if (array_intersect(PartyRoleType::payableFamilyValues(), $roleValues) !== []) {
             $role = $party->roles->first();
             $attrs = is_array($role?->role_attributes) ? $role->role_attributes : [];
             $declaration = $attrs['declaration'] ?? null;

@@ -129,15 +129,12 @@ function lrParitySeedActors(array $ctx, bool $declaration = true, ?string $pan =
         $transporterAttrs['pan'] = $pan;
     }
 
-    $transporter = $parties->create($ctx['owner'], $ctx['company'], null, $transporterAttrs, [[
-        'role' => PartyRoleType::Transporter->value,
-        'attributes' => [
-            'pan' => $pan,
-            'pan_status' => $pan !== null ? 'active' : 'missing',
-            'declaration' => $declaration,
-            'goods_vehicles_count' => $declaration ? 2 : 0,
-        ],
-    ]], 'Transporter');
+    $transporter = $parties->create($ctx['owner'], $ctx['company'], null, $transporterAttrs, payeeRolesFor([
+        'pan' => $pan,
+        'pan_status' => $pan !== null ? 'active' : 'missing',
+        'declaration' => $declaration,
+        'goods_vehicles_count' => $declaration ? 2 : 0,
+    ]), 'Transporter');
 
     $vehicle = Vehicle::query()->create([
         'company_id' => $ctx['company']->id,

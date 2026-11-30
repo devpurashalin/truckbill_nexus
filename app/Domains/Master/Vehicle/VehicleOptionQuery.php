@@ -63,7 +63,7 @@ final class VehicleOptionQuery
             ->whereNull('deleted_at')
             ->with([
                 'ownerParty.roles' => fn ($roleQuery) => $roleQuery
-                    ->where('role', PartyRoleType::Transporter->value)
+                    ->where('role', PartyRoleType::TruckOwner->value)
                     ->whereNull('deleted_at'),
                 'primaryDriver',
             ])
@@ -119,7 +119,7 @@ final class VehicleOptionQuery
                 ->whereKey($selectedId)
                 ->with([
                     'ownerParty.roles' => fn ($roleQuery) => $roleQuery
-                        ->where('role', PartyRoleType::Transporter->value)
+                        ->where('role', PartyRoleType::TruckOwner->value)
                         ->whereNull('deleted_at'),
                     'primaryDriver',
                 ])

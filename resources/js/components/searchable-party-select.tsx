@@ -136,6 +136,7 @@ export function SearchablePartySelect({
         role === 'consignor' ||
         role === 'consignee' ||
         role === 'transporter' ||
+        role === 'truck_owner' ||
         role === 'driver' ||
         role === 'pump_vendor' ||
         role === 'general_vendor'

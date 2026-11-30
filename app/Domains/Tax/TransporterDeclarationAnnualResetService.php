@@ -2,6 +2,7 @@
 
 namespace App\Domains\Tax;
 
+use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Tax\Exceptions\TaxDomainException;
 use App\Models\Party;
 use App\Models\PartyRole;
@@ -67,7 +68,7 @@ final class TransporterDeclarationAnnualResetService
                 $updated = 0;
 
                 PartyRole::query()
-                    ->where('role', 'transporter')
+                    ->whereIn('role', PartyRoleType::payableFamilyValues())
                     ->whereNull('deactivated_at')
                     ->whereNull('deleted_at')
                     ->orderBy('id')

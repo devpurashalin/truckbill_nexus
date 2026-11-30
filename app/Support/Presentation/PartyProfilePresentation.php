@@ -19,9 +19,9 @@ use App\Support\Formatting\DisplayNumberFormatter;
  */
 final class PartyProfilePresentation
 {
-    private const BUSINESS_ROLES = ['customer', 'consignor', 'consignee', 'transporter', 'general_vendor', 'pump_vendor'];
+    private const BUSINESS_ROLES = ['customer', 'consignor', 'consignee', 'transporter', 'truck_owner', 'general_vendor', 'pump_vendor'];
 
-    private const PAYABLE_ROLES = ['transporter', 'driver', 'general_vendor', 'pump_vendor'];
+    private const PAYABLE_ROLES = ['transporter', 'truck_owner', 'driver', 'general_vendor', 'pump_vendor'];
 
     /**
      * @param  bool  $mayViewFinancials  Financial visibility gate for the applicable TDS rate, bank details and Partload charges.
@@ -31,7 +31,8 @@ final class PartyProfilePresentation
     public function sections(Party $party, bool $mayViewFinancials, bool $showPartloadDefaultCharges = false): array
     {
         $roles = $party->roles->filter(fn (PartyRole $role): bool => $role->deactivated_at === null);
-        $transporter = $this->roleAttributes($roles->all(), PartyRoleType::Transporter);
+        $transporter = $this->roleAttributes($roles->all(), PartyRoleType::Transporter)
+            ?? $this->roleAttributes($roles->all(), PartyRoleType::TruckOwner);
         $driver = $this->roleAttributes($roles->all(), PartyRoleType::Driver);
         $roleValues = $roles->map(fn (PartyRole $role): string => (string) $role->role)->all();
 

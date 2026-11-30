@@ -461,16 +461,16 @@ export function QuickCreateVehicleSheet({
                                         label="Truck Owner"
                                         options={ownerParty ? [ownerParty] : []}
                                         searchUrl={partiesOptionsUrl}
-                                        role="transporter"
+                                        role="truck_owner"
                                         createStoreUrl={partiesStoreUrl}
                                         createLabel="Add"
-                                        createRole="transporter"
+                                        createRole="truck_owner"
                                         value={draft.owner_party_id}
                                         onValueChange={(value) =>
                                             update('owner_party_id', value)
                                         }
                                         onPartyChange={setOwnerParty}
-                                        emptyMessage="Search eligible transporter owners…"
+                                        emptyMessage="Search Truck Owners…"
                                         error={firstError(
                                             errors,
                                             'owner_party_id',

@@ -77,16 +77,13 @@ if (! function_exists('partloadWorkspace')) {
                 'city' => 'Mumbai',
                 'is_gst_applicable' => false,
             ],
-            roles: [[
-                'role' => PartyRoleType::Transporter->value,
-                'attributes' => [
-                    'pan' => 'AABCT9002E',
-                    'pan_status' => 'active',
-                    'declaration' => true,
-                    'tds_percentage' => '1.00',
-                    'goods_vehicles_count' => 2,
-                ],
-            ]],
+            roles: payeeRolesFor([
+                'pan' => 'AABCT9002E',
+                'pan_status' => 'active',
+                'declaration' => true,
+                'tds_percentage' => '1.00',
+                'goods_vehicles_count' => 2,
+            ]),
             remark: 'Partload transporter',
         );
 

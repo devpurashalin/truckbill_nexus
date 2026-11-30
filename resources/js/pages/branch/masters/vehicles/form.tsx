@@ -64,7 +64,7 @@ type Props = {
         truckTypesAvailable: boolean;
         truckTypes: Option[];
         tyreLayouts: Option[];
-        transporters: PartyOption[];
+        truckOwners: PartyOption[];
         drivers: PartyOption[];
     };
     links: {
@@ -270,21 +270,21 @@ export default function VehicleForm({
                                                 name="owner_party_id"
                                                 label="Truck Owner"
                                                 options={
-                                                    formOptions.transporters
+                                                    formOptions.truckOwners
                                                 }
                                                 searchUrl={
                                                     links.partiesOptionsUrl
                                                 }
-                                                role="transporter"
+                                                role="truck_owner"
                                                 createStoreUrl={
                                                     links.partiesStoreUrl ??
                                                     undefined
                                                 }
                                                 createLabel="Add"
-                                                createRole="transporter"
+                                                createRole="truck_owner"
                                                 value={ownerPartyId}
                                                 onValueChange={setOwnerPartyId}
-                                                emptyMessage="Search Truck Owners (Transporters)…"
+                                                emptyMessage="Search Truck Owners…"
                                                 error={errors.owner_party_id}
                                             />
                                         </div>

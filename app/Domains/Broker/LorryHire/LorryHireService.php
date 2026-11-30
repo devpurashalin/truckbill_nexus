@@ -736,7 +736,7 @@ final class LorryHireService
 
         if ($this->transporterRoleFor($party) === null) {
             throw ValidationException::withMessages([
-                'payee' => 'The Bilty intended Payee must have an active Transporter role. Correct the Bilty before creating Lorry Hire.',
+                'payee' => 'The Bilty intended Payee must have an active Truck Owner or Transporter role. Correct the Bilty before creating Lorry Hire.',
             ]);
         }
 
@@ -772,9 +772,10 @@ final class LorryHireService
         return PartyRole::query()
             ->where('company_id', $party->company_id)
             ->where('party_id', $party->id)
-            ->where('role', PartyRoleType::Transporter->value)
+            ->whereIn('role', PartyRoleType::payableFamilyValues())
             ->whereNull('deleted_at')
             ->whereNull('deactivated_at')
+            ->orderBy('role')
             ->first();
     }
 

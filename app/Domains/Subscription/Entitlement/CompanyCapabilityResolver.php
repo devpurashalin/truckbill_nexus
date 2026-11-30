@@ -334,6 +334,10 @@ final class CompanyCapabilityResolver
             $roles[] = PartyRoleType::Transporter;
         }
 
+        if ($this->allowsRead($company, CompanyCapabilities::VEHICLE_OWNERSHIP_MARKET)) {
+            $roles[] = PartyRoleType::TruckOwner;
+        }
+
         if ($this->allowsRead($company, CompanyCapabilities::MASTERS_PARTIES_DRIVER_ROLE)) {
             $roles[] = PartyRoleType::Driver;
         }

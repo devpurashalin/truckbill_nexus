@@ -7,7 +7,10 @@ import {
 import { StateCityFields } from '@/components/geography/state-city-fields';
 import InputError from '@/components/input-error';
 import { partyRoleDisplayLabel } from '@/components/masters/party-master/party-role-labels';
-import { derivePartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
+import {
+    derivePartyFieldModel,
+    PAYEE_ROLES,
+} from '@/components/masters/party-master/party-role-field-model';
 import {
     nameChangePatch,
     PARTY_BANK_FIELDS,
@@ -68,6 +71,15 @@ export type PartyMasterFormFieldsProps = {
     /** Stored account number (masked) shown as a hint on edit. */
     maskedAccountNumber?: string | null;
 };
+
+function payeeRoleIndexes(
+    selectedRoles: string[],
+    roleIndex: Record<string, number>,
+): number[] {
+    return PAYEE_ROLES.filter((role) => selectedRoles.includes(role)).map(
+        (role) => roleIndex[role],
+    );
+}
 
 function roleHiddenInput(
     nativeForm: boolean,
@@ -645,7 +657,7 @@ export function PartyMasterFormFields({
             {model.needsTransporter ? (
                 <AppFormCard>
                     <TransporterTdsPanel
-                        roleIndex={roleIndex.transporter}
+                        roleIndexes={payeeRoleIndexes(selectedRoles, roleIndex)}
                         pan={pan}
                         setPan={setPan}
                         transporter={transporter}

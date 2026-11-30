@@ -69,7 +69,7 @@ test.describe('Party confirmation dialog shows the applicable TDS', () => {
         await loginAndEnterBrokerBranch(page);
         await page.goto('/parties/create');
 
-        await chooseOnlyRole(page, 'Transporter / Truck owner');
+        await chooseOnlyRole(page, 'Transporter');
         await page.locator('#name').fill('E2E TDS Dialog Haulage');
         await page.locator('#contact_number').fill('9000000321');
         await selectGeography(page);
@@ -149,7 +149,7 @@ test.describe('Party confirmation dialog shows the applicable TDS', () => {
         await loginAndEnterBrokerBranch(page);
         await page.goto('/parties/create');
 
-        await chooseOnlyRole(page, 'Transporter / Truck owner');
+        await chooseOnlyRole(page, 'Transporter');
         await page.locator('#name').fill('E2E Zero TDS Haulage');
         await page.locator('#contact_number').fill('9000000322');
         await selectGeography(page);

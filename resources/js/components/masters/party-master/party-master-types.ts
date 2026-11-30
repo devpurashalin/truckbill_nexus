@@ -32,7 +32,10 @@ export type DriverAttrs = {
 };
 
 import type { DriverType } from '@/lib/driver-type';
-import type { PartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
+import {
+    PAYEE_ROLES,
+    type PartyFieldModel,
+} from '@/components/masters/party-master/party-role-field-model';
 
 export type PartyBasicValues = {
     name: string;
@@ -142,8 +145,8 @@ export function attrBool(
 export function initialTransporter(
     roles: RolePayload[] | undefined,
 ): TransporterAttrs {
-    const attrs = roles?.find(
-        (role) => role.role === 'transporter',
+    const attrs = roles?.find((role) =>
+        PAYEE_ROLES.includes(role.role),
     )?.attributes;
 
     const panStatus = attrString(attrs, 'pan_status');
@@ -174,8 +177,8 @@ export function initialTransporter(
 export function storedApplicableTdsRate(
     roles: RolePayload[] | undefined,
 ): string | null {
-    const value = roles?.find((role) => role.role === 'transporter')?.attributes
-        ?.applicable_tds_rate;
+    const value = roles?.find((role) => PAYEE_ROLES.includes(role.role))
+        ?.attributes?.applicable_tds_rate;
 
     if (typeof value === 'number') {
         return value.toString();
@@ -217,7 +220,7 @@ export function buildRolesPayload(
     partyPan: string,
 ): Array<{ role: string; attributes: Record<string, unknown> }> {
     return selectedRoles.map((role) => {
-        if (role === 'transporter') {
+        if (PAYEE_ROLES.includes(role)) {
             return {
                 role,
                 attributes: {

@@ -672,7 +672,7 @@ final class TransporterBookBalanceService
             ->visibleInBranch($company->id, $branch->id)
             ->whereNull('deleted_at')
             ->whereHas('roles', function ($roleQuery): void {
-                $roleQuery->where('role', PartyRoleType::Transporter->value)
+                $roleQuery->whereIn('role', PartyRoleType::payableFamilyValues())
                     ->whereNull('deleted_at')
                     ->whereNull('deactivated_at');
             });
@@ -891,13 +891,13 @@ final class TransporterBookBalanceService
 
         if ($requireActiveRole) {
             $query->whereHas('roles', function ($roleQuery): void {
-                $roleQuery->where('role', PartyRoleType::Transporter->value)
+                $roleQuery->whereIn('role', PartyRoleType::payableFamilyValues())
                     ->whereNull('deleted_at')
                     ->whereNull('deactivated_at');
             });
         } else {
             $query->whereHas('roles', function ($roleQuery): void {
-                $roleQuery->where('role', PartyRoleType::Transporter->value)
+                $roleQuery->whereIn('role', PartyRoleType::payableFamilyValues())
                     ->whereNull('deleted_at');
             });
         }
@@ -905,7 +905,7 @@ final class TransporterBookBalanceService
         $party = $query->first();
         if ($party === null) {
             throw ValidationException::withMessages([
-                'transporter_party_id' => 'Transporter must be an active Transporter party visible in this branch.',
+                'transporter_party_id' => 'Payee must be an active Truck Owner or Transporter party visible in this branch.',
             ]);
         }
 

@@ -283,15 +283,12 @@ if (! function_exists('brokerCreateTransporterAndMarketVehicle')) {
                 'city' => 'Thane',
                 'is_gst_applicable' => false,
             ],
-            roles: [[
-                'role' => PartyRoleType::Transporter->value,
-                'attributes' => [
-                    'pan' => 'BRKTR5678B',
-                    'pan_status' => 'active',
-                    'declaration' => true,
-                    'goods_vehicles_count' => 3,
-                ],
-            ]],
+            roles: payeeRolesFor([
+                'pan' => 'BRKTR5678B',
+                'pan_status' => 'active',
+                'declaration' => true,
+                'goods_vehicles_count' => 3,
+            ]),
             remark: 'Broker transporter',
         );
 

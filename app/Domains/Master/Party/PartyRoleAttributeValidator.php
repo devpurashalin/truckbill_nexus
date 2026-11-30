@@ -16,22 +16,26 @@ final class PartyRoleAttributeValidator
     /** @var list<string> */
     private const CUSTOMER_FAMILY = ['customer', 'consignor', 'consignee'];
 
+    /** Transporter and Truck Owner carry identical tax / TDS attributes. */
+    private const PAYABLE_ATTRIBUTE_KEYS = [
+        'pan',
+        'pan_status',
+        'declaration',
+        'tds_percentage',
+        'tds_override',
+        'tds_adjustment_remark',
+        'calculated_tds_rate',
+        'applicable_tds_rate',
+        'goods_vehicles_count',
+    ];
+
     /** @var array<string, list<string>> */
     private const ROLE_ATTRIBUTE_KEYS = [
         'customer' => [],
         'consignor' => [],
         'consignee' => [],
-        'transporter' => [
-            'pan',
-            'pan_status',
-            'declaration',
-            'tds_percentage',
-            'tds_override',
-            'tds_adjustment_remark',
-            'calculated_tds_rate',
-            'applicable_tds_rate',
-            'goods_vehicles_count',
-        ],
+        'transporter' => self::PAYABLE_ATTRIBUTE_KEYS,
+        'truck_owner' => self::PAYABLE_ATTRIBUTE_KEYS,
         'driver' => [
             'driver_type',
             'license_number',
@@ -64,7 +68,7 @@ final class PartyRoleAttributeValidator
         $this->assertFilled($partyAttributes, 'name', 'Name is required.');
 
         $needsCustomerFamily = $this->intersects($roles, self::CUSTOMER_FAMILY);
-        $needsTransporter = in_array(PartyRoleType::Transporter->value, $roles, true);
+        $needsTransporter = $this->intersects($roles, PartyRoleType::payableFamilyValues());
         $needsDriver = in_array(PartyRoleType::Driver->value, $roles, true);
         $needsVendor = $this->intersects($roles, [
             PartyRoleType::GeneralVendor->value,
@@ -92,7 +96,7 @@ final class PartyRoleAttributeValidator
         }
 
         if ($needsTransporter) {
-            $this->assertFilled($partyAttributes, 'pan', 'PAN is required for transporters.');
+            $this->assertFilled($partyAttributes, 'pan', 'PAN is required for Truck Owners and Transporters.');
             $this->assertPanFormat($partyAttributes['pan'] ?? null, 'pan');
         }
 
@@ -121,7 +125,7 @@ final class PartyRoleAttributeValidator
         }
 
         return match ($role) {
-            PartyRoleType::Transporter => $this->normalizeTransporter($attributes, $partyAttributes),
+            PartyRoleType::Transporter, PartyRoleType::TruckOwner => $this->normalizePayableParty($role, $attributes, $partyAttributes),
             PartyRoleType::Driver => $this->normalizeDriver($attributes, $partyAttributes),
             default => [],
         };
@@ -132,12 +136,12 @@ final class PartyRoleAttributeValidator
      * @param  array<string, mixed>  $partyAttributes
      * @return array<string, mixed>
      */
-    private function normalizeTransporter(array $attributes, array $partyAttributes): array
+    private function normalizePayableParty(PartyRoleType $role, array $attributes, array $partyAttributes): array
     {
         $pan = strtoupper(trim((string) ($attributes['pan'] ?? $partyAttributes['pan'] ?? '')));
         if ($pan === '') {
             throw ValidationException::withMessages([
-                'roles.attributes.pan' => 'Transporter requires pan.',
+                'roles.attributes.pan' => $role->label().' requires pan.',
             ]);
         }
         $this->assertPanFormat($pan, 'roles.attributes.pan');
@@ -145,7 +149,7 @@ final class PartyRoleAttributeValidator
         $partyPan = strtoupper(trim((string) ($partyAttributes['pan'] ?? '')));
         if ($partyPan !== '' && $partyPan !== $pan) {
             throw ValidationException::withMessages([
-                'roles.attributes.pan' => 'Transporter PAN must match party PAN.',
+                'roles.attributes.pan' => $role->label().' PAN must match party PAN.',
             ]);
         }
 
