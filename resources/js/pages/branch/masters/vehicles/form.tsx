@@ -43,6 +43,8 @@ type Vehicle = {
     chassis_number: string | null;
     engine_number: string | null;
     capacity_mt: string | number | null;
+    default_mileage_km_per_liter?: string | number | null;
+    fuel_tank_capacity_ltr?: string | number | null;
     is_active: boolean;
     ownership: string | null;
     truck_type_id: string | null;
@@ -62,6 +64,8 @@ const OWN_FLEET_FIELDS = [
     ['chassis_number', 'Chassis number'],
     ['engine_number', 'Engine number'],
     ['capacity_mt', 'Capacity (MT)'],
+    ['default_mileage_km_per_liter', 'Default Mileage (KM/LTR)'],
+    ['fuel_tank_capacity_ltr', 'Fuel Tank Capacity (LTR)'],
 ] as const satisfies ReadonlyArray<readonly [keyof Vehicle, string]>;
 type OwnershipOption = { value: string; label: string };
 

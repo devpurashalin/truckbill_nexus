@@ -662,7 +662,11 @@ test.describe('Subscription administration, Party Master and validation UX', () 
             .evaluateAll((selects) =>
                 selects.forEach((el) => el.removeAttribute('required')),
             );
-        await page.getByRole('button', { name: 'Post Voucher' }).click();
+        await page.getByRole('button', { name: 'Review Voucher' }).click();
+        await page
+            .getByTestId('confirmation-dialog')
+            .getByRole('button', { name: 'Confirm & Create' })
+            .click();
         const firstLedger = page.locator('#voucher-line-ledger-0');
         await expect(firstLedger).toHaveAttribute('aria-invalid', 'true', {
             timeout: 15_000,
