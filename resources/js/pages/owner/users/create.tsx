@@ -1,6 +1,10 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import { Plus, Trash2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import {
+    errorMessages,
+    useConfirmationVisit,
+} from '@/components/form-confirmation/use-confirmation-visit';
 import InputError from '@/components/input-error';
 import {
     AppFormCard,
@@ -8,6 +12,7 @@ import {
     AppFormPage,
     AppFormSection,
 } from '@/components/app-form-page';
+import { OwnerUserAccessConfirmationDialog } from '@/components/owner/owner-user-access-confirmation-dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -89,7 +94,8 @@ export default function OwnerUsersCreate({
     const [companyBlocks, setCompanyBlocks] = useState<CompanyBlock[]>(() =>
         initialBlock(preselectedCompanyId, customerRoles),
     );
-    const [processing, setProcessing] = useState(false);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const visit = useConfirmationVisit();
 
     const companyById = useMemo(
         () => new Map(companyOptions.map((row) => [row.id, row])),
@@ -202,21 +208,38 @@ export default function OwnerUsersCreate({
         );
     };
 
-    const submit = (event: React.FormEvent) => {
+    const openConfirmation = (event: React.FormEvent) => {
         event.preventDefault();
-        setProcessing(true);
-        router.post(
+        visit.clearErrors();
+        setConfirmOpen(true);
+    };
+
+    const confirmAccess = () => {
+        visit.submit(
+            'post',
             links.store,
             {
                 name: name.trim() || undefined,
                 email: email.trim(),
                 companies: companyBlocks,
             },
-            {
-                onFinish: () => setProcessing(false),
-            },
+            { onSuccess: () => setConfirmOpen(false) },
         );
     };
+
+    const accessRows = companyBlocks.flatMap((block) => {
+        const company = companyById.get(block.company_id);
+        return block.assignments.map((assignment) => ({
+            company: company?.name ?? '—',
+            branch:
+                company?.branches.find(
+                    (branch) => branch.id === assignment.branch_id,
+                )?.name ?? '—',
+            role:
+                customerRoles.find((role) => role.id === assignment.role_id)
+                    ?.name ?? '—',
+        }));
+    });
 
     return (
         <>
@@ -230,7 +253,7 @@ export default function OwnerUsersCreate({
                     </Button>
                 }
             >
-                <form onSubmit={submit} className="space-y-6">
+                <form onSubmit={openConfirmation} className="space-y-6">
                     <AppFormCard>
                         <AppFormSection
                             title="Identity"
@@ -494,16 +517,26 @@ export default function OwnerUsersCreate({
                     <div className="flex flex-wrap gap-2">
                         <Button
                             type="submit"
-                            disabled={processing}
+                            disabled={visit.processing}
                             className="bg-[#2FB36F] text-white hover:bg-[#279960]"
                         >
-                            {processing ? 'Saving…' : 'Save user access'}
+                            {visit.processing ? 'Saving…' : 'Save user access'}
                         </Button>
                         <Button type="button" variant="outline" asChild>
                             <Link href={links.index}>Cancel</Link>
                         </Button>
                     </div>
                 </form>
+                <OwnerUserAccessConfirmationDialog
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    name={name.trim()}
+                    email={email.trim()}
+                    access={accessRows}
+                    processing={visit.processing}
+                    errors={errorMessages(visit.errors)}
+                    onConfirm={confirmAccess}
+                />
             </AppFormPage>
         </>
     );

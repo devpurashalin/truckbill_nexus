@@ -2,14 +2,11 @@ import { router } from '@inertiajs/react';
 import { PackageCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
-import { Button } from '@/components/ui/button';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
 import {
-    Dialog,
-    DialogContent,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+    ConfirmationInfoGrid,
+    ConfirmationNotice,
+} from '@/components/form-confirmation/confirmation-layout';
 
 type Props = {
     canMarkDelivered: boolean;
@@ -18,6 +15,8 @@ type Props = {
     onSaveThenDeliver: () => void;
     deliverBaseline: string;
     currentPayload: string;
+    hireNumber: string | null;
+    biltyNumber: string | null;
 };
 
 export function HireEditMarkDelivered({
@@ -27,6 +26,8 @@ export function HireEditMarkDelivered({
     onSaveThenDeliver,
     deliverBaseline,
     currentPayload,
+    hireNumber,
+    biltyNumber,
 }: Props) {
     const [unsavedOpen, setUnsavedOpen] = useState(false);
     const unsaved = useMemo(
@@ -55,52 +56,45 @@ export function HireEditMarkDelivered({
                 variant="primary"
                 size="sm"
                 onClick={openDelivery}
-                data-testid="lorry-hire-edit-mark-delivered"
             />
 
-            <Dialog open={unsavedOpen} onOpenChange={setUnsavedOpen}>
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Unsaved changes</DialogTitle>
-                    </DialogHeader>
-                    <p className="text-sm text-muted-foreground">
-                        Save or discard your Lorry Hire edits before marking
-                        delivery, or cancel to keep editing.
-                    </p>
-                    <DialogFooter className="flex flex-col gap-2 sm:flex-row sm:justify-end">
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => setUnsavedOpen(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button
-                            type="button"
-                            variant="secondary"
-                            disabled={saveInProgress}
-                            onClick={() => {
-                                setUnsavedOpen(false);
-                                router.reload({
-                                    onSuccess: onProceedToMemo,
-                                });
-                            }}
-                        >
-                            Discard changes and continue
-                        </Button>
-                        <Button
-                            type="button"
-                            disabled={saveInProgress}
-                            onClick={() => {
-                                setUnsavedOpen(false);
-                                onSaveThenDeliver();
-                            }}
-                        >
-                            Save changes and continue
-                        </Button>
-                    </DialogFooter>
-                </DialogContent>
-            </Dialog>
+            <ConfirmationDialog
+                open={unsavedOpen}
+                onOpenChange={setUnsavedOpen}
+                tone="delivery"
+                size="compact"
+                title="Unsaved Lorry Hire Changes"
+                description="Mark as Delivered continues from the saved Lorry Hire, so decide what happens to your edits first."
+                dismissLabel="Keep Editing"
+                confirmLabel="Save Changes & Continue"
+                processing={saveInProgress}
+                secondaryAction={{
+                    label: 'Discard & Continue',
+                    onClick: () => {
+                        setUnsavedOpen(false);
+                        router.reload({ onSuccess: onProceedToMemo });
+                    },
+                }}
+                onConfirm={() => {
+                    setUnsavedOpen(false);
+                    onSaveThenDeliver();
+                }}
+            >
+                <ConfirmationInfoGrid
+                    items={[
+                        { label: 'Lorry Hire', value: hireNumber ?? '—' },
+                        { label: 'Bilty', value: biltyNumber ?? '—' },
+                    ]}
+                />
+                <ConfirmationNotice
+                    tone="warning"
+                    items={[
+                        'Save Changes & Continue saves the edits with the Edit Remark entered on the form, then opens Memo / POD.',
+                        'Discard & Continue reloads the saved Lorry Hire and drops every unsaved edit.',
+                    ]}
+                    testId="hire-unsaved-delivery-options"
+                />
+            </ConfirmationDialog>
         </>
     );
 }

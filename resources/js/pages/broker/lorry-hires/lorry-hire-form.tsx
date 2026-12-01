@@ -871,6 +871,8 @@ export default function LorryHireForm({
                             currentPayload={deliverSnapshot}
                             onProceedToMemo={() => setMemoDeliverOpen(true)}
                             onSaveThenDeliver={saveForDelivery}
+                            hireNumber={hire?.hire_number ?? null}
+                            biltyNumber={lorryReceipt.lr_number}
                         />
                     ) : null
                 }

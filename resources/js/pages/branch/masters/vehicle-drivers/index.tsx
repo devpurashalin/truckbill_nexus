@@ -13,28 +13,31 @@ import {
     AppIndexListCard,
     AppIndexPage,
 } from '@/components/app-index-page';
-import InputError from '@/components/input-error';
+import {
+    formText,
+    useFormConfirmation,
+} from '@/components/form-confirmation/use-form-confirmation';
+import {
+    DriverAdvanceConfirmationDialog,
+    type DriverAdvanceEntryType,
+    type DriverAdvanceReview,
+} from '@/components/masters/driver-advance-confirmation-dialog';
 import {
     VehicleDriverAssignmentModal,
+    VehicleDriverRemoveModal,
     type DriverAssignmentVehicleOption,
 } from '@/components/masters/vehicle-driver-assignment-modal';
 import {
-    SearchablePartySelect,
-    type PartyOption,
-} from '@/components/searchable-party-select';
+    AttendanceExceptionDialog,
+    AttendanceResetDialog,
+    type AttendanceTarget,
+} from '@/components/masters/vehicle-driver-attendance-dialogs';
+import type { PartyOption } from '@/components/searchable-party-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatDisplayDate } from '@/lib/dates';
+import { formatDisplayDate, todayIsoDate } from '@/lib/dates';
 import { formatAmount } from '@/lib/display-format';
 
 type RegisterRow = {
@@ -61,22 +64,13 @@ type RegisterRow = {
     vehicle_url: string;
 };
 
-type AttendanceRow = {
-    vehicle_id: string;
-    registration_number: string;
-    primary_driver_party_id: string | null;
-    primary_driver_name: string | null;
+type AttendanceRow = AttendanceTarget & {
     primary_driver_contact: string | null;
-    status: 'present' | 'absent' | 'substitute' | 'no_work_day' | 'unassigned';
-    status_label: string;
     attendance_id: string | null;
-    temporary_driver_party_id: string | null;
-    temporary_driver_name: string | null;
-    remarks: string | null;
-    active_trip_lr: string | null;
     can_mark: boolean;
-    clear_url: string;
 };
+
+const DRIVER_ADVANCE_FORM_ID = 'driver-advance-entry-form';
 
 type Props = {
     company: { id: string; name: string; status: string };
@@ -198,21 +192,41 @@ export default function VehicleDriversIndex({
     }>({ vehicle: null, mode: 'assign' });
 
     const [removeTarget, setRemoveTarget] = useState<RegisterRow | null>(null);
-    const [removeEffectiveDate, setRemoveEffectiveDate] = useState(
-        attendance.date,
-    );
-    const [removeRemarks, setRemoveRemarks] = useState('');
-    const [removeProcessing, setRemoveProcessing] = useState(false);
-
     const [attendanceTarget, setAttendanceTarget] =
         useState<AttendanceRow | null>(null);
-    const [attStatus, setAttStatus] = useState<'ABSENT' | 'NO_WORK_DAY'>(
-        'ABSENT',
+    const [resetTarget, setResetTarget] = useState<AttendanceRow | null>(null);
+
+    const [advanceReview, setAdvanceReview] = useState<DriverAdvanceReview>({
+        driverName: '',
+        entryType: 'advance',
+        amount: '',
+        accountName: null,
+        entryDate: attendance.date,
+        currentNetBalance: null,
+    });
+    const advanceConfirmation = useFormConfirmation(
+        DRIVER_ADVANCE_FORM_ID,
+        (data) => {
+            const driverId = formText(data, 'driver_party_id');
+            const accountId = formText(data, 'bank_cash_account_id');
+            setAdvanceReview({
+                driverName:
+                    driverOptions.find((driver) => driver.id === driverId)
+                        ?.name ?? '—',
+                entryType: (formText(data, 'entry_type') ||
+                    'advance') as DriverAdvanceEntryType,
+                amount: formText(data, 'amount'),
+                accountName:
+                    bankCashAccounts.find((account) => account.id === accountId)
+                        ?.name ?? null,
+                entryDate: todayIsoDate(),
+                currentNetBalance:
+                    driverAdvanceSummary?.driver_balances.find(
+                        (balance) => balance.driver_party_id === driverId,
+                    )?.net_balance ?? null,
+            });
+        },
     );
-    const [substituteDriverId, setSubstituteDriverId] = useState('');
-    const [attRemarks, setAttRemarks] = useState('');
-    const [attProcessing, setAttProcessing] = useState(false);
-    const [attErrors, setAttErrors] = useState<Record<string, string>>({});
 
     const applyFilters = (nextDate?: string) => {
         router.get(
@@ -225,74 +239,6 @@ export default function VehicleDriversIndex({
             { preserveState: true, replace: true },
         );
     };
-
-    const submitRemove = (event: React.FormEvent) => {
-        event.preventDefault();
-        if (!removeTarget) {
-            return;
-        }
-        setRemoveProcessing(true);
-        router.post(
-            removeTarget.remove_url,
-            {
-                effective_date: removeEffectiveDate || null,
-                remarks: removeRemarks || null,
-            },
-            {
-                preserveScroll: true,
-                onSuccess: () => {
-                    setRemoveTarget(null);
-                    setRemoveRemarks('');
-                },
-                onFinish: () => setRemoveProcessing(false),
-            },
-        );
-    };
-
-    const openAttendanceModal = (row: AttendanceRow) => {
-        setAttendanceTarget(row);
-        setAttStatus(row.status === 'no_work_day' ? 'NO_WORK_DAY' : 'ABSENT');
-        setSubstituteDriverId(row.temporary_driver_party_id ?? '');
-        setAttRemarks(row.remarks ?? '');
-        setAttErrors({});
-    };
-
-    const submitAttendance = (event: React.FormEvent) => {
-        event.preventDefault();
-        if (!attendanceTarget) {
-            return;
-        }
-        setAttProcessing(true);
-        setAttErrors({});
-        router.post(
-            urls.attendance_mark,
-            {
-                vehicle_id: attendanceTarget.vehicle_id,
-                attendance_date: attendance.date,
-                status: attStatus,
-                temporary_driver_party_id:
-                    attStatus === 'ABSENT' && substituteDriverId
-                        ? substituteDriverId
-                        : null,
-                remarks: attRemarks || null,
-            },
-            {
-                preserveScroll: true,
-                onError: (serverErrors) => {
-                    setAttErrors(serverErrors as Record<string, string>);
-                },
-                onSuccess: () => {
-                    setAttendanceTarget(null);
-                },
-                onFinish: () => setAttProcessing(false),
-            },
-        );
-    };
-
-    const busyHint =
-        substituteDriverId && attendance.busy_driver_ids[substituteDriverId]
-            ? attendance.busy_driver_ids[substituteDriverId]
-            : null;
 
     return (
         <>
@@ -524,14 +470,11 @@ export default function VehicleDriversIndex({
                                                             size="sm"
                                                             variant="outline"
                                                             className="h-7 gap-1 px-2 text-xs text-destructive hover:text-destructive"
-                                                            onClick={() => {
+                                                            onClick={() =>
                                                                 setRemoveTarget(
                                                                     row,
-                                                                );
-                                                                setRemoveEffectiveDate(
-                                                                    attendance.date,
-                                                                );
-                                                            }}
+                                                                )
+                                                            }
                                                         >
                                                             <UserMinus className="size-3" />
                                                             Remove
@@ -663,7 +606,7 @@ export default function VehicleDriversIndex({
                                                                 variant="outline"
                                                                 className="h-7 px-2 text-xs"
                                                                 onClick={() =>
-                                                                    openAttendanceModal(
+                                                                    setAttendanceTarget(
                                                                         row,
                                                                     )
                                                                 }
@@ -680,18 +623,11 @@ export default function VehicleDriversIndex({
                                                                 size="sm"
                                                                 variant="ghost"
                                                                 className="h-7 px-2 text-xs"
-                                                                onClick={() => {
-                                                                    router.delete(
-                                                                        row.clear_url,
-                                                                        {
-                                                                            data: {
-                                                                                attendance_date:
-                                                                                    attendance.date,
-                                                                            },
-                                                                            preserveScroll: true,
-                                                                        },
-                                                                    );
-                                                                }}
+                                                                onClick={() =>
+                                                                    setResetTarget(
+                                                                        row,
+                                                                    )
+                                                                }
                                                             >
                                                                 Reset to Present
                                                             </Button>
@@ -715,12 +651,27 @@ export default function VehicleDriversIndex({
                             {permissions.can_record_advance &&
                             urls.driver_advance_store ? (
                                 <Form
+                                    {...advanceConfirmation.formProps}
                                     action={urls.driver_advance_store}
                                     method="post"
                                     className="grid gap-3 border-b p-4 md:grid-cols-5"
                                 >
                                     {({ processing }) => (
                                         <>
+                                            <DriverAdvanceConfirmationDialog
+                                                open={advanceConfirmation.open}
+                                                onOpenChange={
+                                                    advanceConfirmation.setOpen
+                                                }
+                                                review={advanceReview}
+                                                processing={processing}
+                                                errors={
+                                                    advanceConfirmation.errors
+                                                }
+                                                onConfirm={
+                                                    advanceConfirmation.confirm
+                                                }
+                                            />
                                             <div className="space-y-1">
                                                 <Label
                                                     htmlFor="vd_driver_party_id"
@@ -901,187 +852,40 @@ export default function VehicleDriversIndex({
                 mode={assignTarget.mode}
             />
 
-            <Dialog
-                open={removeTarget !== null}
-                onOpenChange={(next) => {
-                    if (!next) {
-                        setRemoveTarget(null);
-                    }
-                }}
-            >
-                <DialogContent className="sm:max-w-md">
-                    <DialogHeader>
-                        <DialogTitle>Remove Primary Driver</DialogTitle>
-                        <DialogDescription>
-                            End the active assignment for{' '}
-                            <strong>{removeTarget?.driver_name}</strong> on{' '}
-                            <strong>{removeTarget?.registration_number}</strong>
-                            . Assignment history and historical Trips remain
-                            intact.
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form className="space-y-4" onSubmit={submitRemove}>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="remove_effective_date" required>
-                                Effective End Date
-                            </Label>
-                            <Input
-                                id="remove_effective_date"
-                                type="date"
-                                value={removeEffectiveDate}
-                                onChange={(e) =>
-                                    setRemoveEffectiveDate(e.target.value)
-                                }
-                                required
-                            />
-                        </div>
-                        <div className="space-y-1.5">
-                            <Label htmlFor="remove_remarks">Remarks</Label>
-                            <Input
-                                id="remove_remarks"
-                                value={removeRemarks}
-                                onChange={(e) =>
-                                    setRemoveRemarks(e.target.value)
-                                }
-                                placeholder="Reason for driver removal"
-                            />
-                        </div>
-                        <DialogFooter className="gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setRemoveTarget(null)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                variant="destructive"
-                                disabled={removeProcessing}
-                            >
-                                {removeProcessing
-                                    ? 'Removing…'
-                                    : 'Confirm Remove'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            {removeTarget ? (
+                <VehicleDriverRemoveModal
+                    open
+                    onOpenChange={(next) => {
+                        if (!next) {
+                            setRemoveTarget(null);
+                        }
+                    }}
+                    removeUrl={removeTarget.remove_url}
+                    registrationNumber={removeTarget.registration_number}
+                    driverName={removeTarget.driver_name ?? 'Primary Driver'}
+                    defaultDate={attendance.date}
+                />
+            ) : null}
 
-            <Dialog
-                open={attendanceTarget !== null}
-                onOpenChange={(next) => {
-                    if (!next) {
-                        setAttendanceTarget(null);
-                    }
-                }}
-            >
-                <DialogContent className="sm:max-w-lg">
-                    <DialogHeader>
-                        <DialogTitle>
-                            Mark Attendance Exception —{' '}
-                            {attendanceTarget?.registration_number}
-                        </DialogTitle>
-                        <DialogDescription>
-                            Date: {formatDisplayDate(attendance.date)} · Primary
-                            Driver:{' '}
-                            {attendanceTarget?.primary_driver_name ?? '—'}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <form
-                        className="space-y-4"
-                        onSubmit={submitAttendance}
-                        noValidate
-                    >
-                        <div className="space-y-1.5">
-                            <Label htmlFor="att_status" required>
-                                Attendance Exception
-                            </Label>
-                            <select
-                                id="att_status"
-                                value={attStatus}
-                                onChange={(e) => {
-                                    const next = e.target.value as
-                                        | 'ABSENT'
-                                        | 'NO_WORK_DAY';
-                                    setAttStatus(next);
-                                    if (next === 'NO_WORK_DAY') {
-                                        setSubstituteDriverId('');
-                                    }
-                                }}
-                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                required
-                            >
-                                <option value="ABSENT">Absent</option>
-                                <option value="NO_WORK_DAY">No Work Day</option>
-                            </select>
-                            <InputError message={attErrors.status} />
-                        </div>
-
-                        {attStatus === 'ABSENT' ? (
-                            <div className="space-y-1.5">
-                                <SearchablePartySelect
-                                    id="att_substitute_driver"
-                                    name="temporary_driver_party_id"
-                                    label="Substitute Driver (Optional)"
-                                    options={driverOptions.filter(
-                                        (d) =>
-                                            d.id !==
-                                            attendanceTarget?.primary_driver_party_id,
-                                    )}
-                                    searchUrl={urls.parties_options}
-                                    role="driver"
-                                    createStoreUrl={
-                                        permissions.can_create_party
-                                            ? urls.parties_store
-                                            : undefined
-                                    }
-                                    createLabel="Add"
-                                    createRole="driver"
-                                    driverModule="ownfleet"
-                                    value={substituteDriverId}
-                                    onValueChange={setSubstituteDriverId}
-                                    emptyMessage="No available substitute drivers."
-                                    error={attErrors.temporary_driver_party_id}
-                                />
-                                {busyHint ? (
-                                    <p className="text-xs font-medium text-amber-600">
-                                        Warning: {busyHint}
-                                    </p>
-                                ) : null}
-                            </div>
-                        ) : null}
-
-                        <div className="space-y-1.5">
-                            <Label htmlFor="att_remarks">Remarks</Label>
-                            <Input
-                                id="att_remarks"
-                                value={attRemarks}
-                                onChange={(e) => setAttRemarks(e.target.value)}
-                                placeholder="Optional attendance remark"
-                            />
-                            <InputError message={attErrors.remarks} />
-                        </div>
-
-                        <DialogFooter className="gap-2">
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setAttendanceTarget(null)}
-                            >
-                                Cancel
-                            </Button>
-                            <Button
-                                type="submit"
-                                variant="primary"
-                                disabled={attProcessing}
-                            >
-                                {attProcessing ? 'Saving…' : 'Save Attendance'}
-                            </Button>
-                        </DialogFooter>
-                    </form>
-                </DialogContent>
-            </Dialog>
+            <AttendanceExceptionDialog
+                target={attendanceTarget}
+                onClose={() => setAttendanceTarget(null)}
+                attendanceDate={attendance.date}
+                markUrl={urls.attendance_mark}
+                driverOptions={driverOptions}
+                busyDriverIds={attendance.busy_driver_ids}
+                partiesOptionsUrl={urls.parties_options}
+                partiesStoreUrl={
+                    permissions.can_create_party
+                        ? urls.parties_store
+                        : undefined
+                }
+            />
+            <AttendanceResetDialog
+                target={resetTarget}
+                onClose={() => setResetTarget(null)}
+                attendanceDate={attendance.date}
+            />
         </>
     );
 }

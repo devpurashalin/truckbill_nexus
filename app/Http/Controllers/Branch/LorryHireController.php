@@ -532,6 +532,9 @@ class LorryHireController extends Controller
     ): RedirectResponse {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertLorryHire($lorryHire, $company, $branch);
+        if (! $this->deliveries->mayCorrectMemoNumber($actor, $company, $branch)) {
+            abort(403, 'Not authorized to correct Memo / POD numbers.');
+        }
 
         $validated = $request->validate([
             'memo_number' => ['required', 'string', 'max:64'],

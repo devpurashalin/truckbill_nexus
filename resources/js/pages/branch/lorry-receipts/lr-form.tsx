@@ -6,6 +6,10 @@ import {
     type BiltyConfirmationReview,
     type BiltyGoodsReview,
 } from '@/components/lorry-receipts/bilty-confirmation-dialog';
+import {
+    BiltySwitchTripTypeDialog,
+    BiltySwitchTruckDialog,
+} from '@/components/lorry-receipts/bilty-switch-dialogs';
 import { PayeeConfirmationDialog } from '@/components/lorry-receipts/payee-confirmation-dialog';
 import { usePayeeTdsPreview } from '@/components/lorry-receipts/use-payee-tds-preview';
 import { normalizeComparable } from '@/components/form-confirmation/diff';
@@ -47,14 +51,6 @@ import {
 } from '@/components/searchable-vehicle-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -5087,98 +5083,41 @@ export default function LrForm({
                     )}
                 </Form>
 
-                <Dialog
+                <BiltySwitchTripTypeDialog
                     open={pendingTripTypeSwitch !== null}
                     onOpenChange={(open) => {
                         if (!open) {
                             setPendingTripTypeSwitch(null);
                         }
                     }}
-                >
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Switch Trip Type?</DialogTitle>
-                            <DialogDescription>
-                                Switching to{' '}
-                                {pendingTripTypeSwitch
-                                    ? TRIP_TYPE_LABEL[pendingTripTypeSwitch]
-                                    : 'another Trip Type'}{' '}
-                                preserves Receipt Details, Truck, Driver, and
-                                compatible Trip Planning while clearing
-                                incompatible route, leg, or allocation entries.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setPendingTripTypeSwitch(null)}
-                            >
-                                Keep Current Trip Type
-                            </Button>
-                            <Button
-                                type="button"
-                                onClick={() => {
-                                    if (pendingTripTypeSwitch) {
-                                        performTripTypeSwitch(
-                                            pendingTripTypeSwitch,
-                                        );
-                                    }
-                                }}
-                            >
-                                Switch Trip Type
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                    current={ownFleetPlanning.trip_type}
+                    next={pendingTripTypeSwitch}
+                    onConfirm={() => {
+                        if (pendingTripTypeSwitch) {
+                            performTripTypeSwitch(pendingTripTypeSwitch);
+                        }
+                    }}
+                />
 
-                <Dialog
+                <BiltySwitchTruckDialog
                     open={pendingVehicleSwitch !== null}
                     onOpenChange={(open) => {
                         if (!open) {
                             setPendingVehicleSwitch(null);
                         }
                     }}
-                >
-                    <DialogContent>
-                        <DialogHeader>
-                            <DialogTitle>Switch Truck?</DialogTitle>
-                            <DialogDescription>
-                                Switching to{' '}
-                                {pendingVehicleSwitch?.option
-                                    ?.registration_number ??
-                                    'another vehicle'}{' '}
-                                will clear incompatible Payee, Driver, or Trip
-                                planning details from the previous vehicle while
-                                preserving common Bilty, Party, and Goods
-                                fields.
-                            </DialogDescription>
-                        </DialogHeader>
-                        <DialogFooter>
-                            <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setPendingVehicleSwitch(null)}
-                            >
-                                Keep Current Truck
-                            </Button>
-                            <Button
-                                type="button"
-                                onClick={() => {
-                                    if (pendingVehicleSwitch) {
-                                        applyVehicleSelection(
-                                            pendingVehicleSwitch.id,
-                                            pendingVehicleSwitch.option,
-                                        );
-                                    }
-                                    setPendingVehicleSwitch(null);
-                                }}
-                            >
-                                Switch Truck
-                            </Button>
-                        </DialogFooter>
-                    </DialogContent>
-                </Dialog>
+                    current={selectedVehicle ?? null}
+                    next={pendingVehicleSwitch?.option ?? null}
+                    onConfirm={() => {
+                        if (pendingVehicleSwitch) {
+                            applyVehicleSelection(
+                                pendingVehicleSwitch.id,
+                                pendingVehicleSwitch.option,
+                            );
+                        }
+                        setPendingVehicleSwitch(null);
+                    }}
+                />
 
                 {payeeCandidateKey &&
                 (intendedPayeeType === 'owner' ||

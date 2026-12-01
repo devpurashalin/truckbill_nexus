@@ -174,7 +174,7 @@ test.describe('Form input and global confirmation improvements', () => {
 
         await dialog.getByRole('button', { name: 'Review Memo / POD' }).click();
         const review = page.getByRole('dialog', {
-            name: 'Assign this Memo / POD?',
+            name: /^Confirm Memo \/ POD — 1 Bilty$/,
         });
         await expect(review).toBeVisible();
         await expect(review.getByText('MEMO-UI-77')).toBeVisible();

@@ -190,6 +190,60 @@ export function LeadStatusDialog({
     );
 }
 
+/** Sends or resends the onboarding invitation e-mail of a CRM lead (external, cannot be recalled). */
+export function LeadInviteSendDialog({
+    open,
+    onOpenChange,
+    url,
+    lead,
+    recipient,
+    resend,
+}: DialogBaseProps & { recipient: string; resend: boolean }) {
+    const { visit, handleOpenChange, close } = useLeadVisit(onOpenChange);
+    const errors = errorMessages(visit.errors);
+
+    return (
+        <ConfirmationDialog
+            open={open}
+            onOpenChange={handleOpenChange}
+            tone={resend ? 'update' : 'create'}
+            size="compact"
+            title={
+                resend
+                    ? 'Resend Onboarding Invitation'
+                    : 'Send Onboarding Invitation'
+            }
+            description={recipient}
+            confirmLabel={resend ? 'Resend Invitation' : 'Send Invitation'}
+            processing={visit.processing}
+            error={
+                errors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The invitation"
+                        errors={errors}
+                        outcome="sent"
+                        hint={null}
+                    />
+                ) : undefined
+            }
+            onConfirm={() =>
+                visit.submit('post', url, {}, { onSuccess: close })
+            }
+        >
+            <LeadSection lead={lead} />
+            <ConfirmationNotice
+                tone="info"
+                title="What happens next"
+                items={[
+                    `An onboarding e-mail is sent to ${recipient}; a sent e-mail cannot be recalled.`,
+                    'The prospect uses the invitation link to set up their TruckBill company.',
+                ]}
+                testId="confirmation-consequences"
+            />
+        </ConfirmationDialog>
+    );
+}
+
 /** Revokes the pending onboarding invitation of a CRM lead. */
 export function LeadInviteRevokeDialog({
     open,

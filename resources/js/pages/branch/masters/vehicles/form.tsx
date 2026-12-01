@@ -1,8 +1,15 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import type { ChangeReview } from '@/components/form-confirmation/types';
+import { useFormConfirmation } from '@/components/form-confirmation/use-form-confirmation';
 import InputError from '@/components/input-error';
 import { QuickCreateCatalogueSheet } from '@/components/masters/quick-create-catalogue-sheet';
 import { QuickCreateTyreLayoutSheet } from '@/components/masters/quick-create-tyre-layout-sheet';
+import {
+    VehicleConfirmationDialog,
+    type VehicleReview,
+} from '@/components/masters/vehicle-confirmation-dialog';
 import {
     SearchablePartySelect,
     type PartyOption,
@@ -14,11 +21,16 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { formatDisplayDate } from '@/lib/dates';
 import {
     isValidVehicleRegistration,
     normalizeVehicleRegistration,
     vehicleRegistrationInvalidMessage,
 } from '@/lib/vehicle-registration';
+
+const VEHICLE_FORM_ID = 'vehicle-master-form';
+
+type VehicleFormDraft = Record<string, string | boolean>;
 
 type Vehicle = {
     id: string;
@@ -122,8 +134,135 @@ export default function VehicleForm({
     const [quickCreate, setQuickCreate] = useState<'truck' | 'tyre' | null>(
         null,
     );
+    const [selectedParties, setSelectedParties] = useState<PartyOption[]>([]);
+    const [draft, setDraft] = useState<VehicleFormDraft>({});
+    const confirmation = useFormConfirmation(VEHICLE_FORM_ID, (data) => {
+        const next: VehicleFormDraft = {
+            is_active: data.get('is_active') === '1',
+        };
+        data.forEach((value, key) => {
+            if (key !== 'is_active' && typeof value === 'string') {
+                next[key] = value.trim();
+            }
+        });
+        setDraft(next);
+    });
     const isOwn = ownership === 'own';
     const isMarket = ownership === 'market';
+
+    const rememberParty = (party: PartyOption | null) => {
+        if (party) {
+            setSelectedParties((current) => [...current, party]);
+        }
+    };
+    const partyById = (id: string): PartyOption | undefined =>
+        [
+            ...selectedParties,
+            ...formOptions.truckOwners,
+            ...formOptions.drivers,
+        ].find((party) => party.id === id);
+    const optionName = (options: Option[], id: unknown): string =>
+        options.find((option) => option.id === id)?.name ?? '';
+    const ownershipLabel = (value: unknown): string =>
+        formOptions.ownershipOptions.find((option) => option.value === value)
+            ?.label ?? '';
+
+    const draftText = (key: string): string => {
+        const value = draft[key];
+        return typeof value === 'string' ? value : '';
+    };
+    const driver = partyById(primaryDriverPartyId);
+    const review: VehicleReview = {
+        truckNumber: draftText('registration_number'),
+        ownership: isOwn ? 'own' : 'market',
+        truckType: optionName(truckTypes, truckTypeId) || null,
+        truckOwner: isMarket ? (partyById(ownerPartyId)?.name ?? null) : null,
+        driver: driver?.name ?? null,
+        driverLicenceExpiry: driver?.license_expiry ?? null,
+        registrationDate: draftText('registration_date') || null,
+        vehicleType: draftText('vehicle_type') || null,
+        capacityMt: draftText('capacity_mt') || null,
+        tyreLayout: optionName(tyreLayouts, tyreLayoutId) || null,
+    };
+    const partyName = (id: unknown): string =>
+        typeof id === 'string' && id !== '' ? (partyById(id)?.name ?? '') : '';
+    const changes: ChangeReview[] =
+        mode === 'edit' && vehicle
+            ? diffScalarFields<VehicleFormDraft>(
+                  {
+                      registration_number: vehicle.registration_number,
+                      ownership: vehicle.ownership ?? '',
+                      truck_type_id: vehicle.truck_type_id ?? '',
+                      tyre_layout_id: vehicle.tyre_layout_id ?? '',
+                      owner_party_id: vehicle.owner_party_id ?? '',
+                      primary_driver_party_id:
+                          vehicle.primary_driver_party_id ?? '',
+                      registration_date: vehicle.registration_date ?? '',
+                      ...Object.fromEntries(
+                          OWN_FLEET_FIELDS.map(([name]) => [
+                              name,
+                              vehicle[name]?.toString() ?? '',
+                          ]),
+                      ),
+                      is_active: vehicle.is_active,
+                  },
+                  {
+                      ...draft,
+                      ownership,
+                      truck_type_id: truckTypeId,
+                      tyre_layout_id: isOwn ? tyreLayoutId : '',
+                      owner_party_id: isMarket ? ownerPartyId : '',
+                      primary_driver_party_id: primaryDriverPartyId,
+                  },
+                  [
+                      { key: 'registration_number', label: 'Truck Number' },
+                      {
+                          key: 'ownership',
+                          label: 'Ownership',
+                          format: ownershipLabel,
+                      },
+                      {
+                          key: 'truck_type_id',
+                          label: 'Truck Type',
+                          format: (id) => optionName(truckTypes, id),
+                      },
+                      {
+                          key: 'tyre_layout_id',
+                          label: 'Tyre Layout',
+                          format: (id) => optionName(tyreLayouts, id),
+                      },
+                      {
+                          key: 'owner_party_id',
+                          label: 'Truck Owner',
+                          format: partyName,
+                      },
+                      {
+                          key: 'primary_driver_party_id',
+                          label: isMarket ? 'Driver' : 'Primary Driver',
+                          format: partyName,
+                      },
+                      {
+                          key: 'registration_date',
+                          label: 'Registration Date',
+                          format: (value) =>
+                              typeof value === 'string' && value !== ''
+                                  ? formatDisplayDate(value)
+                                  : '',
+                      },
+                      ...(isOwn
+                          ? OWN_FLEET_FIELDS.map(([key, label]) => ({
+                                key,
+                                label,
+                            }))
+                          : []),
+                      {
+                          key: 'is_active',
+                          label: 'Status',
+                          format: (value) => (value ? 'Active' : 'Inactive'),
+                      },
+                  ],
+              )
+            : [];
 
     return (
         <>
@@ -145,6 +284,7 @@ export default function VehicleForm({
                 backLabel="Vehicles"
             >
                 <Form
+                    {...confirmation.formProps}
                     action={action}
                     method={mode === 'create' ? 'post' : 'patch'}
                     className="space-y-3"
@@ -284,6 +424,7 @@ export default function VehicleForm({
                                                 createRole="truck_owner"
                                                 value={ownerPartyId}
                                                 onValueChange={setOwnerPartyId}
+                                                onPartyChange={rememberParty}
                                                 emptyMessage="Search Truck Owners…"
                                                 error={errors.owner_party_id}
                                             />
@@ -424,6 +565,7 @@ export default function VehicleForm({
                                                 onValueChange={
                                                     setPrimaryDriverPartyId
                                                 }
+                                                onPartyChange={rememberParty}
                                                 emptyMessage="Search eligible Driver parties…"
                                                 error={
                                                     errors.primary_driver_party_id
@@ -531,6 +673,27 @@ export default function VehicleForm({
                                     </div>
                                 </div>
                             </LrfSection>
+                            <VehicleConfirmationDialog
+                                open={confirmation.open}
+                                onOpenChange={confirmation.setOpen}
+                                vehicle={review}
+                                edit={
+                                    mode === 'edit'
+                                        ? {
+                                              changes,
+                                              remark: draftText('remark'),
+                                          }
+                                        : undefined
+                                }
+                                description={
+                                    mode === 'edit'
+                                        ? 'Review the changed fields before updating this vehicle.'
+                                        : 'Review the vehicle before saving. Back to Edit keeps every entered value.'
+                                }
+                                processing={processing}
+                                errors={confirmation.errors}
+                                onConfirm={confirmation.confirm}
+                            />
                         </>
                     )}
                 </Form>

@@ -610,7 +610,8 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         await expect(
             page.locator('label[for="assign_from_date"]'),
         ).toHaveAttribute('data-required', 'true');
-        await page.getByRole('button', { name: 'Save Assignment' }).click();
+        await page.getByRole('button', { name: 'Review Assignment' }).click();
+        await page.getByTestId('confirmation-confirm').click();
 
         await expect(
             page
@@ -631,7 +632,8 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
             'assign_driver_party_id',
             'E2E Driver Gamma',
         );
-        await page.getByRole('button', { name: 'Save Assignment' }).click();
+        await page.getByRole('button', { name: 'Review Assignment' }).click();
+        await page.getByTestId('confirmation-confirm').click();
 
         await expect(
             page
@@ -678,6 +680,7 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         await expect(attRow).toContainText('E2E Driver Sub');
 
         await attRow.getByRole('button', { name: 'Reset to Present' }).click();
+        await page.getByTestId('confirmation-confirm').click();
         await expect(attRow).toContainText('Present (Assigned)');
 
         // OwnFleet Bilty: select MH12OF0001 -> auto-displays E2E Driver Gamma, toggle substitute -> creates Trip with E2E Driver Sub while keeping permanent driver intact

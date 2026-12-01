@@ -7,6 +7,7 @@ import {
     readCreatedPartloadLr,
     selectOptionAt,
 } from '../fixtures/partload-workflow';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 
 /**
  * Partload confirmations (Area D) across the Bilty → Challan → Main Challan →
@@ -14,13 +15,6 @@ import {
  * reviewed and dismissed; the main challan and the invoice created here are
  * cancelled through their confirmations so no draft documents remain.
  */
-const SCREENSHOT_DIR = 'storage/visual-certification/confirmations/partload';
-const VIEWPORTS = [
-    { width: 1280, height: 800 },
-    { width: 1366, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-] as const;
 const DELIVERY_RECEIPT_SHOW_URL =
     /\/partload\/delivery-receipts\/(?!create)[^/?]+$/;
 const LONG_GOODS =
@@ -28,42 +22,6 @@ const LONG_GOODS =
 
 function confirmationDialog(page: Page): Locator {
     return page.getByTestId('confirmation-dialog');
-}
-
-async function settleLayout(page: Page): Promise<void> {
-    await page.evaluate(
-        () =>
-            new Promise<void>((resolve) =>
-                requestAnimationFrame(() =>
-                    requestAnimationFrame(() => resolve()),
-                ),
-            ),
-    );
-}
-
-async function certifyViewports(page: Page, name: string): Promise<void> {
-    const dialog = confirmationDialog(page);
-    await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await expect(
-        page.locator('[data-searchable-combobox-panel]:visible'),
-    ).toHaveCount(0);
-    for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await expect(dialog).toBeVisible();
-        await settleLayout(page);
-        const overflow = await dialog
-            .locator('[data-confirmation-body]')
-            .evaluate((element) => element.scrollHeight - element.clientHeight);
-        expect(
-            overflow,
-            `${name} body scrolls at ${viewport.width}x${viewport.height}`,
-        ).toBeLessThanOrEqual(1);
-        await page.screenshot({
-            path: `${SCREENSHOT_DIR}/${name}-${viewport.width}x${viewport.height}.png`,
-            animations: 'disabled',
-        });
-    }
-    await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 async function dismiss(page: Page): Promise<void> {
@@ -115,7 +73,11 @@ test.describe('Partload confirmation dialogs', () => {
                     'data-confirmation-tone',
                     'create',
                 );
-                await certifyViewports(page, 'bilty-create-long-goods');
+                await certifyConfirmation(
+                    page,
+                    'partload',
+                    'bilty-create-long-goods',
+                );
                 await dismiss(page);
                 await expect(
                     page.locator('input[name="goods[0][goods_description]"]'),
@@ -139,7 +101,11 @@ test.describe('Partload confirmation dialogs', () => {
                 await expect(
                     dialog.getByTestId('change-comparison-table'),
                 ).toBeVisible();
-                await certifyViewports(page, 'bilty-edit-comparison');
+                await certifyConfirmation(
+                    page,
+                    'partload',
+                    'bilty-edit-comparison',
+                );
                 await dismiss(page);
 
                 await page.goto(created.lrPath);
@@ -150,7 +116,7 @@ test.describe('Partload confirmation dialogs', () => {
                     'data-confirmation-tone',
                     'cancel',
                 );
-                await certifyViewports(page, 'bilty-cancel');
+                await certifyConfirmation(page, 'partload', 'bilty-cancel');
                 await dismiss(page);
 
                 await page.goto('/partload/bilties');
@@ -163,7 +129,7 @@ test.describe('Partload confirmation dialogs', () => {
                     'data-confirmation-tone',
                     'delete',
                 );
-                await certifyViewports(page, 'bilty-delete');
+                await certifyConfirmation(page, 'partload', 'bilty-delete');
                 await dismiss(page);
 
                 return created;
@@ -188,7 +154,11 @@ test.describe('Partload confirmation dialogs', () => {
                         .getByTestId('challan-bilties-review')
                         .getByText(lrNumbers[0], { exact: true }),
                 ).toBeVisible();
-                await certifyViewports(page, 'challan-create-bulk');
+                await certifyConfirmation(
+                    page,
+                    'partload',
+                    'challan-create-bulk',
+                );
                 await confirm(page);
                 await expect(page).toHaveURL(
                     /\/partload\/challans\/(?!create$)[^/]+$/,
@@ -201,12 +171,16 @@ test.describe('Partload confirmation dialogs', () => {
                 await page
                     .getByRole('button', { name: 'Dispatch', exact: true })
                     .click();
-                await certifyViewports(page, 'challan-dispatch');
+                await certifyConfirmation(page, 'partload', 'challan-dispatch');
                 await dismiss(page);
                 await page
                     .getByRole('button', { name: 'Cancel Challan' })
                     .click();
-                await certifyViewports(page, 'challan-cancel-draft');
+                await certifyConfirmation(
+                    page,
+                    'partload',
+                    'challan-cancel-draft',
+                );
                 await dismiss(page);
 
                 return page.url();
@@ -232,7 +206,7 @@ test.describe('Partload confirmation dialogs', () => {
             await page
                 .getByRole('button', { name: 'Review & Save Draft' })
                 .click();
-            await certifyViewports(page, 'main-challan-create');
+            await certifyConfirmation(page, 'partload', 'main-challan-create');
             await confirm(page);
             await expect(page).toHaveURL(
                 /\/partload\/main-challans\/(?!create$)[^/]+$/,
@@ -245,12 +219,16 @@ test.describe('Partload confirmation dialogs', () => {
             await page
                 .getByRole('button', { name: 'Dispatch', exact: true })
                 .click();
-            await certifyViewports(page, 'main-challan-dispatch');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'main-challan-dispatch',
+            );
             await dismiss(page);
             await page
                 .getByRole('button', { name: 'Cancel Main Challan' })
                 .click();
-            await certifyViewports(page, 'main-challan-cancel');
+            await certifyConfirmation(page, 'partload', 'main-challan-cancel');
             await confirm(page, 'Released by confirmation certification');
         });
 
@@ -263,10 +241,18 @@ test.describe('Partload confirmation dialogs', () => {
             await waitForToastsToClear(page);
 
             await page.getByRole('button', { name: 'Create Inward' }).click();
-            await certifyViewports(page, 'challan-create-inward');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'challan-create-inward',
+            );
             await dismiss(page);
             await page.getByRole('button', { name: 'Cancel Challan' }).click();
-            await certifyViewports(page, 'challan-cancel-dispatched');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'challan-cancel-dispatched',
+            );
             await dismiss(page);
 
             await page.getByRole('link', { name: 'Inward Entry' }).click();
@@ -284,13 +270,17 @@ test.describe('Partload confirmation dialogs', () => {
             await expect(
                 dialog.getByTestId('confirmation-confirm'),
             ).toBeDisabled();
-            await certifyViewports(page, 'inward-over-received-blocked');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'inward-over-received-blocked',
+            );
             await dismiss(page);
             await packages.first().fill('5');
             await page
                 .getByRole('button', { name: 'Review Inward Entry' })
                 .click();
-            await certifyViewports(page, 'inward-create');
+            await certifyConfirmation(page, 'partload', 'inward-create');
             await confirm(page);
             await expect(page).toHaveURL(
                 /\/partload\/inwards\/(?!create)[^/]+$/,
@@ -321,7 +311,11 @@ test.describe('Partload confirmation dialogs', () => {
             await expect(
                 dialog.getByTestId('delivery-receipt-summary'),
             ).toContainText('Collected');
-            await certifyViewports(page, 'delivery-receipt-cash-large');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'delivery-receipt-cash-large',
+            );
             await dismiss(page);
             await page.locator('#payment_mode').selectOption('due');
             await selectOptionAt(page, '#payment_due_from_party_id', 0);
@@ -348,7 +342,7 @@ test.describe('Partload confirmation dialogs', () => {
             await expect(
                 dialog.getByTestId('delivery-receipt-summary'),
             ).toContainText('Outstanding (Due)');
-            await certifyViewports(page, 'delivery-receipt-due');
+            await certifyConfirmation(page, 'partload', 'delivery-receipt-due');
             await confirm(page);
             await expect(page).toHaveURL(DELIVERY_RECEIPT_SHOW_URL, {
                 timeout: 30_000,
@@ -367,14 +361,22 @@ test.describe('Partload confirmation dialogs', () => {
             await expect(
                 dialog.getByTestId('change-comparison-table'),
             ).toBeVisible();
-            await certifyViewports(page, 'delivery-receipt-edit-comparison');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'delivery-receipt-edit-comparison',
+            );
             await dismiss(page);
 
             await page.goto(receiptPath);
             await page
                 .getByRole('button', { name: 'Delete Delivery Receipt' })
                 .click();
-            await certifyViewports(page, 'delivery-receipt-delete');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'delivery-receipt-delete',
+            );
             await dismiss(page);
         });
 
@@ -393,7 +395,11 @@ test.describe('Partload confirmation dialogs', () => {
             await expect(
                 dialog.getByTestId('invoice-bilties-review'),
             ).toBeVisible();
-            await certifyViewports(page, 'invoice-create-single');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'invoice-create-single',
+            );
             await dismiss(page);
 
             await pick(lrNumbers[1]).check();
@@ -405,7 +411,11 @@ test.describe('Partload confirmation dialogs', () => {
                     .getByTestId('invoice-bilties-review')
                     .locator('tbody tr'),
             ).toHaveCount(2);
-            await certifyViewports(page, 'invoice-create-multiple');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'invoice-create-multiple',
+            );
             await confirm(page);
             await expect(page).toHaveURL(
                 /\/partload\/invoices\/(?!create)[^/]+$/,
@@ -422,7 +432,7 @@ test.describe('Partload confirmation dialogs', () => {
             await expect(
                 dialog.getByTestId('invoice-receipt-summary'),
             ).toBeVisible();
-            await certifyViewports(page, 'invoice-receipt');
+            await certifyConfirmation(page, 'partload', 'invoice-receipt');
             await dismiss(page);
 
             await page.locator('#amount_received').fill('9999999');
@@ -433,7 +443,11 @@ test.describe('Partload confirmation dialogs', () => {
             await expect(
                 dialog.getByTestId('confirmation-confirm'),
             ).toBeDisabled();
-            await certifyViewports(page, 'invoice-receipt-exceeds-blocked');
+            await certifyConfirmation(
+                page,
+                'partload',
+                'invoice-receipt-exceeds-blocked',
+            );
             await dismiss(page);
 
             await page.getByRole('button', { name: 'Cancel Invoice' }).click();
@@ -441,7 +455,7 @@ test.describe('Partload confirmation dialogs', () => {
                 'data-confirmation-tone',
                 'cancel',
             );
-            await certifyViewports(page, 'invoice-cancel');
+            await certifyConfirmation(page, 'partload', 'invoice-cancel');
             await confirm(page, 'Raised by confirmation certification');
         });
     });

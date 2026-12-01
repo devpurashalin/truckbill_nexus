@@ -1,9 +1,3 @@
-import type {
-    ConfirmationSectionTone,
-    ConfirmationSize,
-    ConfirmationTone,
-} from './confirmation-theme';
-
 /** Semantic emphasis for a reviewed value: warning (amber), danger (red), success (green), info (blue). */
 export type ReviewTone = 'warning' | 'danger' | 'success' | 'info';
 
@@ -13,29 +7,11 @@ export type FieldReview = {
     tone?: ReviewTone;
     /** Bold the value (e.g. the applicable TDS percentage). */
     bold?: boolean;
-    /** Optional grouping key for two-column review layout */
-    group?: string;
-    /** Render as a prominent total row (financial summaries). */
-    emphasis?: 'total';
 };
-
-export type FieldReviewTable = {
-    headers: string[];
-    rows: string[][];
-};
-
-/** `standard` and `extraWide` are legacy aliases of `medium` and `xl`. */
-export type FormConfirmationSize = ConfirmationSize | 'standard' | 'extraWide';
-
-export type FormConfirmationSectionTone = ConfirmationSectionTone;
 
 export type FieldReviewSection = {
     title: string;
-    fields?: FieldReview[];
-    table?: FieldReviewTable;
-    /** Full-width section in the confirmation grid. */
-    layout?: 'default' | 'full';
-    tone?: FormConfirmationSectionTone;
+    fields: FieldReview[];
 };
 
 export type ChangeReview = {
@@ -50,45 +26,9 @@ export type ChangeReview = {
     group?: string;
 };
 
-export type FormConfirmationMode = 'create' | 'edit' | 'destructive';
-
 export type FormConfirmationReason = {
     label?: string;
     placeholder?: string;
     /** Server-side error for the reason (e.g. a rejected remark). */
     error?: string | null;
-};
-
-export type FormConfirmationProps = {
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    title: string;
-    description?: string;
-    mode: FormConfirmationMode;
-    /** Operation identity; defaults from `mode` (create, update, delete). */
-    tone?: ConfirmationTone;
-    fields?: FieldReview[];
-    /** Optional pre-grouped sections (takes precedence over flat fields when provided). */
-    sections?: FieldReviewSection[];
-    changes?: ChangeReview[];
-    /** Informational notices shown prominently; they never block confirming. */
-    warnings?: string[];
-    /** Edit: read-only context rendered below the changes (e.g. payments and revised balance). */
-    supplementarySections?: FieldReviewSection[];
-    /** Edit audit remark entered on the form, shown with the changes. */
-    remark?: string;
-    /** Destructive: what will happen when the action is confirmed. */
-    consequences?: string[];
-    /** Destructive: capture a mandatory reason inside the dialog; it is passed to `onConfirm`. */
-    reason?: FormConfirmationReason;
-    processing?: boolean;
-    onConfirm: (reason?: string) => void;
-    confirmLabel?: string;
-    /** Optional second primary path (e.g. Save & Create Lorry Hire). */
-    onSecondaryConfirm?: () => void;
-    secondaryConfirmLabel?: string;
-    /** Explicit modal width; otherwise inferred from content. */
-    size?: FormConfirmationSize;
-    /** Cancel / dismiss without confirming (e.g. reset Payee). */
-    onCancel?: () => void;
 };

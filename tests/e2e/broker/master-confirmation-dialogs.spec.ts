@@ -1,47 +1,21 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginAndEnterBrokerBranch } from '../fixtures/broker-workflow';
+import {
+    certifyConfirmation,
+    CONFIRMATION_VIEWPORTS,
+} from '../fixtures/confirmation-certification';
 
 /**
  * Visual certification for Masters (Area F) confirmations, on master pages and inside
  * Quick Add sheets (Rules §49). Dialogs are reviewed and dismissed with Back to Edit, so
  * demo data stays unchanged; the only submission is a deliberately invalid one.
  */
-const DIR = 'storage/visual-certification/confirmations/masters';
 const PANEL = '[data-searchable-combobox-panel]';
-const VIEWPORTS = [
-    { width: 1280, height: 800 },
-    { width: 1366, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-] as const;
 const LONG_NAME =
     'E2E Shree Ganesh Roadways And Logistics Private Limited Western Region';
 
 function confirmationDialog(page: Page): Locator {
     return page.getByTestId('confirmation-dialog');
-}
-
-/** Full content fits every certified viewport without body scrolling; screenshots per size. */
-async function certify(page: Page, name: string): Promise<void> {
-    const dialog = confirmationDialog(page);
-    await expect(dialog).toBeVisible({ timeout: 10_000 });
-
-    for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await expect(dialog).toBeVisible();
-        const overflow = await dialog
-            .locator('[data-confirmation-body]')
-            .evaluate((element) => element.scrollHeight - element.clientHeight);
-        expect(
-            overflow,
-            `${name} body scrolls at ${viewport.width}x${viewport.height}`,
-        ).toBeLessThanOrEqual(1);
-        await page.screenshot({
-            path: `${DIR}/${name}-${viewport.width}x${viewport.height}.png`,
-            animations: 'disabled',
-        });
-    }
-    await page.setViewportSize(VIEWPORTS[1]);
 }
 
 /** The confirmation is the top layer: nothing (sheet, parent dialog, overlay) covers it. */
@@ -111,7 +85,7 @@ test.describe('Masters confirmation dialogs', () => {
             'Set E2E_REQUIRE_DEMO=1 after LocalDemoWorkspaceSeeder.',
         );
         test.setTimeout(240_000);
-        await page.setViewportSize(VIEWPORTS[1]);
+        await page.setViewportSize(CONFIRMATION_VIEWPORTS[1]);
         await loginAndEnterBrokerBranch(page);
     });
 
@@ -166,7 +140,7 @@ test.describe('Masters confirmation dialogs', () => {
         ).toHaveCSS('font-weight', '700');
         await expect(dialog).toContainText('**********5678');
         await expect(dialog).not.toContainText('50100012345678');
-        await certify(page, 'party-create');
+        await certifyConfirmation(page, 'masters', 'party-create');
 
         // Back to Edit keeps every value.
         await backToEdit(page);
@@ -179,7 +153,7 @@ test.describe('Masters confirmation dialogs', () => {
         await expect(dialog.getByRole('alert')).toContainText(/IFSC/i, {
             timeout: 15_000,
         });
-        await certify(page, 'party-create-error');
+        await certifyConfirmation(page, 'masters', 'party-create-error');
         await backToEdit(page);
         await expect(
             page
@@ -217,7 +191,7 @@ test.describe('Masters confirmation dialogs', () => {
         await expect(
             dialog.getByTestId('confirmation-edit-remark'),
         ).toContainText('E2E address correction review');
-        await certify(page, 'party-edit');
+        await certifyConfirmation(page, 'masters', 'party-edit');
         await backToEdit(page);
     });
 
@@ -246,7 +220,7 @@ test.describe('Masters confirmation dialogs', () => {
         await expect(dialog).toContainText('15-01-2024');
         await expect(dialog).not.toContainText('Bank Details');
         await expect(dialog).not.toContainText('Emergency Contact');
-        await certify(page, 'driver-create');
+        await certifyConfirmation(page, 'masters', 'driver-create');
         await backToEdit(page);
         await expect(page.locator('#license_expiry')).toHaveValue('2024-01-15');
     });
@@ -271,7 +245,7 @@ test.describe('Masters confirmation dialogs', () => {
         await expectTitle(page, 'Confirm Station');
         await expect(dialog).toContainText('Maharashtra');
         await expectTopLayer(page);
-        await certify(page, 'station-create');
+        await certifyConfirmation(page, 'masters', 'station-create');
         await backToEdit(page);
         await expect(sheet.locator('#station-name')).toHaveValue(LONG_NAME);
         await sheet.getByRole('button', { name: 'Cancel' }).click();
@@ -292,7 +266,7 @@ test.describe('Masters confirmation dialogs', () => {
         await expect(
             dialog.getByRole('row').filter({ hasText: 'Station Name' }),
         ).toContainText('Bhiwandi Hub Central Warehouse');
-        await certify(page, 'station-edit');
+        await certifyConfirmation(page, 'masters', 'station-edit');
         await backToEdit(page);
     });
 
@@ -307,7 +281,7 @@ test.describe('Masters confirmation dialogs', () => {
         await page.getByRole('button', { name: 'Create Goods Type' }).click();
         const dialog = confirmationDialog(page);
         await expectTitle(page, 'Confirm Goods Type');
-        await certify(page, 'catalogue-create');
+        await certifyConfirmation(page, 'masters', 'catalogue-create');
         await backToEdit(page);
         await page.getByRole('button', { name: 'Cancel' }).click();
 
@@ -323,7 +297,7 @@ test.describe('Masters confirmation dialogs', () => {
         await expect(
             dialog.getByTestId('confirmation-edit-remark'),
         ).toContainText('E2E rename review');
-        await certify(page, 'catalogue-edit');
+        await certifyConfirmation(page, 'masters', 'catalogue-edit');
         await backToEdit(page);
 
         await page.goto('/tyre-layouts');
@@ -337,7 +311,7 @@ test.describe('Masters confirmation dialogs', () => {
         await page.getByRole('button', { name: 'Create Tyre Layout' }).click();
         await expectTitle(page, 'Confirm Tyre Layout');
         await expect(dialog).toContainText('Axle 1: Single');
-        await certify(page, 'tyre-layout-create');
+        await certifyConfirmation(page, 'masters', 'tyre-layout-create');
         await backToEdit(page);
         await page.getByRole('button', { name: 'Cancel' }).click();
 
@@ -352,7 +326,7 @@ test.describe('Masters confirmation dialogs', () => {
         await expect(
             dialog.getByRole('row').filter({ hasText: 'Spare Tyres' }),
         ).toBeVisible();
-        await certify(page, 'tyre-layout-edit');
+        await certifyConfirmation(page, 'masters', 'tyre-layout-edit');
         await backToEdit(page);
     });
 
@@ -380,7 +354,11 @@ test.describe('Masters confirmation dialogs', () => {
         const dialog = confirmationDialog(page);
         await expectTitle(page, /^Confirm (Truck Owner|Agency)/);
         await expectTopLayer(page);
-        await certify(page, 'truck-owner-quick-add-nested');
+        await certifyConfirmation(
+            page,
+            'masters',
+            'truck-owner-quick-add-nested',
+        );
         await backToEdit(page);
         await expect(ownerSheet.locator('#quick-party-name')).toHaveValue(
             LONG_NAME,
@@ -409,7 +387,7 @@ test.describe('Masters confirmation dialogs', () => {
             'Expiring Soon',
         );
         await expectTopLayer(page);
-        await certify(page, 'driver-quick-add-nested');
+        await certifyConfirmation(page, 'masters', 'driver-quick-add-nested');
         await backToEdit(page);
         await driverSheet
             .locator('[data-quick-add-footer]')
@@ -428,7 +406,7 @@ test.describe('Masters confirmation dialogs', () => {
             'Market Vehicle',
         );
         await expect(dialog).not.toContainText('Tyre Layout');
-        await certify(page, 'truck-market-create');
+        await certifyConfirmation(page, 'masters', 'truck-market-create');
         await backToEdit(page);
         await expect(truckSheet.locator('#quick-vehicle-reg')).toHaveValue(
             'MH12AB4521',
@@ -490,7 +468,11 @@ test.describe('Masters confirmation dialogs', () => {
         await expect(dialog).toContainText('**********9876');
         await expect(dialog).not.toContainText('50200012349876');
         await expectTopLayer(page);
-        await certify(page, 'bank-account-quick-add-voucher');
+        await certifyConfirmation(
+            page,
+            'masters',
+            'bank-account-quick-add-voucher',
+        );
         await backToEdit(page);
         await expect(
             bankSheet.locator('#bank-cash-account-number'),

@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { demoCredentials, loginAs } from '../fixtures/auth';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 import { enterDemoAlphaBranch } from '../fixtures/demo-workspace';
 
 /**
@@ -7,58 +8,11 @@ import { enterDemoAlphaBranch } from '../fixtures/demo-workspace';
  * reversal. Reviews are dismissed except one journal that is posted and then
  * reversed through its confirmation, leaving the books net unchanged.
  */
-const SCREENSHOT_DIR = 'storage/visual-certification/confirmations/accounting';
-const VIEWPORTS = [
-    { width: 1280, height: 800 },
-    { width: 1366, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-] as const;
 const LONG_NARRATION =
     'Quarter-end settlement of Western Region transport receivables with consolidated bank charges and documentation fees';
 
 function confirmationDialog(page: Page): Locator {
     return page.getByTestId('confirmation-dialog');
-}
-
-async function settleLayout(page: Page): Promise<void> {
-    await page.evaluate(
-        () =>
-            new Promise<void>((resolve) =>
-                requestAnimationFrame(() =>
-                    requestAnimationFrame(() => resolve()),
-                ),
-            ),
-    );
-}
-
-async function certifyViewports(
-    page: Page,
-    name: string,
-    options: { allowScroll?: boolean } = {},
-): Promise<void> {
-    const dialog = confirmationDialog(page);
-    for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await expect(dialog).toBeVisible();
-        await settleLayout(page);
-        if (!options.allowScroll) {
-            const overflow = await dialog
-                .locator('[data-confirmation-body]')
-                .evaluate(
-                    (element) => element.scrollHeight - element.clientHeight,
-                );
-            expect(
-                overflow,
-                `${name} body scrolls at ${viewport.width}x${viewport.height}`,
-            ).toBeLessThanOrEqual(1);
-        }
-        await page.screenshot({
-            path: `${SCREENSHOT_DIR}/${name}-${viewport.width}x${viewport.height}.png`,
-            animations: 'disabled',
-        });
-    }
-    await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 async function dismiss(page: Page, label = 'Back to Edit'): Promise<void> {
@@ -141,7 +95,7 @@ test.describe('Accounting confirmation dialogs', () => {
         await expect(dialog.getByTestId('confirmation-confirm')).toHaveText(
             'Confirm Payment',
         );
-        await certifyViewports(page, 'voucher-create-payment');
+        await certifyConfirmation(page, 'accounting', 'voucher-create-payment');
         await dismiss(page);
         await expect(page.locator('#narration')).toHaveValue(LONG_NARRATION);
 
@@ -151,7 +105,11 @@ test.describe('Accounting confirmation dialogs', () => {
             '₹2,34,567.89',
         );
         await expect(dialog.getByTestId('confirmation-confirm')).toBeDisabled();
-        await certifyViewports(page, 'voucher-unbalanced-blocked');
+        await certifyConfirmation(
+            page,
+            'accounting',
+            'voucher-unbalanced-blocked',
+        );
         await dismiss(page);
     });
 
@@ -193,7 +151,7 @@ test.describe('Accounting confirmation dialogs', () => {
             .fill('E2E confirmation reversal check');
 
         try {
-            await certifyViewports(page, 'voucher-reversal');
+            await certifyConfirmation(page, 'accounting', 'voucher-reversal');
         } finally {
             await dialog
                 .getByRole('button', { name: 'Confirm Reversal' })
@@ -213,14 +171,18 @@ test.describe('Accounting confirmation dialogs', () => {
         await expect(dialog.getByTestId('voucher-ledger-review')).toContainText(
             'Dr · Bank',
         );
-        await certifyViewports(page, 'fund-transfer');
+        await certifyConfirmation(page, 'accounting', 'fund-transfer');
         await dismiss(page);
 
         await page.locator('#to_ledger').selectOption('cash');
         await page.getByRole('button', { name: 'Review Transfer' }).click();
         await expect(dialog.getByTestId('voucher-unbalanced')).toBeVisible();
         await expect(dialog.getByTestId('confirmation-confirm')).toBeDisabled();
-        await certifyViewports(page, 'fund-transfer-same-account-blocked');
+        await certifyConfirmation(
+            page,
+            'accounting',
+            'fund-transfer-same-account-blocked',
+        );
         await dismiss(page);
     });
 
@@ -245,7 +207,7 @@ test.describe('Accounting confirmation dialogs', () => {
         await expect(
             dialog.getByTestId('voucher-balance-summary'),
         ).toContainText('₹9,87,654.32');
-        await certifyViewports(page, 'opening-balances');
+        await certifyConfirmation(page, 'accounting', 'opening-balances');
         await dismiss(page);
     });
 
@@ -258,7 +220,7 @@ test.describe('Accounting confirmation dialogs', () => {
         });
         if (await cutover.isEnabled()) {
             await cutover.click();
-            await certifyViewports(page, 'activation-cutover');
+            await certifyConfirmation(page, 'accounting', 'activation-cutover');
             await dismiss(page);
         }
         if (await catchUp.isEnabled()) {
@@ -268,7 +230,11 @@ test.describe('Accounting confirmation dialogs', () => {
                     name: 'Confirm Accounting Catch-up',
                 }),
             ).toBeVisible();
-            await certifyViewports(page, 'activation-catch-up');
+            await certifyConfirmation(
+                page,
+                'accounting',
+                'activation-catch-up',
+            );
             await dismiss(page);
         }
     });

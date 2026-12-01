@@ -3,13 +3,11 @@
 namespace App\Http\Requests\Broker;
 
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Foundation\Http\FormRequest;
 
 /**
  * Memo / POD assignment for selected Bilties; `mark_delivered` also delivers them atomically.
- * Branch access and the delivery permission are enforced by the controller and domain service.
  */
-class AssignMemoPodRequest extends FormRequest
+class AssignMemoPodRequest extends BrokerDeliveryManageRequest
 {
     /**
      * @return array<string, ValidationRule|array<mixed>|string>

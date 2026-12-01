@@ -1,3 +1,5 @@
+import { formatDisplayDate } from '@/lib/dates';
+import { licenceExpiryStatus } from '@/lib/driver-licence';
 import {
     computeFreightPreview,
     syncGoodsRow,
@@ -538,38 +540,23 @@ export function driverLicenseWarning(
     licenseExpiryRaw: string | null | undefined,
     referenceDateRaw: string | null | undefined,
 ): { level: 'expired' | 'expiring_soon'; message: string } | null {
-    const expiryStr = (licenseExpiryRaw ?? '').trim();
-    if (expiryStr === '') {
+    const status = licenceExpiryStatus(licenseExpiryRaw, referenceDateRaw);
+    if (status === null || status.state === 'valid') {
         return null;
     }
-    const expiryDate = new Date(`${expiryStr.slice(0, 10)}T00:00:00`);
-    if (Number.isNaN(expiryDate.getTime())) {
-        return null;
-    }
-    const refDateStr = (referenceDateRaw ?? '').trim().slice(0, 10);
-    const refDate = refDateStr
-        ? new Date(`${refDateStr}T00:00:00`)
-        : new Date();
-    const refMid = Number.isNaN(refDate.getTime())
-        ? new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00')
-        : refDate;
-    const diffDays = Math.ceil(
-        (expiryDate.getTime() - refMid.getTime()) / 86_400_000,
-    );
-
-    if (diffDays < 0) {
+    const expiresOn = formatDisplayDate(licenseExpiryRaw);
+    if (status.state === 'expired') {
         return {
             level: 'expired',
-            message: `Driver license expired on ${expiryStr.slice(0, 10)}.`,
+            message: `Driver license expired on ${expiresOn}.`,
         };
     }
-    if (diffDays <= 30) {
-        return {
-            level: 'expiring_soon',
-            message: `Driver license expires in ${diffDays} day${diffDays === 1 ? '' : 's'} (${expiryStr.slice(0, 10)}).`,
-        };
-    }
-    return null;
+    const days = status.daysRemaining;
+
+    return {
+        level: 'expiring_soon',
+        message: `Driver license expires in ${days} day${days === 1 ? '' : 's'} (${expiresOn}).`,
+    };
 }
 
 export type RoundTripSummary = {

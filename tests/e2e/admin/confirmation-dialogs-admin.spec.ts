@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { loginAs } from '../fixtures/auth';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 import {
     DEMO_OWNER_EMAIL,
     enterDemoAlphaBranch,
@@ -11,15 +12,6 @@ import {
  * dismissed without confirming so demo data stays unchanged.
  */
 const SUPER_ADMIN = 'sa.demo.lifecycle@demo.test';
-const ADMIN_DIR = 'storage/visual-certification/confirmations/admin';
-const GENERIC_DIR = 'storage/visual-certification/confirmations/generic';
-const VIEWPORTS = [
-    { width: 1280, height: 800 },
-    { width: 1366, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-] as const;
-
 const password = (): string => process.env.LOCAL_DEMO_PASSWORD ?? '';
 
 test.skip(
@@ -29,30 +21,6 @@ test.skip(
 
 function confirmationDialog(page: Page): Locator {
     return page.getByTestId('confirmation-dialog');
-}
-
-/** Rules §49: standard confirmations fit the viewport without body scrolling. */
-async function certify(page: Page, dir: string, name: string): Promise<void> {
-    const dialog = confirmationDialog(page);
-    await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await expect(dialog.getByRole('heading').first()).toBeVisible();
-
-    for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await expect(dialog).toBeVisible();
-        const body = dialog.locator('[data-confirmation-body]');
-        const overflow = await body.evaluate(
-            (element) => element.scrollHeight - element.clientHeight,
-        );
-        expect(
-            overflow,
-            `${name} body scrolls at ${viewport.width}x${viewport.height}`,
-        ).toBeLessThanOrEqual(1);
-        await page.screenshot({
-            path: `${dir}/${name}-${viewport.width}x${viewport.height}.png`,
-            animations: 'disabled',
-        });
-    }
 }
 
 async function dismiss(page: Page): Promise<void> {
@@ -92,7 +60,7 @@ test.describe('Admin confirmation dialogs', () => {
             .getByRole('button', { name: /^(Deactivate|Reactivate) company$/ })
             .click();
         await expect(page.locator('#confirmation-reason')).toBeVisible();
-        await certify(page, ADMIN_DIR, 'company-lifecycle');
+        await certifyConfirmation(page, 'admin', 'company-lifecycle');
         await dismiss(page);
 
         const transferSelect = page.locator('#target_user_id');
@@ -104,7 +72,7 @@ test.describe('Admin confirmation dialogs', () => {
             await page
                 .getByRole('button', { name: 'Review ownership transfer' })
                 .click();
-            await certify(page, ADMIN_DIR, 'ownership-transfer');
+            await certifyConfirmation(page, 'admin', 'ownership-transfer');
             await dismiss(page);
         }
 
@@ -114,7 +82,7 @@ test.describe('Admin confirmation dialogs', () => {
         });
         if ((await revoke.count()) > 0) {
             await revoke.first().click();
-            await certify(page, ADMIN_DIR, 'webhook-token-revoke');
+            await certifyConfirmation(page, 'admin', 'webhook-token-revoke');
             await dismiss(page);
         }
     });
@@ -141,7 +109,7 @@ test.describe('Admin confirmation dialogs', () => {
             'Only the signed-in identity is listed',
         );
         await lifecycle.click();
-        await certify(page, ADMIN_DIR, 'identity-lifecycle');
+        await certifyConfirmation(page, 'admin', 'identity-lifecycle');
         await dismiss(page);
     });
 
@@ -151,7 +119,7 @@ test.describe('Admin confirmation dialogs', () => {
         await page
             .getByRole('button', { name: /^(Deactivate|Activate)/ })
             .click();
-        await certify(page, ADMIN_DIR, 'billing-profile-lifecycle');
+        await certifyConfirmation(page, 'admin', 'billing-profile-lifecycle');
         await dismiss(page);
     });
 
@@ -164,7 +132,11 @@ test.describe('Admin confirmation dialogs', () => {
         const approve = page.getByRole('button', { name: /^Approve/ });
         if ((await approve.count()) > 0) {
             await approve.first().click();
-            await certify(page, ADMIN_DIR, 'subscription-invoice-approval');
+            await certifyConfirmation(
+                page,
+                'admin',
+                'subscription-invoice-approval',
+            );
             await dismiss(page);
         }
 
@@ -174,7 +146,11 @@ test.describe('Admin confirmation dialogs', () => {
         if ((await creditNote.count()) > 0) {
             await page.locator('#cn_amount').fill('100');
             await creditNote.click();
-            await certify(page, ADMIN_DIR, 'subscription-credit-note');
+            await certifyConfirmation(
+                page,
+                'admin',
+                'subscription-credit-note',
+            );
             await dismiss(page);
         }
     });
@@ -196,7 +172,7 @@ test.describe('Admin confirmation dialogs', () => {
             await select.selectOption(alternative);
             await page.locator('#gst_remark').fill('Visual certification');
             await page.getByRole('button', { name: 'Save GST Rate' }).click();
-            await certify(page, ADMIN_DIR, 'subscription-gst-rate');
+            await certifyConfirmation(page, 'admin', 'subscription-gst-rate');
             await page.getByRole('button', { name: 'Back to Edit' }).click();
             await expect(select).toHaveValue(alternative);
             await select.selectOption(original);
@@ -212,7 +188,7 @@ test.describe('Admin confirmation dialogs', () => {
         await price.fill(String(Number(await price.inputValue()) + 100));
         await page.locator('#item_remark').fill('Visual certification');
         await page.getByRole('button', { name: 'Review changes' }).click();
-        await certify(page, ADMIN_DIR, 'catalogue-addon-update');
+        await certifyConfirmation(page, 'admin', 'catalogue-addon-update');
         await page.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(page.locator('#item_remark')).toHaveValue(
             'Visual certification',
@@ -224,7 +200,7 @@ test.describe('Admin confirmation dialogs', () => {
         if ((await deletePromo.count()) > 0) {
             await deletePromo.first().click();
             await expect(page.locator('#confirmation-reason')).toBeVisible();
-            await certify(page, GENERIC_DIR, 'promo-code-delete');
+            await certifyConfirmation(page, 'generic', 'promo-code-delete');
             await dismiss(page);
         }
     });
@@ -235,7 +211,7 @@ test.describe('Admin confirmation dialogs', () => {
 
         await page.getByRole('tab', { name: /Notes & activity/ }).click();
         await page.getByRole('button', { name: 'Add note' }).click();
-        await certify(page, ADMIN_DIR, 'crm-lead-note');
+        await certifyConfirmation(page, 'admin', 'crm-lead-note');
         await dismiss(page);
 
         const deleteLead = page.getByRole('button', {
@@ -244,7 +220,7 @@ test.describe('Admin confirmation dialogs', () => {
         });
         if ((await deleteLead.count()) > 0) {
             await deleteLead.click();
-            await certify(page, GENERIC_DIR, 'crm-lead-delete');
+            await certifyConfirmation(page, 'generic', 'crm-lead-delete');
             await dismiss(page);
         }
     });
@@ -261,7 +237,7 @@ test.describe('Admin confirmation dialogs', () => {
             await page
                 .getByRole('button', { name: 'Save Permissions' })
                 .click();
-            await certify(page, ADMIN_DIR, 'role-permission-update');
+            await certifyConfirmation(page, 'admin', 'role-permission-update');
             await dismiss(page);
         }
 
@@ -272,7 +248,7 @@ test.describe('Admin confirmation dialogs', () => {
         });
         if ((await deactivate.count()) > 0) {
             await deactivate.first().click();
-            await certify(page, ADMIN_DIR, 'gst-rate-deactivate');
+            await certifyConfirmation(page, 'admin', 'gst-rate-deactivate');
             await dismiss(page);
         }
     });
@@ -293,7 +269,7 @@ test.describe('Owner portal confirmation dialogs', () => {
         );
         await page.getByRole('button', { name: 'Deactivate…' }).click();
         await expect(page.getByTestId('branch-affected-users')).toBeVisible();
-        await certify(page, ADMIN_DIR, 'owner-branch-deactivate');
+        await certifyConfirmation(page, 'admin', 'owner-branch-deactivate');
         await dismiss(page);
 
         await page.goto('/management/company/users');
@@ -304,7 +280,11 @@ test.describe('Owner portal confirmation dialogs', () => {
         const deactivate = page.locator('[data-test="deactivate-membership"]');
         if ((await deactivate.count()) > 0) {
             await deactivate.click();
-            await certify(page, ADMIN_DIR, 'owner-membership-deactivate');
+            await certifyConfirmation(
+                page,
+                'admin',
+                'owner-membership-deactivate',
+            );
             await dismiss(page);
         }
     });
@@ -319,7 +299,11 @@ test.describe('Owner portal confirmation dialogs', () => {
             'Demo subscription is not active',
         );
         await trigger.click();
-        await certify(page, ADMIN_DIR, 'owner-subscription-cancellation');
+        await certifyConfirmation(
+            page,
+            'admin',
+            'owner-subscription-cancellation',
+        );
         await dismiss(page);
     });
 
@@ -328,7 +312,7 @@ test.describe('Owner portal confirmation dialogs', () => {
         const enter = page.getByRole('button', { name: /^Enter branch/i });
         test.skip((await enter.count()) === 0, 'No enterable branch');
         await enter.first().click();
-        await certify(page, GENERIC_DIR, 'branch-entry');
+        await certifyConfirmation(page, 'generic', 'branch-entry');
         await dismiss(page);
     });
 
@@ -339,7 +323,7 @@ test.describe('Owner portal confirmation dialogs', () => {
         test.skip((await remove.count()) === 0, 'No deletable party');
         await remove.first().click();
         await expect(page.locator('#confirmation-reason')).toBeVisible();
-        await certify(page, GENERIC_DIR, 'master-party-delete');
+        await certifyConfirmation(page, 'generic', 'master-party-delete');
         await dismiss(page);
     });
 });

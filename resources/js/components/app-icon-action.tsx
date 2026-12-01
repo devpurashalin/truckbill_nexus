@@ -33,6 +33,7 @@ type AppIconActionProps = {
     /** When false, render nothing (permission-aware). */
     visible?: boolean;
     children?: ReactNode;
+    'data-testid'?: string;
 };
 
 /**
@@ -53,6 +54,7 @@ export function AppIconAction({
     className,
     visible = true,
     children,
+    'data-testid': testId,
 }: AppIconActionProps) {
     if (!visible) {
         return null;
@@ -80,6 +82,7 @@ export function AppIconAction({
             size={resolvedSize}
             disabled={disabled || loading}
             className={cn('shrink-0', className)}
+            data-testid={testId}
         >
             {external ? (
                 <a
@@ -105,6 +108,7 @@ export function AppIconAction({
             onClick={onClick}
             aria-label={label}
             className={cn('shrink-0', className)}
+            data-testid={testId}
         >
             {content}
         </Button>

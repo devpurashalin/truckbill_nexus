@@ -361,6 +361,27 @@ test('mark delivered and memo / pod require the delivery permission', function (
         ->and($hire->lorryReceipt->fresh()->status)->toBe(LrStatus::InProgress);
 });
 
+test('unauthorized users are refused before memo / pod and delivery validation runs', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $hire = brokerCreateLorryHire($ctx);
+
+    rbacHttpAs($ctx['viewer'], $ctx);
+    $this->post(route('branch.broker.deliveries.memo'), [])
+        ->assertForbidden()
+        ->assertSessionHasNoErrors();
+
+    rbacHttpAs($ctx['viewer'], $ctx);
+    $this->post(route('branch.broker.deliveries.complete', $hire->lorry_receipt_id), ['delivery_date' => 'not-a-date'])
+        ->assertForbidden()
+        ->assertSessionHasNoErrors();
+
+    rbacHttpAs($ctx['viewer'], $ctx);
+    $this->post(route('branch.broker.lorry-hires.memo-update', $hire), [])
+        ->assertForbidden()
+        ->assertSessionHasNoErrors();
+});
+
 test('mark delivered and memo / pod cannot reach another company bilty', function () {
     $other = brokerWorkspace();
     tripActivate($other['company'], $other['branch']);

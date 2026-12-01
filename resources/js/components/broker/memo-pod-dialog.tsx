@@ -1,7 +1,11 @@
 import { useForm, useHttp } from '@inertiajs/react';
 import { FileText, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import {
+    MemoPodConfirmationDialog,
+    type MemoPodReviewReceipt,
+} from '@/components/broker/memo-pod-confirmation-dialog';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -12,24 +16,13 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { formatDisplayDateSmart } from '@/lib/dates';
 import { formatAmount, formatRate } from '@/lib/display-format';
-
-type MemoReceipt = {
-    id: string;
-    lr_number: string;
-    vehicle_registration: string | null;
-    freight_rate: string | null;
-    bilty_amount: string | null;
-    shortage: string | null;
-    damage: string | null;
-};
 
 type MemoContext = {
     customer_name: string | null;
     today: string;
     can_view_freight: boolean;
-    receipts: MemoReceipt[];
+    receipts: MemoPodReviewReceipt[];
     totals: {
         bilty_amount: string | null;
         shortage: string | null;
@@ -182,32 +175,8 @@ export function MemoPodDialog({
                 onOpenChange(false);
                 onAssigned?.(receipts.map((row) => row.id));
             },
-            onError: () => setConfirmOpen(false),
         });
     };
-
-    const tableHeaders = showFreight
-        ? [
-              'Bilty Number',
-              'Truck Number',
-              'Freight Rate',
-              'Bilty Amount',
-              'Shortage',
-              'Damage',
-          ]
-        : ['Bilty Number', 'Truck Number'];
-    const tableRows = receipts.map((row) => [
-        row.lr_number,
-        row.vehicle_registration ?? '—',
-        ...(showFreight
-            ? [
-                  formatRate(row.freight_rate),
-                  formatAmount(row.bilty_amount),
-                  formatAmount(row.shortage),
-                  formatAmount(row.damage),
-              ]
-            : []),
-    ]);
 
     return (
         <>
@@ -392,73 +361,22 @@ export function MemoPodDialog({
             </Dialog>
 
             {context ? (
-                <FormConfirmationDialog
+                <MemoPodConfirmationDialog
                     open={confirmOpen}
                     onOpenChange={setConfirmOpen}
-                    size="extraWide"
-                    mode="create"
-                    title={
-                        markDelivered
-                            ? 'Mark as Delivered and assign this Memo / POD?'
-                            : isBulk
-                              ? `Assign this Memo / POD to ${receipts.length} Bilties?`
-                              : 'Assign this Memo / POD?'
-                    }
-                    description={
-                        markDelivered
-                            ? 'The Bilty is marked Delivered on the Memo Date and the Memo / POD is assigned in one step.'
-                            : 'Delivery status does not change. The Memo / POD groups these Bilties for invoicing.'
-                    }
+                    review={{
+                        customerName: context.customer_name,
+                        memoNumber: form.data.memo_number.trim(),
+                        memoDate: form.data.memo_date,
+                        podFileName: form.data.pod_document?.name ?? null,
+                        receipts,
+                        totals: context.totals,
+                        showFreight,
+                        markDelivered,
+                    }}
                     processing={form.processing}
-                    confirmLabel={
-                        markDelivered
-                            ? 'Mark Delivered & Assign'
-                            : 'Assign Memo / POD'
-                    }
+                    errors={errorMessages(form.errors)}
                     onConfirm={submit}
-                    sections={[
-                        {
-                            title: 'Memo / POD',
-                            fields: [
-                                {
-                                    label: 'Customer',
-                                    value: context.customer_name ?? '—',
-                                },
-                                {
-                                    label: 'Memo / POD No.',
-                                    value: form.data.memo_number.trim(),
-                                },
-                                {
-                                    label: 'Memo Date',
-                                    value: formatDisplayDateSmart(
-                                        form.data.memo_date,
-                                    ),
-                                },
-                                {
-                                    label: 'POD document',
-                                    value: form.data.pod_document
-                                        ? form.data.pod_document.name
-                                        : '—',
-                                },
-                            ],
-                        },
-                        {
-                            title: 'Bilties',
-                            layout: 'full',
-                            table: { headers: tableHeaders, rows: tableRows },
-                            fields: showFreight
-                                ? [
-                                      {
-                                          label: 'Total Bilty Amount',
-                                          value: formatAmount(
-                                              context.totals.bilty_amount,
-                                          ),
-                                          emphasis: 'total',
-                                      },
-                                  ]
-                                : [],
-                        },
-                    ]}
                 />
             ) : null}
         </>
@@ -471,7 +389,7 @@ function SelectedBiltiesTable({
     totals,
     showFreight,
 }: {
-    receipts: MemoReceipt[];
+    receipts: MemoPodReviewReceipt[];
     totals: MemoContext['totals'];
     showFreight: boolean;
 }) {

@@ -1,6 +1,16 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import type { ChangeReview } from '@/components/form-confirmation/types';
+import {
+    formText,
+    useFormConfirmation,
+} from '@/components/form-confirmation/use-form-confirmation';
 import InputError from '@/components/input-error';
+import {
+    BankCashConfirmationDialog,
+    type BankCashReview,
+} from '@/components/masters/bank-cash-confirmation-dialog';
 import {
     LrfPage,
     LrfSection,
@@ -8,6 +18,9 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { maskAccountNumber } from '@/lib/account-number-mask';
+
+const BANK_CASH_FORM_ID = 'bank-cash-account-form';
 
 type Account = {
     id: string;
@@ -38,6 +51,73 @@ type Props = {
 export default function BankCashForm({ mode, account, links }: Props) {
     const [kind, setKind] = useState(account?.account_kind ?? 'bank');
     const action = mode === 'create' ? links.store! : links.update!;
+    const [review, setReview] = useState<BankCashReview & { remark: string }>({
+        kind: 'bank',
+        name: '',
+        bankName: '',
+        accountHolder: '',
+        accountNumber: '',
+        ifsc: '',
+        isActive: true,
+        remark: '',
+    });
+    const confirmation = useFormConfirmation(BANK_CASH_FORM_ID, (data) =>
+        setReview({
+            kind: (account?.account_kind ?? kind) === 'cash' ? 'cash' : 'bank',
+            name: formText(data, 'name'),
+            bankName: formText(data, 'bank_name'),
+            accountHolder: formText(data, 'account_holder_name'),
+            accountNumber: formText(data, 'account_number'),
+            ifsc: formText(data, 'ifsc'),
+            isActive: data.get('is_active') === '1',
+            remark: formText(data, 'remark'),
+        }),
+    );
+
+    const changes: ChangeReview[] =
+        mode === 'edit' && account
+            ? diffScalarFields(
+                  {
+                      name: account.name,
+                      bank_name: account.bank_name ?? '',
+                      account_number: account.account_number_masked ?? '',
+                      ifsc: account.ifsc ?? '',
+                      account_holder_name: account.account_holder_name ?? '',
+                      is_active: account.is_active,
+                  },
+                  {
+                      name: review.name,
+                      bank_name: review.kind === 'bank' ? review.bankName : '',
+                      account_number:
+                          review.accountNumber === ''
+                              ? (account.account_number_masked ?? '')
+                              : maskAccountNumber(review.accountNumber),
+                      ifsc: review.ifsc.toUpperCase(),
+                      account_holder_name: review.accountHolder,
+                      is_active: review.isActive ?? true,
+                  },
+                  [
+                      { key: 'name', label: 'Account Name' },
+                      { key: 'bank_name', label: 'Bank Name' },
+                      { key: 'account_number', label: 'Account Number' },
+                      {
+                          key: 'ifsc',
+                          label: 'IFSC',
+                          format: (value) =>
+                              typeof value === 'string'
+                                  ? value.trim().toUpperCase()
+                                  : '',
+                      },
+                      { key: 'account_holder_name', label: 'Account Holder' },
+                      {
+                          key: 'is_active',
+                          label: 'Status',
+                          format: (value) => (value ? 'Active' : 'Inactive'),
+                      },
+                  ],
+              )
+            : [];
+
     return (
         <>
             <Head
@@ -58,6 +138,7 @@ export default function BankCashForm({ mode, account, links }: Props) {
                 backLabel="Bank / cash"
             >
                 <Form
+                    {...confirmation.formProps}
                     action={action}
                     method={mode === 'create' ? 'post' : 'patch'}
                     className="space-y-3"
@@ -249,6 +330,24 @@ export default function BankCashForm({ mode, account, links }: Props) {
                                     </div>
                                 </div>
                             </LrfSection>
+                            <BankCashConfirmationDialog
+                                open={confirmation.open}
+                                onOpenChange={confirmation.setOpen}
+                                account={review}
+                                edit={
+                                    mode === 'edit'
+                                        ? { changes, remark: review.remark }
+                                        : undefined
+                                }
+                                description={
+                                    mode === 'edit'
+                                        ? 'Review the changed fields before updating this account.'
+                                        : 'Review the account before saving. Back to Edit keeps every entered value.'
+                                }
+                                processing={processing}
+                                errors={confirmation.errors}
+                                onConfirm={confirmation.confirm}
+                            />
                         </>
                     )}
                 </Form>

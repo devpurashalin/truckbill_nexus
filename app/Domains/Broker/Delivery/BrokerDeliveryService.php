@@ -528,6 +528,15 @@ final class BrokerDeliveryService
     }
 
     /**
+     * Lorry Hire editors and delivery managers may correct an assigned Memo / POD number.
+     */
+    public function mayCorrectMemoNumber(User $actor, Company $company, Branch $branch): bool
+    {
+        return $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LORRY_HIRE_EDIT, $company, $branch)
+            || $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_DELIVERY_MANAGE, $company, $branch);
+    }
+
+    /**
      * Correct an assigned Memo / POD number without changing delivery or creating a new POD operation.
      *
      * @param  array{memo_number: string, remark: string}  $payload
@@ -540,8 +549,7 @@ final class BrokerDeliveryService
         $this->ensureTenantMatches($company, $branch);
         $this->assertBrokerEntitled($company);
 
-        if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_LORRY_HIRE_EDIT, $company, $branch)
-            && ! $this->authorizer->allowsCustomer($actor, PermissionCodes::BROKER_DELIVERY_MANAGE, $company, $branch)) {
+        if (! $this->mayCorrectMemoNumber($actor, $company, $branch)) {
             throw new BrokerAuthorizationException('Not authorized to correct Memo / POD numbers.');
         }
 

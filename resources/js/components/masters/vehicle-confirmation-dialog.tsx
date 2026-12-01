@@ -1,11 +1,14 @@
 import { CalendarDays, CircleDot, Truck, User, UserRound } from 'lucide-react';
+import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
 import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
 import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
 import {
+    ConfirmationEditRemark,
     ConfirmationErrorSummary,
     ConfirmationInfoGrid,
     ConfirmationSection,
 } from '@/components/form-confirmation/confirmation-layout';
+import type { ChangeReview } from '@/components/form-confirmation/types';
 import { DriverLicenceExpiry } from '@/components/masters/driver-licence-expiry';
 import { formatDisplayDate } from '@/lib/dates';
 import { formatWeightMt } from '@/lib/display-format';
@@ -28,16 +31,24 @@ type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     vehicle: VehicleReview;
+    /** Edit mode: changed fields and the mandatory audit remark replace the full review. */
+    edit?: { changes: ChangeReview[]; remark: string };
+    description?: string;
     processing: boolean;
     errors: string[];
     onConfirm: () => void;
 };
 
-/** Truck create confirmation: Market shows owner + driver, Own shows specifications + tyre layout (Rules §49). */
+/**
+ * Truck confirmation (Rules §49): create shows Market owner + driver or Own specifications + tyre
+ * layout; edit shows the changed fields and remark.
+ */
 export function VehicleConfirmationDialog({
     open,
     onOpenChange,
     vehicle,
+    edit,
+    description = 'Create this truck and select it on the form.',
     processing,
     errors,
     onConfirm,
@@ -48,10 +59,10 @@ export function VehicleConfirmationDialog({
         <ConfirmationDialog
             open={open}
             onOpenChange={onOpenChange}
-            tone="create"
+            tone={edit ? 'update' : 'create'}
             size="medium"
-            title="Confirm Truck"
-            description="Create this truck and select it on the form."
+            title={edit ? 'Confirm Truck Update' : 'Confirm Truck'}
+            description={description}
             processing={processing}
             error={
                 errors.length > 0 ? (
@@ -83,104 +94,130 @@ export function VehicleConfirmationDialog({
                 </ConfirmationBadge>
             </div>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-                <ConfirmationSection title="Vehicle" icon={Truck}>
-                    <ConfirmationInfoGrid
-                        items={[
-                            { label: 'Truck Type', value: vehicle.truckType },
-                            {
-                                label: 'Vehicle Type',
-                                value: isOwn ? vehicle.vehicleType : null,
-                            },
-                            {
-                                label: 'Capacity',
-                                value:
-                                    isOwn && vehicle.capacityMt
-                                        ? formatWeightMt(vehicle.capacityMt)
-                                        : null,
-                            },
-                            {
-                                label: 'Ownership',
-                                value: isOwn ? 'Own Fleet' : 'Market',
-                            },
-                        ]}
-                    />
-                </ConfirmationSection>
-
-                {isOwn ? null : (
-                    <ConfirmationSection
-                        title="Truck Owner"
-                        icon={UserRound}
-                        tone="business"
-                    >
+            {edit ? (
+                <>
+                    {edit.changes.length > 0 ? (
+                        <ChangeComparisonTable changes={edit.changes} />
+                    ) : (
+                        <p className="text-sm text-muted-foreground">
+                            No field changes detected.
+                        </p>
+                    )}
+                    <ConfirmationEditRemark remark={edit.remark} />
+                </>
+            ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                    <ConfirmationSection title="Vehicle" icon={Truck}>
                         <ConfirmationInfoGrid
-                            columns={1}
                             items={[
                                 {
-                                    label: 'Owner',
-                                    value: vehicle.truckOwner ?? 'Not selected',
+                                    label: 'Truck Type',
+                                    value: vehicle.truckType,
+                                },
+                                {
+                                    label: 'Vehicle Type',
+                                    value: isOwn ? vehicle.vehicleType : null,
+                                },
+                                {
+                                    label: 'Capacity',
+                                    value:
+                                        isOwn && vehicle.capacityMt
+                                            ? formatWeightMt(vehicle.capacityMt)
+                                            : null,
+                                },
+                                {
+                                    label: 'Ownership',
+                                    value: isOwn ? 'Own Fleet' : 'Market',
                                 },
                             ]}
                         />
                     </ConfirmationSection>
-                )}
 
-                {vehicle.driver ? (
-                    <ConfirmationSection
-                        title={isOwn ? 'Primary Driver' : 'Driver'}
-                        icon={User}
-                    >
-                        <ConfirmationInfoGrid
-                            items={[
-                                {
-                                    label: 'Name',
-                                    value: vehicle.driver,
-                                    span: 'full',
-                                },
-                                {
-                                    label: 'DL Valid Until',
-                                    value: vehicle.driverLicenceExpiry ? (
-                                        <DriverLicenceExpiry
-                                            expiry={vehicle.driverLicenceExpiry}
-                                        />
-                                    ) : null,
-                                    span: 'full',
-                                },
-                            ]}
-                        />
-                    </ConfirmationSection>
-                ) : null}
+                    {isOwn ? null : (
+                        <ConfirmationSection
+                            title="Truck Owner"
+                            icon={UserRound}
+                            tone="business"
+                        >
+                            <ConfirmationInfoGrid
+                                columns={1}
+                                items={[
+                                    {
+                                        label: 'Owner',
+                                        value:
+                                            vehicle.truckOwner ??
+                                            'Not selected',
+                                    },
+                                ]}
+                            />
+                        </ConfirmationSection>
+                    )}
 
-                {vehicle.registrationDate ? (
-                    <ConfirmationSection
-                        title="Registration"
-                        icon={CalendarDays}
-                    >
-                        <ConfirmationInfoGrid
-                            columns={1}
-                            items={[
-                                {
-                                    label: 'Registration Date',
-                                    value: formatDisplayDate(
-                                        vehicle.registrationDate,
-                                    ),
-                                },
-                            ]}
-                        />
-                    </ConfirmationSection>
-                ) : null}
+                    {vehicle.driver ? (
+                        <ConfirmationSection
+                            title={isOwn ? 'Primary Driver' : 'Driver'}
+                            icon={User}
+                        >
+                            <ConfirmationInfoGrid
+                                items={[
+                                    {
+                                        label: 'Name',
+                                        value: vehicle.driver,
+                                        span: 'full',
+                                    },
+                                    {
+                                        label: 'DL Valid Until',
+                                        value: vehicle.driverLicenceExpiry ? (
+                                            <DriverLicenceExpiry
+                                                expiry={
+                                                    vehicle.driverLicenceExpiry
+                                                }
+                                            />
+                                        ) : null,
+                                        span: 'full',
+                                    },
+                                ]}
+                            />
+                        </ConfirmationSection>
+                    ) : null}
 
-                {isOwn ? (
-                    <ConfirmationSection title="Tyre Layout" icon={CircleDot}>
-                        <ConfirmationInfoGrid
-                            columns={1}
-                            items={[
-                                { label: 'Layout', value: vehicle.tyreLayout },
-                            ]}
-                        />
-                    </ConfirmationSection>
-                ) : null}
-            </div>
+                    {vehicle.registrationDate ? (
+                        <ConfirmationSection
+                            title="Registration"
+                            icon={CalendarDays}
+                        >
+                            <ConfirmationInfoGrid
+                                columns={1}
+                                items={[
+                                    {
+                                        label: 'Registration Date',
+                                        value: formatDisplayDate(
+                                            vehicle.registrationDate,
+                                        ),
+                                    },
+                                ]}
+                            />
+                        </ConfirmationSection>
+                    ) : null}
+
+                    {isOwn ? (
+                        <ConfirmationSection
+                            title="Tyre Layout"
+                            icon={CircleDot}
+                        >
+                            <ConfirmationInfoGrid
+                                columns={1}
+                                items={[
+                                    {
+                                        label: 'Layout',
+                                        value: vehicle.tyreLayout,
+                                    },
+                                ]}
+                            />
+                        </ConfirmationSection>
+                    ) : null}
+                </div>
+            )}
         </ConfirmationDialog>
     );
 }

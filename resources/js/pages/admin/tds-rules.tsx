@@ -6,11 +6,17 @@ import {
     PortalErrorList,
     PortalFlashBanner,
 } from '@/components/admin/portal-feedback';
+import { TdsRuleConfirmationDialog } from '@/components/admin/tds-rule-confirmation-dialog';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
     ResponsiveDataTable,
     type DataTableColumn,
 } from '@/components/data-table';
+import { diffScalarFields } from '@/components/form-confirmation/diff';
+import {
+    formText,
+    useFormConfirmation,
+} from '@/components/form-confirmation/use-form-confirmation';
 import { FormSection } from '@/components/form-section';
 import { PageShell } from '@/components/page-shell';
 import { Button } from '@/components/ui/button';
@@ -182,6 +188,15 @@ function formatConditionValue(value: ConditionJson['value']): string {
     return String(value);
 }
 
+function conditionLines(conditions: ConditionJson[]): string[] {
+    return conditions.map(
+        (row) =>
+            `${row.field} ${row.operator} ${formatConditionValue(row.value)}`,
+    );
+}
+
+const TDS_RULE_CREATE_FORM_ID = 'tds-rule-create-form';
+
 function buildPreviewSentence(
     simple: SimpleConditions,
     logic: 'AND' | 'OR',
@@ -302,14 +317,17 @@ export default function AdminTdsRules({
         [simple, conditionLogic],
     );
 
-    const conditionsJson = useMemo(() => {
-        const conditions = useAdvanced
-            ? rowsToConditions(advancedRows)
-            : buildConditionsFromSimple(simple);
-        return JSON.stringify(conditions);
-    }, [useAdvanced, advancedRows, simple]);
+    const createConditions = useMemo(
+        () =>
+            useAdvanced
+                ? rowsToConditions(advancedRows)
+                : buildConditionsFromSimple(simple),
+        [useAdvanced, advancedRows, simple],
+    );
+    const conditionsJson = JSON.stringify(createConditions);
 
     const codeSlug = useMemo(() => slugFromName(ruleName), [ruleName]);
+    const createReview = useFormConfirmation(TDS_RULE_CREATE_FORM_ID);
 
     const previewResult =
         page.props.tds_preview ?? page.props.flash?.tds_preview ?? null;
@@ -404,337 +422,400 @@ export default function AdminTdsRules({
                     keys={['code', 'name', 'remark', 'conditions_json']}
                 />
 
-                <Form action={store_url} method="post">
-                    <input type="hidden" name="code" value={codeSlug} />
-                    <input
-                        type="hidden"
-                        name="conditions_json"
-                        value={conditionsJson}
-                    />
-                    <input
-                        type="hidden"
-                        name="description"
-                        value={previewSentence}
-                    />
-                    <input
-                        type="hidden"
-                        name="condition_logic"
-                        value={conditionLogic}
-                    />
-                    <input type="hidden" name="priority" value={priority} />
-
-                    <FormSection title="Create rule" columns={2}>
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="name" required>
-                                Rule name
-                            </Label>
-                            <Input
-                                id="name"
-                                name="name"
-                                required
-                                value={ruleName}
-                                onChange={(event) =>
-                                    setRuleName(event.target.value)
-                                }
+                <Form
+                    {...createReview.formProps}
+                    action={store_url}
+                    method="post"
+                >
+                    {({ processing }) => (
+                        <>
+                            <input type="hidden" name="code" value={codeSlug} />
+                            <input
+                                type="hidden"
+                                name="conditions_json"
+                                value={conditionsJson}
                             />
-                        </div>
-                        <div className="flex items-end">
-                            <label className="flex items-center gap-2 text-sm">
-                                <input
-                                    type="checkbox"
-                                    name="is_active"
-                                    value="1"
-                                    checked={isActive}
-                                    onChange={(event) =>
-                                        setIsActive(event.target.checked)
-                                    }
-                                    className="size-4 rounded border border-input"
-                                />
-                                Active
-                            </label>
-                        </div>
-
-                        <SimpleConditionsHeading className="md:col-span-2" />
-
-                        <FieldGroup label="PAN status">
-                            <select
-                                value={simple.panStatus}
-                                onChange={(event) =>
-                                    updateSimple(
-                                        'panStatus',
-                                        event.target.value as PanStatus,
-                                    )
-                                }
-                                className={selectClass}
-                            >
-                                <option value="any">Any</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                        </FieldGroup>
-
-                        <FieldGroup label="TDS declaration received">
-                            <select
-                                value={simple.declarationValid}
-                                onChange={(event) =>
-                                    updateSimple(
-                                        'declarationValid',
-                                        event.target.value as DeclarationValid,
-                                    )
-                                }
-                                className={selectClass}
-                            >
-                                <option value="any">Any</option>
-                                <option value="yes">Yes</option>
-                                <option value="no">No</option>
-                            </select>
-                        </FieldGroup>
-
-                        <FieldGroup label="Goods vehicle count max">
-                            <Input
-                                type="number"
-                                min="0"
-                                value={simple.goodsVehicleMax}
-                                onChange={(event) =>
-                                    updateSimple(
-                                        'goodsVehicleMax',
-                                        event.target.value,
-                                    )
-                                }
-                                placeholder="Optional"
+                            <input
+                                type="hidden"
+                                name="description"
+                                value={previewSentence}
                             />
-                        </FieldGroup>
-
-                        <FieldGroup label="PAN 4th char group">
-                            <select
-                                value={simple.panCharGroup}
-                                onChange={(event) =>
-                                    updateSimple(
-                                        'panCharGroup',
-                                        event.target.value as PanCharGroup,
-                                    )
-                                }
-                                className={selectClass}
-                            >
-                                <option value="any">Any</option>
-                                <option value="individual">
-                                    Individual (P, H)
-                                </option>
-                                <option value="entity">
-                                    Entity (C, F, A, B, J, L, T)
-                                </option>
-                            </select>
-                        </FieldGroup>
-
-                        <div className="space-y-2 md:col-span-2">
-                            <Label htmlFor="rate_percent" required>
-                                TDS rate (%)
-                            </Label>
-                            <Input
-                                id="rate_percent"
-                                name="rate_percent"
-                                type="number"
-                                step="0.001"
-                                min="0"
-                                max="100"
-                                required
-                                value={ratePercent}
-                                onChange={(event) =>
-                                    setRatePercent(event.target.value)
-                                }
+                            <input
+                                type="hidden"
+                                name="condition_logic"
+                                value={conditionLogic}
                             />
-                        </div>
+                            <input
+                                type="hidden"
+                                name="priority"
+                                value={priority}
+                            />
 
-                        <div className="rounded-md border border-dashed border-border bg-muted/30 p-3 md:col-span-2">
-                            <p className="text-xs font-medium text-muted-foreground">
-                                Preview
-                            </p>
-                            <p className="mt-1 text-sm">{previewSentence}</p>
-                        </div>
-
-                        <details
-                            className="md:col-span-2"
-                            open={useAdvanced}
-                            onToggle={(event) =>
-                                setUseAdvanced(
-                                    (event.currentTarget as HTMLDetailsElement)
-                                        .open,
-                                )
-                            }
-                        >
-                            <summary className="cursor-pointer text-sm font-medium">
-                                Advanced conditions
-                            </summary>
-                            <div className="mt-3 space-y-3">
-                                <FieldGroup label="Condition logic">
-                                    <select
-                                        value={conditionLogic}
+                            <FormSection title="Create rule" columns={2}>
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="name" required>
+                                        Rule name
+                                    </Label>
+                                    <Input
+                                        id="name"
+                                        name="name"
+                                        required
+                                        value={ruleName}
                                         onChange={(event) =>
-                                            setConditionLogic(
-                                                event.target.value as
-                                                    | 'AND'
-                                                    | 'OR',
+                                            setRuleName(event.target.value)
+                                        }
+                                    />
+                                </div>
+                                <div className="flex items-end">
+                                    <label className="flex items-center gap-2 text-sm">
+                                        <input
+                                            type="checkbox"
+                                            name="is_active"
+                                            value="1"
+                                            checked={isActive}
+                                            onChange={(event) =>
+                                                setIsActive(
+                                                    event.target.checked,
+                                                )
+                                            }
+                                            className="size-4 rounded border border-input"
+                                        />
+                                        Active
+                                    </label>
+                                </div>
+
+                                <SimpleConditionsHeading className="md:col-span-2" />
+
+                                <FieldGroup label="PAN status">
+                                    <select
+                                        value={simple.panStatus}
+                                        onChange={(event) =>
+                                            updateSimple(
+                                                'panStatus',
+                                                event.target.value as PanStatus,
                                             )
                                         }
                                         className={selectClass}
                                     >
-                                        <option value="AND">AND</option>
-                                        <option value="OR">OR</option>
+                                        <option value="any">Any</option>
+                                        <option value="active">Active</option>
+                                        <option value="inactive">
+                                            Inactive
+                                        </option>
                                     </select>
                                 </FieldGroup>
 
-                                {advancedRows.map((row) => (
-                                    <div
-                                        key={row.id}
-                                        className="grid gap-2 md:grid-cols-12"
+                                <FieldGroup label="TDS declaration received">
+                                    <select
+                                        value={simple.declarationValid}
+                                        onChange={(event) =>
+                                            updateSimple(
+                                                'declarationValid',
+                                                event.target
+                                                    .value as DeclarationValid,
+                                            )
+                                        }
+                                        className={selectClass}
                                     >
-                                        <div className="md:col-span-3">
-                                            <select
-                                                value={row.field}
-                                                onChange={(event) =>
-                                                    setAdvancedRows((prev) =>
-                                                        prev.map((item) =>
-                                                            item.id === row.id
-                                                                ? {
-                                                                      ...item,
-                                                                      field: event
-                                                                          .target
-                                                                          .value,
-                                                                  }
-                                                                : item,
-                                                        ),
-                                                    )
-                                                }
-                                                className={selectClass}
-                                            >
-                                                {fields.map((field) => (
-                                                    <option
-                                                        key={field}
-                                                        value={field}
-                                                    >
-                                                        {field}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="md:col-span-2">
-                                            <select
-                                                value={row.operator}
-                                                onChange={(event) =>
-                                                    setAdvancedRows((prev) =>
-                                                        prev.map((item) =>
-                                                            item.id === row.id
-                                                                ? {
-                                                                      ...item,
-                                                                      operator:
-                                                                          event
-                                                                              .target
-                                                                              .value,
-                                                                  }
-                                                                : item,
-                                                        ),
-                                                    )
-                                                }
-                                                className={selectClass}
-                                            >
-                                                {OPERATORS.map((op) => (
-                                                    <option key={op} value={op}>
-                                                        {op}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="md:col-span-6">
-                                            <Input
-                                                value={row.value}
-                                                onChange={(event) =>
-                                                    setAdvancedRows((prev) =>
-                                                        prev.map((item) =>
-                                                            item.id === row.id
-                                                                ? {
-                                                                      ...item,
-                                                                      value: event
-                                                                          .target
-                                                                          .value,
-                                                                  }
-                                                                : item,
-                                                        ),
-                                                    )
-                                                }
-                                                placeholder="Value (comma-separated for lists)"
-                                            />
-                                        </div>
-                                        <div className="flex md:col-span-1 md:justify-end">
-                                            <Button
-                                                type="button"
-                                                size="icon"
-                                                variant="ghost"
-                                                aria-label="Remove condition row"
-                                                disabled={
-                                                    advancedRows.length <= 1
-                                                }
-                                                onClick={() =>
-                                                    setAdvancedRows((prev) =>
-                                                        prev.filter(
-                                                            (item) =>
-                                                                item.id !==
-                                                                row.id,
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                <Trash2 className="size-4" />
-                                            </Button>
-                                        </div>
-                                    </div>
-                                ))}
+                                        <option value="any">Any</option>
+                                        <option value="yes">Yes</option>
+                                        <option value="no">No</option>
+                                    </select>
+                                </FieldGroup>
 
-                                <Button
-                                    type="button"
-                                    size="sm"
-                                    variant="outline"
-                                    className="gap-1"
-                                    onClick={() =>
-                                        setAdvancedRows((prev) => [
-                                            ...prev,
-                                            newConditionRow(
-                                                fields[0] ?? 'pan_status',
-                                            ),
-                                        ])
+                                <FieldGroup label="Goods vehicle count max">
+                                    <Input
+                                        type="number"
+                                        min="0"
+                                        value={simple.goodsVehicleMax}
+                                        onChange={(event) =>
+                                            updateSimple(
+                                                'goodsVehicleMax',
+                                                event.target.value,
+                                            )
+                                        }
+                                        placeholder="Optional"
+                                    />
+                                </FieldGroup>
+
+                                <FieldGroup label="PAN 4th char group">
+                                    <select
+                                        value={simple.panCharGroup}
+                                        onChange={(event) =>
+                                            updateSimple(
+                                                'panCharGroup',
+                                                event.target
+                                                    .value as PanCharGroup,
+                                            )
+                                        }
+                                        className={selectClass}
+                                    >
+                                        <option value="any">Any</option>
+                                        <option value="individual">
+                                            Individual (P, H)
+                                        </option>
+                                        <option value="entity">
+                                            Entity (C, F, A, B, J, L, T)
+                                        </option>
+                                    </select>
+                                </FieldGroup>
+
+                                <div className="space-y-2 md:col-span-2">
+                                    <Label htmlFor="rate_percent" required>
+                                        TDS rate (%)
+                                    </Label>
+                                    <Input
+                                        id="rate_percent"
+                                        name="rate_percent"
+                                        type="number"
+                                        step="0.001"
+                                        min="0"
+                                        max="100"
+                                        required
+                                        value={ratePercent}
+                                        onChange={(event) =>
+                                            setRatePercent(event.target.value)
+                                        }
+                                    />
+                                </div>
+
+                                <div className="rounded-md border border-dashed border-border bg-muted/30 p-3 md:col-span-2">
+                                    <p className="text-xs font-medium text-muted-foreground">
+                                        Preview
+                                    </p>
+                                    <p className="mt-1 text-sm">
+                                        {previewSentence}
+                                    </p>
+                                </div>
+
+                                <details
+                                    className="md:col-span-2"
+                                    open={useAdvanced}
+                                    onToggle={(event) =>
+                                        setUseAdvanced(
+                                            (
+                                                event.currentTarget as HTMLDetailsElement
+                                            ).open,
+                                        )
                                     }
                                 >
-                                    <Plus className="size-4" />
-                                    Add condition
-                                </Button>
-
-                                <details className="text-xs">
-                                    <summary className="cursor-pointer font-medium">
-                                        Advanced settings
+                                    <summary className="cursor-pointer text-sm font-medium">
+                                        Advanced conditions
                                     </summary>
-                                    <div className="mt-2 max-w-xs space-y-2">
-                                        <Label htmlFor="priority">
-                                            Priority
-                                        </Label>
-                                        <Input
-                                            id="priority"
-                                            type="number"
-                                            min="1"
-                                            value={priority}
-                                            onChange={(event) =>
-                                                setPriority(event.target.value)
+                                    <div className="mt-3 space-y-3">
+                                        <FieldGroup label="Condition logic">
+                                            <select
+                                                value={conditionLogic}
+                                                onChange={(event) =>
+                                                    setConditionLogic(
+                                                        event.target.value as
+                                                            | 'AND'
+                                                            | 'OR',
+                                                    )
+                                                }
+                                                className={selectClass}
+                                            >
+                                                <option value="AND">AND</option>
+                                                <option value="OR">OR</option>
+                                            </select>
+                                        </FieldGroup>
+
+                                        {advancedRows.map((row) => (
+                                            <div
+                                                key={row.id}
+                                                className="grid gap-2 md:grid-cols-12"
+                                            >
+                                                <div className="md:col-span-3">
+                                                    <select
+                                                        value={row.field}
+                                                        onChange={(event) =>
+                                                            setAdvancedRows(
+                                                                (prev) =>
+                                                                    prev.map(
+                                                                        (
+                                                                            item,
+                                                                        ) =>
+                                                                            item.id ===
+                                                                            row.id
+                                                                                ? {
+                                                                                      ...item,
+                                                                                      field: event
+                                                                                          .target
+                                                                                          .value,
+                                                                                  }
+                                                                                : item,
+                                                                    ),
+                                                            )
+                                                        }
+                                                        className={selectClass}
+                                                    >
+                                                        {fields.map((field) => (
+                                                            <option
+                                                                key={field}
+                                                                value={field}
+                                                            >
+                                                                {field}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div className="md:col-span-2">
+                                                    <select
+                                                        value={row.operator}
+                                                        onChange={(event) =>
+                                                            setAdvancedRows(
+                                                                (prev) =>
+                                                                    prev.map(
+                                                                        (
+                                                                            item,
+                                                                        ) =>
+                                                                            item.id ===
+                                                                            row.id
+                                                                                ? {
+                                                                                      ...item,
+                                                                                      operator:
+                                                                                          event
+                                                                                              .target
+                                                                                              .value,
+                                                                                  }
+                                                                                : item,
+                                                                    ),
+                                                            )
+                                                        }
+                                                        className={selectClass}
+                                                    >
+                                                        {OPERATORS.map((op) => (
+                                                            <option
+                                                                key={op}
+                                                                value={op}
+                                                            >
+                                                                {op}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div className="md:col-span-6">
+                                                    <Input
+                                                        value={row.value}
+                                                        onChange={(event) =>
+                                                            setAdvancedRows(
+                                                                (prev) =>
+                                                                    prev.map(
+                                                                        (
+                                                                            item,
+                                                                        ) =>
+                                                                            item.id ===
+                                                                            row.id
+                                                                                ? {
+                                                                                      ...item,
+                                                                                      value: event
+                                                                                          .target
+                                                                                          .value,
+                                                                                  }
+                                                                                : item,
+                                                                    ),
+                                                            )
+                                                        }
+                                                        placeholder="Value (comma-separated for lists)"
+                                                    />
+                                                </div>
+                                                <div className="flex md:col-span-1 md:justify-end">
+                                                    <Button
+                                                        type="button"
+                                                        size="icon"
+                                                        variant="ghost"
+                                                        aria-label="Remove condition row"
+                                                        disabled={
+                                                            advancedRows.length <=
+                                                            1
+                                                        }
+                                                        onClick={() =>
+                                                            setAdvancedRows(
+                                                                (prev) =>
+                                                                    prev.filter(
+                                                                        (
+                                                                            item,
+                                                                        ) =>
+                                                                            item.id !==
+                                                                            row.id,
+                                                                    ),
+                                                            )
+                                                        }
+                                                    >
+                                                        <Trash2 className="size-4" />
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        ))}
+
+                                        <Button
+                                            type="button"
+                                            size="sm"
+                                            variant="outline"
+                                            className="gap-1"
+                                            onClick={() =>
+                                                setAdvancedRows((prev) => [
+                                                    ...prev,
+                                                    newConditionRow(
+                                                        fields[0] ??
+                                                            'pan_status',
+                                                    ),
+                                                ])
                                             }
-                                        />
+                                        >
+                                            <Plus className="size-4" />
+                                            Add condition
+                                        </Button>
+
+                                        <details className="text-xs">
+                                            <summary className="cursor-pointer font-medium">
+                                                Advanced settings
+                                            </summary>
+                                            <div className="mt-2 max-w-xs space-y-2">
+                                                <Label htmlFor="priority">
+                                                    Priority
+                                                </Label>
+                                                <Input
+                                                    id="priority"
+                                                    type="number"
+                                                    min="1"
+                                                    value={priority}
+                                                    onChange={(event) =>
+                                                        setPriority(
+                                                            event.target.value,
+                                                        )
+                                                    }
+                                                />
+                                            </div>
+                                        </details>
                                     </div>
                                 </details>
-                            </div>
-                        </details>
 
-                        <div className="md:col-span-2">
-                            <Button type="submit" variant="default">
-                                Create TDS rule
-                            </Button>
-                        </div>
-                    </FormSection>
+                                <div className="md:col-span-2">
+                                    <Button type="submit" variant="default">
+                                        Create TDS rule
+                                    </Button>
+                                </div>
+                            </FormSection>
+                            <TdsRuleConfirmationDialog
+                                open={createReview.open}
+                                onOpenChange={createReview.setOpen}
+                                rule={{
+                                    name: ruleName.trim(),
+                                    code: codeSlug,
+                                    ratePercent,
+                                    priority,
+                                    isActive,
+                                    logic: conditionLogic,
+                                    conditions:
+                                        conditionLines(createConditions),
+                                }}
+                                processing={processing}
+                                errors={createReview.errors}
+                                onConfirm={createReview.confirm}
+                            />
+                        </>
+                    )}
                 </Form>
 
                 {evaluate_url ? (
@@ -893,220 +974,314 @@ function RuleUpdatePanel({
     const [rows, setRows] = useState<ConditionRowState[]>(() =>
         conditionsToRows(parsed),
     );
-    const conditionsJson = JSON.stringify(rowsToConditions(rows));
+    const conditions = rowsToConditions(rows);
+    const conditionsJson = JSON.stringify(conditions);
+    const [remark, setRemark] = useState('');
+    const review = useFormConfirmation(`tds-rule-update-${rule.id}`, (data) =>
+        setRemark(formText(data, 'remark')),
+    );
+    const changes = diffScalarFields(
+        {
+            is_active: rule.is_active,
+            priority: String(rule.priority),
+            rate_percent: rule.rate_percent,
+            condition_logic: rule.condition_logic,
+            conditions: conditionLines(parsed).join(
+                ` ${rule.condition_logic} `,
+            ),
+        },
+        {
+            is_active: isActive,
+            priority,
+            rate_percent: ratePercent,
+            condition_logic: logic,
+            conditions: conditionLines(conditions).join(` ${logic} `),
+        },
+        [
+            {
+                key: 'is_active',
+                label: 'Status',
+                format: (value) => (value ? 'Active' : 'Inactive'),
+            },
+            { key: 'priority', label: 'Priority' },
+            {
+                key: 'rate_percent',
+                label: 'TDS Rate',
+                format: (value) =>
+                    typeof value === 'string' && value !== ''
+                        ? formatPercent(value)
+                        : '',
+            },
+            { key: 'condition_logic', label: 'Condition Logic' },
+            { key: 'conditions', label: 'Conditions' },
+        ],
+    );
 
     return (
-        <Form action={rule.update_url} method="post" className="mt-4">
-            <input type="hidden" name="_method" value="put" />
-            <input
-                type="hidden"
-                name="conditions_json"
-                value={conditionsJson}
-            />
-            <FormSection
-                title={`Update · ${rule.name}`}
-                description={rule.conditions_summary}
-                columns={2}
-            >
-                <div className="space-y-2">
-                    <Label htmlFor={`edit-active-${rule.id}`}>Status</Label>
-                    <select
-                        id={`edit-active-${rule.id}`}
-                        name="is_active"
-                        value={isActive ? '1' : '0'}
-                        onChange={(event) =>
-                            setIsActive(event.target.value === '1')
-                        }
-                        className={selectClass}
-                    >
-                        <option value="1">Active</option>
-                        <option value="0">Inactive</option>
-                    </select>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor={`edit-priority-${rule.id}`}>Priority</Label>
-                    <Input
-                        id={`edit-priority-${rule.id}`}
-                        name="priority"
-                        type="number"
-                        value={priority}
-                        onChange={(event) => setPriority(event.target.value)}
+        <Form
+            {...review.formProps}
+            action={rule.update_url}
+            method="post"
+            className="mt-4"
+        >
+            {({ processing }) => (
+                <>
+                    <input type="hidden" name="_method" value="put" />
+                    <input
+                        type="hidden"
+                        name="conditions_json"
+                        value={conditionsJson}
                     />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor={`edit-rate-${rule.id}`}>TDS rate (%)</Label>
-                    <Input
-                        id={`edit-rate-${rule.id}`}
-                        name="rate_percent"
-                        type="number"
-                        step="0.001"
-                        value={ratePercent}
-                        onChange={(event) => setRatePercent(event.target.value)}
-                    />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor={`edit-logic-${rule.id}`}>
-                        Condition logic
-                    </Label>
-                    <select
-                        id={`edit-logic-${rule.id}`}
-                        name="condition_logic"
-                        value={logic}
-                        onChange={(event) => setLogic(event.target.value)}
-                        className={selectClass}
+                    <FormSection
+                        title={`Update · ${rule.name}`}
+                        description={rule.conditions_summary}
+                        columns={2}
                     >
-                        <option value="AND">AND</option>
-                        <option value="OR">OR</option>
-                    </select>
-                </div>
-
-                <div className="space-y-2 md:col-span-2">
-                    <Label>Conditions</Label>
-                    {rows.map((row) => (
-                        <div
-                            key={row.id}
-                            className="mb-2 grid gap-2 md:grid-cols-12"
-                        >
-                            <div className="md:col-span-3">
-                                <select
-                                    value={row.field}
-                                    onChange={(event) =>
-                                        setRows((prev) =>
-                                            prev.map((item) =>
-                                                item.id === row.id
-                                                    ? {
-                                                          ...item,
-                                                          field: event.target
-                                                              .value,
-                                                      }
-                                                    : item,
-                                            ),
-                                        )
-                                    }
-                                    className={selectClass}
-                                >
-                                    {fields.map((field) => (
-                                        <option key={field} value={field}>
-                                            {field}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="md:col-span-2">
-                                <select
-                                    value={row.operator}
-                                    onChange={(event) =>
-                                        setRows((prev) =>
-                                            prev.map((item) =>
-                                                item.id === row.id
-                                                    ? {
-                                                          ...item,
-                                                          operator:
-                                                              event.target
-                                                                  .value,
-                                                      }
-                                                    : item,
-                                            ),
-                                        )
-                                    }
-                                    className={selectClass}
-                                >
-                                    {OPERATORS.map((op) => (
-                                        <option key={op} value={op}>
-                                            {op}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="md:col-span-6">
-                                <Input
-                                    value={row.value}
-                                    onChange={(event) =>
-                                        setRows((prev) =>
-                                            prev.map((item) =>
-                                                item.id === row.id
-                                                    ? {
-                                                          ...item,
-                                                          value: event.target
-                                                              .value,
-                                                      }
-                                                    : item,
-                                            ),
-                                        )
-                                    }
-                                />
-                            </div>
-                            <div className="flex md:col-span-1 md:justify-end">
-                                <Button
-                                    type="button"
-                                    size="icon"
-                                    variant="ghost"
-                                    disabled={rows.length <= 1}
-                                    onClick={() =>
-                                        setRows((prev) =>
-                                            prev.filter(
-                                                (item) => item.id !== row.id,
-                                            ),
-                                        )
-                                    }
-                                >
-                                    <Trash2 className="size-4" />
-                                </Button>
-                            </div>
+                        <div className="space-y-2">
+                            <Label htmlFor={`edit-active-${rule.id}`}>
+                                Status
+                            </Label>
+                            <select
+                                id={`edit-active-${rule.id}`}
+                                name="is_active"
+                                value={isActive ? '1' : '0'}
+                                onChange={(event) =>
+                                    setIsActive(event.target.value === '1')
+                                }
+                                className={selectClass}
+                            >
+                                <option value="1">Active</option>
+                                <option value="0">Inactive</option>
+                            </select>
                         </div>
-                    ))}
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                            setRows((prev) => [
-                                ...prev,
-                                newConditionRow(fields[0] ?? 'pan_status'),
-                            ])
-                        }
-                    >
-                        Add condition
-                    </Button>
-                </div>
+                        <div className="space-y-2">
+                            <Label htmlFor={`edit-priority-${rule.id}`}>
+                                Priority
+                            </Label>
+                            <Input
+                                id={`edit-priority-${rule.id}`}
+                                name="priority"
+                                type="number"
+                                value={priority}
+                                onChange={(event) =>
+                                    setPriority(event.target.value)
+                                }
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor={`edit-rate-${rule.id}`}>
+                                TDS rate (%)
+                            </Label>
+                            <Input
+                                id={`edit-rate-${rule.id}`}
+                                name="rate_percent"
+                                type="number"
+                                step="0.001"
+                                value={ratePercent}
+                                onChange={(event) =>
+                                    setRatePercent(event.target.value)
+                                }
+                            />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor={`edit-logic-${rule.id}`}>
+                                Condition logic
+                            </Label>
+                            <select
+                                id={`edit-logic-${rule.id}`}
+                                name="condition_logic"
+                                value={logic}
+                                onChange={(event) =>
+                                    setLogic(event.target.value)
+                                }
+                                className={selectClass}
+                            >
+                                <option value="AND">AND</option>
+                                <option value="OR">OR</option>
+                            </select>
+                        </div>
 
-                <FieldGroup label="Human summary">
-                    <p className="text-sm text-muted-foreground">
-                        {parsed
-                            .map(
-                                (row) =>
-                                    `${row.field} ${row.operator} ${formatConditionValue(row.value)}`,
-                            )
-                            .join(` ${logic} `) || '—'}
-                    </p>
-                </FieldGroup>
+                        <div className="space-y-2 md:col-span-2">
+                            <Label>Conditions</Label>
+                            {rows.map((row) => (
+                                <div
+                                    key={row.id}
+                                    className="mb-2 grid gap-2 md:grid-cols-12"
+                                >
+                                    <div className="md:col-span-3">
+                                        <select
+                                            value={row.field}
+                                            onChange={(event) =>
+                                                setRows((prev) =>
+                                                    prev.map((item) =>
+                                                        item.id === row.id
+                                                            ? {
+                                                                  ...item,
+                                                                  field: event
+                                                                      .target
+                                                                      .value,
+                                                              }
+                                                            : item,
+                                                    ),
+                                                )
+                                            }
+                                            className={selectClass}
+                                        >
+                                            {fields.map((field) => (
+                                                <option
+                                                    key={field}
+                                                    value={field}
+                                                >
+                                                    {field}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="md:col-span-2">
+                                        <select
+                                            value={row.operator}
+                                            onChange={(event) =>
+                                                setRows((prev) =>
+                                                    prev.map((item) =>
+                                                        item.id === row.id
+                                                            ? {
+                                                                  ...item,
+                                                                  operator:
+                                                                      event
+                                                                          .target
+                                                                          .value,
+                                                              }
+                                                            : item,
+                                                    ),
+                                                )
+                                            }
+                                            className={selectClass}
+                                        >
+                                            {OPERATORS.map((op) => (
+                                                <option key={op} value={op}>
+                                                    {op}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="md:col-span-6">
+                                        <Input
+                                            value={row.value}
+                                            onChange={(event) =>
+                                                setRows((prev) =>
+                                                    prev.map((item) =>
+                                                        item.id === row.id
+                                                            ? {
+                                                                  ...item,
+                                                                  value: event
+                                                                      .target
+                                                                      .value,
+                                                              }
+                                                            : item,
+                                                    ),
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                    <div className="flex md:col-span-1 md:justify-end">
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="ghost"
+                                            disabled={rows.length <= 1}
+                                            onClick={() =>
+                                                setRows((prev) =>
+                                                    prev.filter(
+                                                        (item) =>
+                                                            item.id !== row.id,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            <Trash2 className="size-4" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            ))}
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() =>
+                                    setRows((prev) => [
+                                        ...prev,
+                                        newConditionRow(
+                                            fields[0] ?? 'pan_status',
+                                        ),
+                                    ])
+                                }
+                            >
+                                Add condition
+                            </Button>
+                        </div>
 
-                <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor={`remark-${rule.id}`} required>
-                        Remark
-                    </Label>
-                    <Input
-                        id={`remark-${rule.id}`}
-                        name="remark"
-                        required
-                        placeholder="Required audit remark"
+                        <FieldGroup label="Human summary">
+                            <p className="text-sm text-muted-foreground">
+                                {parsed
+                                    .map(
+                                        (row) =>
+                                            `${row.field} ${row.operator} ${formatConditionValue(row.value)}`,
+                                    )
+                                    .join(` ${logic} `) || '—'}
+                            </p>
+                        </FieldGroup>
+
+                        <div className="space-y-2 md:col-span-2">
+                            <Label htmlFor={`remark-${rule.id}`} required>
+                                Remark
+                            </Label>
+                            <Input
+                                id={`remark-${rule.id}`}
+                                name="remark"
+                                required
+                                placeholder="Required audit remark"
+                            />
+                        </div>
+
+                        <div className="flex flex-wrap gap-2 md:col-span-2">
+                            <AppIconAction
+                                icon={Pencil}
+                                label="Update TDS rule"
+                                type="submit"
+                                variant="warning"
+                            >
+                                <span className="text-sm font-medium">
+                                    Update
+                                </span>
+                            </AppIconAction>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                onClick={onClose}
+                            >
+                                Cancel
+                            </Button>
+                        </div>
+                    </FormSection>
+                    <TdsRuleConfirmationDialog
+                        open={review.open}
+                        onOpenChange={review.setOpen}
+                        rule={{
+                            name: rule.name,
+                            code: rule.code,
+                            ratePercent,
+                            priority,
+                            isActive,
+                            logic,
+                            conditions: conditionLines(conditions),
+                        }}
+                        edit={{ changes, remark }}
+                        processing={processing}
+                        errors={review.errors}
+                        onConfirm={review.confirm}
                     />
-                </div>
-
-                <div className="flex flex-wrap gap-2 md:col-span-2">
-                    <AppIconAction
-                        icon={Pencil}
-                        label="Update TDS rule"
-                        type="submit"
-                        variant="warning"
-                    >
-                        <span className="text-sm font-medium">Update</span>
-                    </AppIconAction>
-                    <Button type="button" variant="ghost" onClick={onClose}>
-                        Cancel
-                    </Button>
-                </div>
-            </FormSection>
+                </>
+            )}
         </Form>
     );
 }

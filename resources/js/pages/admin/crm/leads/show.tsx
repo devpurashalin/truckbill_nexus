@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react';
 import {
     LeadDeleteDialog,
     LeadInviteRevokeDialog,
+    LeadInviteSendDialog,
     LeadNoteDialog,
     LeadStatusDialog,
     leadStatusLabel,
@@ -216,6 +217,9 @@ export default function CrmLeadShow({
     const [noteDialogOpen, setNoteDialogOpen] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
     const [revokeDialogOpen, setRevokeDialogOpen] = useState(false);
+    const [inviteDialog, setInviteDialog] = useState<'send' | 'resend' | null>(
+        null,
+    );
     const [statusDialogOpen, setStatusDialogOpen] = useState(false);
     const [nextStatus, setNextStatus] = useState(
         lead.allowed_transitions[0] ?? '',
@@ -914,44 +918,53 @@ export default function CrmLeadShow({
 
                             <div className="flex flex-wrap gap-2 md:col-span-2">
                                 {canSendInvite ? (
-                                    <Form
-                                        action={urls.invite}
-                                        method="post"
-                                        className="inline"
+                                    <Button
+                                        type="button"
+                                        variant="default"
+                                        className="gap-1.5"
+                                        onClick={() => setInviteDialog('send')}
                                     >
-                                        <Button
-                                            type="submit"
-                                            variant="default"
-                                            className="gap-1.5"
-                                        >
-                                            <Mail
-                                                className="size-4"
-                                                aria-hidden
-                                            />
-                                            Send onboarding invite
-                                        </Button>
-                                    </Form>
+                                        <Mail className="size-4" aria-hidden />
+                                        Send onboarding invite
+                                    </Button>
                                 ) : null}
                                 {onboarding.can_resend ? (
-                                    <Form
-                                        action={urls.invite_resend}
-                                        method="post"
-                                        className="inline"
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="gap-1.5"
+                                        onClick={() =>
+                                            setInviteDialog('resend')
+                                        }
                                     >
-                                        <Button
-                                            type="submit"
-                                            variant="outline"
-                                            className="gap-1.5"
-                                        >
-                                            <RotateCcw
-                                                className="size-4"
-                                                aria-hidden
-                                            />
-                                            Resend invite
-                                        </Button>
-                                    </Form>
+                                        <RotateCcw
+                                            className="size-4"
+                                            aria-hidden
+                                        />
+                                        Resend invite
+                                    </Button>
                                 ) : null}
                             </div>
+                            <LeadInviteSendDialog
+                                open={inviteDialog !== null}
+                                onOpenChange={(next) => {
+                                    if (!next) {
+                                        setInviteDialog(null);
+                                    }
+                                }}
+                                url={
+                                    inviteDialog === 'resend'
+                                        ? urls.invite_resend
+                                        : urls.invite
+                                }
+                                lead={leadDetails}
+                                recipient={
+                                    (inviteDialog === 'resend'
+                                        ? onboarding.recipient
+                                        : lead.email) ?? '—'
+                                }
+                                resend={inviteDialog === 'resend'}
+                            />
 
                             {onboarding.can_revoke ? (
                                 <div className="md:col-span-2">

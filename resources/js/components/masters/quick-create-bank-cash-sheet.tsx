@@ -1,11 +1,4 @@
-import { Landmark, Wallet } from 'lucide-react';
-import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
-import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
-import {
-    ConfirmationErrorSummary,
-    ConfirmationInfoGrid,
-    ConfirmationSection,
-} from '@/components/form-confirmation/confirmation-layout';
+import { BankCashConfirmationDialog } from '@/components/masters/bank-cash-confirmation-dialog';
 import {
     QUICK_ADD_SELECT_CLASS,
     QuickAddField,
@@ -15,7 +8,6 @@ import {
 } from '@/components/quick-add-sheet';
 import { Input } from '@/components/ui/input';
 import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
-import { maskAccountNumber } from '@/lib/account-number-mask';
 import { useState } from 'react';
 
 export type QuickCreatedBankCashAccount = {
@@ -275,76 +267,24 @@ export function QuickCreateBankCashSheet({
                 </QuickAddSection>
             </QuickAddSheet>
 
-            <ConfirmationDialog
+            <BankCashConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                tone="create"
-                size="compact"
-                title="Confirm Bank / Cash Account"
+                account={{
+                    kind: draft.account_kind,
+                    name: draft.name.trim(),
+                    bankName: draft.bank_name.trim(),
+                    accountHolder: draft.account_holder_name.trim(),
+                    accountNumber: draft.account_number,
+                    ifsc: draft.ifsc.trim(),
+                }}
                 description="Create this account and select it on the form."
                 processing={request.processing}
-                error={
-                    request.failure ? (
-                        <ConfirmationErrorSummary
-                            subject="The account"
-                            errors={request.failure.messages}
-                        />
-                    ) : undefined
-                }
+                errors={request.failure?.messages ?? []}
                 onConfirm={() => {
                     void submit();
                 }}
-            >
-                <ConfirmationSection
-                    title="Account Information"
-                    icon={isBank ? Landmark : Wallet}
-                    tone="financial"
-                    aside={
-                        <ConfirmationBadge
-                            tone={isBank ? 'info' : 'success'}
-                            testId="account-kind"
-                        >
-                            {isBank ? 'Bank Account' : 'Cash Account'}
-                        </ConfirmationBadge>
-                    }
-                >
-                    <ConfirmationInfoGrid
-                        items={[
-                            {
-                                label: 'Account Name',
-                                value: draft.name.trim(),
-                                span: 'full',
-                            },
-                            ...(isBank
-                                ? [
-                                      {
-                                          label: 'Bank Name',
-                                          value: draft.bank_name.trim() || null,
-                                      },
-                                      {
-                                          label: 'Account Holder',
-                                          value:
-                                              draft.account_holder_name.trim() ||
-                                              null,
-                                      },
-                                      {
-                                          label: 'Account Number',
-                                          value: maskAccountNumber(
-                                              draft.account_number,
-                                          ),
-                                      },
-                                      {
-                                          label: 'IFSC',
-                                          value:
-                                              draft.ifsc.trim().toUpperCase() ||
-                                              null,
-                                      },
-                                  ]
-                                : []),
-                        ]}
-                    />
-                </ConfirmationSection>
-            </ConfirmationDialog>
+            />
         </>
     );
 }

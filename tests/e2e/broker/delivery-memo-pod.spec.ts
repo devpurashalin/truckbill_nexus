@@ -6,6 +6,7 @@ import {
     createLorryHireFromLr,
     loginAndEnterBrokerBranch,
 } from '../fixtures/broker-workflow';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 
 /**
  * Delivery and Memo / POD are independent states (Rules §36): Mark as Delivered asks whether
@@ -168,11 +169,14 @@ test.describe('Delivery and Memo / POD workflow', () => {
 
         await dialog.getByRole('button', { name: 'Review Memo / POD' }).click();
         const review = page.getByRole('dialog', {
-            name: 'Mark as Delivered and assign this Memo / POD?',
+            name: /^Confirm Delivery & Memo \/ POD — 1 Bilty$/,
         });
         await expect(review).toBeVisible();
         await expect(review.getByText(memoNumber)).toBeVisible();
-        await page.screenshot({ path: `${SHOTS}/single-memo-review.png` });
+        await expect(
+            review.getByTestId('memo-pod-review-delivery'),
+        ).toContainText('Delivered');
+        await certifyConfirmation(page, 'sweep', 'memo-pod-deliver-review');
         await review
             .getByRole('button', { name: 'Mark Delivered & Assign' })
             .click();
@@ -237,7 +241,7 @@ test.describe('Delivery and Memo / POD workflow', () => {
         ).toHaveCount(0);
         await dialog.getByRole('button', { name: 'Review Memo / POD' }).click();
         const review = page.getByRole('dialog', {
-            name: 'Assign this Memo / POD?',
+            name: /^Confirm Memo \/ POD — 1 Bilty$/,
         });
         await review
             .getByRole('button', { name: 'Assign Memo / POD', exact: true })
@@ -266,7 +270,7 @@ test.describe('Delivery and Memo / POD workflow', () => {
         await fillMemo(dialog, memoNumber);
         await dialog.getByRole('button', { name: 'Review Memo / POD' }).click();
         await page
-            .getByRole('dialog', { name: 'Assign this Memo / POD?' })
+            .getByRole('dialog', { name: /^Confirm Memo \/ POD — 1 Bilty$/ })
             .getByRole('button', { name: 'Assign Memo / POD', exact: true })
             .click();
 
@@ -337,8 +341,26 @@ test.describe('Delivery and Memo / POD workflow', () => {
         await dialog.getByRole('button', { name: 'Review Memo / POD' }).click();
         await page
             .getByRole('dialog', {
-                name: 'Assign this Memo / POD to 2 Bilties?',
+                name: /^Confirm Memo \/ POD — 2 Bilties$/,
             })
+            .waitFor();
+        const bulkReview = await certifyConfirmation(
+            page,
+            'sweep',
+            'memo-pod-bulk-review',
+        );
+        await expect(
+            bulkReview
+                .getByTestId('memo-pod-review-bilties')
+                .locator('tbody tr'),
+        ).toHaveCount(2);
+        await expect(
+            bulkReview.getByTestId('memo-pod-review-delivery'),
+        ).toContainText('Delivery status unchanged');
+        await expect(
+            bulkReview.getByTestId('memo-pod-review-totals'),
+        ).toContainText('1,44,000.00');
+        await bulkReview
             .getByRole('button', { name: 'Assign Memo / POD', exact: true })
             .click();
         await expect(

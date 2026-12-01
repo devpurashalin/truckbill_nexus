@@ -4,6 +4,7 @@ use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Models\AccountingPostingLink;
 use App\Models\AccountingVoucher;
+use App\Models\BankCashAccount;
 use App\Models\BrokerInvoice;
 use App\Models\Company;
 use App\Models\Enquiry;
@@ -215,7 +216,10 @@ test('local demo seeder creates isolated companies roles masters and enquiries i
         ->and(TransporterVoucher::query()->where('company_id', $companyA->id)->where('linked_bilty_group_id', $linkedGroupA->id)->whereNull('deleted_at')->count())->toBe(2)
         ->and(AccountingVoucher::query()->where('company_id', $companyA->id)->count())->toBe($accountingVoucherCountA)
         ->and(Enquiry::query()->where('company_id', $companyA->id)->whereNull('deleted_at')->count())->toBe($enquiryACount)
-        ->and(User::query()->where('email', LocalDemoWorkspaceSeeder::OWNER_A_EMAIL)->count())->toBe($userACount);
+        ->and(User::query()->where('email', LocalDemoWorkspaceSeeder::OWNER_A_EMAIL)->count())->toBe($userACount)
+        ->and(BankCashAccount::query()->where('company_id', $companyA->id)->where('name', 'Demo Operating Account')->count())->toBe(1)
+        ->and(BankCashAccount::query()->where('company_id', $companyA->id)->where('name', 'Demo Broker Settlement Account')->count())->toBe(1)
+        ->and(BankCashAccount::query()->where('name', 'like', 'Demo Operating Account demo-bank:%')->exists())->toBeFalse();
 
     Http::assertNothingSent();
     Mail::assertNothingSent();

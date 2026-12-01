@@ -3,8 +3,6 @@ import type { ReviewTone } from './types';
 export type ReviewHighlight = {
     tone?: ReviewTone;
     bold?: boolean;
-    /** Primary financial total rendered as a prominent summary row. */
-    total?: boolean;
 };
 
 type HighlightRule = {
@@ -89,7 +87,7 @@ const RULES: HighlightRule[] = [
     {
         label: /net payable/i,
         value: isFigure,
-        highlight: { tone: 'success', bold: true, total: true },
+        highlight: { tone: 'success', bold: true },
     },
     {
         label: /book balance/i,
@@ -116,7 +114,7 @@ const RULES: HighlightRule[] = [
     {
         label: /^(grand total|total amount|total payment amount|invoice total|final amount|total payable)$/i,
         value: isFigure,
-        highlight: { bold: true, total: true },
+        highlight: { bold: true },
     },
 ];
 

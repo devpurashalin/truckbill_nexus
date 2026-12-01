@@ -770,7 +770,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
         );
 
         if ($companyName === self::COMPANY_A_NAME) {
-            $bank = $this->ensureBank($company, $head, 'demo-bank:'.$company->id.':broker');
+            $bank = $this->ensureBank($company, $head, 'demo-bank:'.$company->id.':broker', 'Demo Broker Settlement Account');
             $access->activateContext($owner, $company, $head);
             $this->ensureBrokerOperationalFixtures(
                 $lorryReceipts,
@@ -1705,16 +1705,24 @@ class LocalDemoWorkspaceSeeder extends Seeder
         }
     }
 
-    private function ensureBank(Company $company, Branch $branch, string $fixtureKey): BankCashAccount
-    {
-        $name = 'Demo Operating Account '.$fixtureKey;
+    private function ensureBank(
+        Company $company,
+        Branch $branch,
+        string $fixtureKey,
+        string $name = 'Demo Operating Account',
+    ): BankCashAccount {
+        $legacyName = 'Demo Operating Account '.$fixtureKey;
 
         $existing = BankCashAccount::query()
             ->where('company_id', $company->id)
-            ->where('name', $name)
+            ->whereIn('name', [$name, $legacyName])
             ->first();
 
         if ($existing !== null) {
+            if ($existing->name !== $name) {
+                $existing->update(['name' => $name]);
+            }
+
             return $existing;
         }
 
