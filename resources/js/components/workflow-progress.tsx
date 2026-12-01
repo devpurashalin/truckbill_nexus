@@ -28,7 +28,12 @@ export function WorkflowProgress({
             aria-label={ariaLabel}
             className={cn(
                 compact
-                    ? 'grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1.5 shadow-xs sm:grid-cols-4 lg:grid-cols-7'
+                    ? cn(
+                          'grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1.5 shadow-xs sm:grid-cols-3',
+                          steps.length <= 6
+                              ? 'lg:grid-cols-6'
+                              : 'lg:grid-cols-7',
+                      )
                     : 'grid gap-2 rounded-xl border border-border bg-card p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-4',
                 className,
             )}

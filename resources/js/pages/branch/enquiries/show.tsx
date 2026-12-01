@@ -13,7 +13,12 @@ import {
 } from '@/components/form-confirmation/confirmation-layout';
 import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import type { ChangeReview } from '@/components/form-confirmation/types';
-import { FbDetailCard, FbDetailPage } from '@/components/fb-detail';
+import {
+    FbDetailCard,
+    FbDetailPage,
+    FbInfoGrid,
+    FbInfoItem,
+} from '@/components/fb-detail';
 import { FormSection } from '@/components/form-section';
 import { SearchablePartySelect } from '@/components/searchable-party-select';
 import {
@@ -21,7 +26,6 @@ import {
     type WorkflowStep,
 } from '@/components/workflow-progress';
 import { Button } from '@/components/ui/button';
-import { MetricCard } from '@/components/ui/metric-card';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
 import { formatDisplayDateTime } from '@/lib/dates';
 import { Input } from '@/components/ui/input';
@@ -131,7 +135,7 @@ type Props = {
 };
 
 const fieldClass =
-    'flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm';
+    'flex h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50';
 
 const ENQUIRY_PIPELINE = [
     'new',
@@ -299,10 +303,11 @@ export default function BranchEnquiryShow({
             <Head
                 title={`${enquiry.enquiry_number ?? 'Enquiry'} · ${branch.name}`}
             />
-            <FbDetailPage>
+            <FbDetailPage className="space-y-3">
                 <FbDetailCard
                     title={enquiry.enquiry_number ?? enquiry.id.slice(0, 8)}
                     badges={<WorkspaceStatusBadge status={enquiry.status} />}
+                    meta={`${company.name} · ${branch.name} · ${enquiry.source}`}
                     actions={
                         <AppIconAction
                             icon={ArrowLeft}
@@ -313,47 +318,38 @@ export default function BranchEnquiryShow({
                         />
                     }
                 >
-                    <p className="border-b border-[#e2e8f0] px-4 py-2 text-xs text-slate-500">
-                        {company.name} · {branch.name} · {enquiry.source}
-                    </p>
+                    <FbInfoGrid>
+                        <FbInfoItem
+                            label="Customer"
+                            value={enquiry.customer_name ?? '—'}
+                        />
+                        <FbInfoItem
+                            label="Vehicles"
+                            value={enquiry.vehicle_quantity}
+                        />
+                        <FbInfoItem
+                            label="Assignee"
+                            value={enquiry.assigned_user_name ?? 'Unassigned'}
+                        />
+                        <FbInfoItem
+                            label="Route"
+                            value={`${enquiry.pickup_location} → ${enquiry.delivery_location}`}
+                            sub={enquiry.instructions ?? undefined}
+                        />
+                    </FbInfoGrid>
                 </FbDetailCard>
-
-                <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <MetricCard
-                        label="Status"
-                        value={<WorkspaceStatusBadge status={enquiry.status} />}
-                        tone="blue"
-                    />
-                    <MetricCard
-                        label="Vehicles"
-                        value={enquiry.vehicle_quantity}
-                        tone="green"
-                    />
-                    <MetricCard
-                        label="Assignee"
-                        value={enquiry.assigned_user_name ?? 'Unassigned'}
-                        tone="amber"
-                    />
-                    <MetricCard
-                        label="Route"
-                        value={`${enquiry.pickup_location} → ${enquiry.delivery_location}`}
-                        hint={enquiry.instructions ?? undefined}
-                        tone="neutral"
-                        className="sm:col-span-2 lg:col-span-1"
-                    />
-                </div>
 
                 {flash?.success ? (
                     <p
                         role="status"
-                        className="rounded-xl border border-border bg-muted/40 px-4 py-3 text-sm"
+                        className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs"
                     >
                         {flash.success}
                     </p>
                 ) : null}
 
                 {errors && Object.keys(errors).length > 0 ? (
-                    <p className="text-sm text-destructive" role="alert">
+                    <p className="text-xs text-destructive" role="alert">
                         {Object.values(errors).join(' ')}
                     </p>
                 ) : null}
@@ -361,12 +357,14 @@ export default function BranchEnquiryShow({
                 <WorkflowProgress
                     aria-label="Enquiry lifecycle"
                     steps={workflowSteps}
+                    compact
                 />
 
                 <DetailTabs
                     aria-label="Enquiry detail sections"
                     activeId={tab}
                     onChange={setTab}
+                    compact
                     tabs={[
                         { id: 'overview', label: 'Overview' },
                         { id: 'assignment', label: 'Assignment' },
@@ -398,155 +396,214 @@ export default function BranchEnquiryShow({
                         },
                     ]}
                 >
-                    <DetailTabPanel id="overview" activeId={tab}>
-                        <FormSection title="Route & instructions" columns={2}>
-                            <div className="space-y-1">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                    Customer
-                                </p>
-                                <p className="text-sm font-medium">
-                                    {enquiry.customer_name ?? '—'}
-                                </p>
-                            </div>
-                            <div className="space-y-1">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                    Pickup
-                                </p>
-                                <p className="text-sm font-medium">
-                                    {enquiry.pickup_location}
-                                </p>
-                            </div>
-                            <div className="space-y-1">
-                                <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                    Delivery
-                                </p>
-                                <p className="text-sm font-medium">
-                                    {enquiry.delivery_location}
-                                </p>
-                            </div>
-                            {enquiry.instructions ? (
-                                <div className="space-y-1 md:col-span-2">
-                                    <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-                                        Instructions
+                    <DetailTabPanel id="overview" activeId={tab} compact>
+                        <div className="grid items-start gap-3 lg:grid-cols-12">
+                            <FormSection
+                                title="Route & instructions"
+                                columns={3}
+                                compact
+                                className={
+                                    capabilities.edit && urls.update
+                                        ? 'lg:col-span-12'
+                                        : 'lg:col-span-7'
+                                }
+                            >
+                                <div className="space-y-0.5">
+                                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        Customer
                                     </p>
-                                    <p className="text-sm">
-                                        {enquiry.instructions}
+                                    <p className="text-[13px] font-medium">
+                                        {enquiry.customer_name ?? '—'}
                                     </p>
                                 </div>
-                            ) : null}
-                        </FormSection>
-
-                        {capabilities.edit && urls.update ? (
-                            <FormSection title="Edit enquiry" columns={2}>
-                                <Form
-                                    id="enquiry-edit-form"
-                                    action={urls.update}
-                                    method="patch"
-                                    className="space-y-3 md:col-span-2"
-                                    onBefore={() => {
-                                        if (!editSubmitAllowed.current) {
-                                            openEditConfirmation(
-                                                document.getElementById(
-                                                    'enquiry-edit-form',
-                                                ) as HTMLFormElement,
-                                            );
-                                            return false;
-                                        }
-                                        editSubmitAllowed.current = false;
-                                        return true;
-                                    }}
-                                    onStart={() => setEditProcessing(true)}
-                                    onFinish={() => setEditProcessing(false)}
-                                    onError={(formErrors) =>
-                                        setEditErrors(errorMessages(formErrors))
-                                    }
-                                    onSuccess={() => setEditConfirmOpen(false)}
-                                >
-                                    <SearchablePartySelect
-                                        id="customer_party_id"
-                                        name="customer_party_id"
-                                        label="Customer"
-                                        options={customers}
-                                        searchUrl={urls.parties_options}
-                                        role="customer"
-                                        createStoreUrl={urls.parties_store}
-                                        createHref={urls.parties_create}
-                                        createLabel="Add"
-                                        createRole="customer"
-                                        required
-                                        defaultValue={
-                                            enquiry.customer_party_id ?? ''
-                                        }
-                                        onValueChange={setCustomerPartyId}
-                                        emptyMessage="No eligible Customers in this branch."
-                                    />
-                                    <div className="grid gap-3 md:grid-cols-2">
-                                        <div className="space-y-1">
-                                            <Label htmlFor="pickup_location">
-                                                Pickup
-                                            </Label>
-                                            <Input
-                                                id="pickup_location"
-                                                name="pickup_location"
-                                                defaultValue={
-                                                    enquiry.pickup_location
-                                                }
-                                                required
-                                            />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor="delivery_location">
-                                                Delivery
-                                            </Label>
-                                            <Input
-                                                id="delivery_location"
-                                                name="delivery_location"
-                                                defaultValue={
-                                                    enquiry.delivery_location
-                                                }
-                                                required
-                                            />
-                                        </div>
+                                <div className="space-y-0.5">
+                                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        Pickup
+                                    </p>
+                                    <p className="text-[13px] font-medium">
+                                        {enquiry.pickup_location}
+                                    </p>
+                                </div>
+                                <div className="space-y-0.5">
+                                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                        Delivery
+                                    </p>
+                                    <p className="text-[13px] font-medium">
+                                        {enquiry.delivery_location}
+                                    </p>
+                                </div>
+                                {enquiry.instructions ? (
+                                    <div className="space-y-0.5 sm:col-span-2 lg:col-span-3">
+                                        <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                                            Instructions
+                                        </p>
+                                        <p className="text-[13px]">
+                                            {enquiry.instructions}
+                                        </p>
                                     </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="edit_remark">
-                                            Audit remark
-                                        </Label>
-                                        <Input
-                                            id="edit_remark"
-                                            name="remark"
-                                            required
-                                            placeholder="Why is this enquiry changing?"
-                                        />
-                                    </div>
-                                    <Button type="submit">Save changes</Button>
-                                </Form>
+                                ) : null}
                             </FormSection>
-                        ) : null}
 
-                        <FormSection title="Goods" columns={2}>
-                            <ul className="space-y-2 text-sm md:col-span-2">
-                                {enquiry.goods.map((row) => (
-                                    <li
-                                        key={row.id}
-                                        className="rounded-md border border-border px-3 py-2"
+                            {capabilities.edit && urls.update ? (
+                                <FormSection
+                                    title="Edit enquiry"
+                                    columns={1}
+                                    compact
+                                    className="lg:col-span-7"
+                                >
+                                    <Form
+                                        id="enquiry-edit-form"
+                                        action={urls.update}
+                                        method="patch"
+                                        className="space-y-2.5"
+                                        onBefore={() => {
+                                            if (!editSubmitAllowed.current) {
+                                                openEditConfirmation(
+                                                    document.getElementById(
+                                                        'enquiry-edit-form',
+                                                    ) as HTMLFormElement,
+                                                );
+                                                return false;
+                                            }
+                                            editSubmitAllowed.current = false;
+                                            return true;
+                                        }}
+                                        onStart={() => setEditProcessing(true)}
+                                        onFinish={() =>
+                                            setEditProcessing(false)
+                                        }
+                                        onError={(formErrors) =>
+                                            setEditErrors(
+                                                errorMessages(formErrors),
+                                            )
+                                        }
+                                        onSuccess={() =>
+                                            setEditConfirmOpen(false)
+                                        }
                                     >
-                                        #{row.position}{' '}
-                                        {row.goods_description ?? 'Goods'}
-                                        {row.package_count != null ? (
-                                            <span className="text-muted-foreground">
-                                                {' '}
-                                                · {row.package_count} pkg
+                                        <div className="grid items-start gap-2.5 sm:grid-cols-2">
+                                            <SearchablePartySelect
+                                                id="customer_party_id"
+                                                name="customer_party_id"
+                                                label="Customer"
+                                                options={customers}
+                                                searchUrl={urls.parties_options}
+                                                role="customer"
+                                                createStoreUrl={
+                                                    urls.parties_store
+                                                }
+                                                createHref={urls.parties_create}
+                                                createLabel="Add"
+                                                createRole="customer"
+                                                required
+                                                defaultValue={
+                                                    enquiry.customer_party_id ??
+                                                    ''
+                                                }
+                                                onValueChange={
+                                                    setCustomerPartyId
+                                                }
+                                                emptyMessage="No eligible Customers in this branch."
+                                            />
+                                            <div className="space-y-1.5">
+                                                <div className="flex min-h-5 items-center">
+                                                    <Label
+                                                        htmlFor="edit_remark"
+                                                        className="text-xs"
+                                                    >
+                                                        Audit remark
+                                                    </Label>
+                                                </div>
+                                                <Input
+                                                    id="edit_remark"
+                                                    name="remark"
+                                                    className="h-9 text-xs"
+                                                    required
+                                                    placeholder="Why is this enquiry changing?"
+                                                />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="pickup_location"
+                                                    className="text-xs"
+                                                >
+                                                    Pickup
+                                                </Label>
+                                                <Input
+                                                    id="pickup_location"
+                                                    name="pickup_location"
+                                                    className="h-8 text-xs"
+                                                    defaultValue={
+                                                        enquiry.pickup_location
+                                                    }
+                                                    required
+                                                />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="delivery_location"
+                                                    className="text-xs"
+                                                >
+                                                    Delivery
+                                                </Label>
+                                                <Input
+                                                    id="delivery_location"
+                                                    name="delivery_location"
+                                                    className="h-8 text-xs"
+                                                    defaultValue={
+                                                        enquiry.delivery_location
+                                                    }
+                                                    required
+                                                />
+                                            </div>
+                                        </div>
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            className="h-8 px-3 text-xs"
+                                        >
+                                            Save changes
+                                        </Button>
+                                    </Form>
+                                </FormSection>
+                            ) : null}
+
+                            <FormSection
+                                title="Goods"
+                                columns={1}
+                                compact
+                                className="lg:col-span-5"
+                            >
+                                <ul className="space-y-1.5 text-xs">
+                                    {enquiry.goods.map((row) => (
+                                        <li
+                                            key={row.id}
+                                            className="rounded-md border border-border px-2.5 py-1.5"
+                                        >
+                                            <span className="font-medium">
+                                                #{row.position}{' '}
+                                                {row.goods_description ??
+                                                    'Goods'}
                                             </span>
-                                        ) : null}
-                                    </li>
-                                ))}
-                            </ul>
-                        </FormSection>
+                                            {row.package_count != null ? (
+                                                <span className="text-muted-foreground">
+                                                    {' '}
+                                                    · {row.package_count} pkg
+                                                </span>
+                                            ) : null}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </FormSection>
+                        </div>
 
                         {enquiry.conversion ? (
-                            <FormSection title="Conversion summary" columns={1}>
-                                <p className="text-sm">
+                            <FormSection
+                                title="Conversion summary"
+                                columns={1}
+                                compact
+                            >
+                                <p className="text-xs">
                                     {formatDisplayDateTime(
                                         enquiry.conversion.converted_at,
                                     )}{' '}
@@ -561,188 +618,252 @@ export default function BranchEnquiryShow({
                         ) : null}
                     </DetailTabPanel>
 
-                    <DetailTabPanel id="assignment" activeId={tab}>
-                        {capabilities.assign ? (
-                            <FormSection title="Assign / reassign" columns={2}>
-                                <Form
-                                    action={urls.assign}
-                                    method="post"
-                                    className="space-y-3 md:col-span-2"
-                                >
-                                    <div className="grid gap-3 md:grid-cols-2">
-                                        <div className="space-y-1">
-                                            <Label htmlFor="to_branch_id">
-                                                Branch
-                                            </Label>
-                                            <select
-                                                id="to_branch_id"
-                                                name="to_branch_id"
-                                                className={fieldClass}
-                                                defaultValue={
-                                                    enquiry.branch_id ??
-                                                    branch.id
-                                                }
-                                            >
-                                                {branches.map((b) => (
-                                                    <option
-                                                        key={b.id}
-                                                        value={b.id}
+                    <DetailTabPanel id="assignment" activeId={tab} compact>
+                        <div className="grid items-start gap-3 lg:grid-cols-12">
+                            <div className="lg:col-span-5">
+                                {capabilities.assign ? (
+                                    <FormSection
+                                        title="Assign / reassign"
+                                        columns={1}
+                                        compact
+                                    >
+                                        <Form
+                                            action={urls.assign}
+                                            method="post"
+                                            className="space-y-2.5"
+                                        >
+                                            <div className="grid gap-2.5 sm:grid-cols-2">
+                                                <div className="space-y-1">
+                                                    <Label
+                                                        htmlFor="to_branch_id"
+                                                        className="text-xs"
                                                     >
-                                                        {b.name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor="to_assigned_user_id">
-                                                User
-                                            </Label>
-                                            <select
-                                                id="to_assigned_user_id"
-                                                name="to_assigned_user_id"
-                                                className={fieldClass}
-                                                defaultValue={
-                                                    enquiry.assigned_user_id ??
-                                                    ''
-                                                }
-                                            >
-                                                <option value="">
-                                                    Unassigned user
-                                                </option>
-                                                {assignable_users.map(
-                                                    (user) => (
-                                                        <option
-                                                            key={user.id}
-                                                            value={user.id}
-                                                        >
-                                                            {user.name}
+                                                        Branch
+                                                    </Label>
+                                                    <select
+                                                        id="to_branch_id"
+                                                        name="to_branch_id"
+                                                        className={fieldClass}
+                                                        defaultValue={
+                                                            enquiry.branch_id ??
+                                                            branch.id
+                                                        }
+                                                    >
+                                                        {branches.map((b) => (
+                                                            <option
+                                                                key={b.id}
+                                                                value={b.id}
+                                                            >
+                                                                {b.name}
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label
+                                                        htmlFor="to_assigned_user_id"
+                                                        className="text-xs"
+                                                    >
+                                                        User
+                                                    </Label>
+                                                    <select
+                                                        id="to_assigned_user_id"
+                                                        name="to_assigned_user_id"
+                                                        className={fieldClass}
+                                                        defaultValue={
+                                                            enquiry.assigned_user_id ??
+                                                            ''
+                                                        }
+                                                    >
+                                                        <option value="">
+                                                            Unassigned user
                                                         </option>
-                                                    ),
-                                                )}
-                                            </select>
-                                        </div>
-                                    </div>
-                                    <div className="space-y-1">
-                                        <Label htmlFor="assign_remark">
-                                            Remark
-                                        </Label>
-                                        <Input
-                                            id="assign_remark"
-                                            name="remark"
-                                            required
-                                        />
-                                    </div>
-                                    <Button type="submit">
-                                        Assign / reassign
-                                    </Button>
-                                </Form>
-                            </FormSection>
-                        ) : (
-                            <p className="text-sm text-muted-foreground">
-                                You do not have permission to change assignment.
-                            </p>
-                        )}
+                                                        {assignable_users.map(
+                                                            (user) => (
+                                                                <option
+                                                                    key={
+                                                                        user.id
+                                                                    }
+                                                                    value={
+                                                                        user.id
+                                                                    }
+                                                                >
+                                                                    {user.name}
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                </div>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="assign_remark"
+                                                    className="text-xs"
+                                                >
+                                                    Remark
+                                                </Label>
+                                                <Input
+                                                    id="assign_remark"
+                                                    name="remark"
+                                                    className="h-8 text-xs"
+                                                    required
+                                                />
+                                            </div>
+                                            <Button
+                                                type="submit"
+                                                size="sm"
+                                                className="h-8 px-3 text-xs"
+                                            >
+                                                Assign / reassign
+                                            </Button>
+                                        </Form>
+                                    </FormSection>
+                                ) : (
+                                    <p className="rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-xs text-muted-foreground">
+                                        You do not have permission to change
+                                        assignment.
+                                    </p>
+                                )}
+                            </div>
 
-                        <FormSection title="Assignment history" columns={1}>
-                            {enquiry.assignment_history.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    No assignment events yet.
-                                </p>
-                            ) : (
-                                <ul className="space-y-2 text-sm">
-                                    {enquiry.assignment_history.map(
-                                        (row, i) => (
+                            <FormSection
+                                title="Assignment history"
+                                columns={1}
+                                compact
+                                className="lg:col-span-7"
+                            >
+                                {enquiry.assignment_history.length === 0 ? (
+                                    <p className="text-xs text-muted-foreground">
+                                        No assignment events yet.
+                                    </p>
+                                ) : (
+                                    <ul className="space-y-1.5 text-xs">
+                                        {enquiry.assignment_history.map(
+                                            (row, i) => (
+                                                <li
+                                                    key={`${row.assigned_at}-${i}`}
+                                                    className="rounded-md border border-border px-2.5 py-1.5"
+                                                >
+                                                    {formatDisplayDateTime(
+                                                        row.assigned_at,
+                                                    )}{' '}
+                                                    — {row.remark}
+                                                </li>
+                                            ),
+                                        )}
+                                    </ul>
+                                )}
+                            </FormSection>
+                        </div>
+                    </DetailTabPanel>
+
+                    <DetailTabPanel id="follow-ups" activeId={tab} compact>
+                        <div className="grid items-start gap-3 lg:grid-cols-12">
+                            {capabilities.edit ? (
+                                <FormSection
+                                    title="Schedule follow-up"
+                                    columns={1}
+                                    compact
+                                    className="lg:col-span-5"
+                                >
+                                    <Form
+                                        action={urls.follow_up}
+                                        method="post"
+                                        className="space-y-2.5"
+                                    >
+                                        <div className="grid gap-2.5 sm:grid-cols-2">
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="follow_up_at"
+                                                    className="text-xs"
+                                                >
+                                                    Due at
+                                                </Label>
+                                                <Input
+                                                    id="follow_up_at"
+                                                    name="follow_up_at"
+                                                    type="datetime-local"
+                                                    className="h-8 text-xs"
+                                                    required
+                                                />
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="remarks"
+                                                    className="text-xs"
+                                                >
+                                                    Remarks
+                                                </Label>
+                                                <Input
+                                                    id="remarks"
+                                                    name="remarks"
+                                                    className="h-8 text-xs"
+                                                    required
+                                                />
+                                            </div>
+                                        </div>
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            className="h-8 px-3 text-xs"
+                                        >
+                                            Add follow-up
+                                        </Button>
+                                    </Form>
+                                </FormSection>
+                            ) : null}
+
+                            <FormSection
+                                title="Follow-up list"
+                                columns={1}
+                                compact
+                                className={
+                                    capabilities.edit
+                                        ? 'lg:col-span-7'
+                                        : 'lg:col-span-12'
+                                }
+                            >
+                                {enquiry.follow_ups.length === 0 ? (
+                                    <p className="text-xs text-muted-foreground">
+                                        No follow-ups recorded.
+                                    </p>
+                                ) : (
+                                    <ul className="space-y-1.5 text-xs">
+                                        {enquiry.follow_ups.map((row) => (
                                             <li
-                                                key={`${row.assigned_at}-${i}`}
-                                                className="rounded-md border border-border px-3 py-2"
+                                                key={row.id}
+                                                className="rounded-md border border-border px-2.5 py-1.5"
                                             >
                                                 {formatDisplayDateTime(
-                                                    row.assigned_at,
+                                                    row.follow_up_at,
                                                 )}{' '}
-                                                — {row.remark}
+                                                — {row.remarks}
+                                                {row.completed_at
+                                                    ? ' (completed)'
+                                                    : ' (open)'}
                                             </li>
-                                        ),
-                                    )}
-                                </ul>
-                            )}
-                        </FormSection>
-                    </DetailTabPanel>
-
-                    <DetailTabPanel id="follow-ups" activeId={tab}>
-                        {capabilities.edit ? (
-                            <FormSection title="Schedule follow-up" columns={2}>
-                                <Form
-                                    action={urls.follow_up}
-                                    method="post"
-                                    className="space-y-3 md:col-span-2"
-                                >
-                                    <div className="grid gap-3 md:grid-cols-2">
-                                        <div className="space-y-1">
-                                            <Label htmlFor="follow_up_at">
-                                                Due at
-                                            </Label>
-                                            <Input
-                                                id="follow_up_at"
-                                                name="follow_up_at"
-                                                type="datetime-local"
-                                                required
-                                            />
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor="remarks">
-                                                Remarks
-                                            </Label>
-                                            <Input
-                                                id="remarks"
-                                                name="remarks"
-                                                required
-                                            />
-                                        </div>
-                                    </div>
-                                    <Button type="submit">Add follow-up</Button>
-                                </Form>
+                                        ))}
+                                    </ul>
+                                )}
                             </FormSection>
-                        ) : null}
-
-                        <FormSection title="Follow-up list" columns={1}>
-                            {enquiry.follow_ups.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
-                                    No follow-ups recorded.
-                                </p>
-                            ) : (
-                                <ul className="space-y-2 text-sm">
-                                    {enquiry.follow_ups.map((row) => (
-                                        <li
-                                            key={row.id}
-                                            className="rounded-md border border-border px-3 py-2"
-                                        >
-                                            {formatDisplayDateTime(
-                                                row.follow_up_at,
-                                            )}{' '}
-                                            — {row.remarks}
-                                            {row.completed_at
-                                                ? ' (completed)'
-                                                : ' (open)'}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
-                        </FormSection>
+                        </div>
                     </DetailTabPanel>
 
-                    <DetailTabPanel id="quotations" activeId={tab}>
+                    <DetailTabPanel id="quotations" activeId={tab} compact>
                         {capabilities.edit ? (
-                            <>
+                            <div className="grid items-start gap-3 lg:grid-cols-12">
                                 <FormSection
                                     title="Record quotation"
-                                    columns={3}
+                                    columns={1}
+                                    compact
+                                    className="lg:col-span-7"
                                 >
                                     <Form
                                         action={urls.quotation_store}
                                         method="post"
-                                        className="grid gap-3 md:col-span-3 md:grid-cols-3"
+                                        className="grid items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_160px_auto]"
                                     >
-                                        <div className="space-y-1 md:col-span-1">
+                                        <div>
                                             <SearchablePartySelect
                                                 id="transporter_party_id"
                                                 name="transporter_party_id"
@@ -760,10 +881,12 @@ export default function BranchEnquiryShow({
                                                 emptyMessage="No eligible Transporters in this branch."
                                             />
                                         </div>
-                                        <div className="space-y-1">
-                                            <Label htmlFor="quoted_freight">
-                                                Freight
-                                            </Label>
+                                        <div className="space-y-2">
+                                            <div className="flex min-h-5 items-center">
+                                                <Label htmlFor="quoted_freight">
+                                                    Freight
+                                                </Label>
+                                            </div>
                                             <Input
                                                 id="quoted_freight"
                                                 name="quoted_freight"
@@ -773,20 +896,21 @@ export default function BranchEnquiryShow({
                                                 required
                                             />
                                         </div>
-                                        <div className="flex items-end">
-                                            <Button
-                                                type="submit"
-                                                className="w-full"
-                                            >
-                                                Save quotation
-                                            </Button>
-                                        </div>
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            className="h-9 px-3 text-xs"
+                                        >
+                                            Save quotation
+                                        </Button>
                                     </Form>
                                 </FormSection>
 
                                 <FormSection
                                     title="Broadcast request (queued only)"
                                     columns={1}
+                                    compact
+                                    className="lg:col-span-5"
                                 >
                                     <Form
                                         action={urls.broadcast}
@@ -809,6 +933,8 @@ export default function BranchEnquiryShow({
                                         <Button
                                             type="submit"
                                             variant="secondary"
+                                            size="sm"
+                                            className="h-8 px-3 text-xs"
                                         >
                                             Queue broadcast request
                                         </Button>
@@ -827,20 +953,20 @@ export default function BranchEnquiryShow({
                                         </p>
                                     ))}
                                 </FormSection>
-                            </>
+                            </div>
                         ) : null}
 
-                        <FormSection title="Quotations" columns={1}>
+                        <FormSection title="Quotations" columns={1} compact>
                             {enquiry.quotations.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                     No quotations yet.
                                 </p>
                             ) : (
-                                <ul className="space-y-2 text-sm">
+                                <ul className="space-y-1.5 text-xs">
                                     {enquiry.quotations.map((quote) => (
                                         <li
                                             key={quote.id}
-                                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-3 py-2"
+                                            className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-2.5 py-1.5"
                                         >
                                             <span>
                                                 {quote.transporter_name ??
@@ -864,6 +990,7 @@ export default function BranchEnquiryShow({
                                                             type="submit"
                                                             variant="outline"
                                                             size="sm"
+                                                            className="h-7 px-2.5 text-xs"
                                                         >
                                                             Select preferred
                                                         </Button>
@@ -883,10 +1010,10 @@ export default function BranchEnquiryShow({
                         </FormSection>
                     </DetailTabPanel>
 
-                    <DetailTabPanel id="conversion" activeId={tab}>
+                    <DetailTabPanel id="conversion" activeId={tab} compact>
                         {enquiry.conversion ? (
-                            <FormSection title="Converted" columns={1}>
-                                <p className="text-sm">
+                            <FormSection title="Converted" columns={1} compact>
+                                <p className="text-xs">
                                     {formatDisplayDateTime(
                                         enquiry.conversion.converted_at,
                                     )}{' '}
@@ -902,10 +1029,11 @@ export default function BranchEnquiryShow({
                             <FormSection
                                 title="Conversion (N vehicles → N LRs)"
                                 columns={1}
+                                compact
                             >
                                 {conversion_preview &&
                                 !conversion_preview.eligible ? (
-                                    <p className="text-sm text-destructive">
+                                    <p className="text-xs text-destructive">
                                         {conversion_preview.eligibility_errors.join(
                                             ' ',
                                         )}
@@ -914,6 +1042,8 @@ export default function BranchEnquiryShow({
                                 <Button
                                     type="button"
                                     variant="outline"
+                                    size="sm"
+                                    className="h-8 px-3 text-xs"
                                     onClick={() => setShowConvert((v) => !v)}
                                 >
                                     {showConvert
@@ -924,7 +1054,7 @@ export default function BranchEnquiryShow({
                                     <Form
                                         action={urls.convert}
                                         method="post"
-                                        className="space-y-3"
+                                        className="space-y-2.5"
                                     >
                                         <input
                                             type="hidden"
@@ -944,7 +1074,7 @@ export default function BranchEnquiryShow({
                                         {suggestedVehicles.map(
                                             (vehicle, vIndex) => (
                                                 <div key={vehicle.position}>
-                                                    <p className="text-sm font-medium">
+                                                    <p className="text-xs font-medium">
                                                         Vehicle slot{' '}
                                                         {vehicle.position}
                                                     </p>
@@ -994,33 +1124,37 @@ export default function BranchEnquiryShow({
                                                 ', ',
                                             )}
                                         </p>
-                                        <Button type="submit">
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            className="h-8 px-3 text-xs"
+                                        >
                                             Confirm conversion
                                         </Button>
                                     </Form>
                                 ) : null}
                             </FormSection>
                         ) : (
-                            <p className="text-sm text-muted-foreground">
+                            <p className="rounded-lg border border-border bg-muted/20 px-3 py-2.5 text-xs text-muted-foreground">
                                 Conversion is not available for this enquiry or
                                 your role.
                             </p>
                         )}
                     </DetailTabPanel>
 
-                    <DetailTabPanel id="history" activeId={tab}>
-                        <FormSection title="Status history" columns={1}>
+                    <DetailTabPanel id="history" activeId={tab} compact>
+                        <FormSection title="Status history" columns={1} compact>
                             {enquiry.status_history.length === 0 ? (
-                                <p className="text-sm text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                     No status changes recorded.
                                 </p>
                             ) : (
-                                <ul className="space-y-2 text-sm">
+                                <ul className="space-y-1.5 text-xs">
                                     {enquiry.status_history.map(
                                         (row, index) => (
                                             <li
                                                 key={`${row.changed_at}-${index}`}
-                                                className="rounded-md border border-border px-3 py-2"
+                                                className="rounded-md border border-border px-2.5 py-1.5"
                                             >
                                                 {formatDisplayDateTime(
                                                     row.changed_at,
