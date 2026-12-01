@@ -11,8 +11,12 @@ use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\CustomerInvoice\Ftl\Exceptions\FtlInvoiceConflictException;
 use App\Domains\Master\Party\Enums\PartyRoleType;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceChargeType;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceParticularsMode;
+use App\Domains\OwnFleet\Invoice\TripInvoiceTdsResolver;
 use App\Models\Branch;
 use App\Models\BrokerInvoice;
+use App\Models\BrokerInvoiceCharge;
 use App\Models\BrokerInvoiceLine;
 use App\Models\Company;
 use App\Models\LorryReceipt;
@@ -50,6 +54,8 @@ final class FtlInvoiceService
         private readonly FtlInvoiceCalculator $calculator = new FtlInvoiceCalculator,
         private readonly FtlInvoiceNumbering $numbering = new FtlInvoiceNumbering,
         private readonly FtlInvoiceBiltyGroups $groups = new FtlInvoiceBiltyGroups,
+        private readonly FtlInvoiceChargeNormalizer $charges = new FtlInvoiceChargeNormalizer,
+        private readonly TripInvoiceTdsResolver $tdsResolver = new TripInvoiceTdsResolver,
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
@@ -101,7 +107,12 @@ final class FtlInvoiceService
      * Authoritative amounts for the current selection; nothing is persisted.
      *
      * @param  list<string>  $lorryReceiptIds
-     * @return array{receipts: Collection<int, LorryReceipt>, totals: array<string, mixed>}
+     * @param  array<mixed>  $rawCharges
+     * @return array{
+     *     receipts: Collection<int, LorryReceipt>,
+     *     charges: list<array{charge_type: TripInvoiceChargeType, description: string, amount: numeric-string}>,
+     *     totals: array<string, mixed>
+     * }
      */
     public function preview(
         User $actor,
@@ -110,6 +121,7 @@ final class FtlInvoiceService
         Party $customer,
         array $lorryReceiptIds,
         ?BrokerInvoice $invoice = null,
+        array $rawCharges = [],
     ): array {
         $receipts = $this->eligibility->selectedReceipts(
             $company,
@@ -119,10 +131,16 @@ final class FtlInvoiceService
             $this->contextsFor($actor, $company, $branch, $invoice),
             $invoice?->id,
         );
+        $charges = $this->charges->normalize($rawCharges);
+        $totals = $this->withTdsMeta(
+            $this->calculator->invoiceTotals($company, $branch, $receipts, $customer, $charges),
+            $customer,
+        );
 
         return [
             'receipts' => $receipts,
-            'totals' => $this->calculator->invoiceTotals($company, $branch, $receipts, $customer),
+            'charges' => $charges,
+            'totals' => $totals,
         ];
     }
 
@@ -139,7 +157,9 @@ final class FtlInvoiceService
      *     due_date?: string|null,
      *     invoice_number: string,
      *     suggested_invoice_number: string,
-     *     remark?: string|null
+     *     remark?: string|null,
+     *     particulars_mode?: string|null,
+     *     charges?: array<mixed>
      * }  $payload
      */
     public function create(User $actor, Company $company, Branch $branch, array $payload): BrokerInvoice
@@ -150,10 +170,12 @@ final class FtlInvoiceService
         ['invoice_date' => $invoiceDate, 'due_date' => $dueDate] = $this->dates($payload);
         $remark = $this->optionalText($payload['remark'] ?? null);
         $requestedNumber = trim($payload['invoice_number']);
+        $particulars = $this->particularsMode($payload['particulars_mode'] ?? null);
+        $normalizedCharges = $this->charges->normalize($payload['charges'] ?? []);
 
         try {
             return $this->auditedTransaction->run(fn (): BrokerInvoice => $this->withTenant($company, $branch, function () use (
-                $actor, $company, $branch, $customer, $creatable, $payload, $invoiceDate, $dueDate, $remark, $requestedNumber,
+                $actor, $company, $branch, $customer, $creatable, $payload, $invoiceDate, $dueDate, $remark, $requestedNumber, $particulars, $normalizedCharges,
             ): BrokerInvoice {
                 $receipts = $this->eligibility->selectedReceipts(
                     $company,
@@ -165,7 +187,10 @@ final class FtlInvoiceService
                 );
                 $this->access->assertCovers($this->contextsOf($receipts), $creatable, 'create');
 
-                $totals = $this->calculator->invoiceTotals($company, $branch, $receipts, $customer);
+                $totals = $this->withTdsMeta(
+                    $this->calculator->invoiceTotals($company, $branch, $receipts, $customer, $normalizedCharges),
+                    $customer,
+                );
                 $invoiceId = (string) Str::uuid();
                 $number = $this->numbering->reserve($company, $requestedNumber, $payload['suggested_invoice_number'], $invoiceId);
                 $single = $receipts->count() === 1 ? $receipts->first() : null;
@@ -181,19 +206,24 @@ final class FtlInvoiceService
                     'status' => BrokerInvoiceStatus::Issued,
                     'payment_status' => BrokerInvoicePaymentStatus::Unpaid->value,
                     'remark' => $remark,
+                    'particulars_mode' => $particulars->value,
                     'invoice_date' => $invoiceDate,
                     'due_date' => $dueDate,
                     'taxable_total' => $totals['taxable_total'],
+                    'additional_charges_total' => $totals['invoice_charges_total'],
                     'gst_amount' => $totals['gst_amount'],
                     'invoice_total' => $totals['invoice_total'],
                     'amount_received' => '0.00',
                     'customer_tds_amount' => '0.00',
+                    'invoice_tds_rate_percent' => $totals['invoice_tds_rate_percent'],
+                    'tds_basis_freight' => $totals['tds_basis_freight'],
                     'balance_due' => $totals['invoice_total'],
                     'gst_rate_snapshot' => $this->financialSnapshot($totals),
                     'created_by_user_id' => $actor->id,
                 ]);
 
                 $this->writeLines($invoice, $receipts, $totals['lines']);
+                $this->writeCharges($invoice, $normalizedCharges);
                 $this->markInvoiced($company, $receipts->modelKeys());
 
                 $this->audit->write(
@@ -222,7 +252,9 @@ final class FtlInvoiceService
      *     invoice_date: string,
      *     due_date?: string|null,
      *     remark?: string|null,
-     *     edit_remark: string
+     *     edit_remark: string,
+     *     particulars_mode?: string|null,
+     *     charges?: array<mixed>
      * }  $payload
      */
     public function update(User $actor, BrokerInvoice $invoice, array $payload): BrokerInvoice
@@ -235,10 +267,12 @@ final class FtlInvoiceService
         }
         ['invoice_date' => $invoiceDate, 'due_date' => $dueDate] = $this->dates($payload);
         $remark = $this->optionalText($payload['remark'] ?? null);
+        $particulars = $this->particularsMode($payload['particulars_mode'] ?? null);
+        $normalizedCharges = $this->charges->normalize($payload['charges'] ?? []);
 
         try {
             return $this->auditedTransaction->run(fn (): BrokerInvoice => $this->withTenant($company, $branch, function () use (
-                $actor, $invoice, $company, $branch, $payload, $invoiceDate, $dueDate, $remark, $editRemark,
+                $actor, $invoice, $company, $branch, $payload, $invoiceDate, $dueDate, $remark, $editRemark, $particulars, $normalizedCharges,
             ): BrokerInvoice {
                 $locked = BrokerInvoice::query()
                     ->whereKey($invoice->id)
@@ -263,7 +297,14 @@ final class FtlInvoiceService
                 $before = $locked->fresh(['lines'])?->toArray();
                 $previousDate = $locked->invoice_date?->toDateString();
                 $previousTotal = (float) $locked->invoice_total;
-                $totals = $this->calculator->invoiceTotals($company, $branch, $receipts, $customer);
+                if ($locked->charges_locked_at !== null) {
+                    throw new FtlInvoiceConflictException('Additional charges are locked after the first payment.');
+                }
+
+                $totals = $this->withTdsMeta(
+                    $this->calculator->invoiceTotals($company, $branch, $receipts, $customer, $normalizedCharges),
+                    $customer,
+                );
 
                 $removedIds = array_values(array_diff($previousReceipts->modelKeys(), $receipts->modelKeys()));
                 $addedIds = array_values(array_diff($receipts->modelKeys(), $previousReceipts->modelKeys()));
@@ -273,6 +314,7 @@ final class FtlInvoiceService
                     ->whereNull('deleted_at')
                     ->each(fn (BrokerInvoiceLine $line) => $line->delete());
                 $this->writeLines($locked, $receipts, $totals['lines']);
+                $this->replaceCharges($locked, $normalizedCharges);
 
                 if ($removedIds !== []) {
                     LorryReceipt::query()
@@ -290,9 +332,13 @@ final class FtlInvoiceService
                     'invoice_date' => $invoiceDate,
                     'due_date' => $dueDate,
                     'remark' => $remark,
+                    'particulars_mode' => $particulars->value,
                     'taxable_total' => $totals['taxable_total'],
+                    'additional_charges_total' => $totals['invoice_charges_total'],
                     'gst_amount' => $totals['gst_amount'],
                     'invoice_total' => $totals['invoice_total'],
+                    'invoice_tds_rate_percent' => $totals['invoice_tds_rate_percent'],
+                    'tds_basis_freight' => $totals['tds_basis_freight'],
                     'balance_due' => $totals['invoice_total'],
                     'gst_rate_snapshot' => $this->financialSnapshot($totals),
                 ])->save();
@@ -450,6 +496,51 @@ final class FtlInvoiceService
     }
 
     /**
+     * @param  list<array{charge_type: TripInvoiceChargeType, description: string, amount: numeric-string}>  $charges
+     */
+    private function writeCharges(BrokerInvoice $invoice, array $charges): void
+    {
+        foreach ($charges as $charge) {
+            BrokerInvoiceCharge::query()->create([
+                'id' => (string) Str::uuid(),
+                'company_id' => $invoice->company_id,
+                'broker_invoice_id' => $invoice->id,
+                ...$charge,
+            ]);
+        }
+    }
+
+    /**
+     * @param  list<array{charge_type: TripInvoiceChargeType, description: string, amount: numeric-string}>  $charges
+     */
+    private function replaceCharges(BrokerInvoice $invoice, array $charges): void
+    {
+        BrokerInvoiceCharge::query()
+            ->where('broker_invoice_id', $invoice->id)
+            ->whereNull('deleted_at')
+            ->each(fn (BrokerInvoiceCharge $row) => $row->delete());
+        $this->writeCharges($invoice, $charges);
+    }
+
+    private function particularsMode(mixed $value): TripInvoiceParticularsMode
+    {
+        return TripInvoiceParticularsMode::tryFrom((string) ($value ?? ''))
+            ?? TripInvoiceParticularsMode::SeparateLines;
+    }
+
+    /**
+     * @param  array<string, mixed>  $totals
+     * @return array<string, mixed>
+     */
+    private function withTdsMeta(array $totals, Party $customer): array
+    {
+        $totals['invoice_tds_rate_percent'] = $this->tdsResolver->resolvePercent($customer);
+        $totals['tds_basis_freight'] = $totals['freight_total'];
+
+        return $totals;
+    }
+
+    /**
      * GST snapshot extended with the invoice-level financial breakdown at issue time.
      *
      * @param  array<string, mixed>  $totals
@@ -462,8 +553,11 @@ final class FtlInvoiceService
             'charged_weight_kg' => $totals['charged_weight_kg'],
             'freight_total' => $totals['freight_total'],
             'charges_total' => $totals['charges_total'],
+            'invoice_charges_total' => $totals['invoice_charges_total'],
             'deduction_total' => $totals['deduction_total'],
             'round_off' => $totals['round_off'],
+            'invoice_tds_rate_percent' => $totals['invoice_tds_rate_percent'] ?? null,
+            'tds_basis_freight' => $totals['tds_basis_freight'] ?? null,
         ]);
     }
 

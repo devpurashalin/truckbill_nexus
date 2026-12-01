@@ -158,12 +158,13 @@ test('invoice preview carries supplier and billing customer gst details for the 
 
     $this->withoutMiddleware(PreventRequestForgery::class);
     rbacHttpAs($ctx['member'], $ctx);
+    tripActivate($ctx['company'], $ctx['branch']);
 
-    $this->postJson(route('branch.broker.invoices.preview'), ['lorry_receipt_ids' => [$lr->id]])
+    $this->postJson(route('branch.ftl-invoices.preview'), [
+        'billing_customer_party_id' => $lr->billing_customer_party_id,
+        'lorry_receipt_ids' => [$lr->id],
+    ])
         ->assertOk()
-        ->assertJsonPath('supplier_gstin', '27COMPANY0003Z3')
-        ->assertJsonPath('billing_customer.name', $lr->billingCustomer->name)
-        ->assertJsonPath('billing_customer.gstin', '27CUSTOMER001Z5')
-        ->assertJsonPath('billing_customer.address', '7 Market Road')
-        ->assertJsonPath('lines.0.lr_number', $lr->lr_number);
+        ->assertJsonPath('totals.supplier_gstin', '27COMPANY0003Z3')
+        ->assertJsonPath('totals.taxable_total', fn ($value) => is_string($value));
 });

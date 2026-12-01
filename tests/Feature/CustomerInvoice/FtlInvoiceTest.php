@@ -501,3 +501,49 @@ test('invoices with recorded payments cannot be edited', function () {
         ->assertRedirect(route('branch.broker.invoices.show', [$invoice]))
         ->assertSessionHas('error');
 });
+
+test('ftl invoice stores particulars, invoice charges and invoice tds basis', function () {
+    $ctx = ftlWorkspace();
+    $customer = $ctx['customer'];
+    $customer->forceFill(['pan' => 'AABCP1234E'])->save();
+    $lr = ftlDeliveredBrokerLr($ctx, null, $customer);
+
+    $this->withoutMiddleware(PreventRequestForgery::class);
+    rbacHttpAs($ctx['member'], $ctx);
+
+    $this->postJson(route('branch.ftl-invoices.preview'), [
+        'billing_customer_party_id' => $customer->id,
+        'lorry_receipt_ids' => [$lr->id],
+        'charges' => [[
+            'charge_type' => 'detention',
+            'description' => 'Gate waiting',
+            'amount' => '250.00',
+        ]],
+    ])->assertOk()
+        ->assertJsonPath('totals.invoice_charges_total', '250.00')
+        ->assertJsonPath('totals.invoice_tds_rate_percent', '2.00')
+        ->assertJsonPath('totals.round_off', '0.00');
+
+    $suggested = app(FtlInvoiceService::class)->suggestedInvoiceNumber($ctx['company']);
+    $invoice = app(FtlInvoiceService::class)->create($ctx['member'], $ctx['company'], $ctx['branch'], [
+        'billing_customer_party_id' => $customer->id,
+        'lorry_receipt_ids' => [$lr->id],
+        'invoice_date' => now()->toDateString(),
+        'due_date' => null,
+        'invoice_number' => $suggested,
+        'suggested_invoice_number' => $suggested,
+        'particulars_mode' => 'combined_freight',
+        'charges' => [[
+            'charge_type' => 'detention',
+            'description' => 'Gate waiting',
+            'amount' => '250.00',
+        ]],
+    ]);
+
+    expect($invoice->particulars_mode)->toBe('combined_freight')
+        ->and((string) $invoice->additional_charges_total)->toBe('250.00')
+        ->and((string) $invoice->invoice_tds_rate_percent)->toBe('2.00')
+        ->and((string) $invoice->tds_basis_freight)->toBe(number_format((float) $lr->fresh()->freight_total, 2, '.', ''))
+        ->and($invoice->charges()->count())->toBe(1)
+        ->and((string) $invoice->gst_rate_snapshot['round_off'])->toBe('0.00');
+});

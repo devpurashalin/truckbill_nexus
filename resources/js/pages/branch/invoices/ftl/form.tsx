@@ -7,6 +7,7 @@ import { FtlInvoiceConfirmationDialog } from '@/components/invoices/ftl/ftl-invo
 import { FtlInvoiceSummary } from '@/components/invoices/ftl/ftl-invoice-summary';
 import type {
     FtlBiltyGroup,
+    FtlCharge,
     FtlCustomer,
     FtlInvoiceDetails,
     FtlPreviousState,
@@ -32,6 +33,7 @@ type Props = {
         invoice_date: string | null;
         due_date: string | null;
         remark: string | null;
+        particulars_mode?: string | null;
     } | null;
     customer: FtlCustomer | null;
     customerOptions: PartyOption[];
@@ -44,6 +46,9 @@ type Props = {
         credit_days: number;
     };
     permissions: { can_view_freight: boolean };
+    particularsOptions: Array<{ value: string; label: string }>;
+    chargeTypeOptions: Array<{ value: string; label: string }>;
+    chargeDefaults: FtlCharge[];
     urls: {
         index: string;
         create: string;
@@ -167,6 +172,9 @@ function InvoiceWorkspace({
     previous,
     defaults,
     permissions,
+    particularsOptions,
+    chargeTypeOptions,
+    chargeDefaults,
     urls,
 }: Props & { customer: FtlCustomer }) {
     const isEdit = mode === 'edit';
@@ -179,7 +187,14 @@ function InvoiceWorkspace({
         due_date: invoice?.due_date ?? '',
         invoice_number: defaults.invoice_number,
         remark: invoice?.remark ?? '',
+        particulars_mode:
+            invoice?.particulars_mode ??
+            particularsOptions[0]?.value ??
+            'separate_lines',
     }));
+    const [charges, setCharges] = useState<FtlCharge[]>(() =>
+        chargeDefaults.map((charge) => ({ ...charge })),
+    );
     const [clientErrors, setClientErrors] = useState<Record<string, string>>(
         {},
     );
@@ -187,11 +202,22 @@ function InvoiceWorkspace({
     const visit = useConfirmationVisit();
 
     const selectedIds = useMemo(() => [...selected], [selected]);
+    const chargeRows = useMemo(
+        () =>
+            charges.filter(
+                (charge) =>
+                    charge.charge_type !== '' &&
+                    charge.description.trim() !== '' &&
+                    charge.amount !== '',
+            ),
+        [charges],
+    );
     const preview = useFtlInvoicePreview({
         url: urls.preview,
         customerId: customer.id,
         lorryReceiptIds: selectedIds,
         invoiceId: invoice?.id ?? null,
+        charges: chargeRows,
     });
 
     const toggle = (id: string) => {
@@ -249,6 +275,8 @@ function InvoiceWorkspace({
             invoice_date: details.invoice_date,
             due_date: details.due_date || null,
             remark: details.remark.trim() || null,
+            particulars_mode: details.particulars_mode,
+            charges: chargeRows,
         };
         const close = { onSuccess: () => setConfirmOpen(false) };
 
@@ -430,6 +458,154 @@ function InvoiceWorkspace({
                                         .join(', ') || '—'}
                                 </p>
                             </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="particulars_mode">
+                                    Particulars
+                                </Label>
+                                <select
+                                    id="particulars_mode"
+                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                    value={details.particulars_mode}
+                                    onChange={(event) =>
+                                        updateDetail(
+                                            'particulars_mode',
+                                            event.target.value,
+                                        )
+                                    }
+                                >
+                                    {particularsOptions.map((option) => (
+                                        <option
+                                            key={option.value}
+                                            value={option.value}
+                                        >
+                                            {option.label}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="space-y-1.5 md:col-span-2 xl:col-span-4">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <Label>Invoice Charges</Label>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                            setCharges((prev) => [
+                                                ...prev,
+                                                {
+                                                    charge_type:
+                                                        chargeTypeOptions[0]
+                                                            ?.value ?? 'other',
+                                                    description: '',
+                                                    amount: '',
+                                                },
+                                            ])
+                                        }
+                                    >
+                                        Add charge
+                                    </Button>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                    Detention, demurrage and other invoice-level
+                                    charges (Rules §10). Separate from Bilty
+                                    additional charges.
+                                </p>
+                                {charges.map((charge, index) => (
+                                    <div
+                                        key={index}
+                                        data-testid="ftl-invoice-charge-row"
+                                        className="mt-2 grid gap-2 md:grid-cols-[1fr_1.5fr_1fr_auto]"
+                                    >
+                                        <select
+                                            data-testid="ftl-invoice-charge-type"
+                                            className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+                                            value={charge.charge_type}
+                                            onChange={(event) =>
+                                                setCharges((prev) =>
+                                                    prev.map((row, idx) =>
+                                                        idx === index
+                                                            ? {
+                                                                  ...row,
+                                                                  charge_type:
+                                                                      event
+                                                                          .target
+                                                                          .value,
+                                                              }
+                                                            : row,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            {chargeTypeOptions.map((option) => (
+                                                <option
+                                                    key={option.value}
+                                                    value={option.value}
+                                                >
+                                                    {option.label}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        <Input
+                                            data-testid="ftl-invoice-charge-description"
+                                            placeholder="Description"
+                                            value={charge.description}
+                                            onChange={(event) =>
+                                                setCharges((prev) =>
+                                                    prev.map((row, idx) =>
+                                                        idx === index
+                                                            ? {
+                                                                  ...row,
+                                                                  description:
+                                                                      event
+                                                                          .target
+                                                                          .value,
+                                                              }
+                                                            : row,
+                                                    ),
+                                                )
+                                            }
+                                        />
+                                        <Input
+                                            data-testid="ftl-invoice-charge-amount"
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            placeholder="Amount"
+                                            value={charge.amount}
+                                            onChange={(event) =>
+                                                setCharges((prev) =>
+                                                    prev.map((row, idx) =>
+                                                        idx === index
+                                                            ? {
+                                                                  ...row,
+                                                                  amount: event
+                                                                      .target
+                                                                      .value,
+                                                              }
+                                                            : row,
+                                                    ),
+                                                )
+                                            }
+                                        />
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            onClick={() =>
+                                                setCharges((prev) =>
+                                                    prev.filter(
+                                                        (_, idx) =>
+                                                            idx !== index,
+                                                    ),
+                                                )
+                                            }
+                                        >
+                                            Remove
+                                        </Button>
+                                    </div>
+                                ))}
+                            </div>
                             <div className="space-y-1.5 md:col-span-2">
                                 <Label htmlFor="remark">Remarks</Label>
                                 <textarea
@@ -493,6 +669,14 @@ function InvoiceWorkspace({
                     selected={selected}
                     totals={preview.totals}
                     previous={previous}
+                    charges={chargeRows}
+                    chargeTypeOptions={chargeTypeOptions}
+                    particularsLabel={
+                        particularsOptions.find(
+                            (option) =>
+                                option.value === details.particulars_mode,
+                        )?.label ?? details.particulars_mode
+                    }
                     canViewFreight={canViewFreight}
                     processing={visit.processing}
                     errors={visit.errors}

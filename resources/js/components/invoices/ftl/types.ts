@@ -57,8 +57,11 @@ export type FtlTotals = {
     charged_weight_kg: string;
     freight_total: string | null;
     charges_total: string | null;
+    invoice_charges_total: string | null;
     deduction_total: string | null;
     taxable_total: string | null;
+    invoice_tds_rate_percent: string | null;
+    tds_basis_freight: string | null;
     gst_rate_percent: string | null;
     cgst_rate: string | null;
     sgst_rate: string | null;
@@ -84,8 +87,11 @@ export type FtlPreviousState = {
         bilty_count: number;
         freight_total: string | null;
         charges_total: string | null;
+        invoice_charges_total?: string | null;
         deduction_total: string | null;
         taxable_total: string | null;
+        invoice_tds_rate_percent?: string | null;
+        tds_basis_freight?: string | null;
         cgst_amount: string | null;
         sgst_amount: string | null;
         igst_amount: string | null;
@@ -100,4 +106,11 @@ export type FtlInvoiceDetails = {
     due_date: string;
     invoice_number: string;
     remark: string;
+    particulars_mode: string;
+};
+
+export type FtlCharge = {
+    charge_type: string;
+    description: string;
+    amount: string;
 };

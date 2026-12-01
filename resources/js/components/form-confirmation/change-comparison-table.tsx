@@ -57,33 +57,57 @@ function groupChanges(
 /**
  * Edit confirmation comparison (Rules §49): Field | Previous | Revised for changed fields only,
  * with Added / Removed rows and the signed difference of changed amounts.
+ *
+ * `compact` keeps rows on one line in a narrower column: modified rows rely on their amber
+ * highlight instead of a "Changed" badge, and the Revised column gets the extra width.
  */
 export function ChangeComparisonTable({
     changes,
+    compact = false,
 }: {
     changes: ChangeReview[];
+    compact?: boolean;
 }) {
     return (
         <div className="overflow-x-auto rounded-md border border-border">
             <table
-                className="w-full min-w-[32rem] border-collapse text-left text-sm"
+                className={cn(
+                    'w-full border-collapse text-left',
+                    compact ? 'min-w-0 text-xs' : 'min-w-[32rem] text-sm',
+                )}
                 data-testid="change-comparison-table"
             >
                 <thead className="bg-muted/50 text-xs text-muted-foreground">
                     <tr>
                         <th
                             scope="col"
-                            className="w-[28%] px-2.5 py-1.5 font-medium"
+                            className={cn(
+                                'font-medium',
+                                compact
+                                    ? 'w-[28%] px-2 py-1'
+                                    : 'w-[28%] px-2.5 py-1.5',
+                            )}
                         >
                             Field
                         </th>
                         <th
                             scope="col"
-                            className="w-[33%] px-2.5 py-1.5 font-medium"
+                            className={cn(
+                                'font-medium',
+                                compact
+                                    ? 'w-[28%] px-2 py-1'
+                                    : 'w-[33%] px-2.5 py-1.5',
+                            )}
                         >
                             Previous
                         </th>
-                        <th scope="col" className="px-2.5 py-1.5 font-medium">
+                        <th
+                            scope="col"
+                            className={cn(
+                                'font-medium',
+                                compact ? 'px-2 py-1' : 'px-2.5 py-1.5',
+                            )}
+                        >
                             Revised
                         </th>
                     </tr>
@@ -105,6 +129,8 @@ export function ChangeComparisonTable({
                             <ChangeRow
                                 key={`${group.title ?? ''}-${change.label}`}
                                 change={change}
+                                showModifiedBadge={!compact}
+                                compact={compact}
                             />
                         ))}
                     </tbody>
@@ -114,13 +140,22 @@ export function ChangeComparisonTable({
     );
 }
 
-function ChangeRow({ change }: { change: ChangeReview }) {
+function ChangeRow({
+    change,
+    showModifiedBadge,
+    compact,
+}: {
+    change: ChangeReview;
+    showModifiedBadge: boolean;
+    compact: boolean;
+}) {
     const difference = changeDifference(change);
     const figure = isFigure(change.next) || isFigure(change.previous);
     const nextHighlight = resolveHighlight(change.label, change.next, {
         tone: change.nextTone,
         bold: change.bold,
     });
+    const cellPad = compact ? 'px-2 py-1' : 'px-2.5 py-1.5';
 
     return (
         <tr
@@ -128,22 +163,27 @@ function ChangeRow({ change }: { change: ChangeReview }) {
             data-change-type={change.changeType}
             data-change-direction={difference?.direction}
         >
-            <td className="border-l-2 border-amber-400 px-2.5 py-1.5 align-top">
+            <td
+                className={cn('border-l-2 border-amber-400 align-top', cellPad)}
+            >
                 <span className="font-medium text-foreground">
                     {change.label}
                 </span>
-                <span
-                    className={cn(
-                        'ml-2 rounded px-1.5 py-0.5 text-xs font-semibold',
-                        CHANGE_TYPE_CLASS[change.changeType],
-                    )}
-                >
-                    {CHANGE_TYPE_LABEL[change.changeType]}
-                </span>
+                {showModifiedBadge || change.changeType !== 'modified' ? (
+                    <span
+                        className={cn(
+                            'ml-2 rounded px-1.5 py-0.5 text-xs font-semibold',
+                            CHANGE_TYPE_CLASS[change.changeType],
+                        )}
+                    >
+                        {CHANGE_TYPE_LABEL[change.changeType]}
+                    </span>
+                ) : null}
             </td>
             <td
                 className={cn(
-                    'px-2.5 py-1.5 align-top break-words text-muted-foreground',
+                    'align-top break-words text-muted-foreground',
+                    cellPad,
                     figure && 'tabular-nums',
                     !change.previousTone &&
                         'line-through decoration-muted-foreground/50',
@@ -155,7 +195,7 @@ function ChangeRow({ change }: { change: ChangeReview }) {
                     bold={change.bold}
                 />
             </td>
-            <td className="px-2.5 py-1.5 align-top break-words">
+            <td className={cn('align-top break-words', cellPad)}>
                 <span className="inline-flex flex-wrap items-center gap-1.5">
                     {nextHighlight.tone || nextHighlight.bold ? (
                         <ReviewValue

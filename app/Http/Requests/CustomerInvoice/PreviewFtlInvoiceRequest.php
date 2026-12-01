@@ -20,6 +20,11 @@ class PreviewFtlInvoiceRequest extends FormRequest
             'lorry_receipt_ids' => ['required', 'array', 'min:1', 'max:500'],
             'lorry_receipt_ids.*' => ['required', 'uuid', 'distinct'],
             'invoice_id' => ['nullable', 'uuid'],
+            'particulars_mode' => ['nullable', 'string', 'in:separate_lines,combined_freight'],
+            'charges' => ['nullable', 'array'],
+            'charges.*.charge_type' => ['required_with:charges', 'string'],
+            'charges.*.description' => ['required_with:charges', 'string', 'max:255'],
+            'charges.*.amount' => ['required_with:charges', 'numeric', 'min:0.01'],
         ];
     }
 
@@ -29,5 +34,16 @@ class PreviewFtlInvoiceRequest extends FormRequest
     public function lorryReceiptIds(): array
     {
         return array_values(array_map('strval', (array) $this->validated('lorry_receipt_ids')));
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    public function charges(): array
+    {
+        return array_values(array_filter(
+            (array) $this->input('charges', []),
+            static fn (mixed $row): bool => is_array($row),
+        ));
     }
 }

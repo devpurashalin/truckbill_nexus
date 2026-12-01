@@ -1,10 +1,30 @@
 import { CircleAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type { ConfirmationSummaryItem } from '@/components/form-confirmation/confirmation-financials';
-import { ConfirmationSummaryCards } from '@/components/form-confirmation/confirmation-financials';
+import {
+    ConfirmationSummaryCards,
+    FinancialValue,
+} from '@/components/form-confirmation/confirmation-financials';
 import { Skeleton } from '@/components/ui/skeleton';
-import { formatAmount, formatPercent } from '@/lib/display-format';
+import {
+    formatAmount,
+    formatKgAsMt,
+    formatPercent,
+} from '@/lib/display-format';
 import { KG_PER_MT, parseNumeric } from '@/lib/operational-weight';
+import { cn } from '@/lib/utils';
 import type { FtlTotals } from './types';
+
+export function ftlSupplyLabel(totals: FtlTotals): string {
+    if (totals.supply_type === 'intra_state') {
+        return 'Intra-state (CGST + SGST)';
+    }
+    if (totals.supply_type === 'inter_state') {
+        return 'Inter-state (IGST)';
+    }
+
+    return 'GST not charged';
+}
 
 function rateSuffix(rate: string | null): string {
     return rate !== null && parseNumeric(rate)
@@ -84,7 +104,11 @@ export function ftlSummaryItems(
             value: totals.freight_total,
             role: 'customerFreight',
         },
-        { label: 'Additional Charges', value: totals.charges_total },
+        { label: 'Bilty Additional Charges', value: totals.charges_total },
+        {
+            label: 'Invoice Charges',
+            value: totals.invoice_charges_total,
+        },
         {
             label: 'Deductions',
             value: totals.deduction_total,
@@ -99,7 +123,174 @@ export function ftlSummaryItems(
         },
         ...ftlGstItems(totals),
         { label: 'Round Off', value: totals.round_off },
+        {
+            label: 'Invoice TDS %',
+            value: totals.invoice_tds_rate_percent,
+            format: 'percent',
+            role: 'tds',
+        },
+        {
+            label: 'TDS Basis (Freight)',
+            value: totals.tds_basis_freight,
+            role: 'tds',
+        },
     ];
+}
+
+/** Prominent server-calculated invoice total; `inline` fits a section header. */
+export function FtlFinalAmount({
+    totals,
+    inline = false,
+}: {
+    totals: FtlTotals;
+    inline?: boolean;
+}) {
+    return (
+        <div
+            className={cn(
+                'flex items-center justify-between gap-3 rounded-md border-2 border-[#2D8CFF] bg-[#2D8CFF]/5',
+                inline ? 'px-2.5 py-0.5' : 'px-3 py-2',
+            )}
+            data-testid="ftl-confirmation-final-amount"
+        >
+            <span
+                className={cn(
+                    'font-semibold uppercase',
+                    inline ? 'text-xs' : 'text-sm',
+                )}
+            >
+                Final Invoice Amount
+            </span>
+            <span
+                className={cn(
+                    'font-bold text-[#1F6FD1] tabular-nums',
+                    inline ? 'text-base' : 'text-xl',
+                )}
+            >
+                {formatAmount(totals.invoice_total)}
+            </span>
+        </div>
+    );
+}
+
+/** Label / value list of the invoice figures for confirmations (GST lines as charged). */
+export function FtlFinancialSummaryList({
+    totals,
+    canViewFreight,
+    showFinalAmount = true,
+}: {
+    totals: FtlTotals;
+    canViewFreight: boolean;
+    /** Edit reviews show the total in the section header instead. */
+    showFinalAmount?: boolean;
+}) {
+    const rows: {
+        label: string;
+        value: ReactNode;
+        className?: string;
+    }[] = [
+        { label: 'Total Bilties', value: totals.bilty_count },
+        {
+            label: 'Charged Weight',
+            value: formatKgAsMt(totals.charged_weight_kg),
+        },
+    ];
+
+    if (canViewFreight) {
+        rows.push(
+            {
+                label: 'Freight',
+                value: (
+                    <FinancialValue
+                        value={totals.freight_total}
+                        role="customerFreight"
+                    />
+                ),
+            },
+            {
+                label: 'Bilty Additional Charges',
+                value: formatAmount(totals.charges_total),
+            },
+            {
+                label: 'Invoice Charges',
+                value: formatAmount(totals.invoice_charges_total),
+            },
+            {
+                label: 'Deductions',
+                value: (
+                    <FinancialValue
+                        value={totals.deduction_total}
+                        role="deduction"
+                    />
+                ),
+            },
+            {
+                label: 'Taxable Amount',
+                value: formatAmount(totals.taxable_total),
+                className: 'font-semibold',
+            },
+            {
+                label: 'GST %',
+                value: (
+                    <FinancialValue
+                        value={totals.gst_rate_percent}
+                        role="gst"
+                        format="percent"
+                    />
+                ),
+            },
+            ...ftlGstItems(totals).map((item) => ({
+                label: item.label,
+                value: <FinancialValue value={item.value} role="gst" />,
+            })),
+            { label: 'Round Off', value: formatAmount(totals.round_off) },
+            {
+                label: 'Invoice TDS %',
+                value: (
+                    <FinancialValue
+                        value={totals.invoice_tds_rate_percent}
+                        role="tds"
+                        format="percent"
+                    />
+                ),
+            },
+            {
+                label: 'TDS Basis (Freight)',
+                value: (
+                    <FinancialValue
+                        value={totals.tds_basis_freight}
+                        role="tds"
+                    />
+                ),
+            },
+        );
+    }
+
+    return (
+        <div className="space-y-2">
+            <dl className="grid gap-x-6 text-sm sm:grid-cols-2">
+                {rows.map((row) => (
+                    <div
+                        key={row.label}
+                        className="flex items-baseline justify-between gap-3 border-b border-border/60 py-1"
+                    >
+                        <dt className="text-muted-foreground">{row.label}</dt>
+                        <dd
+                            className={cn(
+                                'text-right tabular-nums',
+                                row.className,
+                            )}
+                        >
+                            {row.value}
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            {canViewFreight && showFinalAmount ? (
+                <FtlFinalAmount totals={totals} />
+            ) : null}
+        </div>
+    );
 }
 
 /** Live summary of the current selection; the server preview is the only source of amounts. */

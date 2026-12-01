@@ -3,18 +3,16 @@
 namespace App\Domains\Broker\Invoice;
 
 use App\Domains\Accounting\OperationalAccountingPoster;
-use App\Domains\Broker\Enums\BrokerAdjustmentType;
 use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Broker\Enums\LorryHireStatus;
 use App\Domains\Broker\Exceptions\BrokerAuthorizationException;
 use App\Domains\Broker\Exceptions\BrokerConflictException;
 use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\Invoice\Enums\BrokerInvoicePaymentStatus;
-use App\Domains\Company\Enums\GstRegistrationType;
-use App\Domains\Company\Enums\TaxLiability;
 use App\Domains\Company\MasterDataVisibilityResolver;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceCalculator;
 use App\Domains\Numbering\DocumentNumberAllocator;
 use App\Domains\Numbering\Enums\DocumentNumberScopeType;
 use App\Domains\Numbering\Enums\DocumentNumberType;
@@ -24,18 +22,13 @@ use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Domains\Subscription\Enums\SubscriptionModule;
-use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Models\Branch;
-use App\Models\BrokerAdjustment;
 use App\Models\BrokerInvoice;
 use App\Models\BrokerInvoiceLine;
 use App\Models\BrokerInvoicePayment;
 use App\Models\Company;
-use App\Models\GstRate;
-use App\Models\LorryHire;
 use App\Models\LorryReceipt;
 use App\Models\Party;
-use App\Models\State;
 use App\Models\User;
 use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditedTransaction;
@@ -62,7 +55,7 @@ final class BrokerInvoiceService
         private readonly CoreModuleEntitlementResolver $entitlements = new CoreModuleEntitlementResolver,
         private readonly SubscriptionEntitlementGate $entitlementGate = new SubscriptionEntitlementGate,
         private readonly DocumentNumberAllocator $numbers = new DocumentNumberAllocator,
-        private readonly EffectiveGstConfigurationResolver $gstResolver = new EffectiveGstConfigurationResolver,
+        private readonly FtlInvoiceCalculator $calculator = new FtlInvoiceCalculator,
         private readonly MasterDataVisibilityResolver $visibility = new MasterDataVisibilityResolver,
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
     ) {}
@@ -942,6 +935,12 @@ final class BrokerInvoiceService
 
                 $newReceived = bcadd($this->storedDecimal($locked->amount_received), $amountReceived, 2);
                 $newTds = bcadd($this->storedDecimal($locked->customer_tds_amount), $tdsAmount, 2);
+                // OwnFleet Rules §10: cumulative invoice TDS cannot exceed the freight basis stored at issue.
+                if ($locked->tds_basis_freight !== null && bccomp($newTds, $this->storedDecimal($locked->tds_basis_freight), 2) === 1) {
+                    throw ValidationException::withMessages([
+                        'tds_amount' => 'Customer TDS cannot exceed the invoice TDS freight basis.',
+                    ]);
+                }
                 $newBalance = bcsub($remaining, $settlement, 2);
                 if (bccomp($newBalance, '0', 2) === -1) {
                     $newBalance = '0.00';
@@ -963,6 +962,7 @@ final class BrokerInvoiceService
                     'balance_due' => $newBalance,
                     'payment_status' => $paymentStatus->value,
                     'status' => $invoiceStatus,
+                    'charges_locked_at' => $locked->charges_locked_at ?? CarbonImmutable::now('UTC'),
                 ])->save();
 
                 $this->audit->write(
@@ -1308,43 +1308,11 @@ final class BrokerInvoiceService
      */
     private function computeLineAmounts(LorryReceipt $receipt): array
     {
-        $freight = $this->storedDecimal($receipt->freight_total);
-        $charges = $this->storedDecimal($receipt->additional_charges_total);
-        $shortageDamage = $this->sumShortageDamageForHire($receipt->lorryHire);
-
-        $subtotal = bcadd($this->storedDecimal($freight), $this->storedDecimal($charges), 2);
-        $lineTotal = bcsub($subtotal, $this->storedDecimal($shortageDamage), 2);
-        if (bccomp($lineTotal, '0', 2) === -1) {
-            $lineTotal = '0.00';
-        }
-
         return [
             'lorry_receipt_id' => $receipt->id,
             'lr_number' => (string) $receipt->lr_number,
-            'freight_amount' => $freight,
-            'charges_amount' => $charges,
-            'shortage_damage_amount' => $shortageDamage,
-            'line_total' => $lineTotal,
+            ...$this->calculator->lineAmounts([$receipt])[(string) $receipt->id],
         ];
-    }
-
-    private function sumShortageDamageForHire(?LorryHire $hire): string
-    {
-        if ($hire === null) {
-            return '0.00';
-        }
-
-        $sum = BrokerAdjustment::query()
-            ->where('company_id', $hire->company_id)
-            ->where('lorry_hire_id', $hire->id)
-            ->whereNull('deleted_at')
-            ->whereIn('type', [
-                BrokerAdjustmentType::Shortage->value,
-                BrokerAdjustmentType::Damage->value,
-            ])
-            ->sum('amount');
-
-        return $this->money($sum);
     }
 
     /**
@@ -1554,91 +1522,10 @@ final class BrokerInvoiceService
         string $additional,
         ?Party $billingCustomer = null,
     ): array {
-        $taxable = bcadd($this->storedDecimal($baseFreight), $this->storedDecimal($additional), 2);
-        $effective = $this->gstResolver->resolve($company, $branch);
-        $snapshot = is_array($effective->gstRateSnapshot) ? $effective->gstRateSnapshot : [];
-        $ratePercent = '0';
+        $taxableBase = bcadd($this->storedDecimal($baseFreight), $this->storedDecimal($additional), 2);
+        $tax = $this->calculator->taxTotals($company, $branch, $taxableBase, $billingCustomer);
 
-        if (filled($snapshot['rate_percent'] ?? null)) {
-            $ratePercent = (string) $snapshot['rate_percent'];
-        } elseif (filled($effective->gstRateId)) {
-            $rate = GstRate::query()->find($effective->gstRateId);
-            if ($rate !== null) {
-                $snapshot = $rate->toSnapshot();
-                $ratePercent = (string) $rate->rate_percent;
-            }
-        }
-
-        $registration = $effective->registrationType;
-        $taxLiability = $effective->taxLiability ?? TaxLiability::Fcm;
-
-        $cgst = '0.00';
-        $sgst = '0.00';
-        $igst = '0.00';
-        $gstAmount = '0.00';
-        $supplyType = null;
-        $cgstRate = null;
-        $sgstRate = null;
-        $igstRate = null;
-
-        // Effective Branch/Company registration gates taxability.
-        $taxableForGst = $registration === GstRegistrationType::Unregistered
-            || $registration === GstRegistrationType::Composition
-            || bccomp(number_format((float) $ratePercent, 4, '.', ''), '0.0000', 4) <= 0
-            ? false
-            : true;
-
-        if ($taxableForGst) {
-            $supplierState = strtoupper(trim((string) ($effective->supplierState ?? '')));
-            $supplierGstCode = trim((string) ($effective->supplierStateGstCode ?? ''));
-            $customerStateModel = $billingCustomer !== null && filled($billingCustomer->state_id)
-                ? State::query()->whereKey($billingCustomer->state_id)->first()
-                : null;
-            $customerState = strtoupper(trim((string) ($customerStateModel !== null ? $customerStateModel->name : ($billingCustomer !== null ? ($billingCustomer->state ?? '') : ''))));
-            $customerGstCode = trim((string) ($customerStateModel !== null ? $customerStateModel->gst_code : ''));
-            $intraState = ($supplierGstCode !== '' && $customerGstCode !== '' && $supplierGstCode === $customerGstCode)
-                || ($supplierState !== '' && $customerState !== '' && $supplierState === $customerState);
-
-            $supplyType = $intraState ? 'intra_state' : 'inter_state';
-            $halfRate = bcdiv($ratePercent, '2', 4);
-
-            if ($intraState) {
-                $cgstRate = $halfRate;
-                $sgstRate = $halfRate;
-                $cgst = bcmul($taxable, bcdiv($halfRate, '100', 6), 2);
-                $sgst = bcmul($taxable, bcdiv($halfRate, '100', 6), 2);
-                $gstAmount = bcadd($cgst, $sgst, 2);
-            } else {
-                $igstRate = $ratePercent;
-                $igst = bcmul($taxable, bcdiv($ratePercent, '100', 6), 2);
-                $gstAmount = $igst;
-            }
-        }
-
-        // Forward Charge: GST adds to invoice total. RCM: tax shown but not collected in invoice total.
-        $invoiceTotal = $taxLiability === TaxLiability::Rcm
-            ? $taxable
-            : bcadd($taxable, $gstAmount, 2);
-
-        $snapshot = array_merge($snapshot, [
-            'rate_percent' => $ratePercent,
-            'tax_liability' => $taxLiability->value,
-            'gst_registration_type' => $registration?->value,
-            'supplier_gstin' => $effective->gstin,
-            'supplier_state' => $effective->supplierState,
-            'supplier_state_gst_code' => $effective->supplierStateGstCode,
-            'gst_mode' => $effective->mode->value,
-            'supply_type' => $supplyType,
-            'cgst_rate' => $cgstRate,
-            'sgst_rate' => $sgstRate,
-            'igst_rate' => $igstRate,
-            'cgst_amount' => $cgst,
-            'sgst_amount' => $sgst,
-            'igst_amount' => $igst,
-            'gst_amount' => $gstAmount,
-        ]);
-
-        return [$taxable, $gstAmount, $invoiceTotal, $snapshot];
+        return [$tax['taxable_total'], $tax['gst_amount'], $tax['invoice_total'], $tax['gst_rate_snapshot']];
     }
 
     private function assertCanCreate(User $actor, Company $company, Branch $branch): void

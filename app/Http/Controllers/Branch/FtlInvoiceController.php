@@ -10,6 +10,8 @@ use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
 use App\Domains\CustomerInvoice\Ftl\FtlInvoiceService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceChargeType;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceParticularsMode;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\CustomerInvoice\PreviewFtlInvoiceRequest;
@@ -75,6 +77,9 @@ class FtlInvoiceController extends Controller
                 'credit_days' => self::CREDIT_DAYS,
             ],
             'permissions' => ['can_view_freight' => $maySeeFreight],
+            'particularsOptions' => $this->particularsOptions(),
+            'chargeTypeOptions' => $this->chargeOptions(),
+            'chargeDefaults' => [],
             'urls' => $this->urls(),
         ]);
     }
@@ -88,16 +93,29 @@ class FtlInvoiceController extends Controller
         $customer = $this->invoices->resolveCustomer($company, $branch, $request->string('billing_customer_party_id')->toString());
 
         try {
-            $preview = $this->invoices->preview($actor, $company, $branch, $customer, $request->lorryReceiptIds(), $invoice);
+            $preview = $this->invoices->preview(
+                $actor,
+                $company,
+                $branch,
+                $customer,
+                $request->lorryReceiptIds(),
+                $invoice,
+                $request->charges(),
+            );
         } catch (FtlInvoiceConflictException $e) {
             throw ValidationException::withMessages(['lorry_receipt_ids' => $e->getMessage()]);
         }
 
+        $maySeeFreight = $this->freight->viewerMaySeeFreight($actor, $company, $branch);
+
         return response()->json([
-            'totals' => $this->presentation->totals(
-                $preview['totals'],
-                $this->freight->viewerMaySeeFreight($actor, $company, $branch),
-            ),
+            'totals' => $this->presentation->totals($preview['totals'], $maySeeFreight),
+            'charges' => array_map(fn (array $charge): array => [
+                'charge_type' => $charge['charge_type']->value,
+                'description' => $charge['description'],
+                'amount' => $this->freight->presentAmount($charge['amount'], $maySeeFreight),
+                'label' => $this->chargeLabel($charge['charge_type']),
+            ], $preview['charges']),
         ]);
     }
 
@@ -128,14 +146,16 @@ class FtlInvoiceController extends Controller
 
         try {
             $this->invoices->assertEditable($actor, $company, $branch, $brokerInvoice);
-        } catch (FtlInvoiceConflictException|FtlInvoiceAuthorizationException $e) {
+        } catch (FtlInvoiceAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (FtlInvoiceConflictException $e) {
             return redirect()
                 ->route('branch.broker.invoices.show', [$brokerInvoice])
                 ->with('error', $e->getMessage());
         }
 
         $customer = $this->invoices->resolveCustomer($company, $branch, (string) $brokerInvoice->billing_customer_party_id);
-        $brokerInvoice->load(['lines.lorryReceipt']);
+        $brokerInvoice->load(['lines.lorryReceipt', 'charges']);
         $selectedIds = $brokerInvoice->lines->pluck('lorry_receipt_id')->filter()->values()->all();
 
         return Inertia::render('branch/invoices/ftl/form', [
@@ -146,6 +166,7 @@ class FtlInvoiceController extends Controller
                 'invoice_date' => $brokerInvoice->invoice_date?->toDateString(),
                 'due_date' => $brokerInvoice->due_date?->toDateString(),
                 'remark' => $brokerInvoice->remark,
+                'particulars_mode' => $brokerInvoice->particulars_mode ?? TripInvoiceParticularsMode::SeparateLines->value,
             ],
             'customer' => $this->presentation->customer($customer),
             'customerOptions' => [],
@@ -161,6 +182,13 @@ class FtlInvoiceController extends Controller
                 'credit_days' => self::CREDIT_DAYS,
             ],
             'permissions' => ['can_view_freight' => $maySeeFreight],
+            'particularsOptions' => $this->particularsOptions(),
+            'chargeTypeOptions' => $this->chargeOptions(),
+            'chargeDefaults' => $brokerInvoice->charges->map(fn ($charge) => [
+                'charge_type' => $charge->charge_type->value,
+                'description' => $charge->description,
+                'amount' => $this->freight->presentAmount($charge->amount, $maySeeFreight) ?? '0.00',
+            ])->values()->all(),
             'urls' => array_merge($this->urls(), [
                 'update' => route('branch.ftl-invoices.update', [$brokerInvoice], absolute: false),
                 'show' => route('branch.broker.invoices.show', [$brokerInvoice], absolute: false),
@@ -232,8 +260,11 @@ class FtlInvoiceController extends Controller
                 'bilty_count' => $lines->count(),
                 'freight_total' => $amount($sum('freight_amount')),
                 'charges_total' => $amount($sum('charges_amount')),
+                'invoice_charges_total' => $amount($invoice->additional_charges_total ?? '0.00'),
                 'deduction_total' => $amount($sum('shortage_damage_amount')),
                 'taxable_total' => $amount($invoice->taxable_total),
+                'invoice_tds_rate_percent' => $invoice->invoice_tds_rate_percent,
+                'tds_basis_freight' => $amount($invoice->tds_basis_freight),
                 'cgst_amount' => $amount($snapshot['cgst_amount'] ?? '0.00'),
                 'sgst_amount' => $amount($snapshot['sgst_amount'] ?? '0.00'),
                 'igst_amount' => $amount($snapshot['igst_amount'] ?? '0.00'),
@@ -242,6 +273,42 @@ class FtlInvoiceController extends Controller
                 'invoice_total' => $amount($invoice->invoice_total),
             ],
         ];
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function chargeOptions(): array
+    {
+        return collect(TripInvoiceChargeType::cases())->map(fn (TripInvoiceChargeType $type): array => [
+            'value' => $type->value,
+            'label' => $this->chargeLabel($type),
+        ])->values()->all();
+    }
+
+    private function chargeLabel(TripInvoiceChargeType $type): string
+    {
+        return match ($type) {
+            TripInvoiceChargeType::Detention => 'Detention',
+            TripInvoiceChargeType::Demurrage => 'Demurrage',
+            TripInvoiceChargeType::Halting => 'Halting',
+            TripInvoiceChargeType::LoadingSurcharge => 'Loading surcharge',
+            TripInvoiceChargeType::Other => 'Other',
+        };
+    }
+
+    /**
+     * @return array<int, array{value: string, label: string}>
+     */
+    private function particularsOptions(): array
+    {
+        return collect(TripInvoiceParticularsMode::cases())->map(fn (TripInvoiceParticularsMode $mode): array => [
+            'value' => $mode->value,
+            'label' => match ($mode) {
+                TripInvoiceParticularsMode::SeparateLines => 'Separate LR lines',
+                TripInvoiceParticularsMode::CombinedFreight => 'Combined freight + annexure',
+            },
+        ])->values()->all();
     }
 
     /**

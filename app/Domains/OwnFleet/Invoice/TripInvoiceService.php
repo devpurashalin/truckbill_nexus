@@ -8,6 +8,7 @@ use App\Domains\Company\Enums\TaxLiability;
 use App\Domains\Company\MasterDataVisibilityResolver;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceChargeNormalizer;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Numbering\DocumentNumberAllocator;
 use App\Domains\Numbering\Enums\DocumentNumberScopeType;
@@ -53,6 +54,18 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * OwnFleet customer invoices (Rules §10 — sample / non-production workflow).
+ *
+ * @phpstan-type TripInvoiceDraft array{
+ *     customer: Party,
+ *     lines: list<array{receipt: LorryReceipt, trip: Trip, base_freight: numeric-string}>,
+ *     charges: list<array{charge_type: TripInvoiceChargeType, description: string, amount: numeric-string}>,
+ *     base_freight_total: numeric-string,
+ *     additional_charges_total: numeric-string,
+ *     taxable_total: numeric-string,
+ *     gst_amount: numeric-string,
+ *     invoice_total: numeric-string,
+ *     gst_rate_snapshot: array<string, mixed>|null,
+ * }
  */
 final class TripInvoiceService
 {
@@ -66,6 +79,7 @@ final class TripInvoiceService
         private readonly EffectiveGstConfigurationResolver $gstResolver = new EffectiveGstConfigurationResolver,
         private readonly MasterDataVisibilityResolver $visibility = new MasterDataVisibilityResolver,
         private readonly TripInvoiceTdsResolver $tdsResolver = new TripInvoiceTdsResolver,
+        private readonly FtlInvoiceChargeNormalizer $chargeNormalizer = new FtlInvoiceChargeNormalizer,
         private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
     ) {}
 
@@ -195,6 +209,24 @@ final class TripInvoiceService
             lorryReceiptIds: $lorryReceiptIds,
             invoiceType: TripInvoiceType::Consolidated,
             payload: $payload,
+        );
+    }
+
+    /**
+     * @param  list<string>  $lorryReceiptIds
+     * @param  array{charges?: list<array{charge_type: string, description: string, amount: numeric-string|float|int}>}  $payload
+     * @return TripInvoiceDraft
+     */
+    public function preview(Company $company, Branch $branch, User $actor, array $lorryReceiptIds, array $payload): array
+    {
+        $this->assertCanCreate($actor, $company, $branch);
+        $this->assertOwnFleetEntitled($company);
+        $charges = $this->normalizeCharges($payload['charges'] ?? []);
+
+        return $this->withTenant(
+            $company,
+            $branch,
+            fn (): array => $this->draft($company, $branch, array_values(array_unique($lorryReceiptIds)), $charges),
         );
     }
 
@@ -573,6 +605,83 @@ final class TripInvoiceService
 
     /**
      * @param  list<string>  $lorryReceiptIds
+     * @param  list<array{charge_type: TripInvoiceChargeType, description: string, amount: numeric-string}>  $charges
+     * @return TripInvoiceDraft
+     */
+    private function draft(Company $company, Branch $branch, array $lorryReceiptIds, array $charges): array
+    {
+        $receipts = $this->resolveEligibleReceipts($company, $branch, $lorryReceiptIds);
+        $billingCustomerId = (string) $receipts->first()->billing_customer_party_id;
+
+        foreach ($receipts as $receipt) {
+            if ((string) $receipt->billing_customer_party_id !== $billingCustomerId) {
+                throw ValidationException::withMessages([
+                    'lorry_receipt_ids' => 'All LRs must share the same Billing Customer.',
+                ]);
+            }
+        }
+
+        $billingCustomer = Party::query()
+            ->where('company_id', $company->id)
+            ->whereKey($billingCustomerId)
+            ->whereNull('deleted_at')
+            ->firstOrFail();
+
+        $this->assertCustomerRole($company, $billingCustomer);
+
+        $baseFreight = '0.00';
+        $lines = [];
+        foreach ($receipts as $receipt) {
+            $freight = $this->storedDecimal($receipt->freight_total);
+            $baseFreight = bcadd($baseFreight, $freight, 2);
+            $trip = $this->tripFor($receipt) ?? throw new TripInvoiceDomainException('Trip not found for Lorry Receipt.');
+            $lines[] = [
+                'receipt' => $receipt,
+                'trip' => $trip,
+                'base_freight' => $freight,
+            ];
+        }
+
+        $additional = '0.00';
+        foreach ($charges as $charge) {
+            $additional = bcadd($additional, $charge['amount'], 2);
+        }
+
+        [$taxable, $gstAmount, $invoiceTotal, $gstSnapshot] = $this->computeTaxTotals(
+            $company,
+            $branch,
+            $billingCustomer,
+            $baseFreight,
+            $additional,
+        );
+
+        return [
+            'customer' => $billingCustomer,
+            'lines' => $lines,
+            'charges' => $charges,
+            'base_freight_total' => $baseFreight,
+            'additional_charges_total' => $additional,
+            'taxable_total' => $taxable,
+            'gst_amount' => $gstAmount,
+            'invoice_total' => $invoiceTotal,
+            'gst_rate_snapshot' => $gstSnapshot,
+        ];
+    }
+
+    private function tripFor(LorryReceipt $receipt): ?Trip
+    {
+        $trip = $receipt->trip_id !== null
+            ? Trip::query()->where('company_id', $receipt->company_id)->whereKey($receipt->trip_id)->whereNull('deleted_at')->first()
+            : null;
+
+        return $trip ?? Trip::query()
+            ->where('lorry_receipt_id', $receipt->id)
+            ->whereNull('deleted_at')
+            ->first();
+    }
+
+    /**
+     * @param  list<string>  $lorryReceiptIds
      * @return Collection<int, LorryReceipt>
      */
     private function resolveEligibleReceipts(Company $company, Branch $branch, array $lorryReceiptIds): Collection
@@ -588,6 +697,7 @@ final class TripInvoiceService
             ->where('branch_id', $branch->id)
             ->whereIn('id', $lorryReceiptIds)
             ->whereNull('deleted_at')
+            ->orderBy('lr_date')
             ->get();
 
         if ($receipts->count() !== count($lorryReceiptIds)) {
@@ -598,7 +708,7 @@ final class TripInvoiceService
             $this->assertReceiptInvoiceEligible($receipt);
         }
 
-        return $receipts->sortBy('lr_date')->values();
+        return $receipts;
     }
 
     private function assertReceiptInvoiceEligible(LorryReceipt $receipt): void
@@ -648,38 +758,7 @@ final class TripInvoiceService
      */
     private function normalizeCharges(array $raw): array
     {
-        $normalized = [];
-        foreach ($raw as $index => $row) {
-            if (! is_array($row)) {
-                continue;
-            }
-            $type = TripInvoiceChargeType::tryFrom((string) ($row['charge_type'] ?? ''));
-            if ($type === null) {
-                throw ValidationException::withMessages([
-                    "charges.{$index}.charge_type" => 'Invalid additional charge type.',
-                ]);
-            }
-            $description = trim((string) ($row['description'] ?? ''));
-            if ($description === '') {
-                throw ValidationException::withMessages([
-                    "charges.{$index}.description" => 'Description is required.',
-                ]);
-            }
-            $amount = $this->money($row['amount'] ?? null, "charges.{$index}.amount");
-            if (bccomp($amount, '0', 2) !== 1) {
-                throw ValidationException::withMessages([
-                    "charges.{$index}.amount" => 'Additional charge amount must be positive.',
-                ]);
-            }
-
-            $normalized[] = [
-                'charge_type' => $type,
-                'description' => $description,
-                'amount' => $amount,
-            ];
-        }
-
-        return $normalized;
+        return $this->chargeNormalizer->normalize($raw);
     }
 
     /**
@@ -877,18 +956,6 @@ final class TripInvoiceService
                 'billing_customer_party_id' => 'Billing Customer must have an active Customer role.',
             ]);
         }
-    }
-
-    /**
-     * @return numeric-string
-     */
-    private function money(mixed $value, string $field): string
-    {
-        if (! is_numeric($value)) {
-            throw ValidationException::withMessages([$field => 'A valid amount is required.']);
-        }
-
-        return number_format((float) $value, 2, '.', '');
     }
 
     /**

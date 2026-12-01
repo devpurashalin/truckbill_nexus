@@ -37,9 +37,10 @@ class BrokerInvoice extends Model
         'id', 'company_id', 'branch_id', 'lorry_receipt_id', 'lorry_hire_id',
         'billing_customer_party_id', 'invoice_number', 'manual_invoice_number',
         'status', 'payment_status', 'custom_invoice_type',
-        'custom_invoice_details', 'remark',
-        'invoice_date', 'due_date', 'taxable_total', 'gst_amount', 'invoice_total',
-        'amount_received', 'customer_tds_amount', 'balance_due', 'gst_rate_snapshot',
+        'custom_invoice_details', 'remark', 'particulars_mode',
+        'invoice_date', 'due_date', 'taxable_total', 'additional_charges_total', 'gst_amount', 'invoice_total',
+        'amount_received', 'customer_tds_amount', 'invoice_tds_rate_percent', 'tds_basis_freight',
+        'charges_locked_at', 'balance_due', 'gst_rate_snapshot',
         'cancelled_at', 'cancellation_remark', 'created_by_user_id',
     ];
 
@@ -51,13 +52,17 @@ class BrokerInvoice extends Model
             'invoice_date' => 'date',
             'due_date' => 'date',
             'taxable_total' => 'decimal:2',
+            'additional_charges_total' => 'decimal:2',
             'gst_amount' => 'decimal:2',
             'invoice_total' => 'decimal:2',
             'amount_received' => 'decimal:2',
             'customer_tds_amount' => 'decimal:2',
+            'invoice_tds_rate_percent' => 'decimal:2',
+            'tds_basis_freight' => 'decimal:2',
             'balance_due' => 'decimal:2',
             'custom_invoice_details' => 'array',
             'gst_rate_snapshot' => 'array',
+            'charges_locked_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
         ];
     }
@@ -124,6 +129,12 @@ class BrokerInvoice extends Model
     public function billingCustomer(): BelongsTo
     {
         return $this->belongsTo(Party::class, 'billing_customer_party_id');
+    }
+
+    /** @return HasMany<BrokerInvoiceCharge, $this> */
+    public function charges(): HasMany
+    {
+        return $this->hasMany(BrokerInvoiceCharge::class);
     }
 
     /** @return HasMany<BrokerInvoiceLine, $this> */

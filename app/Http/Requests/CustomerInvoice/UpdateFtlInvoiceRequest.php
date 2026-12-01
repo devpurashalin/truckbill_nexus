@@ -23,6 +23,11 @@ class UpdateFtlInvoiceRequest extends FormRequest
             'due_date' => ['nullable', 'date_format:Y-m-d'],
             'remark' => ['nullable', 'string', 'max:500'],
             'edit_remark' => ['required', 'string', 'max:1000'],
+            'particulars_mode' => ['nullable', 'string', 'in:separate_lines,combined_freight'],
+            'charges' => ['nullable', 'array'],
+            'charges.*.charge_type' => ['required_with:charges', 'string'],
+            'charges.*.description' => ['required_with:charges', 'string', 'max:255'],
+            'charges.*.amount' => ['required_with:charges', 'numeric', 'min:0.01'],
         ];
     }
 
@@ -50,6 +55,8 @@ class UpdateFtlInvoiceRequest extends FormRequest
             'due_date' => $this->filled('due_date') ? $this->string('due_date')->toString() : null,
             'remark' => $this->filled('remark') ? $this->string('remark')->toString() : null,
             'edit_remark' => $this->string('edit_remark')->toString(),
+            'particulars_mode' => $this->filled('particulars_mode') ? $this->string('particulars_mode')->toString() : null,
+            'charges' => array_values(array_filter((array) $this->input('charges', []), static fn (mixed $row): bool => is_array($row))),
         ];
     }
 }

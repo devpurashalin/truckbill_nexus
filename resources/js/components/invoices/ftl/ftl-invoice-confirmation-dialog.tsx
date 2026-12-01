@@ -1,34 +1,46 @@
 import type { Errors } from '@inertiajs/core';
-import { FileText, IndianRupee, Truck } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { FileText, IndianRupee, ReceiptText, Truck } from 'lucide-react';
 import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
 import { FinancialValue } from '@/components/form-confirmation/confirmation-financials';
 import { ConfirmationDataTable } from '@/components/form-confirmation/confirmation-data-table';
 import type { ConfirmationColumn } from '@/components/form-confirmation/confirmation-data-table';
-import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationDialog,
+    ConfirmationReasonField,
+} from '@/components/form-confirmation/confirmation-dialog';
 import {
     ConfirmationErrorSummary,
     ConfirmationInfoGrid,
     ConfirmationSection,
 } from '@/components/form-confirmation/confirmation-layout';
+import type { ConfirmationInfoItem } from '@/components/form-confirmation/confirmation-layout';
 import type { ChangeReview } from '@/components/form-confirmation/types';
 import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import { formatDisplayDate } from '@/lib/dates';
 import { formatAmount, formatKgAsMt } from '@/lib/display-format';
 import { parseNumeric } from '@/lib/operational-weight';
 import { cn } from '@/lib/utils';
-import { ftlGstItems } from './ftl-invoice-summary';
+import {
+    FtlFinalAmount,
+    FtlFinancialSummaryList,
+    ftlSupplyLabel,
+} from './ftl-invoice-summary';
 import type {
     FtlBilty,
     FtlBiltyGroup,
+    FtlCharge,
     FtlCustomer,
     FtlInvoiceDetails,
     FtlPreviousState,
     FtlTotals,
 } from './types';
 
-/** Rows per page keeps the review inside the viewport at 1280×800 and 1366×768 (Rules §49). */
+/**
+ * Rows per page keep the review inside the viewport at 1280×800 and 1366×768 (Rules §49). The
+ * edit review shares its column with the change comparison, so it pages sooner.
+ */
 const BILTY_PAGE_SIZE = 5;
+const EDIT_BILTY_PAGE_SIZE = 3;
 
 type SelectedBilty = FtlBilty & { group_label: string };
 
@@ -53,17 +65,6 @@ function groupChips(rows: SelectedBilty[]) {
     }
 
     return [...chips.entries()];
-}
-
-function supplyLabel(totals: FtlTotals): string {
-    if (totals.supply_type === 'intra_state') {
-        return 'Intra-state (CGST + SGST)';
-    }
-    if (totals.supply_type === 'inter_state') {
-        return 'Inter-state (IGST)';
-    }
-
-    return 'GST not charged';
 }
 
 /** `compact` drops Truck and Route so the edit review fits beside the change comparison. */
@@ -101,7 +102,11 @@ function biltyColumns(
         {
             key: 'date',
             header: 'Bilty Date',
-            render: (row) => formatDisplayDate(row.lr_date),
+            render: (row) => (
+                <span className="whitespace-nowrap">
+                    {formatDisplayDate(row.lr_date)}
+                </span>
+            ),
         },
         ...(compact
             ? []
@@ -143,107 +148,63 @@ function biltyColumns(
     return columns;
 }
 
-function FinancialSummaryList({
-    totals,
-    canViewFreight,
-}: {
-    totals: FtlTotals;
-    canViewFreight: boolean;
-}) {
-    const rows: {
-        label: string;
-        value: ReactNode;
-        className?: string;
-    }[] = [
-        { label: 'Total Bilties', value: totals.bilty_count },
+function invoiceInfoItems(
+    customer: FtlCustomer,
+    details: FtlInvoiceDetails,
+    totals: FtlTotals,
+    particularsLabel: string,
+    compact: boolean,
+): ConfirmationInfoItem[] {
+    const items: ConfirmationInfoItem[] = [
+        { label: 'Invoice Number', value: details.invoice_number },
         {
-            label: 'Charged Weight',
-            value: formatKgAsMt(totals.charged_weight_kg),
+            label: 'Invoice Date',
+            value: formatDisplayDate(details.invoice_date),
         },
+        {
+            label: 'Due Date',
+            value: details.due_date
+                ? formatDisplayDate(details.due_date)
+                : 'As per credit days',
+        },
+        { label: 'Supply', value: ftlSupplyLabel(totals) },
+        { label: 'Particulars', value: particularsLabel },
+        { label: 'Customer', value: customer.name },
+        { label: 'Customer GSTIN', value: customer.gstin ?? '' },
     ];
 
-    if (canViewFreight) {
-        rows.push(
+    // Edit review keeps TDS on the financial summary only so the dialog fits §49.
+    if (!compact) {
+        items.push(
             {
-                label: 'Freight',
-                value: (
-                    <FinancialValue
-                        value={totals.freight_total}
-                        role="customerFreight"
-                    />
-                ),
+                label: 'Invoice TDS %',
+                value:
+                    totals.invoice_tds_rate_percent !== null
+                        ? `${totals.invoice_tds_rate_percent}%`
+                        : '—',
             },
             {
-                label: 'Additional Charges',
-                value: formatAmount(totals.charges_total),
+                label: 'TDS Basis (Freight)',
+                value: formatAmount(totals.tds_basis_freight),
             },
             {
-                label: 'Deductions',
-                value: (
-                    <FinancialValue
-                        value={totals.deduction_total}
-                        role="deduction"
-                    />
-                ),
+                label: 'Billing Address',
+                value:
+                    [customer.address, customer.city, customer.state]
+                        .filter(Boolean)
+                        .join(', ') || '',
+                span: 'full',
             },
-            {
-                label: 'Taxable Amount',
-                value: formatAmount(totals.taxable_total),
-                className: 'font-semibold',
-            },
-            {
-                label: 'GST %',
-                value: (
-                    <FinancialValue
-                        value={totals.gst_rate_percent}
-                        role="gst"
-                        format="percent"
-                    />
-                ),
-            },
-            ...ftlGstItems(totals).map((item) => ({
-                label: item.label,
-                value: <FinancialValue value={item.value} role="gst" />,
-            })),
-            { label: 'Round Off', value: formatAmount(totals.round_off) },
         );
     }
 
-    return (
-        <div className="space-y-2">
-            <dl className="grid gap-x-6 text-sm sm:grid-cols-2">
-                {rows.map((row) => (
-                    <div
-                        key={row.label}
-                        className="flex items-baseline justify-between gap-3 border-b border-border/60 py-1"
-                    >
-                        <dt className="text-muted-foreground">{row.label}</dt>
-                        <dd
-                            className={cn(
-                                'text-right tabular-nums',
-                                row.className,
-                            )}
-                        >
-                            {row.value}
-                        </dd>
-                    </div>
-                ))}
-            </dl>
-            {canViewFreight ? (
-                <div
-                    className="flex items-center justify-between gap-3 rounded-md border-2 border-[#2D8CFF] bg-[#2D8CFF]/5 px-3 py-2"
-                    data-testid="ftl-confirmation-final-amount"
-                >
-                    <span className="text-sm font-semibold uppercase">
-                        Final Invoice Amount
-                    </span>
-                    <span className="text-xl font-bold text-[#1F6FD1] tabular-nums">
-                        {formatAmount(totals.invoice_total)}
-                    </span>
-                </div>
-            ) : null}
-        </div>
-    );
+    items.push({
+        label: 'Remarks',
+        value: details.remark.trim() !== '' ? details.remark : null,
+        span: 'full',
+    });
+
+    return items;
 }
 
 function changeRow(
@@ -357,6 +318,59 @@ function revisionChanges(
     return changes;
 }
 
+function SelectedBiltiesSection({
+    rows,
+    canViewFreight,
+    compact,
+}: {
+    rows: SelectedBilty[];
+    canViewFreight: boolean;
+    compact: boolean;
+}) {
+    const chips = compact ? undefined : (
+        <ul
+            className="flex flex-wrap justify-end gap-1.5 text-xs"
+            aria-label="Bilties by Memo / POD"
+        >
+            {groupChips(rows).map(([label, chip]) => (
+                <li
+                    key={label}
+                    className={cn(
+                        'rounded-full border px-2 py-0.5',
+                        label === 'NO POD'
+                            ? 'border-amber-300 bg-amber-50 text-amber-900'
+                            : 'border-border bg-background',
+                    )}
+                >
+                    <span className="font-semibold">
+                        {label === 'NO POD' ? 'NO POD' : `Memo ${label}`}
+                    </span>{' '}
+                    · {chip.count} {chip.count === 1 ? 'Bilty' : 'Bilties'}
+                    {canViewFreight ? ` · ${formatAmount(chip.net)}` : ''}
+                </li>
+            ))}
+        </ul>
+    );
+
+    return (
+        <ConfirmationSection
+            title="Selected Bilties"
+            icon={Truck}
+            tone="route"
+            aside={chips}
+        >
+            <ConfirmationDataTable
+                columns={biltyColumns(canViewFreight, compact)}
+                rows={rows}
+                rowKey={(row) => row.id}
+                pageSize={compact ? EDIT_BILTY_PAGE_SIZE : BILTY_PAGE_SIZE}
+                caption="Selected Bilties"
+                testId="ftl-confirmation-bilties"
+            />
+        </ConfirmationSection>
+    );
+}
+
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -367,6 +381,9 @@ type Props = {
     selected: ReadonlySet<string>;
     totals: FtlTotals;
     previous: FtlPreviousState | null;
+    charges?: FtlCharge[];
+    chargeTypeOptions?: Array<{ value: string; label: string }>;
+    particularsLabel: string;
     canViewFreight: boolean;
     processing: boolean;
     errors: Errors;
@@ -375,8 +392,9 @@ type Props = {
 
 /**
  * Invoice confirmation (Rules §49, invoice tone): invoice information, the selected Bilties in
- * Memo / POD order with NO POD last, and the server-calculated financial summary. Edits add the
- * Previous | Revised comparison and a mandatory Edit Remark.
+ * Memo / POD order with NO POD last, and the server-calculated financial summary. Edits place the
+ * Previous | Revised comparison and the Bilties beside the invoice information, summary and
+ * mandatory Edit Remark so a standard revision fits without scrolling.
  */
 export function FtlInvoiceConfirmationDialog({
     open,
@@ -388,6 +406,9 @@ export function FtlInvoiceConfirmationDialog({
     selected,
     totals,
     previous,
+    charges = [],
+    chargeTypeOptions = [],
+    particularsLabel,
     canViewFreight,
     processing,
     errors,
@@ -400,6 +421,94 @@ export function FtlInvoiceConfirmationDialog({
         isEdit && previous
             ? revisionChanges(previous, details, rows, totals, canViewFreight)
             : [];
+
+    const invoiceInformation = (
+        <ConfirmationSection
+            title="Invoice Information"
+            icon={FileText}
+            tone="business"
+        >
+            <ConfirmationInfoGrid
+                columns={isEdit ? 2 : 3}
+                items={invoiceInfoItems(
+                    customer,
+                    details,
+                    totals,
+                    particularsLabel,
+                    isEdit,
+                )}
+            />
+        </ConfirmationSection>
+    );
+    const financialSummary = (
+        <ConfirmationSection
+            title="Financial Summary"
+            icon={IndianRupee}
+            tone="financial"
+            aside={
+                isEdit && canViewFreight ? (
+                    <FtlFinalAmount totals={totals} inline />
+                ) : undefined
+            }
+        >
+            <FtlFinancialSummaryList
+                totals={totals}
+                canViewFreight={canViewFreight}
+                showFinalAmount={!isEdit}
+            />
+        </ConfirmationSection>
+    );
+
+    const chargeLabels = Object.fromEntries(
+        chargeTypeOptions.map((option) => [option.value, option.label]),
+    );
+    const invoiceCharges =
+        charges.length > 0 ? (
+            <ConfirmationSection
+                title="Invoice Charges"
+                icon={ReceiptText}
+                tone="financial"
+            >
+                <ConfirmationDataTable
+                    columns={[
+                        {
+                            key: 'type',
+                            header: 'Charge',
+                            render: (row: FtlCharge) =>
+                                chargeLabels[row.charge_type] ??
+                                row.charge_type,
+                        },
+                        {
+                            key: 'description',
+                            header: 'Description',
+                            render: (row: FtlCharge) => row.description,
+                        },
+                        ...(canViewFreight
+                            ? [
+                                  {
+                                      key: 'amount',
+                                      header: 'Amount',
+                                      align: 'right' as const,
+                                      render: (row: FtlCharge) =>
+                                          formatAmount(row.amount),
+                                  },
+                              ]
+                            : []),
+                    ]}
+                    rows={charges}
+                    rowKey={(row, index) => `${row.charge_type}-${index}`}
+                    caption="Invoice Charges"
+                    testId="ftl-confirmation-charges"
+                />
+            </ConfirmationSection>
+        ) : null;
+    const bilties = (
+        <SelectedBiltiesSection
+            rows={rows}
+            canViewFreight={canViewFreight}
+            compact={isEdit}
+        />
+    );
 
     return (
         <ConfirmationDialog
@@ -424,6 +533,7 @@ export function FtlInvoiceConfirmationDialog({
                       }
                     : undefined
             }
+            inlineReason={isEdit}
             error={
                 messages.length > 0 ? (
                     <ConfirmationErrorSummary
@@ -434,134 +544,46 @@ export function FtlInvoiceConfirmationDialog({
                 ) : undefined
             }
         >
-            <div className="space-y-3" data-testid="ftl-invoice-confirmation">
-                <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-                    <ConfirmationSection
-                        title="Invoice Information"
-                        icon={FileText}
-                        tone="business"
-                    >
-                        <ConfirmationInfoGrid
-                            columns={3}
-                            items={[
-                                {
-                                    label: 'Invoice Number',
-                                    value: details.invoice_number,
-                                },
-                                {
-                                    label: 'Invoice Date',
-                                    value: formatDisplayDate(
-                                        details.invoice_date,
-                                    ),
-                                },
-                                { label: 'Customer', value: customer.name },
-                                {
-                                    label: 'Customer GSTIN',
-                                    value: customer.gstin ?? '',
-                                },
-                                {
-                                    label: 'Due Date',
-                                    value: details.due_date
-                                        ? formatDisplayDate(details.due_date)
-                                        : 'As per credit days',
-                                },
-                                {
-                                    label: 'Supply',
-                                    value: supplyLabel(totals),
-                                },
-                                {
-                                    label: 'Billing Address',
-                                    value:
-                                        [
-                                            customer.address,
-                                            customer.city,
-                                            customer.state,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(', ') || '',
-                                    span: 'full',
-                                },
-                                details.remark.trim() !== ''
-                                    ? {
-                                          label: 'Remarks',
-                                          value: details.remark,
-                                          span: 'full',
-                                      }
-                                    : { label: 'Remarks', value: null },
-                            ]}
-                        />
-                    </ConfirmationSection>
-                    <ConfirmationSection
-                        title="Financial Summary"
-                        icon={IndianRupee}
-                        tone="financial"
-                    >
-                        <FinancialSummaryList
-                            totals={totals}
-                            canViewFreight={canViewFreight}
-                        />
-                    </ConfirmationSection>
-                </div>
+            {isEdit ? (
                 <div
-                    className={cn(
-                        'grid gap-3',
-                        isEdit && 'lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]',
-                    )}
+                    className="grid gap-2 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"
+                    data-testid="ftl-invoice-confirmation"
                 >
-                    <ConfirmationSection
-                        title="Selected Bilties"
-                        icon={Truck}
-                        tone="route"
-                    >
-                        <ul
-                            className="flex flex-wrap gap-1.5 text-xs"
-                            aria-label="Bilties by Memo / POD"
-                        >
-                            {groupChips(rows).map(([label, chip]) => (
-                                <li
-                                    key={label}
-                                    className={cn(
-                                        'rounded-full border px-2 py-0.5',
-                                        label === 'NO POD'
-                                            ? 'border-amber-300 bg-amber-50 text-amber-900'
-                                            : 'border-border bg-background',
-                                    )}
-                                >
-                                    <span className="font-semibold">
-                                        {label === 'NO POD'
-                                            ? 'NO POD'
-                                            : `Memo ${label}`}
-                                    </span>{' '}
-                                    · {chip.count}{' '}
-                                    {chip.count === 1 ? 'Bilty' : 'Bilties'}
-                                    {canViewFreight
-                                        ? ` · ${formatAmount(chip.net)}`
-                                        : ''}
-                                </li>
-                            ))}
-                        </ul>
-                        <ConfirmationDataTable
-                            columns={biltyColumns(canViewFreight, isEdit)}
-                            rows={rows}
-                            rowKey={(row) => row.id}
-                            pageSize={BILTY_PAGE_SIZE}
-                            caption="Selected Bilties"
-                            testId="ftl-confirmation-bilties"
-                        />
-                    </ConfirmationSection>
-                    {isEdit ? (
+                    <div className="min-w-0 space-y-2">
                         <ConfirmationSection title="Changes" tone="warning">
                             {changes.length > 0 ? (
-                                <ChangeComparisonTable changes={changes} />
+                                <ChangeComparisonTable
+                                    changes={changes}
+                                    compact
+                                />
                             ) : (
                                 <p className="text-sm text-muted-foreground">
                                     No changes to the invoice values.
                                 </p>
                             )}
                         </ConfirmationSection>
-                    ) : null}
+                        {bilties}
+                        {invoiceCharges}
+                    </div>
+                    <div className="min-w-0 space-y-2">
+                        {invoiceInformation}
+                        {financialSummary}
+                        <ConfirmationReasonField />
+                    </div>
                 </div>
-            </div>
+            ) : (
+                <div
+                    className="space-y-3"
+                    data-testid="ftl-invoice-confirmation"
+                >
+                    <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                        {invoiceInformation}
+                        {financialSummary}
+                    </div>
+                    {bilties}
+                    {invoiceCharges}
+                </div>
+            )}
         </ConfirmationDialog>
     );
 }

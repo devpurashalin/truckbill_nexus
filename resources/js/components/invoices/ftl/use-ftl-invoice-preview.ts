@@ -6,6 +6,7 @@ type PreviewRequest = {
     billing_customer_party_id: string;
     lorry_receipt_ids: string[];
     invoice_id: string | null;
+    charges: { charge_type: string; description: string; amount: string }[];
 };
 
 type PreviewResponse = { totals: FtlTotals };
@@ -27,11 +28,13 @@ export function useFtlInvoicePreview({
     customerId,
     lorryReceiptIds,
     invoiceId,
+    charges = [],
 }: {
     url: string;
     customerId: string | null;
     lorryReceiptIds: string[];
     invoiceId: string | null;
+    charges?: { charge_type: string; description: string; amount: string }[];
 }): { totals: FtlTotals | null; loading: boolean; error: string | null } {
     const [settled, setSettled] = useState<SettledPreview | null>(null);
     const { transform, post, cancel } = useHttp<
@@ -40,7 +43,7 @@ export function useFtlInvoicePreview({
     >({});
 
     const ids = useMemo(() => [...lorryReceiptIds].sort(), [lorryReceiptIds]);
-    const key = JSON.stringify([customerId, invoiceId, ids]);
+    const key = JSON.stringify([customerId, invoiceId, ids, charges]);
     const enabled = customerId !== null && ids.length > 0;
 
     useEffect(() => {
@@ -52,6 +55,7 @@ export function useFtlInvoicePreview({
             billing_customer_party_id: customerId,
             lorry_receipt_ids: ids,
             invoice_id: invoiceId,
+            charges,
         };
         const failed = (message: string) =>
             setSettled({ key, totals: null, error: message });

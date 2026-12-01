@@ -45,6 +45,7 @@ use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
 use App\Domains\OwnFleet\Invoice\TripInvoiceService;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
+use App\Domains\OwnFleet\Trip\OwnFleetRouteService;
 use App\Domains\OwnFleet\Trip\TripMovementService;
 use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\Partload\Challan\PartloadChallanService;
@@ -74,6 +75,7 @@ use App\Models\CompanySubscription;
 use App\Models\Crm\Lead;
 use App\Models\Crm\SupportTicket;
 use App\Models\Enquiry;
+use App\Models\EnquiryExternalReference;
 use App\Models\GstRate;
 use App\Models\InternalRoleAssignment;
 use App\Models\LinkedBiltyGroup;
@@ -410,7 +412,6 @@ class LocalDemoWorkspaceSeeder extends Seeder
             [PartyRoleType::Customer->value],
             $companyName === self::COMPANY_A_NAME ? 'Pune' : 'Surat',
         );
-
         if ($companyName === self::COMPANY_A_NAME && $customerParty->default_bilty_charge === null) {
             // Partload-entitled demo customer showcases the conditional Partload Default Charges section.
             $customerParty->forceFill([
@@ -1718,6 +1719,9 @@ class LocalDemoWorkspaceSeeder extends Seeder
         }
     }
 
+    /**
+     * Earlier seeds named the account after its fixture key; those rows are renamed in place.
+     */
     private function ensureBank(
         Company $company,
         Branch $branch,
@@ -2875,6 +2879,15 @@ class LocalDemoWorkspaceSeeder extends Seeder
         array $catalogues,
         string $externalReference,
     ): void {
+        $exists = EnquiryExternalReference::query()
+            ->where('company_id', $company->id)
+            ->where('external_reference', $externalReference)
+            ->exists();
+
+        if ($exists) {
+            return;
+        }
+
         $enquiries->createFromWebsite($company, [
             'external_reference' => $externalReference,
             'customer_name' => 'Website Lead '.$externalReference,
@@ -3422,26 +3435,6 @@ class LocalDemoWorkspaceSeeder extends Seeder
     }
 
     /**
-     * @return list<array{lr_goods_row_id: string, rate_type: string, rate: string, is_fixed_amount: bool}>
-     */
-    private function brokerGoodsLinesFromLorryReceipt(LorryReceipt $lr): array
-    {
-        $lr->loadMissing('goodsRows');
-        $lines = [];
-
-        foreach ($lr->goodsRows as $row) {
-            $lines[] = [
-                'lr_goods_row_id' => (string) $row->id,
-                'rate_type' => $row->freight_rate_type->value,
-                'rate' => (string) $row->freight_rate,
-                'is_fixed_amount' => $row->freight_rate_type === FreightRateType::FixedAmount,
-            ];
-        }
-
-        return $lines;
-    }
-
-    /**
      * Delivery and Memo / POD are independent (Rules §36): one Bilty Delivered without a memo
      * (with a shortage, for the Selected Bilties totals) and one In Progress with a memo.
      *
@@ -3525,6 +3518,26 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 'memo_date' => CarbonImmutable::now()->toDateString(),
             ]);
         }
+    }
+
+    /**
+     * @return list<array{lr_goods_row_id: string, rate_type: string, rate: string, is_fixed_amount: bool}>
+     */
+    private function brokerGoodsLinesFromLorryReceipt(LorryReceipt $lr): array
+    {
+        $lr->loadMissing('goodsRows');
+        $lines = [];
+
+        foreach ($lr->goodsRows as $row) {
+            $lines[] = [
+                'lr_goods_row_id' => (string) $row->id,
+                'rate_type' => $row->freight_rate_type->value,
+                'rate' => (string) $row->freight_rate,
+                'is_fixed_amount' => $row->freight_rate_type === FreightRateType::FixedAmount,
+            ];
+        }
+
+        return $lines;
     }
 
     /**

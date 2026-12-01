@@ -7,6 +7,7 @@ namespace App\Domains\CustomerInvoice\Ftl;
 use App\Domains\Broker\Enums\BrokerAdjustmentType;
 use App\Domains\Company\Enums\GstRegistrationType;
 use App\Domains\Company\Enums\TaxLiability;
+use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceChargeType;
 use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Models\Branch;
 use App\Models\BrokerAdjustment;
@@ -22,8 +23,9 @@ use Illuminate\Support\Collection;
  *
  * Line: Bilty freight + LR additional charges − customer shortage / damage deductions (Broker hires),
  * floored at zero. Invoice: GST on the summed taxable amount under the effective Branch/Company GST
- * configuration; RCM shows GST without collecting it. No round-off policy is approved, so the round
- * off is always zero (PO-FTL-ROUNDOFF Pending).
+ * configuration; RCM shows GST without collecting it. Round Off stays 0.00 with no rounding
+ * (PO-FTL-ROUNDOFF Accepted). Invoice-level custom charges (PO-FTL-OWNFLEET-EXTRAS) add to the
+ * taxable base after Bilty line totals; TDS basis remains base freight only (Rules §10).
  */
 final class FtlInvoiceCalculator
 {
@@ -63,23 +65,30 @@ final class FtlInvoiceCalculator
     }
 
     /**
-     * @param  iterable<LorryReceipt>  $receipts  Receipts with `lorryHire` and `goodsRows` loaded.
+     * @param  iterable<int, LorryReceipt>  $receipts
+     * @param  list<array{charge_type: TripInvoiceChargeType, description: string, amount: numeric-string}>|numeric-string  $invoiceCharges
      * @return array{
      *     lines: array<string, array{freight_amount: numeric-string, charges_amount: numeric-string, shortage_damage_amount: numeric-string, line_total: numeric-string}>,
      *     bilty_count: int,
-     *     charged_weight_kg: string,
-     *     freight_total: string,
-     *     charges_total: string,
-     *     deduction_total: string,
+     *     charged_weight_kg: numeric-string,
+     *     freight_total: numeric-string,
+     *     charges_total: numeric-string,
+     *     invoice_charges_total: numeric-string,
+     *     deduction_total: numeric-string,
      *     taxable_total: string,
      *     gst_amount: string,
-     *     round_off: string,
+     *     round_off: numeric-string,
      *     invoice_total: string,
      *     gst_rate_snapshot: array<string, mixed>
      * }
      */
-    public function invoiceTotals(Company $company, Branch $branch, iterable $receipts, ?Party $billingCustomer): array
-    {
+    public function invoiceTotals(
+        Company $company,
+        Branch $branch,
+        iterable $receipts,
+        ?Party $billingCustomer,
+        array|string $invoiceCharges = [],
+    ): array {
         $receipts = Collection::make($receipts);
         $lines = $this->lineAmounts($receipts);
 
@@ -93,6 +102,11 @@ final class FtlInvoiceCalculator
             $deductions = bcadd($deductions, $line['shortage_damage_amount'], 2);
             $taxableBase = bcadd($taxableBase, $line['line_total'], 2);
         }
+
+        $invoiceChargesTotal = is_string($invoiceCharges)
+            ? $this->decimal($invoiceCharges)
+            : (new FtlInvoiceChargeNormalizer)->total($invoiceCharges);
+        $taxableBase = bcadd($taxableBase, $invoiceChargesTotal, 2);
 
         $chargedWeight = '0.000';
         foreach ($receipts as $receipt) {
@@ -109,6 +123,7 @@ final class FtlInvoiceCalculator
             'charged_weight_kg' => $chargedWeight,
             'freight_total' => $freight,
             'charges_total' => $charges,
+            'invoice_charges_total' => $invoiceChargesTotal,
             'deduction_total' => $deductions,
             'taxable_total' => $tax['taxable_total'],
             'gst_amount' => $tax['gst_amount'],

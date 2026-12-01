@@ -1,5 +1,11 @@
 import { CircleAlert } from 'lucide-react';
-import { useRef, useState, type ReactNode } from 'react';
+import {
+    createContext,
+    useContext,
+    useRef,
+    useState,
+    type ReactNode,
+} from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -53,8 +59,17 @@ export type ConfirmationDialogProps = {
     error?: ReactNode;
     /** Capture a mandatory remark inside the dialog. */
     reason?: FormConfirmationReason;
+    /** Render the remark where the layout places `ConfirmationReasonField` instead of after it. */
+    inlineReason?: boolean;
     confirmDisabled?: boolean;
 };
+
+const ReasonFieldContext = createContext<ReactNode>(null);
+
+/** Slot for the mandatory remark inside a multi-column review (`inlineReason`). */
+export function ConfirmationReasonField() {
+    return <>{useContext(ReasonFieldContext)}</>;
+}
 
 /**
  * Shared confirmation shell (Rules §49): sizing, operation tone, compact header and footer,
@@ -108,15 +123,25 @@ export function ConfirmationDialog({
                     }
                 }}
             >
-                <DialogHeader className="shrink-0 flex-row items-start gap-3 border-b border-border px-5 py-3 pr-12 text-left">
+                <DialogHeader
+                    className={cn(
+                        'shrink-0 flex-row items-start gap-3 border-b border-border pr-12 text-left',
+                        size === 'fullscreen' ? 'px-4 py-2' : 'px-5 py-3',
+                    )}
+                >
                     <span
                         className={cn(
-                            'inline-flex size-9 shrink-0 items-center justify-center rounded-lg ring-1',
+                            'inline-flex shrink-0 items-center justify-center rounded-lg ring-1',
+                            size === 'fullscreen' ? 'size-8' : 'size-9',
                             theme.iconClass,
                         )}
                         aria-hidden
                     >
-                        <Icon className="size-5" />
+                        <Icon
+                            className={
+                                size === 'fullscreen' ? 'size-4' : 'size-5'
+                            }
+                        />
                     </span>
                     <div className="min-w-0 space-y-0.5">
                         <DialogTitle className="text-base leading-snug">
@@ -129,6 +154,7 @@ export function ConfirmationDialog({
                 </DialogHeader>
                 <ConfirmationDialogBody
                     tone={tone}
+                    size={size}
                     processing={processing}
                     onClose={() => onOpenChange(false)}
                     {...bodyProps}
@@ -140,12 +166,13 @@ export function ConfirmationDialog({
 
 type BodyProps = Omit<
     ConfirmationDialogProps,
-    'open' | 'onOpenChange' | 'size' | 'title' | 'description'
+    'open' | 'onOpenChange' | 'title' | 'description'
 > & { processing: boolean; onClose: () => void };
 
 /** Mounted only while open, so the remark and submit guard reset on every opening. */
 function ConfirmationDialogBody({
     tone,
+    size = 'medium',
     children,
     confirmLabel,
     dismissLabel,
@@ -155,6 +182,7 @@ function ConfirmationDialogBody({
     processing,
     error,
     reason,
+    inlineReason = false,
     confirmDisabled = false,
     onClose,
 }: BodyProps) {
@@ -191,10 +219,40 @@ function ConfirmationDialogBody({
 
     const autofocus = { [AUTOFOCUS_ATTRIBUTE]: '' };
 
+    const dense = size === 'fullscreen';
+    const reasonField = reason ? (
+        <div className={cn('space-y-1', dense && 'space-y-1')}>
+            <Label htmlFor="confirmation-reason" required>
+                {reason.label ?? 'Reason'}
+            </Label>
+            <textarea
+                id="confirmation-reason"
+                className={cn(
+                    'w-full rounded-md border border-input bg-background px-3 py-2 text-sm',
+                    dense ? 'min-h-12' : 'min-h-16',
+                )}
+                value={remark}
+                maxLength={1000}
+                placeholder={reason.placeholder}
+                disabled={processing}
+                aria-invalid={Boolean(remarkError ?? reason.error) || undefined}
+                onChange={(event) => {
+                    setRemark(event.target.value);
+                    setRemarkError(null);
+                }}
+                {...autofocus}
+            />
+            <InputError message={remarkError ?? reason.error ?? undefined} />
+        </div>
+    ) : null;
+
     return (
         <>
             <div
-                className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4"
+                className={cn(
+                    'min-h-0 flex-1 overflow-y-auto',
+                    dense ? 'space-y-2 px-4 py-2' : 'space-y-4 px-5 py-4',
+                )}
                 data-confirmation-body
             >
                 {error ? (
@@ -211,38 +269,21 @@ function ConfirmationDialogBody({
                     </div>
                 ) : null}
 
-                {children}
+                <ReasonFieldContext.Provider
+                    value={inlineReason ? reasonField : null}
+                >
+                    {children}
+                </ReasonFieldContext.Provider>
 
-                {reason ? (
-                    <div className="space-y-1.5">
-                        <Label htmlFor="confirmation-reason" required>
-                            {reason.label ?? 'Reason'}
-                        </Label>
-                        <textarea
-                            id="confirmation-reason"
-                            className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                            value={remark}
-                            maxLength={1000}
-                            placeholder={reason.placeholder}
-                            disabled={processing}
-                            aria-invalid={
-                                Boolean(remarkError ?? reason.error) ||
-                                undefined
-                            }
-                            onChange={(event) => {
-                                setRemark(event.target.value);
-                                setRemarkError(null);
-                            }}
-                            {...autofocus}
-                        />
-                        <InputError
-                            message={remarkError ?? reason.error ?? undefined}
-                        />
-                    </div>
-                ) : null}
+                {inlineReason ? null : reasonField}
             </div>
 
-            <DialogFooter className="shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/30 px-5 py-3 sm:flex-row sm:justify-end">
+            <DialogFooter
+                className={cn(
+                    'shrink-0 flex-col-reverse gap-2 border-t border-border bg-muted/30 sm:flex-row sm:justify-end',
+                    dense ? 'px-4 py-2' : 'px-5 py-3',
+                )}
+            >
                 <Button
                     type="button"
                     variant="outline"

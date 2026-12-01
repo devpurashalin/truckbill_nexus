@@ -20,6 +20,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\BrokerInvoicePayment;
 use App\Models\Company;
+use App\Models\LrGoodsRow;
 use App\Models\PartloadInvoicePayment;
 use App\Models\PaymentMode;
 use App\Models\TripInvoice;
@@ -27,12 +28,18 @@ use App\Models\TripInvoiceCharge;
 use App\Models\TripInvoicePayment;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
+use App\Support\Presentation\FtlInvoicePresentation;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
+/**
+ * @phpstan-import-type TripInvoiceDraft from TripInvoiceService
+ */
 class TripInvoiceController extends Controller
 {
     use AuthorizesBranchPanel;
@@ -45,6 +52,7 @@ class TripInvoiceController extends Controller
         private readonly TripInvoiceService $invoices,
         private readonly TripInvoicePaymentService $payments,
         private readonly FreightAmountPresentation $freightPresentation,
+        private readonly FtlInvoicePresentation $ftlPresentation,
         ?CompanyCapabilityResolver $capabilities = null,
     ) {
         $this->capabilities = $capabilities ?? app(CompanyCapabilityResolver::class);
@@ -83,6 +91,7 @@ class TripInvoiceController extends Controller
                 ]),
             'chargeTypeOptions' => $this->chargeOptions(),
             'particularsOptions' => $this->particularsOptions(),
+            'previewUrl' => route('branch.trip-invoices.preview', absolute: false),
             'permissions' => array_merge(
                 $this->invoicePermissions($actor, $company, $branch),
                 ['can_view_freight' => $maySeeFreight],
@@ -134,6 +143,7 @@ class TripInvoiceController extends Controller
                 ]),
             'chargeTypeOptions' => $this->chargeOptions(),
             'particularsOptions' => $this->particularsOptions(),
+            'previewUrl' => route('branch.trip-invoices.preview', absolute: false),
             'filters' => ['billing_customer_party_id' => $billingCustomerId],
             'permissions' => array_merge(
                 $this->invoicePermissions($actor, $company, $branch),
@@ -141,6 +151,34 @@ class TripInvoiceController extends Controller
             ),
             'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
         ]);
+    }
+
+    /**
+     * Server-calculated review payload for the create confirmation; nothing is persisted.
+     */
+    public function preview(Request $request, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertPermission($actor, $company, $branch, PermissionCodes::INVOICE_CREATE);
+
+        $validated = $request->validate([
+            'lorry_receipt_ids' => ['required', 'array', 'min:1'],
+            'lorry_receipt_ids.*' => ['uuid'],
+            ...$this->chargeRules(),
+        ]);
+
+        try {
+            $draft = $this->invoices->preview($company, $branch, $actor, $validated['lorry_receipt_ids'], $validated);
+        } catch (TripInvoiceAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (TripInvoiceConflictException|TripInvoiceDomainException $e) {
+            throw ValidationException::withMessages(['lorry_receipt_ids' => $e->getMessage()]);
+        }
+
+        return response()->json($this->presentDraft(
+            $draft,
+            $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch),
+        ));
     }
 
     public function storeIndividual(Request $request, Company $company, Branch $branch): RedirectResponse
@@ -153,10 +191,7 @@ class TripInvoiceController extends Controller
             'particulars_mode' => ['nullable', 'string'],
             'number_mode' => ['nullable', 'in:auto,manual'],
             'manual_number' => ['nullable', 'string', 'max:64'],
-            'charges' => ['nullable', 'array'],
-            'charges.*.charge_type' => ['required_with:charges', 'string'],
-            'charges.*.description' => ['required_with:charges', 'string', 'max:255'],
-            'charges.*.amount' => ['required_with:charges', 'numeric', 'min:0.01'],
+            ...$this->chargeRules(),
         ]);
 
         try {
@@ -181,10 +216,7 @@ class TripInvoiceController extends Controller
             'particulars_mode' => ['nullable', 'string'],
             'number_mode' => ['nullable', 'in:auto,manual'],
             'manual_number' => ['nullable', 'string', 'max:64'],
-            'charges' => ['nullable', 'array'],
-            'charges.*.charge_type' => ['required_with:charges', 'string'],
-            'charges.*.description' => ['required_with:charges', 'string', 'max:255'],
-            'charges.*.amount' => ['required_with:charges', 'numeric', 'min:0.01'],
+            ...$this->chargeRules(),
         ]);
 
         try {
@@ -300,10 +332,7 @@ class TripInvoiceController extends Controller
 
         $validated = $request->validate([
             'edit_remark' => ['required', 'string', 'max:2000'],
-            'charges' => ['nullable', 'array'],
-            'charges.*.charge_type' => ['required_with:charges', 'string'],
-            'charges.*.description' => ['required_with:charges', 'string', 'max:255'],
-            'charges.*.amount' => ['required_with:charges', 'numeric', 'min:0.01'],
+            ...$this->chargeRules(),
         ]);
 
         $this->invoices->updateCharges($tripInvoice, $actor, $validated);
@@ -598,6 +627,77 @@ class TripInvoiceController extends Controller
             'balance_due',
             'tds_basis_freight',
         ], $maySeeFreight);
+    }
+
+    /**
+     * @return array<string, list<string>>
+     */
+    private function chargeRules(): array
+    {
+        return [
+            'charges' => ['nullable', 'array'],
+            'charges.*.charge_type' => ['required_with:charges', 'string'],
+            'charges.*.description' => ['required_with:charges', 'string', 'max:255'],
+            'charges.*.amount' => ['required_with:charges', 'numeric', 'min:0.01'],
+        ];
+    }
+
+    /**
+     * Confirmation payload in the unified FTL invoice shape so the review reuses its summary.
+     *
+     * @param  TripInvoiceDraft  $draft
+     * @return array<string, mixed>
+     */
+    private function presentDraft(array $draft, bool $maySeeFreight): array
+    {
+        $receipts = EloquentCollection::make(array_column($draft['lines'], 'receipt'))
+            ->load(['goodsRows', 'fromStation', 'toStation']);
+        EloquentCollection::make(array_column($draft['lines'], 'trip'))->load('vehicle');
+        $chargeLabels = array_column($this->chargeOptions(), 'label', 'value');
+
+        $chargedWeight = '0.000';
+        $bilties = [];
+        foreach ($draft['lines'] as $index => $line) {
+            $receipt = $receipts[$index];
+            $weight = $receipt->goodsRows->reduce(
+                fn (string $sum, LrGoodsRow $row): string => bcadd($sum, number_format((float) $row->charged_weight, 3, '.', ''), 3),
+                '0.000',
+            );
+            $chargedWeight = bcadd($chargedWeight, $weight, 3);
+            $bilties[] = [
+                'id' => $receipt->id,
+                'lr_number' => $receipt->lr_number,
+                'lr_date' => $receipt->lr_date?->toDateString(),
+                'vehicle_number' => $line['trip']->vehicle?->registration_number,
+                'from' => $receipt->fromStation->name ?? $receipt->from_text,
+                'to' => $receipt->toStation->name ?? $receipt->to_text,
+                'charged_weight_kg' => $weight,
+                'freight' => $this->freightPresentation->presentAmount($line['base_freight'], $maySeeFreight),
+            ];
+        }
+
+        return [
+            'customer' => $this->ftlPresentation->customer($draft['customer']),
+            'bilties' => $bilties,
+            'charges' => array_map(fn (array $charge): array => [
+                'label' => $chargeLabels[$charge['charge_type']->value],
+                'description' => $charge['description'],
+                'amount' => $this->freightPresentation->presentAmount($charge['amount'], $maySeeFreight),
+            ], $draft['charges']),
+            'totals' => $this->ftlPresentation->totals([
+                'bilty_count' => count($bilties),
+                'charged_weight_kg' => $chargedWeight,
+                'freight_total' => $draft['base_freight_total'],
+                'charges_total' => '0.00',
+                'invoice_charges_total' => $draft['additional_charges_total'],
+                'deduction_total' => '0.00',
+                'taxable_total' => $draft['taxable_total'],
+                'gst_amount' => $draft['gst_amount'],
+                'round_off' => '0.00',
+                'invoice_total' => $draft['invoice_total'],
+                'gst_rate_snapshot' => $draft['gst_rate_snapshot'] ?? [],
+            ], $maySeeFreight),
+        ];
     }
 
     /**

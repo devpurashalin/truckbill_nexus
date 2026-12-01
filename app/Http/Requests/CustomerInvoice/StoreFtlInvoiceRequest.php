@@ -25,6 +25,11 @@ class StoreFtlInvoiceRequest extends FormRequest
             'invoice_number' => ['required', 'string', 'max:64'],
             'suggested_invoice_number' => ['required', 'string', 'max:64'],
             'remark' => ['nullable', 'string', 'max:500'],
+            'particulars_mode' => ['nullable', 'string', 'in:separate_lines,combined_freight'],
+            'charges' => ['nullable', 'array'],
+            'charges.*.charge_type' => ['required_with:charges', 'string'],
+            'charges.*.description' => ['required_with:charges', 'string', 'max:255'],
+            'charges.*.amount' => ['required_with:charges', 'numeric', 'min:0.01'],
         ];
     }
 
@@ -55,6 +60,8 @@ class StoreFtlInvoiceRequest extends FormRequest
             'invoice_number' => $this->string('invoice_number')->trim()->toString(),
             'suggested_invoice_number' => $this->string('suggested_invoice_number')->trim()->toString(),
             'remark' => $this->filled('remark') ? $this->string('remark')->toString() : null,
+            'particulars_mode' => $this->filled('particulars_mode') ? $this->string('particulars_mode')->toString() : null,
+            'charges' => array_values(array_filter((array) $this->input('charges', []), static fn (mixed $row): bool => is_array($row))),
         ];
     }
 }

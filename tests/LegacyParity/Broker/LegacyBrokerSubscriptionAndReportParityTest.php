@@ -699,7 +699,7 @@ test('[LEG-BRO-00304, 00306..00308, 00311..00315, 00318..00319, 00321, 00324] op
         ->assertRedirect(route('branch.invoices.index', ['source' => 'broker']));
     $this->get(route('branch.invoices.index', ['source' => 'broker']))->assertOk();
     $this->get(route('branch.broker.invoices.create'))->assertForbidden();
-    $this->post(route('branch.broker.invoices.store'), [])->assertForbidden();
+    $this->post(route('branch.ftl-invoices.store'), [])->assertForbidden();
     $this->get(route('branch.broker.vouchers.export-payout'))->assertForbidden();
 
     $noFreightViewer = User::factory()->customer()->create(['password' => Hash::make('nofreight-secret')]);

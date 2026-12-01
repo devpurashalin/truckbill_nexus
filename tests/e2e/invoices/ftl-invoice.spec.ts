@@ -58,17 +58,27 @@ async function firstOwnFleetRow(page: Page): Promise<Locator> {
     return row;
 }
 
-async function certifyFtlConfirmation(page: Page, name: string): Promise<void> {
+/**
+ * Screenshots the confirmation at the four certified resolutions. Standard reviews must not
+ * scroll; only paginated bulk reviews in the fullscreen shell are exempt unless `mustFit` is set
+ * (the wide edit review is a standard confirmation and must fit).
+ */
+async function certifyFtlConfirmation(
+    page: Page,
+    name: string,
+    options: { mustFit?: boolean } = {},
+): Promise<void> {
     const dialog = page.getByTestId('confirmation-dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
     const original = page.viewportSize();
-    const fullscreen =
-        (await dialog.getAttribute('data-confirmation-size')) === 'fullscreen';
+    const mustFit =
+        options.mustFit ??
+        (await dialog.getAttribute('data-confirmation-size')) !== 'fullscreen';
 
     for (const viewport of VIEWPORTS) {
         await page.setViewportSize(viewport);
         await expect(dialog).toBeVisible();
-        if (!fullscreen) {
+        if (mustFit) {
             await expect
                 .poll(
                     () =>
@@ -206,7 +216,9 @@ test.describe('Unified FTL customer invoice', () => {
             .check();
         await (await firstOwnFleetRow(page)).getByRole('checkbox').uncheck();
         await page.getByTestId('ftl-review-invoice').click();
-        await certifyFtlConfirmation(page, 'edit-confirmation');
+        await certifyFtlConfirmation(page, 'edit-confirmation', {
+            mustFit: true,
+        });
 
         const editDialog = page.getByTestId('confirmation-dialog');
         await expect(editDialog).toContainText('Added');
@@ -297,5 +309,44 @@ test.describe('Unified FTL customer invoice', () => {
         await dialog.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(dialog).toBeHidden();
         await expect(invoiceNumber).toHaveValue(issuedNumber);
+    });
+
+    test('reviews OwnFleet extras with particulars, invoice charge and TDS highlighting', async ({
+        page,
+    }) => {
+        await loginAndEnterBrokerBranch(page);
+        await openCreateForCustomer(page);
+        await (await firstOwnFleetRow(page)).getByRole('checkbox').check();
+
+        await page
+            .locator('#particulars_mode')
+            .selectOption('combined_freight');
+        await page.getByRole('button', { name: 'Add charge' }).click();
+        const chargeRow = page.getByTestId('ftl-invoice-charge-row').last();
+        await chargeRow
+            .getByTestId('ftl-invoice-charge-type')
+            .selectOption({ label: 'Detention' });
+        await chargeRow
+            .getByTestId('ftl-invoice-charge-description')
+            .fill('E2E detention');
+        await chargeRow.getByTestId('ftl-invoice-charge-amount').fill('250.00');
+
+        await expect(page.getByTestId('ftl-invoice-summary')).toContainText(
+            'Invoice TDS',
+        );
+        await expect(page.getByTestId('ftl-final-amount')).toBeVisible();
+
+        await page.getByTestId('ftl-review-invoice').click();
+        const dialog = page.getByTestId('confirmation-dialog');
+        await expect(dialog).toBeVisible({ timeout: 10_000 });
+        await expect(dialog).toContainText(/Combined freight/i);
+        await expect(dialog).toContainText('E2E detention');
+        await expect(dialog).toContainText('Invoice TDS');
+        await expect(
+            dialog.getByTestId('ftl-confirmation-final-amount'),
+        ).toBeVisible();
+        await certifyFtlConfirmation(page, 'extras-confirmation');
+        await dialog.getByRole('button', { name: 'Back to Edit' }).click();
+        await expect(dialog).toBeHidden();
     });
 });

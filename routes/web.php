@@ -383,10 +383,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/broker/custom-invoices/create', [BrokerInvoiceController::class, 'createCustom'])->name('branch.broker.custom-invoices.create');
             Route::get('/broker/custom-invoices/lr-by-number', [BrokerInvoiceController::class, 'lrByNumber'])->name('branch.broker.custom-invoices.lr-by-number');
             Route::post('/broker/custom-invoices', [BrokerInvoiceController::class, 'storeCustom'])->name('branch.broker.custom-invoices.store');
-            Route::get('/broker/invoices/eligible-lrs', [BrokerInvoiceController::class, 'eligibleLrs'])->name('branch.broker.invoices.eligible-lrs');
-            Route::get('/broker/invoices/numbers', [BrokerInvoiceController::class, 'numbers'])->name('branch.broker.invoices.numbers');
-            Route::post('/broker/invoices/preview', [BrokerInvoiceController::class, 'preview'])->name('branch.broker.invoices.preview');
-            Route::post('/broker/invoices', [BrokerInvoiceController::class, 'store'])->name('branch.broker.invoices.store');
             Route::get('/broker/invoices/{brokerInvoice}', [BrokerInvoiceController::class, 'show'])->name('branch.broker.invoices.show');
             Route::get('/broker/invoices/{brokerInvoice}/edit', [BrokerInvoiceController::class, 'edit'])->name('branch.broker.invoices.edit');
             Route::match(['put', 'patch'], '/broker/invoices/{brokerInvoice}', [BrokerInvoiceController::class, 'update'])->name('branch.broker.invoices.update');
@@ -556,6 +552,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/trip-invoices', [TripInvoiceController::class, 'index'])->name('branch.trip-invoices.index');
             Route::get('/trip-invoices/create', [TripInvoiceController::class, 'create'])->name('branch.trip-invoices.create');
             Route::get('/trip-invoices/consolidate', [TripInvoiceController::class, 'consolidate'])->name('branch.trip-invoices.consolidate');
+            Route::post('/trip-invoices/preview', [TripInvoiceController::class, 'preview'])->name('branch.trip-invoices.preview');
             Route::post('/trip-invoices/individual', [TripInvoiceController::class, 'storeIndividual'])->name('branch.trip-invoices.store-individual');
             Route::post('/trip-invoices/consolidated', [TripInvoiceController::class, 'storeConsolidated'])->name('branch.trip-invoices.store-consolidated');
             Route::get('/trip-invoices/{tripInvoice}', [TripInvoiceController::class, 'show'])->name('branch.trip-invoices.show');

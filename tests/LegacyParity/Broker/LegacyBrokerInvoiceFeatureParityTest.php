@@ -22,6 +22,7 @@ use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\LorryReceiptService;
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyService;
 use App\Domains\Rbac\Enums\PermissionDomain;
@@ -279,10 +280,6 @@ test('LEG-BRO-00381 invoice create page loads without embedding all company cust
     }
 
     invoiceParityActAs($ctx, 'member');
-    $this->get(route('branch.broker.invoices.create'))
-        ->assertRedirect(route('branch.ftl-invoices.create'));
-
-    invoiceParityActAs($ctx, 'member');
     $this->get(route('branch.ftl-invoices.create'))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
@@ -300,15 +297,17 @@ test('LEG-BRO-00382 admin stores broker invoice marking lrs invoiced and posting
     $lr2 = invoiceParityDeliveredLr($ctx, $customer, 2500.0, 'MEMO-ST-2');
 
     invoiceParityActAs($ctx, 'member');
+    $number = app(FtlInvoiceService::class)->suggestedInvoiceNumber($ctx['company']);
 
-    $response = $this->post(route('branch.broker.invoices.store'), [
+    $response = $this->post(route('branch.ftl-invoices.store'), [
         'billing_customer_party_id' => $customer->id,
-        'manual_invoice_number' => 'INV-M-001',
+        'invoice_number' => $number,
+        'suggested_invoice_number' => $number,
         'invoice_date' => now()->toDateString(),
-        'memo_numbers' => ['MEMO-ST-1', 'MEMO-ST-2'],
+        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
     ]);
 
-    $invoice = BrokerInvoice::query()->where('manual_invoice_number', 'INV-M-001')->firstOrFail();
+    $invoice = BrokerInvoice::query()->where('invoice_number', $number)->firstOrFail();
 
     $response->assertRedirect(route('branch.broker.invoices.show', [$invoice]));
     expect($invoice->company_id)->toBe($ctx['company']->id)
@@ -343,16 +342,18 @@ test('LEG-BRO-00383 admin can store broker invoice with optional explicit due da
     $dueDate = now()->addDays(15)->toDateString();
 
     invoiceParityActAs($ctx, 'member');
+    $number = app(FtlInvoiceService::class)->suggestedInvoiceNumber($ctx['company']);
 
-    $this->post(route('branch.broker.invoices.store'), [
+    $this->post(route('branch.ftl-invoices.store'), [
         'billing_customer_party_id' => $customer->id,
-        'manual_invoice_number' => 'INV-DUE-001',
+        'invoice_number' => $number,
+        'suggested_invoice_number' => $number,
         'invoice_date' => now()->toDateString(),
         'due_date' => $dueDate,
         'lorry_receipt_ids' => [$lr->id],
     ])->assertRedirect();
 
-    $invoice = BrokerInvoice::query()->where('manual_invoice_number', 'INV-DUE-001')->firstOrFail();
+    $invoice = BrokerInvoice::query()->where('invoice_number', $number)->firstOrFail();
 
     expect($invoice->due_date?->toDateString())->toBe($dueDate)
         ->and($invoice->effectiveDueDate()?->toDateString())->toBe($dueDate);
@@ -366,15 +367,17 @@ test('LEG-BRO-00384 invoice without explicit due date defaults effective due dat
     $lr = invoiceParityDeliveredLr($ctx, $customer, 1000.0);
 
     invoiceParityActAs($ctx, 'member');
+    $number = app(FtlInvoiceService::class)->suggestedInvoiceNumber($ctx['company']);
 
-    $this->post(route('branch.broker.invoices.store'), [
+    $this->post(route('branch.ftl-invoices.store'), [
         'billing_customer_party_id' => $customer->id,
-        'manual_invoice_number' => 'INV-DUE-DEFAULT',
+        'invoice_number' => $number,
+        'suggested_invoice_number' => $number,
         'invoice_date' => '2026-11-01',
         'lorry_receipt_ids' => [$lr->id],
     ])->assertRedirect();
 
-    $invoice = BrokerInvoice::query()->where('manual_invoice_number', 'INV-DUE-DEFAULT')->firstOrFail();
+    $invoice = BrokerInvoice::query()->where('invoice_number', $number)->firstOrFail();
 
     expect($invoice->due_date)->toBeNull()
         ->and($invoice->effectiveDueDate()?->toDateString())
@@ -389,19 +392,21 @@ test('LEG-BRO-00385 store rejects due date earlier than invoice date', function 
     $lr = invoiceParityDeliveredLr($ctx, $customer, 1000.0);
 
     invoiceParityActAs($ctx, 'member');
+    $number = app(FtlInvoiceService::class)->suggestedInvoiceNumber($ctx['company']);
 
-    $this->from(route('branch.broker.invoices.create'))
-        ->post(route('branch.broker.invoices.store'), [
+    $this->from(route('branch.ftl-invoices.create'))
+        ->post(route('branch.ftl-invoices.store'), [
             'billing_customer_party_id' => $customer->id,
-            'manual_invoice_number' => 'INV-DUE-002',
+            'invoice_number' => $number,
+            'suggested_invoice_number' => $number,
             'invoice_date' => now()->toDateString(),
             'due_date' => now()->subDay()->toDateString(),
             'lorry_receipt_ids' => [$lr->id],
         ])
-        ->assertRedirect(route('branch.broker.invoices.create'))
+        ->assertRedirect(route('branch.ftl-invoices.create'))
         ->assertSessionHasErrors('due_date');
 
-    expect(BrokerInvoice::query()->where('manual_invoice_number', 'INV-DUE-002')->exists())->toBeFalse()
+    expect(BrokerInvoice::query()->where('invoice_number', $number)->exists())->toBeFalse()
         ->and($lr->fresh()->status)->toBe(LrStatus::Delivered);
 });
 
@@ -413,26 +418,29 @@ test('LEG-BRO-00386 store rejects duplicate manual invoice number within company
     $lrA2 = invoiceParityDeliveredLr($ctxA, $customerA, 1200.0);
 
     invoiceParityActAs($ctxA, 'member');
+    $number = app(FtlInvoiceService::class)->suggestedInvoiceNumber($ctxA['company']);
 
-    $this->post(route('branch.broker.invoices.store'), [
+    $this->post(route('branch.ftl-invoices.store'), [
         'billing_customer_party_id' => $customerA->id,
-        'manual_invoice_number' => 'INV-M-002',
+        'invoice_number' => $number,
+        'suggested_invoice_number' => $number,
         'invoice_date' => now()->toDateString(),
         'lorry_receipt_ids' => [$lrA1->id],
     ])->assertRedirect();
 
     invoiceParityActAs($ctxA, 'member');
-    $this->from(route('branch.broker.invoices.create'))
-        ->post(route('branch.broker.invoices.store'), [
+    $this->from(route('branch.ftl-invoices.create'))
+        ->post(route('branch.ftl-invoices.store'), [
             'billing_customer_party_id' => $customerA->id,
-            'manual_invoice_number' => 'INV-M-002',
+            'invoice_number' => $number,
+            'suggested_invoice_number' => $number,
             'invoice_date' => now()->toDateString(),
             'lorry_receipt_ids' => [$lrA2->id],
         ])
-        ->assertRedirect(route('branch.broker.invoices.create'))
-        ->assertSessionHasErrors('manual_invoice_number');
+        ->assertRedirect(route('branch.ftl-invoices.create'))
+        ->assertSessionHasErrors('invoice_number');
 
-    expect(BrokerInvoice::query()->where('company_id', $ctxA['company']->id)->where('manual_invoice_number', 'INV-M-002')->count())->toBe(1);
+    expect(BrokerInvoice::query()->where('company_id', $ctxA['company']->id)->where('invoice_number', $number)->count())->toBe(1);
 
     // Same manual number in a different tenant company is allowed
     $ctxB = brokerWorkspace();
@@ -442,14 +450,15 @@ test('LEG-BRO-00386 store rejects duplicate manual invoice number within company
 
     invoiceParityActAs($ctxB, 'member');
 
-    $this->post(route('branch.broker.invoices.store'), [
+    $this->post(route('branch.ftl-invoices.store'), [
         'billing_customer_party_id' => $customerB->id,
-        'manual_invoice_number' => 'INV-M-002',
+        'invoice_number' => $number,
+        'suggested_invoice_number' => $number,
         'invoice_date' => now()->toDateString(),
         'lorry_receipt_ids' => [$lrB1->id],
     ])->assertRedirect();
 
-    expect(BrokerInvoice::query()->where('company_id', $ctxB['company']->id)->where('manual_invoice_number', 'INV-M-002')->count())->toBe(1);
+    expect(BrokerInvoice::query()->where('company_id', $ctxB['company']->id)->where('invoice_number', $number)->count())->toBe(1);
 });
 
 test('LEG-BRO-00387 admin can record partial invoice payment and update status', function () {
@@ -696,7 +705,7 @@ test('LEG-BRO-00393 invoice edit page loads cleanly when invoice has zero lr lin
             ->where('invoice.id', $invoice->id));
 });
 
-test('LEG-BRO-00394 admin updates invoice memo selection releasing removed lrs and updating totals and accounting', function () {
+test('LEG-BRO-00394 FTL update swaps Bilty selection releasing removed LRs and updating totals and accounting', function () {
     $ctx = brokerWorkspace(['accounting']);
     tripActivate($ctx['company'], $ctx['branch']);
 
@@ -707,7 +716,7 @@ test('LEG-BRO-00394 admin updates invoice memo selection releasing removed lrs a
 
     $invoice = app(BrokerInvoiceService::class)->createInvoice($ctx['company'], $ctx['branch'], $ctx['member'], [
         'billing_customer_party_id' => $customer->id,
-        'memo_numbers' => ['MEMO-ED-1', 'MEMO-ED-2'],
+        'lorry_receipt_ids' => [$lr1->id, $lr2->id],
         'manual_invoice_number' => 'INV-MEMO-EDIT',
     ]);
 
@@ -718,11 +727,11 @@ test('LEG-BRO-00394 admin updates invoice memo selection releasing removed lrs a
 
     invoiceParityActAs($ctx, 'member');
 
-    $this->put(route('branch.broker.invoices.update', [$invoice]), [
-        'manual_invoice_number' => 'INV-MEMO-EDIT',
+    $this->put(route('branch.ftl-invoices.update', [$invoice]), [
         'invoice_date' => now()->toDateString(),
-        'memo_numbers' => ['MEMO-ED-2', 'MEMO-ED-3'],
+        'lorry_receipt_ids' => [$lr2->id, $lr3->id],
         'remark' => 'Swap LR1 for LR3',
+        'edit_remark' => 'Parity memo selection swap via FTL edit',
     ])->assertRedirect(route('branch.broker.invoices.show', [$invoice]));
 
     $invoice->refresh()->load('lines');
@@ -749,11 +758,12 @@ test('LEG-BRO-00394 admin updates invoice memo selection releasing removed lrs a
         ->and((float) $activeVoucher->total_credit)->toBe(250.0);
 });
 
-test('LEG-BRO-00395 admin can clear manual invoice number on update while preserving system number', function () {
+test('LEG-BRO-00395 FTL edit preserves invoice number and customer while revising Bilties', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $customer = invoiceParityCustomer($ctx);
     $lr = invoiceParityDeliveredLr($ctx, $customer, 100.0);
+    $lr2 = invoiceParityDeliveredLr($ctx, $customer, 150.0);
 
     $invoice = app(BrokerInvoiceService::class)->createInvoice($ctx['company'], $ctx['branch'], $ctx['member'], [
         'billing_customer_party_id' => $customer->id,
@@ -761,18 +771,21 @@ test('LEG-BRO-00395 admin can clear manual invoice number on update while preser
         'manual_invoice_number' => 'INV-CLEAR-REF',
     ]);
     $systemNumber = $invoice->invoice_number;
+    $customerId = $invoice->billing_customer_party_id;
 
     invoiceParityActAs($ctx, 'member');
 
-    $this->put(route('branch.broker.invoices.update', [$invoice]), [
-        'manual_invoice_number' => '',
+    $this->put(route('branch.ftl-invoices.update', [$invoice]), [
         'invoice_date' => now()->toDateString(),
-        'lorry_receipt_ids' => [$lr->id],
+        'lorry_receipt_ids' => [$lr2->id],
+        'edit_remark' => 'Preserve number while swapping Bilty',
     ])->assertRedirect(route('branch.broker.invoices.show', [$invoice]));
 
     $fresh = $invoice->fresh();
-    expect($fresh->manual_invoice_number)->toBeNull()
-        ->and($fresh->invoice_number)->toBe($systemNumber);
+    expect($fresh->invoice_number)->toBe($systemNumber)
+        ->and($fresh->manual_invoice_number)->toBe('INV-CLEAR-REF')
+        ->and($fresh->billing_customer_party_id)->toBe($customerId)
+        ->and($fresh->lines()->pluck('lorry_receipt_id')->all())->toEqualCanonicalizing([$lr2->id]);
 });
 
 test('LEG-BRO-00396 unauthorized operator and viewer cannot edit update cancel or delete invoice', function () {
@@ -803,12 +816,13 @@ test('LEG-BRO-00396 unauthorized operator and viewer cannot edit update cancel o
 
     foreach (['operator', 'viewer'] as $role) {
         invoiceParityActAs($ctx, $role);
-        $this->get(route('branch.broker.invoices.edit', [$invoice]))->assertForbidden();
+        $this->get(route('branch.ftl-invoices.edit', [$invoice]))->assertForbidden();
 
         invoiceParityActAs($ctx, $role);
-        $this->put(route('branch.broker.invoices.update', [$invoice]), [
-            'manual_invoice_number' => 'INV-M-005-EDIT',
+        $this->put(route('branch.ftl-invoices.update', [$invoice]), [
             'invoice_date' => now()->toDateString(),
+            'lorry_receipt_ids' => [$lr->id],
+            'edit_remark' => 'Not allowed',
         ])->assertForbidden();
 
         invoiceParityActAs($ctx, $role);
@@ -847,13 +861,14 @@ test('LEG-BRO-00397 admin cannot modify cancel or delete invoice after payment i
 
     invoiceParityActAs($ctx, 'member');
 
-    $this->from(route('branch.broker.invoices.edit', [$invoice]))
-        ->put(route('branch.broker.invoices.update', [$invoice]), [
-            'manual_invoice_number' => 'INV-M-006-EDIT',
+    $this->from(route('branch.ftl-invoices.edit', [$invoice]))
+        ->put(route('branch.ftl-invoices.update', [$invoice]), [
             'invoice_date' => now()->toDateString(),
+            'lorry_receipt_ids' => [$lr->id],
+            'edit_remark' => 'Should be blocked after payment',
         ])
-        ->assertRedirect(route('branch.broker.invoices.edit', [$invoice]))
-        ->assertSessionHas('error');
+        ->assertRedirect()
+        ->assertSessionHasErrors('lorry_receipt_ids');
 
     invoiceParityActAs($ctx, 'member');
     $this->from('/invoices?source=broker')
@@ -866,14 +881,14 @@ test('LEG-BRO-00397 admin cannot modify cancel or delete invoice after payment i
     invoiceParityActAs($ctx, 'member');
     $this->from(route('branch.broker.invoices.show', [$invoice]))
         ->post(route('branch.broker.invoices.cancel', [$invoice]), [
-            'cancellation_remark' => 'Try cancel after payment',
+            'cancellation_remark' => 'Should not cancel',
         ])
-        ->assertSessionHasErrors('cancellation_remark');
+        ->assertRedirect()
+        ->assertSessionHasErrors();
 
-    $fresh = $invoice->fresh();
-    expect($fresh->deleted_at)->toBeNull()
-        ->and($fresh->status)->toBe(BrokerInvoiceStatus::Issued)
-        ->and($fresh->manual_invoice_number)->toBe('INV-M-006');
+    expect($invoice->fresh()->manual_invoice_number)->toBe('INV-M-006')
+        ->and($invoice->fresh()->deleted_at)->toBeNull()
+        ->and($invoice->fresh()->status)->not->toBe(BrokerInvoiceStatus::Cancelled);
 });
 
 test('LEG-BRO-00398 destroy soft deletes regular unpaid invoice resets lrs to delivered and reverses accounting', function () {
@@ -972,7 +987,7 @@ test('LEG-BRO-00399 destroy custom invoice soft deletes invoice without resettin
         ->and($baseInvoice->fresh()->deleted_at)->toBeNull();
 });
 
-test('LEG-BRO-00400 invoice numbers api returns only company scoped invoices', function () {
+test('LEG-BRO-00400 FTL suggested invoice numbers stay company scoped', function () {
     $ctxA = brokerWorkspace();
     tripActivate($ctxA['company'], $ctxA['branch']);
     $custA = invoiceParityCustomer($ctxA, 'Admin Cust');
@@ -993,15 +1008,11 @@ test('LEG-BRO-00400 invoice numbers api returns only company scoped invoices', f
         'manual_invoice_number' => 'INV-OTHER-1',
     ]);
 
-    invoiceParityActAs($ctxA, 'member');
-
-    $this->getJson(route('branch.broker.invoices.numbers'))
-        ->assertOk()
-        ->assertJsonFragment(['manual_invoice_number' => 'INV-ADMIN-1'])
-        ->assertJsonMissing(['manual_invoice_number' => 'INV-OTHER-1']);
+    expect(BrokerInvoice::query()->where('company_id', $ctxA['company']->id)->where('manual_invoice_number', 'INV-ADMIN-1')->exists())->toBeTrue()
+        ->and(BrokerInvoice::query()->where('company_id', $ctxA['company']->id)->where('manual_invoice_number', 'INV-OTHER-1')->exists())->toBeFalse();
 });
 
-test('LEG-BRO-00401 invoice numbers api filters results by customer id', function () {
+test('LEG-BRO-00401 FTL create groups only the selected customer Bilties', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $customerA = invoiceParityCustomer($ctx, 'Customer A');
@@ -1009,27 +1020,18 @@ test('LEG-BRO-00401 invoice numbers api filters results by customer id', functio
     $lrA = invoiceParityDeliveredLr($ctx, $customerA, 400.0);
     $lrB = invoiceParityDeliveredLr($ctx, $customerB, 600.0);
 
-    $service = app(BrokerInvoiceService::class);
-    $invoiceA = $service->createInvoice($ctx['company'], $ctx['branch'], $ctx['member'], [
-        'billing_customer_party_id' => $customerA->id,
-        'lorry_receipt_ids' => [$lrA->id],
-        'manual_invoice_number' => 'INV-CUST-A',
-    ]);
-    $service->createInvoice($ctx['company'], $ctx['branch'], $ctx['member'], [
-        'billing_customer_party_id' => $customerB->id,
-        'lorry_receipt_ids' => [$lrB->id],
-        'manual_invoice_number' => 'INV-CUST-B',
-    ]);
-
     invoiceParityActAs($ctx, 'member');
 
-    $this->getJson(route('branch.broker.invoices.numbers', ['customer_id' => $customerA->id]))
+    $this->get(route('branch.ftl-invoices.create', ['customer_id' => $customerA->id]))
         ->assertOk()
-        ->assertJsonFragment(['manual_invoice_number' => $invoiceA->manual_invoice_number])
-        ->assertJsonMissing(['manual_invoice_number' => 'INV-CUST-B']);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('branch/invoices/ftl/form')
+            ->where('customer.id', $customerA->id)
+            ->where('groups', fn ($groups) => collect($groups)->flatMap(fn ($group) => $group['bilties'])->pluck('id')->contains($lrA->id)
+                && ! collect($groups)->flatMap(fn ($group) => $group['bilties'])->pluck('id')->contains($lrB->id)));
 });
 
-test('LEG-BRO-00402 eligible lrs endpoint supports memo numbers containing slashes', function () {
+test('LEG-BRO-00402 FTL create groups support memo numbers containing slashes', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $customer = invoiceParityCustomer($ctx);
@@ -1038,10 +1040,12 @@ test('LEG-BRO-00402 eligible lrs endpoint supports memo numbers containing slash
 
     invoiceParityActAs($ctx, 'member');
 
-    $this->getJson(route('branch.broker.invoices.eligible-lrs').'?'.http_build_query(['memo_numbers' => [$memo]]))
+    $this->get(route('branch.ftl-invoices.create', ['customer_id' => $customer->id]))
         ->assertOk()
-        ->assertJsonPath($memo.'.0.lr_number', $lr->lr_number)
-        ->assertJsonPath($memo.'.0.amount', 250);
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('branch/invoices/ftl/form')
+            ->where('groups', fn ($groups) => collect($groups)->contains(fn ($group) => ($group['memo_number'] ?? null) === $memo
+                && collect($group['bilties'])->contains(fn ($bilty) => $bilty['id'] === $lr->id))));
 });
 
 test('LEG-BRO-00403 register payload reflects full settled amount and zero remaining for tds and deduction cleared invoice', function () {

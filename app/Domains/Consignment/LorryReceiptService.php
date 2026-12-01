@@ -297,6 +297,12 @@ final class LorryReceiptService
         $this->ensureTenantMatches($company, $branch);
         $this->assertBelongsToBranch($lorryReceipt, $company, $branch);
 
+        if ($lorryReceipt->status === LrStatus::Invoiced) {
+            throw ValidationException::withMessages([
+                'status' => 'Invoiced Bilties cannot be edited. Cancel the customer invoice to release the Bilty first.',
+            ]);
+        }
+
         if ($lorryReceipt->status !== LrStatus::Pending) {
             throw new LorryReceiptDomainException('Only pending Lorry Receipts can be edited.');
         }
