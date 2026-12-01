@@ -1,5 +1,11 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { Landmark, Wallet } from 'lucide-react';
+import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
 import {
     QUICK_ADD_SELECT_CLASS,
     QuickAddField,
@@ -8,8 +14,9 @@ import {
     QuickAddSheet,
 } from '@/components/quick-add-sheet';
 import { Input } from '@/components/ui/input';
-import { getCsrfToken } from '@/lib/csrf';
-import { useMemo, useState } from 'react';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
+import { maskAccountNumber } from '@/lib/account-number-mask';
+import { useState } from 'react';
 
 export type QuickCreatedBankCashAccount = {
     id: string;
@@ -71,39 +78,16 @@ export function QuickCreateBankCashSheet({
     onCreated,
 }: Props) {
     const [draft, setDraft] = useState<Draft>(EMPTY);
-    const [errors, setErrors] = useState<Record<string, string[] | string>>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-
-    const reviewFields = useMemo<FieldReview[]>(
-        () => [
-            {
-                label: 'Account Type',
-                value: draft.account_kind === 'bank' ? 'Bank' : 'Cash',
-            },
-            { label: 'Account Name', value: draft.name },
-            ...(draft.account_kind === 'bank'
-                ? [
-                      {
-                          label: 'Bank Name',
-                          value:
-                              draft.bank_name.trim() !== ''
-                                  ? draft.bank_name
-                                  : '—',
-                      },
-                  ]
-                : []),
-        ],
-        [draft],
-    );
+    const request = useQuickAddRequest('account');
+    const errors = request.fieldErrors;
 
     const reset = () => {
         setDraft(EMPTY);
-        setErrors({});
         setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -119,7 +103,7 @@ export function QuickCreateBankCashSheet({
 
     const openConfirm = () => {
         setFormError(null);
-        setErrors({});
+        request.reset();
         if (draft.name.trim() === '') {
             setFormError('Name is required.');
             return;
@@ -135,10 +119,6 @@ export function QuickCreateBankCashSheet({
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
         const payload: Record<string, string> = {
             account_kind: draft.account_kind,
             name: draft.name.trim(),
@@ -159,64 +139,15 @@ export function QuickCreateBankCashSheet({
             }
         }
 
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify(payload),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                message?: string;
-                errors?: Record<string, string[] | string>;
-                data?: QuickCreatedBankCashAccount;
-            } | null;
-
-            if (!response.ok) {
-                if (json?.errors) {
-                    setErrors(json.errors);
-                }
-                setFormError(
-                    json?.message ??
-                        'Could not create account. Check the form and try again.',
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
-            const created = parseCreatedAccount(json);
-            if (created === null) {
-                setFormError(
-                    'Account was created but the response was incomplete.',
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
+        const created = await request.create(
+            storeUrl,
+            payload,
+            parseCreatedAccount,
+        );
+        if (created) {
             onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Network error while creating account.');
-            setConfirmOpen(false);
-            setProcessing(false);
         }
-    };
-
-    const firstError = (key: string): string | undefined => {
-        const value = errors[key];
-        if (Array.isArray(value)) {
-            return value[0];
-        }
-        return typeof value === 'string' ? value : undefined;
     };
 
     const isBank = draft.account_kind === 'bank';
@@ -231,8 +162,8 @@ export function QuickCreateBankCashSheet({
                 size="standard"
                 onSubmit={openConfirm}
                 submitLabel="Create Account"
-                processing={processing}
-                formError={formError}
+                processing={request.processing}
+                formError={formError ?? request.failure?.message}
             >
                 <QuickAddSection title="Account Information">
                     <QuickAddGrid cols={2}>
@@ -240,7 +171,7 @@ export function QuickCreateBankCashSheet({
                             label="Account Type"
                             htmlFor="bank-cash-kind"
                             required
-                            error={firstError('account_kind')}
+                            error={errors.account_kind}
                         >
                             <select
                                 id="bank-cash-kind"
@@ -261,7 +192,7 @@ export function QuickCreateBankCashSheet({
                             label="Account Name"
                             htmlFor="bank-cash-name"
                             required
-                            error={firstError('name')}
+                            error={errors.name}
                         >
                             <Input
                                 id="bank-cash-name"
@@ -278,7 +209,7 @@ export function QuickCreateBankCashSheet({
                                 <QuickAddField
                                     label="Bank Name"
                                     htmlFor="bank-cash-bank-name"
-                                    error={firstError('bank_name')}
+                                    error={errors.bank_name}
                                 >
                                     <Input
                                         id="bank-cash-bank-name"
@@ -294,7 +225,7 @@ export function QuickCreateBankCashSheet({
                                 <QuickAddField
                                     label="Account Holder"
                                     htmlFor="bank-cash-holder"
-                                    error={firstError('account_holder_name')}
+                                    error={errors.account_holder_name}
                                 >
                                     <Input
                                         id="bank-cash-holder"
@@ -311,7 +242,7 @@ export function QuickCreateBankCashSheet({
                                     label="Account Number"
                                     htmlFor="bank-cash-account-number"
                                     required
-                                    error={firstError('account_number')}
+                                    error={errors.account_number}
                                 >
                                     <Input
                                         id="bank-cash-account-number"
@@ -328,7 +259,7 @@ export function QuickCreateBankCashSheet({
                                 <QuickAddField
                                     label="IFSC"
                                     htmlFor="bank-cash-ifsc"
-                                    error={firstError('ifsc')}
+                                    error={errors.ifsc}
                                 >
                                     <Input
                                         id="bank-cash-ifsc"
@@ -344,19 +275,76 @@ export function QuickCreateBankCashSheet({
                 </QuickAddSection>
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title="Confirm Bank / Cash account"
+                tone="create"
+                size="compact"
+                title="Confirm Bank / Cash Account"
                 description="Create this account and select it on the form."
-                mode="create"
-                fields={reviewFields}
-                confirmLabel="Create"
-                processing={processing}
+                processing={request.processing}
+                error={
+                    request.failure ? (
+                        <ConfirmationErrorSummary
+                            subject="The account"
+                            errors={request.failure.messages}
+                        />
+                    ) : undefined
+                }
                 onConfirm={() => {
                     void submit();
                 }}
-            />
+            >
+                <ConfirmationSection
+                    title="Account Information"
+                    icon={isBank ? Landmark : Wallet}
+                    tone="financial"
+                    aside={
+                        <ConfirmationBadge
+                            tone={isBank ? 'info' : 'success'}
+                            testId="account-kind"
+                        >
+                            {isBank ? 'Bank Account' : 'Cash Account'}
+                        </ConfirmationBadge>
+                    }
+                >
+                    <ConfirmationInfoGrid
+                        items={[
+                            {
+                                label: 'Account Name',
+                                value: draft.name.trim(),
+                                span: 'full',
+                            },
+                            ...(isBank
+                                ? [
+                                      {
+                                          label: 'Bank Name',
+                                          value: draft.bank_name.trim() || null,
+                                      },
+                                      {
+                                          label: 'Account Holder',
+                                          value:
+                                              draft.account_holder_name.trim() ||
+                                              null,
+                                      },
+                                      {
+                                          label: 'Account Number',
+                                          value: maskAccountNumber(
+                                              draft.account_number,
+                                          ),
+                                      },
+                                      {
+                                          label: 'IFSC',
+                                          value:
+                                              draft.ifsc.trim().toUpperCase() ||
+                                              null,
+                                      },
+                                  ]
+                                : []),
+                        ]}
+                    />
+                </ConfirmationSection>
+            </ConfirmationDialog>
         </>
     );
 }

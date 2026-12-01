@@ -146,9 +146,11 @@ test.describe('Driver Type is module specific on a single Driver Master', () => 
         await sheet.locator('#quick-party-name').fill(quickName);
         await sheet.locator('#quick-party-contact_number').fill('9822200222');
         await sheet.getByRole('button', { name: 'Review & create' }).click();
-        const confirm = page.getByRole('dialog', { name: /Confirm create/ });
-        await expect(confirm).toContainText('Temporary');
-        await confirm.getByRole('button', { name: 'Confirm create' }).click();
+        const confirm = page.getByRole('dialog', { name: 'Confirm Driver' });
+        await expect(confirm.getByTestId('driver-type')).toHaveText(
+            'Temporary',
+        );
+        await confirm.getByRole('button', { name: 'Confirm & Create' }).click();
         await expect(
             page.locator('#primary_driver_party_id-trigger'),
         ).toContainText(quickName);

@@ -361,7 +361,6 @@ export function StateCityFields({
                         onOpenChange={setStateQuickCreateOpen}
                         storeUrl={resolvedStateStoreUrl}
                         catalogueOnly={!canManageMasters}
-                        nested
                         onCreated={(created) => {
                             const option = {
                                 id: created.id,
@@ -393,7 +392,6 @@ export function StateCityFields({
                             isRealUuid(selectedStateId) ? selectedStateId : ''
                         }
                         initialStateName={selectedStateName}
-                        nested
                         onCreated={(created) => {
                             const cityOption = {
                                 id: created.id,

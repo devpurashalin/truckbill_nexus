@@ -1,10 +1,11 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useRef, useState } from 'react';
 import { diffScalarFields } from '@/components/form-confirmation/diff';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
 import type { ChangeReview } from '@/components/form-confirmation/types';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import { StateCityFields } from '@/components/geography/state-city-fields';
 import InputError from '@/components/input-error';
+import { StationConfirmationDialog } from '@/components/masters/station-confirmation-dialog';
 import {
     LrfPage,
     LrfSection,
@@ -69,6 +70,7 @@ export default function StationForm({
     );
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
     const [review, setReview] = useState<{
         name: string;
         isActive: boolean;
@@ -81,7 +83,7 @@ export default function StationForm({
         }
         return (
             transporterOptions.find((option) => option.id === partyId)?.name ??
-            partyId
+            'Unavailable transporter'
         );
     };
 
@@ -105,6 +107,7 @@ export default function StationForm({
             const value = data.get(field);
             return typeof value === 'string' ? value.trim() : '';
         };
+        setConfirmErrors([]);
         setReview({
             name: text('name'),
             isActive: data.get('is_active') === '1',
@@ -116,11 +119,12 @@ export default function StationForm({
 
     const confirmSubmit = () => {
         submitAllowed.current = true;
-        setConfirmOpen(false);
-        window.setTimeout(() => stationFormElement()?.requestSubmit(), 0);
+        setConfirmErrors([]);
+        stationFormElement()?.requestSubmit();
     };
 
-    const yesNo = (value: unknown): string => (value ? 'Active' : 'Inactive');
+    const activeLabel = (value: unknown): string =>
+        value ? 'Active' : 'Inactive';
     const changes: ChangeReview[] =
         mode === 'edit' && station
             ? diffScalarFields(
@@ -140,18 +144,22 @@ export default function StationForm({
                       is_active: review.isActive,
                   },
                   [
-                      { key: 'name', label: 'Name' },
+                      { key: 'name', label: 'Station Name' },
                       { key: 'state', label: 'State' },
                       { key: 'city', label: 'City' },
                       {
                           key: 'default_transporter_party_id',
-                          label: 'Default transporter',
+                          label: 'Default Transporter',
                           format: (value) =>
                               transporterLabel(
                                   typeof value === 'string' ? value : '',
                               ),
                       },
-                      { key: 'is_active', label: 'Status', format: yesNo },
+                      {
+                          key: 'is_active',
+                          label: 'Status',
+                          format: activeLabel,
+                      },
                   ],
               )
             : [];
@@ -181,6 +189,10 @@ export default function StationForm({
                     method={mode === 'create' ? 'post' : 'patch'}
                     className="space-y-3"
                     onBefore={openConfirmation}
+                    onSuccess={() => setConfirmOpen(false)}
+                    onError={(errors) =>
+                        setConfirmErrors(errorMessages(errors))
+                    }
                 >
                     {({ errors, processing }) => (
                         <>
@@ -323,42 +335,38 @@ export default function StationForm({
                                     </div>
                                 </div>
                             </LrfSection>
+                            <StationConfirmationDialog
+                                open={confirmOpen}
+                                onOpenChange={setConfirmOpen}
+                                station={{
+                                    name:
+                                        mode === 'edit' && station
+                                            ? station.name
+                                            : review.name,
+                                    state,
+                                    city,
+                                    defaultTransporter: transporterLabel(
+                                        defaultTransporterPartyId,
+                                    ),
+                                    isActive: review.isActive,
+                                }}
+                                edit={
+                                    mode === 'edit'
+                                        ? { changes, remark: review.remark }
+                                        : undefined
+                                }
+                                description={
+                                    mode === 'edit'
+                                        ? 'Review the changed fields before updating this station.'
+                                        : 'Review the station before saving. Back to Edit keeps every entered value.'
+                                }
+                                processing={processing}
+                                errors={confirmErrors}
+                                onConfirm={confirmSubmit}
+                            />
                         </>
                     )}
                 </Form>
-                <FormConfirmationDialog
-                    open={confirmOpen}
-                    onOpenChange={setConfirmOpen}
-                    mode={mode}
-                    title={
-                        mode === 'create'
-                            ? 'Create this station?'
-                            : 'Save station changes?'
-                    }
-                    sections={[
-                        {
-                            title: 'Station',
-                            fields: [
-                                { label: 'Name', value: review.name },
-                                { label: 'State', value: state },
-                                { label: 'City', value: city },
-                                {
-                                    label: 'Default transporter',
-                                    value: transporterLabel(
-                                        defaultTransporterPartyId,
-                                    ),
-                                },
-                                {
-                                    label: 'Status',
-                                    value: yesNo(review.isActive),
-                                },
-                            ],
-                        },
-                    ]}
-                    changes={changes}
-                    remark={mode === 'edit' ? review.remark : undefined}
-                    onConfirm={confirmSubmit}
-                />
             </LrfPage>
         </>
     );

@@ -1,6 +1,5 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
 import { StateCityFields } from '@/components/geography/state-city-fields';
+import { StationConfirmationDialog } from '@/components/masters/station-confirmation-dialog';
 import {
     QUICK_ADD_SELECT_CLASS,
     QuickAddField,
@@ -8,7 +7,7 @@ import {
     QuickAddSheet,
 } from '@/components/quick-add-sheet';
 import { Input } from '@/components/ui/input';
-import { getCsrfToken } from '@/lib/csrf';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
 import { usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
@@ -82,10 +81,10 @@ export function QuickCreateStationSheet({
         usePage().props,
     );
     const [draft, setDraft] = useState<Draft>(EMPTY);
-    const [errors, setErrors] = useState<Record<string, string[] | string>>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const request = useQuickAddRequest('station');
+    const errors = request.fieldErrors;
 
     const selectedTransporterName = useMemo(
         () =>
@@ -95,42 +94,11 @@ export function QuickCreateStationSheet({
         [transporterOptions, draft.default_transporter_party_id],
     );
 
-    const reviewFields = useMemo<FieldReview[]>(
-        () => [
-            { label: 'Station Name', value: draft.name },
-            { label: 'State', value: draft.state || '—' },
-            { label: 'City', value: draft.city || '—' },
-            ...(transporterOptions.length > 0
-                ? [
-                      {
-                          label: 'Default transporter',
-                          value: selectedTransporterName || '—',
-                      },
-                  ]
-                : []),
-            ...(showActiveToggle
-                ? [
-                      {
-                          label: 'Status',
-                          value: draft.is_active ? 'Active' : 'Inactive',
-                      },
-                  ]
-                : []),
-        ],
-        [
-            draft,
-            selectedTransporterName,
-            showActiveToggle,
-            transporterOptions.length,
-        ],
-    );
-
     const reset = () => {
         setDraft(EMPTY);
-        setErrors({});
         setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -142,7 +110,7 @@ export function QuickCreateStationSheet({
 
     const openConfirm = () => {
         setFormError(null);
-        setErrors({});
+        request.reset();
         if (draft.name.trim() === '') {
             setFormError('Station name is required.');
             return;
@@ -151,10 +119,6 @@ export function QuickCreateStationSheet({
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
         const payload: Record<string, string | boolean> = {
             name: draft.name.trim(),
             is_active: showActiveToggle ? draft.is_active : true,
@@ -170,63 +134,15 @@ export function QuickCreateStationSheet({
                 draft.default_transporter_party_id;
         }
 
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify(payload),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                message?: string;
-                errors?: Record<string, string[] | string>;
-            } | null;
-
-            if (!response.ok) {
-                if (json?.errors) {
-                    setErrors(json.errors);
-                }
-                setFormError(
-                    json?.message ??
-                        'Could not create station. Check the form and try again.',
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
-            const created = parseCreatedStation(json);
-            if (created === null) {
-                setFormError(
-                    'Station was created but the response was incomplete.',
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
+        const created = await request.create(
+            storeUrl,
+            payload,
+            parseCreatedStation,
+        );
+        if (created) {
             onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Network error while creating station.');
-            setConfirmOpen(false);
-            setProcessing(false);
         }
-    };
-
-    const firstError = (key: string): string | undefined => {
-        const value = errors[key];
-        if (Array.isArray(value)) {
-            return value[0];
-        }
-        return typeof value === 'string' ? value : undefined;
     };
 
     return (
@@ -239,15 +155,15 @@ export function QuickCreateStationSheet({
                 size="compact"
                 onSubmit={openConfirm}
                 submitLabel="Create Station"
-                processing={processing}
-                formError={formError}
+                processing={request.processing}
+                formError={formError ?? request.failure?.message}
             >
                 <QuickAddGrid cols={1}>
                     <QuickAddField
                         label="Station Name"
                         htmlFor="station-name"
                         required
-                        error={firstError('name')}
+                        error={errors.name}
                     >
                         <Input
                             id="station-name"
@@ -269,8 +185,8 @@ export function QuickCreateStationSheet({
                         cityId={draft.city_id}
                         stateName={draft.state}
                         cityName={draft.city}
-                        stateError={firstError('state_id')}
-                        cityError={firstError('city_id')}
+                        stateError={errors.state_id}
+                        cityError={errors.city_id}
                         onChange={(next) =>
                             setDraft((current) => ({
                                 ...current,
@@ -286,7 +202,7 @@ export function QuickCreateStationSheet({
                         <QuickAddField
                             label="Default transporter"
                             htmlFor="station-default-transporter"
-                            error={firstError('default_transporter_party_id')}
+                            error={errors.default_transporter_party_id}
                         >
                             <select
                                 id="station-default-transporter"
@@ -328,15 +244,22 @@ export function QuickCreateStationSheet({
                 </QuickAddGrid>
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <StationConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title="Confirm Station"
+                station={{
+                    name: draft.name.trim(),
+                    state: draft.state,
+                    city: draft.city,
+                    defaultTransporter:
+                        transporterOptions.length > 0
+                            ? (selectedTransporterName ?? 'None')
+                            : undefined,
+                    isActive: showActiveToggle ? draft.is_active : undefined,
+                }}
                 description="Create this station and select it on the form."
-                mode="create"
-                fields={reviewFields}
-                confirmLabel="Create"
-                processing={processing}
+                processing={request.processing}
+                errors={request.failure?.messages ?? []}
                 onConfirm={() => {
                     void submit();
                 }}

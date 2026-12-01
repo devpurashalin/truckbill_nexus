@@ -448,7 +448,7 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await page.getByRole('checkbox', { name: 'Consignee' }).click();
         await page.locator('#remark').fill('E2E add consignee role');
         await page.getByRole('button', { name: 'Save' }).click();
-        await page.getByRole('button', { name: 'Confirm save' }).click();
+        await page.getByRole('button', { name: 'Confirm & Update' }).click();
         await expect(page.getByTestId('party-name')).toHaveText(
             'Alpha Consignor Mills',
             { timeout: 15_000 },
@@ -521,19 +521,24 @@ test.describe('Subscription administration, Party Master and validation UX', () 
             .locator('#party-master-form')
             .evaluate((form) => ((form as HTMLFormElement).noValidate = true));
         await page.getByRole('button', { name: 'Save' }).click();
-        await page.getByRole('button', { name: 'Confirm create' }).click();
+        const confirm = page.getByRole('dialog', { name: 'Confirm Party' });
+        await confirm.getByRole('button', { name: 'Confirm & Create' }).click();
 
+        // Server errors stay in the confirmation; Back to Edit shows them on the fields.
+        await expect(confirm.getByRole('alert')).toContainText(
+            'Contact number is required.',
+            { timeout: 15_000 },
+        );
+        await confirm.getByRole('button', { name: 'Back to Edit' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
         const contact = page.locator('#contact_number');
-        await expect(contact).toHaveAttribute('aria-invalid', 'true', {
-            timeout: 15_000,
-        });
+        await expect(contact).toHaveAttribute('aria-invalid', 'true');
         await expect(
             page.getByText('Contact number is required.'),
         ).toBeVisible();
         await expect(page.locator('#name')).toHaveValue(
             'E2E Incomplete Customer',
         );
-        await expect(page.getByRole('dialog')).toHaveCount(0);
     });
 
     test('14. server duplicate error appears under the field', async ({
@@ -544,10 +549,18 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await page.getByRole('button', { name: /^Add goods type/i }).click();
         await page.locator('#catalogue-name').fill('General Cargo');
         await page.getByRole('button', { name: 'Create Goods Type' }).click();
-        await page.getByRole('button', { name: 'Create', exact: true }).click();
+        const confirm = page.getByRole('dialog', {
+            name: 'Confirm Goods Type',
+        });
+        await confirm.getByRole('button', { name: 'Confirm & Create' }).click();
+        await expect(confirm.getByRole('alert')).toContainText(
+            /Catalogue name already exists/i,
+            { timeout: 15_000 },
+        );
+        await confirm.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(
             page.getByText(/Catalogue name already exists/i),
-        ).toBeVisible({ timeout: 15_000 });
+        ).toBeVisible();
         await expect(page.locator('#catalogue-name')).toHaveValue(
             'General Cargo',
         );
@@ -566,10 +579,18 @@ test.describe('Subscription administration, Party Master and validation UX', () 
             .click();
         await page.locator('#catalogue-name').fill('General Cargo');
         await page.getByRole('button', { name: 'Create Goods Type' }).click();
-        await page.getByRole('button', { name: 'Create', exact: true }).click();
+        const confirm = page.getByRole('dialog', {
+            name: 'Confirm Goods Type',
+        });
+        await confirm.getByRole('button', { name: 'Confirm & Create' }).click();
+        await expect(confirm.getByRole('alert')).toContainText(
+            /Catalogue name already exists/i,
+            { timeout: 15_000 },
+        );
+        await confirm.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(
             page.getByText(/Catalogue name already exists/i),
-        ).toBeVisible({ timeout: 15_000 });
+        ).toBeVisible();
         await expect(page.getByTestId('form-error-summary')).toHaveCount(0);
         await expect(page.locator('#catalogue-name')).toBeVisible();
     });
@@ -582,12 +603,20 @@ test.describe('Subscription administration, Party Master and validation UX', () 
         await page.getByRole('checkbox', { name: 'Customer' }).click();
         await page.locator('#remark').fill('E2E try removing customer');
         await page.getByRole('button', { name: 'Save' }).click();
-        await page.getByRole('button', { name: 'Confirm save' }).click();
+        const confirm = page.getByRole('dialog', {
+            name: 'Confirm Party Update',
+        });
+        await confirm.getByRole('button', { name: 'Confirm & Update' }).click();
 
+        await expect(confirm.getByRole('alert')).toContainText(
+            /Customer role cannot be removed/i,
+            { timeout: 15_000 },
+        );
+        await confirm.getByRole('button', { name: 'Back to Edit' }).click();
+        await expect(page.getByRole('dialog')).toHaveCount(0);
         await expect(
             page.getByText(/Customer role cannot be removed/i).first(),
-        ).toBeVisible({ timeout: 15_000 });
-        await expect(page.getByRole('dialog')).toHaveCount(0);
+        ).toBeVisible();
         await expect(page.locator('#remark')).toHaveValue(
             'E2E try removing customer',
         );

@@ -1,9 +1,15 @@
 import { router } from '@inertiajs/react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type {
-    ChangeReview,
-    FieldReview,
-} from '@/components/form-confirmation/types';
+import { Tags } from 'lucide-react';
+import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationEditRemark,
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
+import type { ChangeReview } from '@/components/form-confirmation/types';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -16,7 +22,7 @@ import {
     SheetHeader,
     SheetTitle,
 } from '@/components/ui/sheet';
-import { singularMasterLabel } from '@/lib/master-labels';
+import { singularMasterLabel, titleCaseMasterLabel } from '@/lib/master-labels';
 import { useEffect, useMemo, useState } from 'react';
 
 type CatalogueItem = {
@@ -59,6 +65,8 @@ export function EditOwnerCatalogueSheet({
     const [formError, setFormError] = useState<string | null>(null);
     const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+    const titleLabel = titleCaseMasterLabel(label);
 
     useEffect(() => {
         if (!item || !open) {
@@ -109,11 +117,6 @@ export function EditOwnerCatalogueSheet({
         return rows;
     }, [draft, item]);
 
-    const reviewFields = useMemo<FieldReview[]>(
-        () => [{ label: 'Remark', value: draft.remark.trim() }],
-        [draft.remark],
-    );
-
     const openConfirm = (event: React.FormEvent) => {
         event.preventDefault();
         setFormError(null);
@@ -134,6 +137,7 @@ export function EditOwnerCatalogueSheet({
             setFormError('Change at least one field before saving.');
             return;
         }
+        setConfirmErrors([]);
         setConfirmOpen(true);
     };
 
@@ -142,6 +146,7 @@ export function EditOwnerCatalogueSheet({
             return;
         }
         setProcessing(true);
+        setConfirmErrors([]);
         router.patch(
             updateUrl,
             {
@@ -158,18 +163,12 @@ export function EditOwnerCatalogueSheet({
                 },
                 onError: (serverErrors) => {
                     setProcessing(false);
-                    setConfirmOpen(false);
-                    const mapped: Record<string, string> = {};
-                    for (const [key, value] of Object.entries(serverErrors)) {
-                        mapped[key] = Array.isArray(value)
-                            ? value[0]
-                            : String(value);
-                    }
-                    setErrors(mapped);
+                    setErrors(serverErrors);
+                    setConfirmErrors(errorMessages(serverErrors));
                     setFormError(
-                        mapped.remark ??
-                            mapped.name ??
-                            'Could not save changes.',
+                        Object.entries(serverErrors).find(
+                            ([key]) => key !== 'name' && key !== 'remark',
+                        )?.[1] ?? null,
                     );
                 },
             },
@@ -282,18 +281,45 @@ export function EditOwnerCatalogueSheet({
                 </SheetContent>
             </Sheet>
 
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                mode="edit"
-                title={`Save ${label} changes?`}
-                description="Confirm updates before applying them to the register."
-                changes={changes}
-                fields={reviewFields}
+                tone="update"
+                size="medium"
+                title={`Confirm ${titleLabel} Update`}
+                description={`Review the changed fields before updating this ${label}.`}
                 processing={processing}
+                error={
+                    confirmErrors.length > 0 ? (
+                        <ConfirmationErrorSummary
+                            subject={`The ${label}`}
+                            errors={confirmErrors}
+                        />
+                    ) : undefined
+                }
                 onConfirm={submit}
-                confirmLabel={processing ? 'Saving…' : 'Save'}
-            />
+            >
+                <ConfirmationSection
+                    title={titleLabel}
+                    icon={Tags}
+                    tone="business"
+                >
+                    <ConfirmationInfoGrid
+                        items={[
+                            {
+                                label: 'Name',
+                                value: item?.name,
+                                span: usesCode ? undefined : 'full',
+                            },
+                            ...(usesCode
+                                ? [{ label: 'Code', value: item?.code }]
+                                : []),
+                        ]}
+                    />
+                </ConfirmationSection>
+                <ChangeComparisonTable changes={changes} />
+                <ConfirmationEditRemark remark={draft.remark.trim()} />
+            </ConfirmationDialog>
         </>
     );
 }

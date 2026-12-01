@@ -17,6 +17,11 @@ export function singularMasterLabel(pluralTitle: string): string {
     return lower;
 }
 
+/** "goods type" → "Goods Type" for dialog titles. */
+export function titleCaseMasterLabel(label: string): string {
+    return label.replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
 export function addMasterActionLabel(pluralTitle: string): string {
     return `Add ${singularMasterLabel(pluralTitle)}`;
 }

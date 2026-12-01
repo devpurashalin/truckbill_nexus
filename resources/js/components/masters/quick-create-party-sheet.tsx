@@ -1,6 +1,6 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
+import { PartyConfirmationDialog } from '@/components/masters/party-master/party-confirmation-dialog';
 import { PartyMasterFormFields } from '@/components/masters/party-master/party-master-form-fields';
-import { buildPartyCreateReview } from '@/components/masters/party-master/party-master-review';
+import type { PartyReviewInput } from '@/components/masters/party-master/party-master-review';
 import { derivePartyFieldModel } from '@/components/masters/party-master/party-role-field-model';
 import { useTransporterTdsPreview } from '@/components/masters/party-master/use-transporter-tds-preview';
 import {
@@ -17,7 +17,7 @@ import { QuickAddSheet } from '@/components/quick-add-sheet';
 import type { PartyOption } from '@/components/searchable-party-select';
 import type { DriverModule } from '@/lib/driver-type';
 import { readCanQuickCreateGeography } from '@/lib/geography-permissions';
-import { getCsrfToken } from '@/lib/csrf';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
 import type { WorkspaceShare } from '@/types/workspace';
 import { usePage } from '@inertiajs/react';
 import { useMemo, useState } from 'react';
@@ -56,19 +56,20 @@ const ROLE_TITLES: Record<QuickCreatePartyRole, string> = {
     general_vendor: 'General Vendor',
 };
 
-function normalizeErrors(
-    errors: Record<string, string[] | string> | undefined,
-): Record<string, string> {
-    if (!errors) {
-        return {};
+function parseCreatedParty(json: unknown): PartyOption | null {
+    const created = (json as { data?: PartyOption } | null)?.data;
+    if (!created?.id) {
+        return null;
     }
 
-    return Object.fromEntries(
-        Object.entries(errors).map(([key, value]) => [
-            key,
-            Array.isArray(value) ? (value[0] ?? '') : value,
-        ]),
-    );
+    return {
+        id: created.id,
+        name: created.name,
+        short_name: created.short_name ?? null,
+        city: created.city ?? null,
+        state: created.state ?? null,
+        contact_number: created.contact_number ?? null,
+    };
 }
 
 /**
@@ -121,10 +122,8 @@ export function QuickCreatePartySheet({
     const [cityId, setCityId] = useState('');
     const [state, setState] = useState('');
     const [city, setCity] = useState('');
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const request = useQuickAddRequest(title.toLowerCase());
 
     const roleOptions = useMemo(
         () => [{ value: role, label: title }],
@@ -138,22 +137,21 @@ export function QuickCreatePartySheet({
         transporter,
     });
 
-    const reviewSections = useMemo(
-        () =>
-            buildPartyCreateReview({
-                selectedRoles,
-                roleLabel: () => title,
-                basic,
-                state,
-                city,
-                pan,
-                transporter,
-                driver,
-                tds: {
-                    rate: tdsPreview.applicableRate,
-                    loading: tdsPreview.ready && tdsPreview.loading,
-                },
-            }),
+    const review = useMemo<PartyReviewInput>(
+        () => ({
+            selectedRoles,
+            roleLabel: () => title,
+            basic,
+            state,
+            city,
+            pan,
+            transporter,
+            driver,
+            tds: {
+                rate: tdsPreview.applicableRate,
+                loading: tdsPreview.ready && tdsPreview.loading,
+            },
+        }),
         [
             selectedRoles,
             title,
@@ -178,10 +176,8 @@ export function QuickCreatePartySheet({
         setCityId('');
         setState('');
         setCity('');
-        setErrors({});
-        setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -192,16 +188,11 @@ export function QuickCreatePartySheet({
     };
 
     const openConfirm = () => {
-        setFormError(null);
-        setErrors({});
+        request.reset();
         setConfirmOpen(true);
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
         const payload = buildPartyStorePayload(
             selectedRoles,
             basic,
@@ -217,66 +208,19 @@ export function QuickCreatePartySheet({
             fieldModel,
         );
 
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify({
-                    ...payload,
-                    ...(role === 'driver' && driverModule
-                        ? { module_context: driverModule }
-                        : {}),
-                }),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                data?: PartyOption;
-                message?: string;
-                errors?: Record<string, string[] | string>;
-            } | null;
-
-            if (!response.ok) {
-                if (json?.errors) {
-                    setErrors(normalizeErrors(json.errors));
-                }
-                setFormError(
-                    json?.message ??
-                        (response.status === 422
-                            ? 'Please correct the highlighted fields.'
-                            : 'Unable to create party.'),
-                );
-                setConfirmOpen(false);
-                return;
-            }
-
-            const created = json?.data;
-            if (!created?.id) {
-                setFormError('Party created but response was incomplete.');
-                setConfirmOpen(false);
-                return;
-            }
-
-            onCreated({
-                id: created.id,
-                name: created.name,
-                short_name: created.short_name ?? null,
-                city: created.city ?? null,
-                state: created.state ?? null,
-                contact_number: created.contact_number ?? null,
-            });
+        const created = await request.create(
+            storeUrl,
+            {
+                ...payload,
+                ...(role === 'driver' && driverModule
+                    ? { module_context: driverModule }
+                    : {}),
+            },
+            parseCreatedParty,
+        );
+        if (created) {
+            onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Unable to create party.');
-            setConfirmOpen(false);
-        } finally {
-            setProcessing(false);
         }
     };
 
@@ -292,14 +236,14 @@ export function QuickCreatePartySheet({
                 size={isDriver ? 'driver' : 'party'}
                 onSubmit={openConfirm}
                 submitLabel="Review & Create"
-                processing={processing}
-                formError={formError}
+                processing={request.processing}
+                formError={request.failure?.message}
             >
                 <PartyMasterFormFields
                     idPrefix="quick-party-"
                     variant="sheet"
                     nativeForm={false}
-                    errors={errors}
+                    errors={request.fieldErrors}
                     roleOptions={roleOptions}
                     selectedRoles={selectedRoles}
                     rolesLocked
@@ -335,17 +279,17 @@ export function QuickCreatePartySheet({
                 />
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <PartyConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title={`Confirm create ${title}`}
-                description="Review the new master before saving. The Bilty form stays open."
-                mode="create"
-                sections={reviewSections}
+                subject={title}
+                review={review}
+                description={`Create this ${title.toLowerCase()} and select it on the form.`}
                 warnings={
                     fieldModel.needsTransporter ? tdsPreview.warnings : []
                 }
-                processing={processing}
+                processing={request.processing}
+                errors={request.failure?.messages ?? []}
                 onConfirm={() => {
                     void submit();
                 }}

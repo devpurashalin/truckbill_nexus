@@ -5,15 +5,12 @@ import {
     AppFormPage,
     AppFormSection,
 } from '@/components/app-form-page';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type {
-    ChangeReview,
-    FieldReviewSection,
-} from '@/components/form-confirmation/types';
+import type { ChangeReview } from '@/components/form-confirmation/types';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
 import InputError from '@/components/input-error';
+import { PartyConfirmationDialog } from '@/components/masters/party-master/party-confirmation-dialog';
 import { PartyMasterFormFields } from '@/components/masters/party-master/party-master-form-fields';
 import {
-    buildPartyCreateReview,
     buildPartyEditReview,
     type PartyReviewInput,
 } from '@/components/masters/party-master/party-master-review';
@@ -159,6 +156,7 @@ export default function PartyForm({
     const submitAllowed = useRef(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [reviewRemark, setReviewRemark] = useState('');
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     const [selectedRoles, setSelectedRoles] = useState<string[]>(() =>
         initialRoles(mode, party, defaultRoles),
@@ -244,10 +242,6 @@ export default function PartyForm({
     });
 
     // Recomputed while the dialog is open so the engine answer stays current.
-    const reviewSections: FieldReviewSection[] =
-        confirmOpen && mode === 'create'
-            ? buildPartyCreateReview(reviewInput())
-            : [];
     const reviewChanges: ChangeReview[] =
         confirmOpen && mode === 'edit'
             ? buildPartyEditReview(originalReviewInput(), reviewInput())
@@ -258,6 +252,7 @@ export default function PartyForm({
             const remark = form.querySelector<HTMLInputElement>('#remark');
             setReviewRemark(remark?.value.trim() ?? '');
         }
+        setConfirmErrors([]);
         setConfirmOpen(true);
     };
 
@@ -275,13 +270,11 @@ export default function PartyForm({
 
     const handleConfirm = () => {
         submitAllowed.current = true;
-        setConfirmOpen(false);
-        window.setTimeout(() => {
-            const form = document.getElementById(
-                'party-master-form',
-            ) as HTMLFormElement | null;
-            form?.requestSubmit();
-        }, 0);
+        setConfirmErrors([]);
+        const form = document.getElementById('party-master-form');
+        if (form instanceof HTMLFormElement) {
+            form.requestSubmit();
+        }
     };
 
     const title = driverMasterContext
@@ -318,6 +311,10 @@ export default function PartyForm({
                     method={method}
                     className="space-y-6"
                     onBefore={handleBeforeSubmit}
+                    onSuccess={() => setConfirmOpen(false)}
+                    onError={(errors) =>
+                        setConfirmErrors(errorMessages(errors))
+                    }
                 >
                     {({ errors, processing }) => (
                         <>
@@ -528,33 +525,39 @@ export default function PartyForm({
                                     {processing ? 'Saving…' : 'Save'}
                                 </Button>
                             </div>
+
+                            <PartyConfirmationDialog
+                                open={confirmOpen}
+                                onOpenChange={setConfirmOpen}
+                                subject={
+                                    driverMasterContext ? 'Driver' : 'Party'
+                                }
+                                review={reviewInput()}
+                                edit={
+                                    mode === 'edit'
+                                        ? {
+                                              changes: reviewChanges,
+                                              remark: reviewRemark,
+                                          }
+                                        : undefined
+                                }
+                                description={
+                                    mode === 'create'
+                                        ? 'Review the details before saving. Back to Edit keeps every entered value.'
+                                        : 'Review the changed fields before updating this record.'
+                                }
+                                warnings={
+                                    fieldModel.needsTransporter
+                                        ? tdsPreview.warnings
+                                        : []
+                                }
+                                processing={processing}
+                                errors={confirmErrors}
+                                onConfirm={handleConfirm}
+                            />
                         </>
                     )}
                 </Form>
-
-                <FormConfirmationDialog
-                    open={confirmOpen}
-                    onOpenChange={setConfirmOpen}
-                    mode={mode === 'create' ? 'create' : 'edit'}
-                    title={
-                        mode === 'create'
-                            ? 'Create this party?'
-                            : 'Save party changes?'
-                    }
-                    description={
-                        mode === 'create'
-                            ? 'Review the values below before creating the party.'
-                            : 'Review the changes before saving.'
-                    }
-                    sections={reviewSections}
-                    changes={reviewChanges}
-                    warnings={
-                        fieldModel.needsTransporter ? tdsPreview.warnings : []
-                    }
-                    remark={mode === 'edit' ? reviewRemark : undefined}
-                    processing={false}
-                    onConfirm={handleConfirm}
-                />
             </AppFormPage>
         </>
     );

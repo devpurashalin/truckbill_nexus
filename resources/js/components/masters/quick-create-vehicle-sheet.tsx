@@ -1,5 +1,3 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
 import {
     QuickCreateCatalogueSheet,
     type QuickCreatedCatalogueItem,
@@ -8,6 +6,10 @@ import {
     QuickCreateTyreLayoutSheet,
     type QuickCreatedTyreLayout,
 } from '@/components/masters/quick-create-tyre-layout-sheet';
+import {
+    VehicleConfirmationDialog,
+    type VehicleReview,
+} from '@/components/masters/vehicle-confirmation-dialog';
 import {
     QUICK_ADD_SELECT_CLASS,
     QuickAddField,
@@ -24,7 +26,7 @@ import type { VehicleSelectOption } from '@/components/searchable-vehicle-select
 import { Input } from '@/components/ui/input';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { usePage } from '@inertiajs/react';
-import { getCsrfToken } from '@/lib/csrf';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
 import { normalizeVehicleRegistration } from '@/lib/vehicle-registration';
 import type { WorkspaceShare } from '@/types/workspace';
 import { useEffect, useMemo, useState } from 'react';
@@ -81,15 +83,10 @@ const OWNERSHIP_OPTIONS = [
     { value: 'own', label: 'Own' },
 ] as const;
 
-function firstError(
-    errors: Record<string, string[] | string> | undefined,
-    key: string,
-): string | undefined {
-    const value = errors?.[key];
-    if (Array.isArray(value)) {
-        return value[0];
-    }
-    return typeof value === 'string' ? value : undefined;
+function parseCreatedVehicle(json: unknown): VehicleSelectOption | null {
+    const data = (json as { data?: VehicleSelectOption } | null)?.data;
+
+    return data?.id ? data : null;
 }
 
 /**
@@ -150,10 +147,10 @@ export function QuickCreateVehicleSheet({
     }, [open, effectiveAllowOwn, effectiveAllowMarket, initialOwnership]);
     const [ownerParty, setOwnerParty] = useState<PartyOption | null>(null);
     const [driverParty, setDriverParty] = useState<PartyOption | null>(null);
-    const [errors, setErrors] = useState<Record<string, string[] | string>>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const request = useQuickAddRequest('truck');
+    const errors = request.fieldErrors;
 
     const [truckTypes, setTruckTypes] = useState(
         () => catalogues?.truckTypes ?? [],
@@ -172,68 +169,38 @@ export function QuickCreateVehicleSheet({
     const showTruckType = isOwn || catalogues?.truckTypesAvailable === true;
     const showDriver = isMarket || driversEnabled;
 
-    const reviewFields = useMemo<FieldReview[]>(() => {
-        const driverName =
-            driverParty?.name ??
-            drivers.find((item) => item.id === draft.primary_driver_party_id)
-                ?.name ??
-            '';
-        const candidates: FieldReview[] = [
-            { label: 'Truck Number', value: draft.registration_number.trim() },
-            { label: 'Ownership', value: isOwn ? 'Own' : 'Market' },
-            {
-                label: 'Truck Owner',
-                value: isMarket ? (ownerParty?.name ?? '') : '',
-            },
-            {
-                label: 'Truck Type',
-                value:
-                    truckTypes.find((item) => item.id === draft.truck_type_id)
-                        ?.name ?? '',
-            },
-            {
-                label: 'Tyre Layout',
-                value: isOwn
-                    ? (tyreLayouts.find(
-                          (item) => item.id === draft.tyre_layout_id,
-                      )?.name ?? '')
-                    : '',
-            },
-            {
-                label: isMarket ? 'Driver' : 'Primary Driver',
-                value: driverName,
-            },
-            { label: 'Registration Date', value: draft.registration_date },
-            {
-                label: 'Vehicle type',
-                value: isOwn ? draft.vehicle_type.trim() : '',
-            },
-            {
-                label: 'Capacity (MT)',
-                value: isOwn ? draft.capacity_mt.trim() : '',
-            },
-        ];
+    const review = useMemo((): VehicleReview => {
+        const selectedDriver = driverParty?.id
+            ? driverParty
+            : drivers.find((item) => item.id === draft.primary_driver_party_id);
 
-        return candidates.filter((field) => field.value !== '');
-    }, [
-        draft,
-        driverParty,
-        drivers,
-        isMarket,
-        isOwn,
-        ownerParty,
-        truckTypes,
-        tyreLayouts,
-    ]);
+        return {
+            truckNumber: normalizeVehicleRegistration(
+                draft.registration_number,
+            ),
+            ownership: draft.ownership,
+            truckType:
+                truckTypes.find((item) => item.id === draft.truck_type_id)
+                    ?.name ?? null,
+            truckOwner: ownerParty?.name ?? null,
+            driver: selectedDriver?.name ?? null,
+            driverLicenceExpiry: driverParty?.license_expiry ?? null,
+            registrationDate: draft.registration_date || null,
+            vehicleType: draft.vehicle_type.trim() || null,
+            capacityMt: draft.capacity_mt.trim() || null,
+            tyreLayout:
+                tyreLayouts.find((item) => item.id === draft.tyre_layout_id)
+                    ?.name ?? null,
+        };
+    }, [draft, driverParty, drivers, ownerParty, truckTypes, tyreLayouts]);
 
     const reset = () => {
         setDraft({ ...EMPTY, ownership: initialOwnership });
         setOwnerParty(null);
         setDriverParty(null);
-        setErrors({});
         setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -262,7 +229,7 @@ export function QuickCreateVehicleSheet({
 
     const openConfirm = () => {
         setFormError(null);
-        setErrors({});
+        request.reset();
         if (
             isOwn &&
             (draft.truck_type_id === '' || draft.tyre_layout_id === '')
@@ -276,10 +243,6 @@ export function QuickCreateVehicleSheet({
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
         const common = {
             registration_number: normalizeVehicleRegistration(
                 draft.registration_number,
@@ -305,54 +268,14 @@ export function QuickCreateVehicleSheet({
                   remark: 'Quick create own vehicle',
               };
 
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify(payload),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                data?: VehicleSelectOption;
-                message?: string;
-                errors?: Record<string, string[] | string>;
-            } | null;
-
-            if (!response.ok) {
-                if (json?.errors) {
-                    setErrors(json.errors);
-                }
-                setFormError(
-                    json?.message ??
-                        (response.status === 422
-                            ? 'Please correct the highlighted fields.'
-                            : 'Unable to create vehicle.'),
-                );
-                setConfirmOpen(false);
-                return;
-            }
-
-            const created = json?.data;
-            if (!created?.id) {
-                setFormError('Vehicle created but response was incomplete.');
-                setConfirmOpen(false);
-                return;
-            }
-
+        const created = await request.create(
+            storeUrl,
+            payload,
+            parseCreatedVehicle,
+        );
+        if (created) {
             onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Unable to create vehicle.');
-            setConfirmOpen(false);
-        } finally {
-            setProcessing(false);
         }
     };
 
@@ -361,7 +284,7 @@ export function QuickCreateVehicleSheet({
             label="Truck Number"
             htmlFor="quick-vehicle-reg"
             required
-            error={firstError(errors, 'registration_number')}
+            error={errors.registration_number}
         >
             <Input
                 id="quick-vehicle-reg"
@@ -387,7 +310,7 @@ export function QuickCreateVehicleSheet({
             label="Truck Type"
             htmlFor="quick-truck-type"
             required={isOwn}
-            error={firstError(errors, 'truck_type_id')}
+            error={errors.truck_type_id}
             action={
                 truckTypesStoreUrl ? (
                     <QuickAddInlineAction
@@ -419,7 +342,7 @@ export function QuickCreateVehicleSheet({
         <QuickAddField
             label="Registration Date"
             htmlFor="quick-vehicle-registration-date"
-            error={firstError(errors, 'registration_date')}
+            error={errors.registration_date}
         >
             <Input
                 id="quick-vehicle-registration-date"
@@ -455,7 +378,7 @@ export function QuickCreateVehicleSheet({
             onValueChange={(value) => update('primary_driver_party_id', value)}
             onPartyChange={setDriverParty}
             emptyMessage="Search eligible Driver parties…"
-            error={firstError(errors, 'primary_driver_party_id')}
+            error={errors.primary_driver_party_id}
             className="min-w-0"
         />
     ) : null;
@@ -470,8 +393,8 @@ export function QuickCreateVehicleSheet({
                 size="truck"
                 onSubmit={openConfirm}
                 submitLabel="Review & Create"
-                processing={processing}
-                formError={formError}
+                processing={request.processing}
+                formError={formError ?? request.failure?.message}
             >
                 <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-1">
                     <span
@@ -527,7 +450,7 @@ export function QuickCreateVehicleSheet({
                             }
                             onPartyChange={setOwnerParty}
                             emptyMessage="Search Truck Owners…"
-                            error={firstError(errors, 'owner_party_id')}
+                            error={errors.owner_party_id}
                             className="min-w-0"
                         />
                         {driverField}
@@ -592,7 +515,7 @@ export function QuickCreateVehicleSheet({
                                     label="Tyre Layout"
                                     htmlFor="quick-tyre-layout"
                                     required
-                                    error={firstError(errors, 'tyre_layout_id')}
+                                    error={errors.tyre_layout_id}
                                     action={
                                         tyreLayoutsStoreUrl ? (
                                             <QuickAddInlineAction
@@ -634,14 +557,12 @@ export function QuickCreateVehicleSheet({
                 )}
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <VehicleConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title="Confirm create truck"
-                description="Review the new vehicle before saving. The Bilty form stays open."
-                mode="create"
-                fields={reviewFields}
-                processing={processing}
+                vehicle={review}
+                processing={request.processing}
+                errors={request.failure?.messages ?? []}
                 onConfirm={() => {
                     void submit();
                 }}

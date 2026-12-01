@@ -1,13 +1,19 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { Tags } from 'lucide-react';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
 import {
     QuickAddField,
     QuickAddGrid,
     QuickAddSheet,
 } from '@/components/quick-add-sheet';
 import { Input } from '@/components/ui/input';
-import { getCsrfToken } from '@/lib/csrf';
-import { useMemo, useState } from 'react';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
+import { titleCaseMasterLabel } from '@/lib/master-labels';
+import { useState } from 'react';
 
 export type QuickCreatedCatalogueItem = {
     id: string;
@@ -68,26 +74,15 @@ export function QuickCreateCatalogueSheet({
     onCreated,
 }: Props) {
     const [draft, setDraft] = useState<Draft>(EMPTY);
-    const [errors, setErrors] = useState<Record<string, string[] | string>>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-
-    const reviewFields = useMemo<FieldReview[]>(() => {
-        const fields: FieldReview[] = [{ label: 'Name', value: draft.name }];
-        if (usesCode) {
-            fields.push({ label: 'Code', value: draft.code.trim() });
-        }
-
-        return fields;
-    }, [draft, usesCode]);
+    const request = useQuickAddRequest(title.toLowerCase());
 
     const reset = () => {
         setDraft(EMPTY);
-        setErrors({});
         setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -103,7 +98,7 @@ export function QuickCreateCatalogueSheet({
 
     const openConfirm = () => {
         setFormError(null);
-        setErrors({});
+        request.reset();
         if (draft.name.trim() === '') {
             setFormError('Name is required.');
             return;
@@ -116,10 +111,6 @@ export function QuickCreateCatalogueSheet({
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
         const payload: Record<string, string> = {
             name: draft.name.trim(),
         };
@@ -127,75 +118,15 @@ export function QuickCreateCatalogueSheet({
             payload.code = draft.code.trim();
         }
 
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify(payload),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                message?: string;
-                errors?: Record<string, string[] | string>;
-                data?: QuickCreatedCatalogueItem;
-            } | null;
-
-            if (!response.ok) {
-                const fieldErrors = json?.errors ?? {};
-                setErrors(fieldErrors);
-                const unmapped = Object.entries(fieldErrors)
-                    .filter(
-                        ([key]) =>
-                            key !== 'name' && !(usesCode && key === 'code'),
-                    )
-                    .flatMap(([, value]) =>
-                        Array.isArray(value) ? value : [value],
-                    );
-                setFormError(
-                    unmapped.length > 0
-                        ? unmapped.join(' ')
-                        : Object.keys(fieldErrors).length > 0
-                          ? null
-                          : (json?.message ??
-                            'Could not create catalogue item. Check the form and try again.'),
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
-            const created = parseCreatedItem(json);
-            if (created === null) {
-                setFormError(
-                    'Catalogue item was created but the response was incomplete.',
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
+        const created = await request.create(
+            storeUrl,
+            payload,
+            parseCreatedItem,
+        );
+        if (created) {
             onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Network error while creating catalogue item.');
-            setConfirmOpen(false);
-            setProcessing(false);
         }
-    };
-
-    const firstError = (key: string): string | undefined => {
-        const value = errors[key];
-        if (Array.isArray(value)) {
-            return value[0];
-        }
-        return typeof value === 'string' ? value : undefined;
     };
 
     return (
@@ -208,8 +139,8 @@ export function QuickCreateCatalogueSheet({
                 size="compact"
                 onSubmit={openConfirm}
                 submitLabel={`Create ${title}`}
-                processing={processing}
-                formError={formError}
+                processing={request.processing}
+                formError={formError ?? request.failure?.message}
             >
                 <QuickAddGrid
                     cols={usesCode ? 2 : 1}
@@ -219,7 +150,7 @@ export function QuickCreateCatalogueSheet({
                         label="Name"
                         htmlFor="catalogue-name"
                         required
-                        error={firstError('name')}
+                        error={request.fieldErrors.name}
                     >
                         <Input
                             id="catalogue-name"
@@ -236,7 +167,7 @@ export function QuickCreateCatalogueSheet({
                             label="Code"
                             htmlFor="catalogue-code"
                             required
-                            error={firstError('code')}
+                            error={request.fieldErrors.code}
                         >
                             <Input
                                 id="catalogue-code"
@@ -250,19 +181,46 @@ export function QuickCreateCatalogueSheet({
                 </QuickAddGrid>
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title={`Confirm ${title}`}
+                tone="create"
+                size="compact"
+                title={`Confirm ${titleCaseMasterLabel(title)}`}
                 description="Create this catalogue item and select it on the form."
-                mode="create"
-                fields={reviewFields}
-                confirmLabel="Create"
-                processing={processing}
+                processing={request.processing}
+                error={
+                    request.failure ? (
+                        <ConfirmationErrorSummary
+                            subject={`The ${title.toLowerCase()}`}
+                            errors={request.failure.messages}
+                        />
+                    ) : undefined
+                }
                 onConfirm={() => {
                     void submit();
                 }}
-            />
+            >
+                <ConfirmationSection
+                    title={titleCaseMasterLabel(title)}
+                    icon={Tags}
+                    tone="business"
+                >
+                    <ConfirmationInfoGrid
+                        items={[
+                            {
+                                label: 'Name',
+                                value: draft.name.trim(),
+                                span: usesCode ? undefined : 'full',
+                            },
+                            {
+                                label: 'Code',
+                                value: usesCode ? draft.code.trim() : null,
+                            },
+                        ]}
+                    />
+                </ConfirmationSection>
+            </ConfirmationDialog>
         </>
     );
 }

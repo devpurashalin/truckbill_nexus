@@ -1,12 +1,11 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
 import {
     TyreLayoutFormFields,
     type TyreAxleDraft,
 } from '@/components/masters/tyre-layout-form-fields';
+import { TyreLayoutConfirmationDialog } from '@/components/masters/tyre-layout-confirmation-dialog';
 import { QuickAddSheet } from '@/components/quick-add-sheet';
-import { getCsrfToken } from '@/lib/csrf';
-import { useMemo, useState } from 'react';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
+import { useState } from 'react';
 
 export type QuickCreatedTyreLayout = {
     id: string;
@@ -19,6 +18,13 @@ type Props = {
     storeUrl: string;
     onCreated: (layout: QuickCreatedTyreLayout) => void;
 };
+
+function parseCreatedLayout(json: unknown): QuickCreatedTyreLayout | null {
+    const data = (json as { data?: Partial<QuickCreatedTyreLayout> } | null)
+        ?.data;
+
+    return data?.id && data.name ? { id: data.id, name: data.name } : null;
+}
 
 const defaultAxles = (): TyreAxleDraft[] => [
     { sequence: 1, configuration: 'single' },
@@ -35,28 +41,17 @@ export function QuickCreateTyreLayoutSheet({
     const [name, setName] = useState('');
     const [spareTyreCount, setSpareTyreCount] = useState(1);
     const [axles, setAxles] = useState<TyreAxleDraft[]>(defaultAxles);
-    const [errors, setErrors] = useState<Record<string, string[] | string>>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-
-    const reviewFields = useMemo<FieldReview[]>(
-        () => [
-            { label: 'Layout name', value: name },
-            { label: 'Axles', value: String(axles.length) },
-            { label: 'Spare tyres', value: String(spareTyreCount) },
-        ],
-        [name, axles.length, spareTyreCount],
-    );
+    const request = useQuickAddRequest('tyre layout');
 
     const reset = () => {
         setName('');
         setSpareTyreCount(1);
         setAxles(defaultAxles());
-        setErrors({});
         setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -68,7 +63,7 @@ export function QuickCreateTyreLayoutSheet({
 
     const openConfirm = () => {
         setFormError(null);
-        setErrors({});
+        request.reset();
         if (name.trim() === '') {
             setFormError('Layout name is required.');
             return;
@@ -81,62 +76,14 @@ export function QuickCreateTyreLayoutSheet({
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify({
-                    name: name.trim(),
-                    spare_tyre_count: spareTyreCount,
-                    axles,
-                }),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                message?: string;
-                errors?: Record<string, string[] | string>;
-                data?: QuickCreatedTyreLayout;
-            } | null;
-
-            if (!response.ok) {
-                if (json?.errors) {
-                    setErrors(json.errors);
-                }
-                setFormError(
-                    json?.message ??
-                        'Could not create tyre layout. Check the form and try again.',
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
-            if (!json?.data?.id || !json.data.name) {
-                setFormError(
-                    'Tyre layout was created but the response was incomplete.',
-                );
-                setConfirmOpen(false);
-                setProcessing(false);
-                return;
-            }
-
-            onCreated(json.data);
+        const created = await request.create(
+            storeUrl,
+            { name: name.trim(), spare_tyre_count: spareTyreCount, axles },
+            parseCreatedLayout,
+        );
+        if (created) {
+            onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Network error while creating tyre layout.');
-            setConfirmOpen(false);
-            setProcessing(false);
         }
     };
 
@@ -150,32 +97,31 @@ export function QuickCreateTyreLayoutSheet({
                 size="standard"
                 onSubmit={openConfirm}
                 submitLabel="Create Tyre Layout"
-                processing={processing}
-                formError={formError}
+                processing={request.processing}
+                formError={formError ?? request.failure?.message}
             >
                 <TyreLayoutFormFields
                     layoutName={name}
                     spareTyreCount={spareTyreCount}
                     axles={axles}
-                    errors={errors}
+                    errors={request.fieldErrors}
                     onLayoutNameChange={setName}
                     onSpareTyreCountChange={setSpareTyreCount}
                     onAxlesChange={setAxles}
                 />
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <TyreLayoutConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                mode="create"
-                title="Create tyre layout?"
-                description="Confirm layout name and axle configuration."
-                fields={reviewFields}
-                processing={processing}
+                name={name.trim()}
+                axles={axles}
+                spareTyreCount={spareTyreCount}
+                processing={request.processing}
+                errors={request.failure?.messages ?? []}
                 onConfirm={() => {
                     void submit();
                 }}
-                confirmLabel={processing ? 'Saving…' : 'Create'}
             />
         </>
     );

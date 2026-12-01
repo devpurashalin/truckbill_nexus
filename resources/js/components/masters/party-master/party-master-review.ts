@@ -11,6 +11,9 @@ import {
     type PartyBasicValues,
     type TransporterAttrs,
 } from '@/components/masters/party-master/party-master-types';
+import { maskAccountNumber } from '@/lib/account-number-mask';
+import { formatDisplayDate } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
 import { driverTypeLabel } from '@/lib/driver-type';
 import { formatTdsPercent } from '@/components/masters/party-master/use-transporter-tds-preview';
 
@@ -77,16 +80,18 @@ function yesNo(value: string): string {
     return value === '1' ? 'Yes' : value === '0' ? 'No' : '';
 }
 
-function maskAccount(number: string): string {
-    const trimmed = number.trim();
-    return trimmed.length <= 4
-        ? '*'.repeat(trimmed.length)
-        : '*'.repeat(trimmed.length - 4) + trimmed.slice(-4);
-}
-
-function maskAadhaar(value: string): string {
+export function maskAadhaar(value: string): string {
     const digits = value.replace(/\D/g, '');
     return digits.length >= 4 ? `XXXX XXXX ${digits.slice(-4)}` : '';
+}
+
+/** Formatted for display; blank stays blank so create review drops it and edit diffs see a cleared value. */
+function displayDate(value: string): string {
+    return value === '' ? '' : formatDisplayDate(value);
+}
+
+function displayAmount(value: string): string {
+    return value.trim() === '' ? '' : formatAmount(value);
 }
 
 function titleCase(value: string): string {
@@ -95,7 +100,7 @@ function titleCase(value: string): string {
 
 /**
  * Business-readable Party values grouped by section, limited to the selected roles.
- * Empty values are kept so edit diffs can show cleared fields; create review drops them.
+ * Empty values are kept so edit diffs can show cleared fields.
  */
 function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
     const { basic, transporter, driver } = input;
@@ -193,7 +198,9 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
                               ? [
                                     {
                                         label: 'TDS Override %',
-                                        value: transporter.tds_percentage.trim(),
+                                        value: formatTdsPercent(
+                                            transporter.tds_percentage.trim(),
+                                        ),
                                     },
                                     {
                                         label: 'TDS Adjustment Remark',
@@ -220,10 +227,16 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
                     label: 'Licence Number',
                     value: driver.license_number.trim(),
                 },
-                { label: 'Licence Expiry', value: driver.license_expiry },
+                {
+                    label: 'Licence Expiry',
+                    value: displayDate(driver.license_expiry),
+                },
                 ...(permanent
                     ? [
-                          { label: 'Joining Date', value: driver.joining_date },
+                          {
+                              label: 'Joining Date',
+                              value: displayDate(driver.joining_date),
+                          },
                           {
                               label: 'Aadhaar',
                               value: maskAadhaar(driver.aadhaar),
@@ -239,7 +252,7 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
                           },
                           {
                               label: 'Monthly Payment Base',
-                              value: driver.monthly_payment_base.trim(),
+                              value: displayAmount(driver.monthly_payment_base),
                           },
                       ]
                     : []),
@@ -255,7 +268,7 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
                 value:
                     key === 'bank_account_number'
                         ? basic.bank_account_number.trim() !== ''
-                            ? maskAccount(basic.bank_account_number)
+                            ? maskAccountNumber(basic.bank_account_number)
                             : (input.maskedAccountNumber ?? '')
                         : basic[key].trim(),
             })),
@@ -266,22 +279,6 @@ function partyReviewSections(input: PartyReviewInput): FieldReviewSection[] {
         ...section,
         fields: section.fields?.map(withEmphasis),
     }));
-}
-
-/**
- * Create confirmation: entered business values only, without empty fields or sections.
- */
-export function buildPartyCreateReview(
-    input: PartyReviewInput,
-): FieldReviewSection[] {
-    return partyReviewSections(input)
-        .map((section) => ({
-            ...section,
-            fields: (section.fields ?? []).filter(
-                (field) => field.value !== '',
-            ),
-        }))
-        .filter((section) => (section.fields ?? []).length > 0);
 }
 
 /**

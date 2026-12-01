@@ -83,21 +83,25 @@ test.describe('Party confirmation dialog shows the applicable TDS', () => {
         const dialog = page.getByRole('dialog');
         await expect(dialog).toBeVisible();
 
-        const rate = dialog.locator('[data-review-tone="warning"]').filter({
+        const rate = dialog.locator('[data-financial-role="tds"]').filter({
             hasText: /^\d+(\.\d+)?%$/,
         });
         await expect(rate).toBeVisible({ timeout: 15_000 });
         await expect(rate).toHaveCSS('font-weight', '700');
-        await expect(
-            dialog
-                .locator('[data-review-tone="warning"]')
-                .filter({ hasText: /^No$/ }),
-        ).toBeVisible();
-        await expect(
-            dialog
-                .locator('[data-review-tone="danger"]')
-                .filter({ hasText: /^Inactive$/ }),
-        ).toBeVisible();
+        await expect(dialog.getByTestId('declaration-status')).toHaveText(
+            'Declaration Not Submitted',
+        );
+        await expect(dialog.getByTestId('declaration-status')).toHaveAttribute(
+            'data-badge-tone',
+            'warning',
+        );
+        await expect(dialog.getByTestId('pan-status')).toHaveText(
+            'PAN Inactive',
+        );
+        await expect(dialog.getByTestId('pan-status')).toHaveAttribute(
+            'data-badge-tone',
+            'danger',
+        );
 
         const warnings = dialog.getByTestId('confirmation-warnings');
         await expect(warnings).toContainText(
@@ -112,26 +116,17 @@ test.describe('Party confirmation dialog shows the applicable TDS', () => {
         // Warnings stay informational: the dialog can still be dismissed and re-opened,
         // and the confirm action is enabled.
         await expect(
-            dialog.getByRole('button', { name: /create|confirm|save/i }).last(),
+            dialog.getByRole('button', { name: 'Confirm & Create' }),
         ).toBeEnabled();
-        await dialog
-            .getByRole('button', { name: /cancel|back|close/i })
-            .first()
-            .click();
+        await dialog.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(dialog).toHaveCount(0);
 
         await setTransporterTds(page, 'Active', 'Yes');
         await page.getByRole('button', { name: 'Save', exact: true }).click();
-        await expect(
-            dialog
-                .locator('[data-review-tone="success"]')
-                .filter({ hasText: /^Active$/ }),
-        ).toBeVisible();
-        await expect(
-            dialog
-                .locator('[data-review-tone="warning"]')
-                .filter({ hasText: /^No$/ }),
-        ).toHaveCount(0);
+        await expect(dialog.getByTestId('pan-status')).toHaveText('PAN Active');
+        await expect(dialog.getByTestId('declaration-status')).toHaveText(
+            'Declaration Submitted',
+        );
         await expect(dialog.getByTestId('confirmation-warnings')).toHaveCount(
             0,
         );
@@ -165,7 +160,7 @@ test.describe('Party confirmation dialog shows the applicable TDS', () => {
         const dialog = page.getByRole('dialog');
         await expect(
             dialog
-                .locator('[data-review-tone="warning"]')
+                .locator('[data-financial-role="tds"]')
                 .filter({ hasText: /^0%$/ }),
         ).toBeVisible({ timeout: 15_000 });
         await page.screenshot({
@@ -259,22 +254,22 @@ test.describe('Party confirmation dialog shows the applicable TDS', () => {
         );
         await sheet.getByRole('button', { name: 'Review & create' }).click();
 
-        const dialog = page.getByRole('dialog', { name: /Confirm create/ });
+        const dialog = page.getByRole('dialog', {
+            name: /^Confirm (Truck Owner|Agency)/,
+        });
         await expect(
             dialog
-                .locator('[data-review-tone="warning"]')
+                .locator('[data-financial-role="tds"]')
                 .filter({ hasText: /^\d+(\.\d+)?%$/ }),
         ).toBeVisible({ timeout: 15_000 });
-        await expect(
-            dialog
-                .locator('[data-review-tone="danger"]')
-                .filter({ hasText: /^Inactive$/ }),
-        ).toBeVisible();
+        await expect(dialog.getByTestId('pan-status')).toHaveText(
+            'PAN Inactive',
+        );
         await expect(dialog.getByTestId('confirmation-warnings')).toContainText(
             'PAN is inactive',
         );
         await expect(
-            dialog.getByRole('button', { name: 'Confirm create' }),
+            dialog.getByRole('button', { name: 'Confirm & Create' }),
         ).toBeEnabled();
         await page.screenshot({
             path: `${SCREENSHOTS}/quick-add-1366.png`,

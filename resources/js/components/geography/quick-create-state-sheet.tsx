@@ -1,13 +1,19 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { Map as MapIcon } from 'lucide-react';
+import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
 import {
     QuickAddField,
     QuickAddGrid,
     QuickAddSheet,
 } from '@/components/quick-add-sheet';
 import { Input } from '@/components/ui/input';
-import { getCsrfToken } from '@/lib/csrf';
-import { useMemo, useState } from 'react';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
+import { useState } from 'react';
 
 export type QuickCreatedState = {
     id: string;
@@ -21,8 +27,6 @@ type Props = {
     onOpenChange: (open: boolean) => void;
     storeUrl: string;
     onCreated: (state: QuickCreatedState) => void;
-    /** Raise stacking order when opened above another sheet. */
-    nested?: boolean;
     /**
      * Customer/operator mode: name only; backend resolves approved India catalogue
      * GST jurisdiction codes. Internal freeform keeps code + GST fields.
@@ -45,17 +49,6 @@ const EMPTY: Draft = {
     country_code: 'IN',
     is_active: true,
 };
-
-function firstError(
-    errors: Record<string, string[] | string> | undefined,
-    key: string,
-): string | undefined {
-    const value = errors?.[key];
-    if (Array.isArray(value)) {
-        return value[0];
-    }
-    return typeof value === 'string' ? value : undefined;
-}
 
 function parseCreatedState(json: unknown): QuickCreatedState | null {
     if (typeof json !== 'object' || json === null) {
@@ -93,39 +86,19 @@ export function QuickCreateStateSheet({
     onOpenChange,
     storeUrl,
     onCreated,
-    nested = false,
     catalogueOnly = false,
 }: Props) {
     const [draft, setDraft] = useState<Draft>(EMPTY);
-    const [errors, setErrors] = useState<Record<string, string[] | string>>({});
     const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
-
-    const reviewFields = useMemo<FieldReview[]>(() => {
-        const fields: FieldReview[] = [
-            { label: 'State name', value: draft.name },
-        ];
-        if (!catalogueOnly) {
-            fields.push(
-                { label: 'State code', value: draft.code },
-                { label: 'GST state code', value: draft.gst_code },
-                { label: 'Country', value: draft.country_code },
-                {
-                    label: 'Active',
-                    value: draft.is_active ? 'Yes' : 'No',
-                },
-            );
-        }
-        return fields;
-    }, [catalogueOnly, draft]);
+    const request = useQuickAddRequest('state');
+    const errors = request.fieldErrors;
 
     const reset = () => {
         setDraft(EMPTY);
-        setErrors({});
         setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -141,15 +114,15 @@ export function QuickCreateStateSheet({
 
     const openConfirm = () => {
         setFormError(null);
-        setErrors({});
+        request.reset();
+        if (draft.name.trim() === '') {
+            setFormError('State name is required.');
+            return;
+        }
         setConfirmOpen(true);
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
         const payload = catalogueOnly
             ? { name: draft.name.trim() }
             : {
@@ -160,53 +133,14 @@ export function QuickCreateStateSheet({
                   is_active: draft.is_active,
               };
 
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify(payload),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                message?: string;
-                errors?: Record<string, string[] | string>;
-            } | null;
-
-            if (!response.ok) {
-                if (json?.errors) {
-                    setErrors(json.errors);
-                }
-                setFormError(
-                    json?.message ??
-                        (response.status === 422
-                            ? 'Please correct the highlighted fields.'
-                            : 'Unable to create state.'),
-                );
-                setConfirmOpen(false);
-                return;
-            }
-
-            const created = parseCreatedState(json);
-            if (!created) {
-                setFormError('State created but response was incomplete.');
-                setConfirmOpen(false);
-                return;
-            }
-
+        const created = await request.create(
+            storeUrl,
+            payload,
+            parseCreatedState,
+        );
+        if (created) {
             onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Unable to create state.');
-            setConfirmOpen(false);
-        } finally {
-            setProcessing(false);
         }
     };
 
@@ -222,18 +156,17 @@ export function QuickCreateStateSheet({
                         : 'Create a platform state record. It becomes available in geography selectors immediately.'
                 }
                 size="compact"
-                className={nested ? 'z-[80]' : undefined}
                 onSubmit={openConfirm}
                 submitLabel="Create State"
-                processing={processing}
-                formError={formError}
+                processing={request.processing}
+                formError={formError ?? request.failure?.message}
             >
                 <QuickAddGrid cols={2}>
                     <QuickAddField
                         label="State name"
                         htmlFor="quick-state-name"
                         required
-                        error={firstError(errors, 'name')}
+                        error={errors.name}
                         className="col-span-full"
                     >
                         <Input
@@ -253,7 +186,7 @@ export function QuickCreateStateSheet({
                                 label="State code"
                                 htmlFor="quick-state-code"
                                 required
-                                error={firstError(errors, 'code')}
+                                error={errors.code}
                             >
                                 <Input
                                     id="quick-state-code"
@@ -270,7 +203,7 @@ export function QuickCreateStateSheet({
                                 label="GST state code"
                                 htmlFor="quick-state-gst"
                                 required
-                                error={firstError(errors, 'gst_code')}
+                                error={errors.gst_code}
                             >
                                 <Input
                                     id="quick-state-gst"
@@ -287,7 +220,7 @@ export function QuickCreateStateSheet({
                             <QuickAddField
                                 label="Country"
                                 htmlFor="quick-state-country"
-                                error={firstError(errors, 'country_code')}
+                                error={errors.country_code}
                             >
                                 <Input
                                     id="quick-state-country"
@@ -321,18 +254,79 @@ export function QuickCreateStateSheet({
                 </QuickAddGrid>
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title="Confirm create state"
-                description="Review the new state before saving."
-                mode="create"
-                fields={reviewFields}
-                processing={processing}
+                tone="create"
+                size="compact"
+                title="Confirm State"
+                description="Create this state and select it on the form."
+                processing={request.processing}
+                error={
+                    request.failure ? (
+                        <ConfirmationErrorSummary
+                            subject="The state"
+                            errors={request.failure.messages}
+                        />
+                    ) : undefined
+                }
                 onConfirm={() => {
                     void submit();
                 }}
-            />
+            >
+                <ConfirmationSection
+                    title="State"
+                    icon={MapIcon}
+                    tone="route"
+                    aside={
+                        catalogueOnly ? null : (
+                            <ConfirmationBadge
+                                tone={draft.is_active ? 'success' : 'neutral'}
+                            >
+                                {draft.is_active ? 'Active' : 'Inactive'}
+                            </ConfirmationBadge>
+                        )
+                    }
+                >
+                    <ConfirmationInfoGrid
+                        columns={catalogueOnly ? 1 : 3}
+                        items={[
+                            {
+                                label: 'State Name',
+                                value: draft.name.trim(),
+                                span: 'full',
+                            },
+                            ...(catalogueOnly
+                                ? []
+                                : [
+                                      {
+                                          label: 'State Code',
+                                          value: draft.code
+                                              .trim()
+                                              .toUpperCase(),
+                                      },
+                                      {
+                                          label: 'GST State Code',
+                                          value: draft.gst_code.trim(),
+                                      },
+                                      {
+                                          label: 'Country',
+                                          value:
+                                              draft.country_code
+                                                  .trim()
+                                                  .toUpperCase() || 'IN',
+                                      },
+                                  ]),
+                        ]}
+                    />
+                    {catalogueOnly ? (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                            GST jurisdiction codes are assigned from the
+                            official India catalogue.
+                        </p>
+                    ) : null}
+                </ConfirmationSection>
+            </ConfirmationDialog>
         </>
     );
 }

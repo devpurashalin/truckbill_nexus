@@ -7,6 +7,8 @@ const PANEL = '[data-searchable-combobox-panel]';
 
 type Geometry = {
     field: { top: number; bottom: number; left: number; width: number };
+    /** Top of the label row (label + Add action); upward panels end above it. */
+    labelTop: number;
     panel: {
         top: number;
         bottom: number;
@@ -23,6 +25,9 @@ async function panelGeometry(page: Page, fieldId: string): Promise<Geometry> {
         ({ id, selector }) => {
             const trigger = document.getElementById(`${id}-trigger`);
             const field = trigger?.parentElement?.getBoundingClientRect();
+            const labelRow = document
+                .querySelector(`[data-searchable-combobox-label-row="${id}"]`)
+                ?.getBoundingClientRect();
             const panelElement = document.querySelector<HTMLElement>(selector);
             const panel = panelElement?.getBoundingClientRect();
             if (!field || !panel) {
@@ -36,6 +41,7 @@ async function panelGeometry(page: Page, fieldId: string): Promise<Geometry> {
                     left: field.left,
                     width: field.width,
                 },
+                labelTop: Math.min(labelRow?.top ?? field.top, field.top),
                 panel: {
                     top: panel.top,
                     bottom: panel.bottom,
@@ -54,7 +60,7 @@ async function panelGeometry(page: Page, fieldId: string): Promise<Geometry> {
     );
 }
 
-/** The open panel is attached to its field: same left edge and width, directly below or above, on screen. */
+/** The open panel is attached to its field: same left edge and width, directly below or above (clear of the label row), on screen. */
 async function expectAnchored(
     page: Page,
     fieldId: string,
@@ -74,9 +80,9 @@ async function expectAnchored(
             expect(geometry.placement).toBe(placement);
         }
         if (geometry.placement === 'above') {
-            expect(Math.abs(field.top - panel.bottom - 4)).toBeLessThanOrEqual(
-                2,
-            );
+            expect(
+                Math.abs(geometry.labelTop - panel.bottom - 4),
+            ).toBeLessThanOrEqual(2);
         } else {
             expect(Math.abs(panel.top - field.bottom - 4)).toBeLessThanOrEqual(
                 2,
@@ -180,6 +186,21 @@ test.describe('Searchable dropdown anchoring and overlay lifecycle', () => {
             });
             await trigger.click();
             await expectAnchored(page, 'vehicle_id', 'above');
+            // The upward panel never covers its own field's Add action.
+            const add = await addButtonFor(page, 'vehicle_id');
+            const addBox = (await add.boundingBox())!;
+            const topElementIsAdd = await page.evaluate(
+                ({ x, y }) =>
+                    document
+                        .elementFromPoint(x, y)
+                        ?.closest('button')
+                        ?.textContent?.trim() === 'Add',
+                {
+                    x: addBox.x + addBox.width / 2,
+                    y: addBox.y + addBox.height / 2,
+                },
+            );
+            expect(topElementIsAdd).toBe(true);
             await page.screenshot({
                 path: `${SCREENSHOTS}/bilty-flip-above-${width}.png`,
             });
@@ -314,8 +335,8 @@ test.describe('Searchable dropdown anchoring and overlay lifecycle', () => {
             .getByRole('button', { name: 'Review & create' })
             .click();
         await page
-            .getByRole('dialog', { name: /Confirm create/ })
-            .getByRole('button', { name: 'Confirm create' })
+            .getByRole('dialog', { name: /^Confirm (Truck Owner|Agency)/ })
+            .getByRole('button', { name: 'Confirm & Create' })
             .click();
 
         await expect(ownerSheet).toHaveCount(0);
@@ -331,8 +352,8 @@ test.describe('Searchable dropdown anchoring and overlay lifecycle', () => {
             .getByRole('button', { name: 'Review & create' })
             .click();
         await page
-            .getByRole('dialog', { name: 'Confirm create truck' })
-            .getByRole('button', { name: 'Confirm create' })
+            .getByRole('dialog', { name: 'Confirm Truck' })
+            .getByRole('button', { name: 'Confirm & Create' })
             .click();
 
         await expect(truckSheet).toHaveCount(0);

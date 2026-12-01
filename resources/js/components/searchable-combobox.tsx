@@ -157,6 +157,7 @@ export function SearchableCombobox({
     const rootRef = useRef<HTMLDivElement>(null);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const anchorRef = useRef<HTMLDivElement>(null);
+    const labelRowRef = useRef<HTMLDivElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     const listRef = useRef<HTMLDivElement>(null);
     const searchRef = useRef<HTMLInputElement>(null);
@@ -179,6 +180,7 @@ export function SearchableCombobox({
         useAnchoredPanel({
             open,
             anchorRef,
+            aboveBoundaryRef: labelRowRef,
             panelRef,
             scrollRegionRef: listRef,
             maxHeight: PANEL_MAX_HEIGHT,
@@ -730,7 +732,11 @@ export function SearchableCombobox({
 
     return (
         <div className={cn('space-y-2', className)} ref={rootRef}>
-            <div className="flex min-h-5 items-center justify-between gap-2">
+            <div
+                ref={labelRowRef}
+                className="flex min-h-5 items-center justify-between gap-2"
+                data-searchable-combobox-label-row={id}
+            >
                 <Label htmlFor={id} required={required}>
                     {label}
                 </Label>

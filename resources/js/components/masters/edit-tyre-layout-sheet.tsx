@@ -1,9 +1,10 @@
 import { router } from '@inertiajs/react';
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type {
-    ChangeReview,
-    FieldReview,
-} from '@/components/form-confirmation/types';
+import type { ChangeReview } from '@/components/form-confirmation/types';
+import { errorMessages } from '@/components/form-confirmation/use-confirmation-visit';
+import {
+    TyreLayoutConfirmationDialog,
+    tyreAxlesSummary,
+} from '@/components/masters/tyre-layout-confirmation-dialog';
 import {
     TyreLayoutFormFields,
     type TyreAxleDraft,
@@ -47,6 +48,9 @@ type Draft = {
     remark: string;
 };
 
+/** Keys rendered under their own field; any other server error is shown at the top of the sheet. */
+const FIELD_ERROR_KEYS = ['name', 'spare_tyre_count', 'axles', 'remark'];
+
 function axlesFromItem(item: LayoutItem): TyreAxleDraft[] {
     return [...item.axles]
         .sort((a, b) => a.sequence - b.sequence)
@@ -54,18 +58,6 @@ function axlesFromItem(item: LayoutItem): TyreAxleDraft[] {
             sequence: axle.sequence,
             configuration: axle.configuration,
         }));
-}
-
-function axlesSummary(axles: TyreAxleDraft[]): string {
-    if (axles.length === 0) {
-        return 'No axles';
-    }
-    return axles
-        .map(
-            (axle) =>
-                `${axle.sequence}: ${axle.configuration === 'dual' ? 'Dual' : 'Single'}`,
-        )
-        .join(', ');
 }
 
 export function EditTyreLayoutSheet({
@@ -85,6 +77,7 @@ export function EditTyreLayoutSheet({
     const [formError, setFormError] = useState<string | null>(null);
     const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
 
     useEffect(() => {
         if (!item || !open) {
@@ -120,7 +113,7 @@ export function EditTyreLayoutSheet({
 
         if (draft.name.trim() !== item.name) {
             rows.push({
-                label: 'Layout name',
+                label: 'Layout Name',
                 previous: item.name,
                 next: draft.name.trim(),
                 changeType: 'modified',
@@ -128,17 +121,17 @@ export function EditTyreLayoutSheet({
         }
         if (draft.spareTyreCount !== item.spare_tyre_count) {
             rows.push({
-                label: 'Spare tyres',
+                label: 'Spare Tyres',
                 previous: String(item.spare_tyre_count),
                 next: String(draft.spareTyreCount),
                 changeType: 'modified',
             });
         }
-        if (axlesSummary(originalAxles) !== axlesSummary(draft.axles)) {
+        if (tyreAxlesSummary(originalAxles) !== tyreAxlesSummary(draft.axles)) {
             rows.push({
                 label: 'Axles',
-                previous: axlesSummary(originalAxles),
-                next: axlesSummary(draft.axles),
+                previous: tyreAxlesSummary(originalAxles),
+                next: tyreAxlesSummary(draft.axles),
                 changeType: 'modified',
             });
         }
@@ -153,11 +146,6 @@ export function EditTyreLayoutSheet({
 
         return rows;
     }, [draft, item]);
-
-    const reviewFields = useMemo<FieldReview[]>(
-        () => [{ label: 'Remark', value: draft.remark.trim() }],
-        [draft.remark],
-    );
 
     const fieldErrors: Record<string, string> = {};
     for (const [key, value] of Object.entries(errors)) {
@@ -185,6 +173,7 @@ export function EditTyreLayoutSheet({
             setFormError('Change at least one field before saving.');
             return;
         }
+        setConfirmErrors([]);
         setConfirmOpen(true);
     };
 
@@ -193,6 +182,7 @@ export function EditTyreLayoutSheet({
             return;
         }
         setProcessing(true);
+        setConfirmErrors([]);
         router.patch(
             updateUrl,
             {
@@ -211,19 +201,12 @@ export function EditTyreLayoutSheet({
                 },
                 onError: (serverErrors) => {
                     setProcessing(false);
-                    setConfirmOpen(false);
-                    const mapped: Record<string, string[] | string> = {};
-                    for (const [key, value] of Object.entries(serverErrors)) {
-                        mapped[key] = value;
-                    }
-                    setErrors(mapped);
-                    const first =
-                        mapped.remark ??
-                        mapped.name ??
-                        mapped.axles ??
-                        'Could not save tyre layout.';
+                    setErrors(serverErrors);
+                    setConfirmErrors(errorMessages(serverErrors));
                     setFormError(
-                        Array.isArray(first) ? first[0] : String(first),
+                        Object.entries(serverErrors).find(
+                            ([key]) => !FIELD_ERROR_KEYS.includes(key),
+                        )?.[1] ?? 'Please correct the highlighted fields.',
                     );
                 },
             },
@@ -334,17 +317,16 @@ export function EditTyreLayoutSheet({
                 </SheetContent>
             </Sheet>
 
-            <FormConfirmationDialog
+            <TyreLayoutConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                mode="edit"
-                title="Save tyre layout changes?"
-                description="Confirm updates before applying them to the register."
-                changes={changes}
-                fields={reviewFields}
+                name={draft.name.trim()}
+                axles={draft.axles}
+                spareTyreCount={draft.spareTyreCount}
+                edit={{ changes, remark: draft.remark.trim() }}
                 processing={processing}
+                errors={confirmErrors}
                 onConfirm={submit}
-                confirmLabel={processing ? 'Saving…' : 'Save'}
             />
         </>
     );

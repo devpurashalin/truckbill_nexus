@@ -105,6 +105,7 @@ function naturalPanelHeight(
 
 function computePosition(
     anchor: HTMLElement,
+    aboveBoundary: HTMLElement | null,
     container: HTMLElement,
     panel: HTMLElement | null,
     scrollRegion: HTMLElement | null,
@@ -134,8 +135,11 @@ function computePosition(
         panelMaxHeight,
         naturalPanelHeight(panel, scrollRegion, panelMaxHeight),
     );
+    const aboveEdge = aboveBoundary
+        ? Math.min(anchorRect.top, aboveBoundary.getBoundingClientRect().top)
+        : anchorRect.top;
     const spaceBelow = bounds.bottom - anchorRect.bottom - ANCHOR_GAP;
-    const spaceAbove = anchorRect.top - bounds.top - ANCHOR_GAP;
+    const spaceAbove = aboveEdge - bounds.top - ANCHOR_GAP;
     const placement: 'below' | 'above' =
         spaceBelow >= Math.min(desiredHeight, MIN_COMFORTABLE_HEIGHT) ||
         spaceBelow >= spaceAbove
@@ -154,7 +158,7 @@ function computePosition(
     const viewportTop =
         placement === 'below'
             ? anchorRect.bottom + ANCHOR_GAP
-            : anchorRect.top - ANCHOR_GAP - height;
+            : aboveEdge - ANCHOR_GAP - height;
     const viewportLeft = Math.min(
         Math.max(anchorRect.left, bounds.left),
         bounds.right - width,
@@ -218,12 +222,15 @@ function samePosition(
 export function useAnchoredPanel({
     open,
     anchorRef,
+    aboveBoundaryRef,
     panelRef,
     scrollRegionRef,
     maxHeight,
 }: {
     open: boolean;
     anchorRef: RefObject<HTMLElement | null>;
+    /** An upward panel also stays clear of this element (e.g. the field label and its + Add action). */
+    aboveBoundaryRef?: RefObject<HTMLElement | null>;
     panelRef: RefObject<HTMLElement | null>;
     scrollRegionRef?: RefObject<HTMLElement | null>;
     maxHeight: number;
@@ -248,6 +255,7 @@ export function useAnchoredPanel({
         const update = () => {
             const next = computePosition(
                 anchor,
+                aboveBoundaryRef?.current ?? null,
                 container,
                 panelRef.current,
                 scrollRegionRef?.current ?? null,
@@ -285,7 +293,15 @@ export function useAnchoredPanel({
         });
 
         return () => window.cancelAnimationFrame(frame);
-    }, [open, container, anchorRef, panelRef, scrollRegionRef, maxHeight]);
+    }, [
+        open,
+        container,
+        anchorRef,
+        aboveBoundaryRef,
+        panelRef,
+        scrollRegionRef,
+        maxHeight,
+    ]);
 
     return { container, position };
 }

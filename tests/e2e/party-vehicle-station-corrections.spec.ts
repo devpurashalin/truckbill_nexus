@@ -148,7 +148,7 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         await sheet.getByRole('button', { name: 'Create Station' }).click();
         const confirm = page.getByRole('dialog', { name: 'Confirm Station' });
         await expect(confirm).toContainText('Maharashtra');
-        await confirm.getByRole('button', { name: 'Create' }).click();
+        await confirm.getByRole('button', { name: 'Confirm & Create' }).click();
         await expect(
             page
                 .locator('table tbody tr')
@@ -187,18 +187,18 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         await page.locator('#bank_ifsc').fill('bad1');
 
         await page.getByRole('button', { name: 'Save', exact: true }).click();
-        const confirm = page.getByRole('dialog', {
-            name: 'Create this party?',
-        });
+        const confirm = page.getByRole('dialog', { name: 'Confirm Party' });
         await expect(confirm).toContainText('General Information');
         await expect(confirm).toContainText('Bank Details');
         await expect(confirm).toContainText('**********5678');
-        await expect(confirm).not.toContainText('Driver Information');
+        await expect(confirm).not.toContainText('Driver Licence');
         await expect(confirm.locator('#remark')).toHaveCount(0);
-        await confirm.getByRole('button', { name: /create|confirm/i }).click();
+        await confirm.getByRole('button', { name: 'Confirm & Create' }).click();
 
+        // The server error stays inside the confirmation; Back to Edit shows it on the field.
+        await expect(confirm.getByRole('alert')).toContainText(/IFSC/i);
+        await confirm.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(page.getByRole('dialog')).toHaveCount(0);
-        await expect(page.locator('#bank_ifsc')).toBeFocused();
         await expect(page.getByText(/IFSC/i).first()).toBeVisible();
         await expect(page.locator('#name')).toHaveValue(
             'E2E Diesel Traders Pvt Ltd',
@@ -207,7 +207,7 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
 
         await page.locator('#bank_ifsc').fill('hdfc0001234');
         await page.getByRole('button', { name: 'Save', exact: true }).click();
-        await confirm.getByRole('button', { name: /create|confirm/i }).click();
+        await confirm.getByRole('button', { name: 'Confirm & Create' }).click();
         await page.waitForURL(/\/parties\/[0-9a-f-]{36}$/);
 
         await expect(page.getByTestId('party-name')).toHaveText(
@@ -228,7 +228,7 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         await page.locator('#remark').fill('Contact person corrected');
         await page.getByRole('button', { name: 'Save', exact: true }).click();
         const editConfirm = page.getByRole('dialog', {
-            name: 'Save party changes?',
+            name: 'Confirm Party Update',
         });
         await expect(editConfirm).toContainText('Contact person corrected');
         const changedRow = editConfirm
@@ -238,7 +238,7 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         await expect(changedRow).toHaveClass(/bg-warning/);
         await expect(editConfirm).not.toContainText('Bank Name');
         await editConfirm
-            .getByRole('button', { name: /save|confirm/i })
+            .getByRole('button', { name: 'Confirm & Update' })
             .click();
         await page.waitForURL(/\/parties\/[0-9a-f-]{36}$/);
         await expect(page.getByText('Mahesh Patil')).toBeVisible();
@@ -274,9 +274,14 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         // Broker (Market vehicle) drivers are always Temporary — no Driver Type choice.
         await expect(sheet.locator('#quick-party-driver_type')).toHaveCount(0);
         await sheet.getByRole('button', { name: 'Review & create' }).click();
-        await page
-            .getByRole('dialog', { name: /Confirm create/ })
-            .getByRole('button', { name: 'Confirm create' })
+        const driverConfirm = page.getByRole('dialog', {
+            name: 'Confirm Driver',
+        });
+        await expect(driverConfirm.getByTestId('driver-type')).toHaveText(
+            'Temporary',
+        );
+        await driverConfirm
+            .getByRole('button', { name: 'Confirm & Create' })
             .click();
         await expect(
             page.locator('#primary_driver_party_id-trigger'),
@@ -345,7 +350,7 @@ test.describe('Party Master, Market Vehicle, Station and header corrections', ()
         await sheet.getByRole('button', { name: 'Create Station' }).click();
         await page
             .getByRole('dialog', { name: 'Confirm Station' })
-            .getByRole('button', { name: 'Create' })
+            .getByRole('button', { name: 'Confirm & Create' })
             .click();
         await expect(
             page.locator('#from_station_id option:checked'),

@@ -566,10 +566,16 @@ test.describe('Quick Add form standard', () => {
 
         // Returning from the confirmation keeps every entered value.
         const confirm = page.getByRole('dialog', {
-            name: 'Confirm Bank / Cash account',
+            name: 'Confirm Bank / Cash Account',
         });
         await expect(confirm).toBeVisible();
-        await confirm.getByRole('button', { name: /^Back to edit$/i }).click();
+        await expect(confirm.getByTestId('account-kind')).toHaveText(
+            'Cash Account',
+        );
+        await expect(confirm).toContainText(accountName);
+        // Cash accounts show only the fields that apply to them.
+        await expect(confirm).not.toContainText('IFSC');
+        await confirm.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(confirm).toHaveCount(0);
         await expect(bankSheet).toBeVisible();
         await expect(bankSheet.locator('#bank-cash-name')).toHaveValue(
@@ -582,8 +588,8 @@ test.describe('Quick Add form standard', () => {
             .getByRole('button', { name: 'Create Account' })
             .click();
         await page
-            .getByRole('dialog', { name: 'Confirm Bank / Cash account' })
-            .getByRole('button', { name: 'Create', exact: true })
+            .getByRole('dialog', { name: 'Confirm Bank / Cash Account' })
+            .getByRole('button', { name: 'Confirm & Create' })
             .click();
 
         await expect(bankSheet).toHaveCount(0, { timeout: 15_000 });

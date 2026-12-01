@@ -1,5 +1,10 @@
-import { FormConfirmationDialog } from '@/components/form-confirmation/form-confirmation-dialog';
-import type { FieldReview } from '@/components/form-confirmation/types';
+import { Building2 } from 'lucide-react';
+import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
+import {
+    ConfirmationErrorSummary,
+    ConfirmationInfoGrid,
+    ConfirmationSection,
+} from '@/components/form-confirmation/confirmation-layout';
 import {
     QuickAddField,
     QuickAddGrid,
@@ -10,7 +15,7 @@ import {
     type ComboboxOption,
 } from '@/components/searchable-combobox';
 import { Input } from '@/components/ui/input';
-import { getCsrfToken } from '@/lib/csrf';
+import { useQuickAddRequest } from '@/hooks/use-quick-add-request';
 import { useEffect, useMemo, useState } from 'react';
 
 export type QuickCreatedCity = {
@@ -33,7 +38,6 @@ type Props = {
     initialStateId?: string;
     initialStateName?: string;
     onCreated: (city: QuickCreatedCity) => void;
-    nested?: boolean;
 };
 
 type Draft = {
@@ -41,17 +45,6 @@ type Draft = {
     state_name: string;
     name: string;
 };
-
-function firstError(
-    errors: Record<string, string[] | string> | undefined,
-    key: string,
-): string | undefined {
-    const value = errors?.[key];
-    if (Array.isArray(value)) {
-        return value[0];
-    }
-    return typeof value === 'string' ? value : undefined;
-}
 
 function mapStates(json: unknown): ComboboxOption[] {
     const data = (json as { data?: GeographyOption[] })?.data ?? [];
@@ -97,17 +90,15 @@ export function QuickCreateCitySheet({
     initialStateId = '',
     initialStateName = '',
     onCreated,
-    nested = false,
 }: Props) {
     const [draft, setDraft] = useState<Draft>({
         state_id: initialStateId,
         state_name: initialStateName,
         name: '',
     });
-    const [errors, setErrors] = useState<Record<string, string[] | string>>({});
-    const [formError, setFormError] = useState<string | null>(null);
-    const [processing, setProcessing] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
+    const request = useQuickAddRequest('city');
+    const errors = request.fieldErrors;
 
     useEffect(() => {
         if (!open) {
@@ -127,24 +118,14 @@ export function QuickCreateCitySheet({
         return [{ id: draft.state_id, label: draft.state_name }];
     }, [draft.state_id, draft.state_name]);
 
-    const reviewFields = useMemo<FieldReview[]>(
-        () => [
-            { label: 'State', value: draft.state_name || '—' },
-            { label: 'City name', value: draft.name },
-        ],
-        [draft.name, draft.state_name],
-    );
-
     const reset = () => {
         setDraft({
             state_id: '',
             state_name: '',
             name: '',
         });
-        setErrors({});
-        setFormError(null);
         setConfirmOpen(false);
-        setProcessing(false);
+        request.reset();
     };
 
     const handleOpenChange = (next: boolean) => {
@@ -155,68 +136,24 @@ export function QuickCreateCitySheet({
     };
 
     const openConfirm = () => {
-        setFormError(null);
-        setErrors({});
+        request.reset();
         setConfirmOpen(true);
     };
 
     const submit = async () => {
-        setProcessing(true);
-        setFormError(null);
-        setErrors({});
-
         const payload = {
             state_id: draft.state_id.trim(),
             name: draft.name.trim(),
         };
 
-        try {
-            const response = await fetch(storeUrl, {
-                method: 'POST',
-                headers: {
-                    Accept: 'application/json',
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    'X-CSRF-TOKEN': getCsrfToken(),
-                    'X-XSRF-TOKEN': getCsrfToken(),
-                },
-                credentials: 'same-origin',
-                body: JSON.stringify(payload),
-            });
-
-            const json = (await response.json().catch(() => null)) as {
-                message?: string;
-                errors?: Record<string, string[] | string>;
-            } | null;
-
-            if (!response.ok) {
-                if (json?.errors) {
-                    setErrors(json.errors);
-                }
-                setFormError(
-                    json?.message ??
-                        (response.status === 422
-                            ? 'Please correct the highlighted fields.'
-                            : 'Unable to create city.'),
-                );
-                setConfirmOpen(false);
-                return;
-            }
-
-            const created = parseCreatedCity(json);
-            if (!created) {
-                setFormError('City created but response was incomplete.');
-                setConfirmOpen(false);
-                return;
-            }
-
+        const created = await request.create(
+            storeUrl,
+            payload,
+            parseCreatedCity,
+        );
+        if (created) {
             onCreated(created);
             handleOpenChange(false);
-        } catch {
-            setFormError('Unable to create city.');
-            setConfirmOpen(false);
-        } finally {
-            setProcessing(false);
         }
     };
 
@@ -228,14 +165,13 @@ export function QuickCreateCitySheet({
                 title="Add City"
                 description="Create a city under the selected state. It becomes available in geography selectors immediately."
                 size="compact"
-                className={nested ? 'z-[80]' : undefined}
                 onSubmit={openConfirm}
                 submitLabel="Create City"
-                processing={processing}
+                processing={request.processing}
                 submitDisabled={
                     draft.state_id === '' || draft.name.trim() === ''
                 }
-                formError={formError}
+                formError={request.failure?.message}
             >
                 <QuickAddGrid cols={2}>
                     <SearchableCombobox
@@ -245,7 +181,7 @@ export function QuickCreateCitySheet({
                         options={stateOptions}
                         value={draft.state_id}
                         required
-                        error={firstError(errors, 'state_id')}
+                        error={errors.state_id}
                         searchUrl={statesSearchUrl}
                         mapResponse={mapStates}
                         emptyMessage="No states found."
@@ -262,7 +198,7 @@ export function QuickCreateCitySheet({
                         label="City name"
                         htmlFor="quick-city-name"
                         required
-                        error={firstError(errors, 'name')}
+                        error={errors.name}
                     >
                         <Input
                             id="quick-city-name"
@@ -280,18 +216,35 @@ export function QuickCreateCitySheet({
                 </QuickAddGrid>
             </QuickAddSheet>
 
-            <FormConfirmationDialog
+            <ConfirmationDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                title="Confirm create city"
-                description="Review the new city before saving."
-                mode="create"
-                fields={reviewFields}
-                processing={processing}
+                tone="create"
+                size="compact"
+                title="Confirm City"
+                description="Create this city and select it on the form."
+                processing={request.processing}
+                error={
+                    request.failure ? (
+                        <ConfirmationErrorSummary
+                            subject="The city"
+                            errors={request.failure.messages}
+                        />
+                    ) : undefined
+                }
                 onConfirm={() => {
                     void submit();
                 }}
-            />
+            >
+                <ConfirmationSection title="City" icon={Building2} tone="route">
+                    <ConfirmationInfoGrid
+                        items={[
+                            { label: 'City Name', value: draft.name.trim() },
+                            { label: 'State', value: draft.state_name },
+                        ]}
+                    />
+                </ConfirmationSection>
+            </ConfirmationDialog>
         </>
     );
 }
