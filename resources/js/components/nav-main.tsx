@@ -196,13 +196,7 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
                                     ))}
 
                                     {(category.children ?? []).map((child) => {
-                                        const subOpen =
-                                            isSubExpanded(child.id) ||
-                                            subcategoryContainsActive(
-                                                child,
-                                                activeHref,
-                                                pathname,
-                                            );
+                                        const subOpen = isSubExpanded(child.id);
                                         const subActive =
                                             subcategoryContainsActive(
                                                 child,

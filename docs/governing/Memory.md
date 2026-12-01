@@ -40,6 +40,8 @@ Enquiry; Unified Consignment/LR (**Bilty**); Broker/Market-Hired; OwnFleet Trip;
 
 **Global Sidebar Navigation Reconstruction (1 Dec 2026):** Branch / Owner / Internal Admin sidebars reorganized by business categories with collapsible groups, subscription + permission filtering, and query-aware active states. Authoritative builders in `resources/js/navigation/`; see `docs/engineering/GLOBAL_SIDEBAR_NAVIGATION_RECONSTRUCTION.md` and `Design.md` §2.
 
+**Sidebar accordion default (1 Dec 2026):** Categories collapsed by default; only one main category and one nested subcategory open; active route auto-expands its category; workspace/company switches reset accordion state (`use-nav-expansion.ts`).
+
 **Bilty / Hire UI remediation (24 Nov 2026):** Shared `ResponsiveDataTable` sizing no longer ties width to visibility priority; Bilty Register compact toolbar + icon actions; two-row goods with optional description; Hire create exposes independent transporter rate/loading weight, TDS/net/margin preview. Docs: `SHARED_DATA_TABLE_LAYOUT_REMEDIATION.md`, `BILTY_UI_REFINEMENT_SPEC.md`, `LORRY_HIRE_CREATION_UI_SPEC.md`, gap + financial + visual certification under `docs/engineering/`.
 
 **Broker operational-flow parity (PO-LGC-017, Accepted 24 Nov 2026):** Legacy `truckbill_broker` is the primary reference for operator UI interaction and workflow sequencing; Nexus security/financial rules remain authoritative. Design pack: `docs/design/LEGACY_BROKER_UX_ALIGNMENT.md`, `LEGACY_BROKER_SCREEN_MAPPING.md`, `BROKER_OPERATIONAL_FLOW_STANDARD.md`. Batch 2 UX continuation: hire payee chip + margin warning, voucher hire preselect/context, hire Record voucher CTA, expanded bilty confirmation (B2-DOC-01 in progress).

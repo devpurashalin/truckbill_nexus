@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
 import { loginAs } from './fixtures/auth';
+import {
+    ensureSidebarCategoryExpanded,
+    sidebarRoot,
+} from './fixtures/sidebar-nav';
 
 const E2E_OWNER_EMAIL = 'e2e.entitlements@demo.test';
 const E2E_MEMBER_EMAIL = 'e2e.operator@demo.test';
@@ -458,21 +462,29 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
 
         // 1. Broker-only company
         await enterCompanyBranch(page, COMPANIES.brokerOnly);
-        const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+        const sidebar = sidebarRoot(page);
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
         await expect(
-            sidebar.getByText('Lorry Hire', { exact: true }),
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
+        ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Billing & Payments');
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Transporter Book Balance',
+                exact: true,
+            }),
         ).toBeVisible();
         await expect(
-            sidebar.getByText('Transporter Book Balance', { exact: true }),
-        ).toBeVisible();
-        await expect(
-            sidebar.getByText('Driver Assignment', { exact: true }),
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
         ).toHaveCount(0);
-        await expect(sidebar.getByText('Challan', { exact: true })).toHaveCount(
-            0,
-        );
         await expect(
-            sidebar.getByText('Tyre Layout', { exact: true }),
+            sidebar.getByRole('link', { name: 'Challan', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            sidebar.getByRole('link', { name: 'Tyre Layout', exact: true }),
         ).toHaveCount(0);
 
         // Vehicle Create locked to Market: only Truck Number mandatory + Quick Add
@@ -526,30 +538,42 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
 
         // 2. Partload-only company
         await enterCompanyBranch(page, COMPANIES.partloadOnly);
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — Partload');
         await expect(
-            sidebar.getByText('Challan', { exact: true }),
+            sidebar.getByRole('link', { name: 'Challan', exact: true }),
         ).toBeVisible();
         await expect(
-            sidebar.getByText('Pending Loading', { exact: true }),
+            sidebar.getByRole('link', {
+                name: 'Pending Loading',
+                exact: true,
+            }),
         ).toBeVisible();
         await expect(
-            sidebar.getByText('Lorry Hire', { exact: true }),
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
         ).toHaveCount(0);
         await expect(
-            sidebar.getByText('Driver Assignment', { exact: true }),
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
         ).toHaveCount(0);
 
         // 3. Broker + OwnFleet company -> dynamic conditional mandatory indicators on Vehicle form
         await enterCompanyBranch(page, COMPANIES.brokerOwnFleet);
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
         await expect(
-            sidebar.getByText('Lorry Hire', { exact: true }),
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
+        ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Fleet Management');
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
         ).toBeVisible();
         await expect(
-            sidebar.getByText('Driver Assignment', { exact: true }),
-        ).toBeVisible();
-        await expect(sidebar.getByText('Challan', { exact: true })).toHaveCount(
-            0,
-        );
+            sidebar.getByRole('link', { name: 'Challan', exact: true }),
+        ).toHaveCount(0);
 
         await page.goto('/vehicles/create', { waitUntil: 'networkidle' });
         await page.locator('select#ownership').selectOption('own');
@@ -566,14 +590,20 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
 
         // 4. All Modules company
         await enterCompanyBranch(page, COMPANIES.allModules);
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
         await expect(
-            sidebar.getByText('Lorry Hire', { exact: true }),
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
         ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Fleet Management');
         await expect(
-            sidebar.getByText('Driver Assignment', { exact: true }),
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
         ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — Partload');
         await expect(
-            sidebar.getByText('Challan', { exact: true }),
+            sidebar.getByRole('link', { name: 'Challan', exact: true }),
         ).toBeVisible();
 
         // 5. Non-Owner user does not see Owner-only subscription upgrade link
@@ -598,19 +628,25 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         await loginAs(page, E2E_OWNER_EMAIL, E2E_PASSWORD);
         await enterCompanyBranch(page, COMPANIES.ownFleetOnly);
 
-        const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+        const sidebar = sidebarRoot(page);
+        await ensureSidebarCategoryExpanded(sidebar, 'Fleet Management');
         await expect(
-            sidebar.getByText('Driver Assignment', { exact: true }),
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
+        ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Masters');
+        await ensureSidebarCategoryExpanded(sidebar, 'Vehicle Masters');
+        await expect(
+            sidebar.getByRole('link', { name: 'Tyre Layout', exact: true }),
         ).toBeVisible();
         await expect(
-            sidebar.getByText('Tyre Layout', { exact: true }),
-        ).toBeVisible();
-        await expect(
-            sidebar.getByText('Lorry Hire', { exact: true }),
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
         ).toHaveCount(0);
-        await expect(sidebar.getByText('Challan', { exact: true })).toHaveCount(
-            0,
-        );
+        await expect(
+            sidebar.getByRole('link', { name: 'Challan', exact: true }),
+        ).toHaveCount(0);
 
         // Conditional Party Master mandatory indicators (Driver toggle)
         await page.goto('/parties/create', { waitUntil: 'networkidle' });
@@ -842,8 +878,11 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         // 1. Active Trial company
         await loginAs(page, E2E_TRIAL_OWNER_EMAIL, E2E_PASSWORD);
         await enterCompanyBranch(page, COMPANIES.activeTrial);
-        const sidebar = page.locator('[data-sidebar="sidebar"]').first();
-        await expect(sidebar.getByText('Bilty')).toBeVisible();
+        const sidebar = sidebarRoot(page);
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
+        await expect(
+            sidebar.getByRole('link', { name: 'Bilty', exact: true }),
+        ).toBeVisible();
 
         // 2. Expired & Grace companies preserve historical read access and block new transactions
         await page.context().clearCookies();
@@ -885,10 +924,21 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
 
         // 3. Immediate activation of OwnFleet on Broker-only company updates nav & vehicle ownership immediately
         await enterCompanyBranch(page, COMPANIES.brokerOnly);
-        await expect(sidebar.getByText('Driver Assignment')).toHaveCount(0);
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
+        ).toHaveCount(0);
         activateOwnFleetOnBrokerOnly();
         await page.reload({ waitUntil: 'networkidle' });
-        await expect(sidebar.getByText('Driver Assignment')).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Fleet Management');
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
+        ).toBeVisible();
         await page.goto('/vehicles/create', { waitUntil: 'networkidle' });
         await expect(
             page.locator('select#ownership option[value="own"]'),

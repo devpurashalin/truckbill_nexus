@@ -1,51 +1,17 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+    categoryContainsActive,
+    subcategoryContainsActive,
+} from '@/navigation/active';
 import type { NavCategory, NavWorkspace } from '@/navigation/types';
-import { categoryContainsActive } from '@/navigation/active';
-
-type ExpansionMap = Record<string, boolean>;
-
-function storageKey(
-    workspace: NavWorkspace,
-    scopeId: string | null | undefined,
-): string {
-    return `tb.nav.expanded.${workspace}.${scopeId ?? 'global'}`;
-}
-
-function readStored(key: string): ExpansionMap {
-    if (typeof window === 'undefined') {
-        return {};
-    }
-
-    try {
-        const raw = window.localStorage.getItem(key);
-
-        if (!raw) {
-            return {};
-        }
-
-        const parsed = JSON.parse(raw) as ExpansionMap;
-
-        return parsed && typeof parsed === 'object' ? parsed : {};
-    } catch {
-        return {};
-    }
-}
-
-function writeStored(key: string, value: ExpansionMap): void {
-    if (typeof window === 'undefined') {
-        return;
-    }
-
-    try {
-        window.localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-        // Ignore quota / private-mode failures.
-    }
-}
 
 /**
- * Persists expanded/collapsed category preferences per workspace scope and
- * always forces the category that contains the active page open.
+ * Accordion expansion for Branch / Owner / Admin sidebars.
+ *
+ * - Main categories and nested subcategories are collapsed by default.
+ * - Only one main category (and one nested subcategory) may be open.
+ * - The category/subcategory that contains the active route opens automatically.
+ * - Workspace / company scope changes reset manual accordion state.
  */
 export function useNavExpansion(options: {
     workspace: NavWorkspace;
@@ -59,66 +25,99 @@ export function useNavExpansion(options: {
     isSubExpanded: (subcategoryId: string) => boolean;
     setSubExpanded: (subcategoryId: string, open: boolean) => void;
 } {
-    const key = storageKey(options.workspace, options.scopeId);
-    const [map, setMap] = useState<ExpansionMap>(() => readStored(key));
+    const scopeKey = `${options.workspace}:${options.scopeId ?? 'global'}`;
 
-    useEffect(() => {
-        setMap(readStored(key));
-    }, [key]);
-
-    useEffect(() => {
-        writeStored(key, map);
-    }, [key, map]);
-
-    const isExpanded = useCallback(
-        (categoryId: string): boolean => {
-            const category = options.categories.find(
-                (entry) => entry.id === categoryId,
-            );
-
-            if (!category || category.pinned) {
-                return true;
-            }
-
-            if (
+    const activeCategoryId = useMemo(() => {
+        const match = options.categories.find(
+            (category) =>
+                !category.pinned &&
                 categoryContainsActive(
                     category,
                     options.activeHref,
                     options.pathname,
-                )
-            ) {
-                return true;
-            }
+                ),
+        );
 
-            if (categoryId in map) {
-                return map[categoryId] === true;
-            }
+        return match?.id ?? null;
+    }, [options.activeHref, options.categories, options.pathname]);
 
-            // Default open so entitled items remain discoverable; users can
-            // collapse categories and the preference is persisted.
-            return true;
-        },
-        [map, options.activeHref, options.categories, options.pathname],
+    const activeSubcategoryId = useMemo(() => {
+        for (const category of options.categories) {
+            for (const child of category.children ?? []) {
+                if (
+                    subcategoryContainsActive(
+                        child,
+                        options.activeHref,
+                        options.pathname,
+                    )
+                ) {
+                    return child.id;
+                }
+            }
+        }
+
+        return null;
+    }, [options.activeHref, options.categories, options.pathname]);
+
+    const [openCategoryId, setOpenCategoryId] = useState<string | null>(
+        activeCategoryId,
+    );
+    const [openSubcategoryId, setOpenSubcategoryId] = useState<string | null>(
+        activeSubcategoryId,
     );
 
-    const setExpanded = useCallback((categoryId: string, open: boolean) => {
-        setMap((current) => ({ ...current, [categoryId]: open }));
-    }, []);
+    // Route and workspace changes drive accordion reset: only the active
+    // category/subcategory reopen; prior manual expansions are discarded.
+    useEffect(() => {
+        setOpenCategoryId(activeCategoryId);
+        setOpenSubcategoryId(activeSubcategoryId);
+    }, [scopeKey, activeCategoryId, activeSubcategoryId]);
 
-    const isSubExpanded = useCallback(
-        (subcategoryId: string): boolean => {
-            if (subcategoryId in map) {
-                return map[subcategoryId] === true;
+    const isExpanded = useCallback(
+        (categoryId: string): boolean => openCategoryId === categoryId,
+        [openCategoryId],
+    );
+
+    const setExpanded = useCallback(
+        (categoryId: string, open: boolean) => {
+            setOpenCategoryId((current) => {
+                if (open) {
+                    return categoryId;
+                }
+
+                return current === categoryId ? null : current;
+            });
+
+            if (!open) {
+                return;
             }
 
-            return true;
+            const category = options.categories.find(
+                (entry) => entry.id === categoryId,
+            );
+            const activeChild = category?.children?.some(
+                (child) => child.id === activeSubcategoryId,
+            );
+
+            setOpenSubcategoryId(activeChild ? activeSubcategoryId : null);
         },
-        [map],
+        [activeSubcategoryId, options.categories],
+    );
+
+    const isSubExpanded = useCallback(
+        (subcategoryId: string): boolean => openSubcategoryId === subcategoryId,
+        [openSubcategoryId],
     );
 
     const setSubExpanded = useCallback(
         (subcategoryId: string, open: boolean) => {
-            setMap((current) => ({ ...current, [subcategoryId]: open }));
+            setOpenSubcategoryId((current) => {
+                if (open) {
+                    return subcategoryId;
+                }
+
+                return current === subcategoryId ? null : current;
+            });
         },
         [],
     );

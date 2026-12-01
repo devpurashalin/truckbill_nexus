@@ -206,14 +206,33 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
         await enterBrokerOnlyWorkspace(page);
 
         // 1. Sidebar shows Driver Master and hides OwnFleet Vehicle Drivers / Accounting
+        const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+        const masters = sidebar.getByRole('button', {
+            name: 'Masters',
+            exact: true,
+        });
+        await expect(masters).toBeVisible({ timeout: 15_000 });
+        if ((await masters.getAttribute('data-state')) !== 'open') {
+            await masters.click();
+        }
+        const partyMasters = sidebar.getByRole('button', {
+            name: 'Party Masters',
+            exact: true,
+        });
+        if ((await partyMasters.getAttribute('data-state')) !== 'open') {
+            await partyMasters.click();
+        }
         await expect(
-            page.getByRole('link', { name: 'Driver Master', exact: true }),
+            sidebar.getByRole('link', { name: 'Driver Master', exact: true }),
         ).toBeVisible({ timeout: 15_000 });
         await expect(
-            page.getByRole('link', { name: 'Driver Assignment', exact: true }),
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
         ).toHaveCount(0);
         await expect(
-            page.getByRole('link', { name: 'Accounting', exact: true }),
+            sidebar.getByRole('button', { name: 'Accounting', exact: true }),
         ).toHaveCount(0);
 
         // Direct route to OwnFleet Vehicle Drivers returns capability-blocked (403)

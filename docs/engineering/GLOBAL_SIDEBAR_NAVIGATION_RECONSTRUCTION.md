@@ -13,11 +13,11 @@
 | Owner          | `resources/js/navigation/owner-nav.ts`  | Owner `/management` (and non-owner `/workspace` fallback) |
 | Internal Admin | `resources/js/navigation/admin-nav.ts`  | Non-customer identities                                   |
 
-Shared types / active matching / expansion persistence:
+Shared types / active matching / accordion expansion:
 
 - `resources/js/navigation/types.ts`
 - `resources/js/navigation/active.ts` (single most-specific active item; query-aware for Memo / POD and Accounting voucher types)
-- `resources/js/navigation/use-nav-expansion.ts` (`localStorage` key `tb.nav.expanded.{workspace}.{scope}`)
+- `resources/js/navigation/use-nav-expansion.ts` (accordion: collapsed by default; one main + one nested open; active route restores open category; workspace/scope switch resets)
 - Collapsible UI: `resources/js/components/nav-main.tsx`
 
 ## Business rules enforced

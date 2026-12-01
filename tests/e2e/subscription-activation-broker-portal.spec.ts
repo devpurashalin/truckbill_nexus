@@ -1,6 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
 import { loginAs } from './fixtures/auth';
+import {
+    ensureSidebarCategoryExpanded,
+    sidebarRoot,
+} from './fixtures/sidebar-nav';
 
 const E2E_OWNER_EMAIL = 'e2e.sub.owner@truckbill.test';
 const E2E_RESTRICTED_EMAIL = 'e2e.sub.restricted@truckbill.test';
@@ -427,30 +431,63 @@ test.describe
         // 2. Enter Broker Company Branch Panel immediately (no logout/cache clear)
         await enterCompanyBranch(page, COMPANIES.brokerPurchase);
 
-        const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+        const sidebar = sidebarRoot(page);
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
         for (const label of [
             'Bilty',
             'Lorry Hire',
             'Voucher Payments',
+            'Memo / POD',
+            'Enquiry',
+        ]) {
+            await expect(
+                sidebar.getByRole('link', { name: label, exact: true }),
+            ).toBeVisible();
+        }
+
+        await ensureSidebarCategoryExpanded(sidebar, 'Billing & Payments');
+        for (const label of [
             'Daily Payments',
             'Customer Invoice',
             'Customer Receipts',
-            'Memo / POD',
             'Transporter Book Balance',
-            'Enquiry',
-            'FTL Reports',
-            'Party Master',
-            'Truck Master',
-            'Bank / Cash Account',
-            'Station Master',
-            'Goods Type',
-            'Document Type',
-            'Package Type',
         ]) {
             await expect(
-                sidebar.getByText(label, { exact: true }),
+                sidebar.getByRole('link', { name: label, exact: true }),
             ).toBeVisible();
         }
+
+        await ensureSidebarCategoryExpanded(sidebar, 'Reports');
+        await expect(
+            sidebar.getByRole('link', { name: 'FTL Reports', exact: true }),
+        ).toBeVisible();
+
+        await ensureSidebarCategoryExpanded(sidebar, 'Masters');
+        await ensureSidebarCategoryExpanded(sidebar, 'Party Masters');
+        await expect(
+            sidebar.getByRole('link', { name: 'Party Master', exact: true }),
+        ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Vehicle Masters');
+        await expect(
+            sidebar.getByRole('link', { name: 'Truck Master', exact: true }),
+        ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Financial Masters');
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Bank / Cash Account',
+                exact: true,
+            }),
+        ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Operational Masters');
+        for (const label of ['Station Master', 'Goods Type', 'Package Type']) {
+            await expect(
+                sidebar.getByRole('link', { name: label, exact: true }),
+            ).toBeVisible();
+        }
+        await ensureSidebarCategoryExpanded(sidebar, 'Supporting Masters');
+        await expect(
+            sidebar.getByRole('link', { name: 'Document Type', exact: true }),
+        ).toBeVisible();
 
         for (const hiddenLabel of [
             'Driver Assignment',
@@ -461,12 +498,16 @@ test.describe
             'Expense Categories',
         ]) {
             await expect(
-                sidebar.getByText(hiddenLabel, { exact: true }),
+                sidebar.getByRole('link', { name: hiddenLabel, exact: true }),
             ).toHaveCount(0);
         }
+        await expect(
+            sidebar.getByRole('button', { name: 'Accounting', exact: true }),
+        ).toHaveCount(0);
 
         // 3. Create Broker Bilty via UI
-        await sidebar.getByRole('link', { name: 'Bilty' }).click();
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
+        await sidebar.getByRole('link', { name: 'Bilty', exact: true }).click();
         await expect(page).toHaveURL(/\/lorry-receipts\/?$/);
 
         await page.goto('/lorry-receipts/create', { waitUntil: 'networkidle' });
@@ -610,17 +651,30 @@ test.describe
         test.setTimeout(120_000);
 
         await loginAs(page, E2E_OWNER_EMAIL, E2E_PASSWORD);
-        const sidebar = page.locator('[data-sidebar="sidebar"]').first();
+        const sidebar = sidebarRoot(page);
 
         // OwnFleet
         await enterCompanyBranch(page, COMPANIES.ownFleet);
-        await expect(sidebar.getByText('Bilty', { exact: true })).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
         await expect(
-            sidebar.getByText('Driver Assignment', { exact: true }),
+            sidebar.getByRole('link', { name: 'Bilty', exact: true }),
         ).toBeVisible();
-        await expect(sidebar.getByText('Lorry Hire')).toHaveCount(0);
-        await expect(sidebar.getByText('Challan')).toHaveCount(0);
-        await expect(sidebar.getByText('Accounting')).toHaveCount(0);
+        await ensureSidebarCategoryExpanded(sidebar, 'Fleet Management');
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            sidebar.getByRole('link', { name: 'Challan', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            sidebar.getByRole('button', { name: 'Accounting', exact: true }),
+        ).toHaveCount(0);
         await page.goto('/vehicle-drivers', { waitUntil: 'networkidle' });
         await expect(
             page.getByRole('heading', { name: /Vehicle Drivers/i }),
@@ -628,16 +682,31 @@ test.describe
 
         // Partload
         await enterCompanyBranch(page, COMPANIES.partload);
-        await expect(sidebar.getByText('Bilty', { exact: true })).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — Partload');
         await expect(
-            sidebar.getByText('Challan', { exact: true }),
+            sidebar.getByRole('link', { name: 'Bilty', exact: true }),
         ).toBeVisible();
         await expect(
-            sidebar.getByText('Pending Loading', { exact: true }),
+            sidebar.getByRole('link', { name: 'Challan', exact: true }),
         ).toBeVisible();
-        await expect(sidebar.getByText('Lorry Hire')).toHaveCount(0);
-        await expect(sidebar.getByText('Driver Assignment')).toHaveCount(0);
-        await expect(sidebar.getByText('Accounting')).toHaveCount(0);
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Pending Loading',
+                exact: true,
+            }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            sidebar.getByRole('link', {
+                name: 'Driver Assignment',
+                exact: true,
+            }),
+        ).toHaveCount(0);
+        await expect(
+            sidebar.getByRole('button', { name: 'Accounting', exact: true }),
+        ).toHaveCount(0);
         await page.goto('/partload/challans', { waitUntil: 'networkidle' });
         await expect(
             page.getByRole('heading', { name: /Challan/i }),
@@ -646,10 +715,11 @@ test.describe
         // Accounting add-on + Broker
         await enterCompanyBranch(page, COMPANIES.accounting);
         await expect(
-            sidebar.getByText('Accounting', { exact: true }),
+            sidebar.getByRole('button', { name: 'Accounting', exact: true }),
         ).toBeVisible();
+        await ensureSidebarCategoryExpanded(sidebar, 'Operations — FTL');
         await expect(
-            sidebar.getByText('Lorry Hire', { exact: true }),
+            sidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
         ).toBeVisible();
         await page.goto('/accounting/vouchers', { waitUntil: 'networkidle' });
         await expect(
@@ -670,11 +740,16 @@ test.describe
             timeout: 15_000,
         });
 
-        const restrictedSidebar = restrictedPage
-            .locator('[data-sidebar="sidebar"]')
-            .first();
-        await expect(restrictedSidebar.getByText('Lorry Hire')).toHaveCount(0);
-        await expect(restrictedSidebar.getByText('Bilty')).toHaveCount(0);
+        const restrictedSidebar = sidebarRoot(restrictedPage);
+        await expect(
+            restrictedSidebar.getByRole('link', {
+                name: 'Lorry Hire',
+                exact: true,
+            }),
+        ).toHaveCount(0);
+        await expect(
+            restrictedSidebar.getByRole('link', { name: 'Bilty', exact: true }),
+        ).toHaveCount(0);
         const deniedResp = await restrictedPage.goto('/broker/lorry-hires');
         expect(deniedResp?.status()).toBe(403);
         await restrictedCtx.close();
@@ -687,19 +762,25 @@ test.describe
             timeout: 15_000,
         });
 
-        const opSidebar = operatorPage
-            .locator('[data-sidebar="sidebar"]')
-            .first();
+        const opSidebar = sidebarRoot(operatorPage);
+        await ensureSidebarCategoryExpanded(opSidebar, 'Operations — FTL');
         await expect(
-            opSidebar.getByText('Bilty', { exact: true }),
+            opSidebar.getByRole('link', { name: 'Bilty', exact: true }),
         ).toBeVisible();
         await expect(
-            opSidebar.getByText('Lorry Hire', { exact: true }),
+            opSidebar.getByRole('link', { name: 'Lorry Hire', exact: true }),
         ).toBeVisible();
-        await expect(opSidebar.getByText('Challan')).toHaveCount(0);
-        await expect(opSidebar.getByText('Accounting')).toHaveCount(0);
         await expect(
-            opSidebar.getByText('Customer Invoice', { exact: true }),
+            opSidebar.getByRole('link', { name: 'Challan', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            opSidebar.getByRole('button', { name: 'Accounting', exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            opSidebar.getByRole('link', {
+                name: 'Customer Invoice',
+                exact: true,
+            }),
         ).toHaveCount(0);
 
         await operatorPage.goto('/broker/lorry-hires', {
