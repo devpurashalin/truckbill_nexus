@@ -547,65 +547,57 @@ export async function addBrokerLorryHireAdjustment(
         });
 }
 
+/**
+ * Issues a customer invoice for one Delivered Bilty on the unified FTL invoice screen
+ * (customer first, then Bilty selection, review and confirmation). Returns the invoice number.
+ */
 export async function createBrokerCustomerInvoice(
     page: Page,
     lrNumber: string,
 ): Promise<string> {
-    await page.goto('/broker/invoices/create');
+    await page.goto('/invoices/ftl/create');
     await expect(
-        page.getByRole('heading', { name: 'Create Customer Invoice' }),
+        page.getByRole('heading', { name: 'Create Invoice', level: 1 }),
     ).toBeVisible({ timeout: 15_000 });
 
-    const lrLabel = page.locator('label').filter({ hasText: lrNumber }).first();
-    await expect(lrLabel).toBeVisible({ timeout: 20_000 });
-    const lrText = (await lrLabel.innerText()).trim();
-
     const customerSelect = page.locator('#billing_customer_party_id');
-    const options = await customerSelect
+    const customerIds = await customerSelect
         .locator('option[value]:not([value=""])')
-        .all();
-    let matchedCustomerId: string | null = null;
-    for (const option of options) {
-        const val = await option.getAttribute('value');
-        const label = ((await option.textContent()) ?? '').split('·')[0].trim();
-        if (val && label && lrText.includes(label)) {
-            matchedCustomerId = val;
+        .evaluateAll((options) =>
+            options.map((option) => (option as HTMLOptionElement).value),
+        );
+    const row = page.locator(
+        `[data-testid="ftl-bilty-row"][data-bilty-number="${lrNumber}"]`,
+    );
+    let found = false;
+    for (const customerId of customerIds) {
+        await page.goto(`/invoices/ftl/create?customer_id=${customerId}`);
+        await expect(page.getByTestId('ftl-customer-card')).toBeVisible({
+            timeout: 15_000,
+        });
+        if ((await row.count()) > 0) {
+            found = true;
             break;
         }
     }
-    const customerId =
-        matchedCustomerId ?? (await options[0]?.getAttribute('value')) ?? null;
-    if (!customerId) {
-        throw new Error('No billing customer for broker invoice.');
+    if (!found) {
+        throw new Error(`Bilty ${lrNumber} is not awaiting invoice.`);
     }
-    await customerSelect.selectOption(customerId);
 
-    await lrLabel.locator('input[type="checkbox"]').check();
-    await expect(lrLabel.locator('input[type="checkbox"]')).toBeChecked();
-
-    await page.locator('input[name="invoice_date"]').fill(todayIsoDate());
-    await page.getByRole('button', { name: 'Issue invoice' }).click();
-    await confirmFormDialog(page);
+    await row.getByRole('checkbox').check();
+    const invoiceNumber = await page.locator('#invoice_number').inputValue();
+    const review = page.getByTestId('ftl-review-invoice');
+    await expect(review).toBeEnabled({ timeout: 15_000 });
+    await review.click();
+    await page
+        .getByTestId('confirmation-dialog')
+        .getByRole('button', { name: 'Confirm & Create Invoice' })
+        .click();
     await expect(page).toHaveURL(/\/broker\/invoices\/[0-9a-f-]+$/, {
         timeout: 30_000,
     });
-    const heading = page.getByRole('heading', { level: 1 }).filter({
-        hasText: /Invoice/i,
-    });
-    if ((await heading.count()) > 0) {
-        const title = await heading.first().innerText({ timeout: 15_000 });
-        const match = title.match(/^Invoice\s+(.+)$/i);
-        if (match?.[1]) {
-            return match[1].trim();
-        }
-    }
-    const cardTitle = await page
-        .locator('main strong')
-        .filter({ hasText: /Customer Invoice/i })
-        .first()
-        .innerText({ timeout: 15_000 });
-    const cardMatch = cardTitle.match(/Customer Invoice\s*\((.+)\)/i);
-    return cardMatch?.[1]?.trim() ?? cardTitle.trim();
+
+    return invoiceNumber;
 }
 
 export async function openBrokerInvoicePrintPreview(page: Page): Promise<void> {

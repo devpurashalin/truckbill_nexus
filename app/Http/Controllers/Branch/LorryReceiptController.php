@@ -17,6 +17,7 @@ use App\Domains\Consignment\LorryReceiptOperationalStatusService;
 use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\Consignment\LrVehicleClassificationService;
 use App\Domains\Consignment\LrWorkflowContextResolver;
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
 use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
@@ -44,6 +45,7 @@ use App\Models\TripInvoice;
 use App\Models\TripRouteLeg;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
+use App\Support\Presentation\FtlInvoicePresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -1093,9 +1095,11 @@ class LorryReceiptController extends Controller
                 'default_starting_odometer' => $nextStatus === LrStatus::InProgress->value && $trip->planned_starting_odometer !== null
                     ? (string) $trip->planned_starting_odometer
                     : null,
-                'invoice_create_url' => $canCreateInvoice
-                    ? route('branch.trip-invoices.create', ['lorry_receipt_id' => $lr->id], absolute: false)
-                    : null,
+                'invoice_create_url' => app(FtlInvoicePresentation::class)->ownFleetInvoiceCreateUrl(
+                    $lr,
+                    app(FtlInvoiceAccess::class)->allowsCreate($actor, $company, $branch, LrWorkflowContext::OwnFleet),
+                    $canCreateInvoice,
+                ),
                 'invoice_show_url' => $activeInvoice !== null && $canViewInvoice
                     ? route('branch.trip-invoices.show', [$activeInvoice], absolute: false)
                     : null,

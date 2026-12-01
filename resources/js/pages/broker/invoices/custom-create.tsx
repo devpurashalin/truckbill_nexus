@@ -554,9 +554,6 @@ export default function BrokerCustomInvoiceCreate({
                             address: null,
                             state: null,
                         },
-                        supplier: null,
-                        bilties: [],
-                        totals: null,
                         totalsNotice:
                             "GST and the invoice total are calculated from the billing customer's GST registration when the invoice is issued.",
                     }}

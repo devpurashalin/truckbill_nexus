@@ -49,6 +49,7 @@ use App\Http\Controllers\Branch\DocumentAttachmentController;
 use App\Http\Controllers\Branch\DriverAdvanceController;
 use App\Http\Controllers\Branch\DriverMasterController;
 use App\Http\Controllers\Branch\EnquiryController;
+use App\Http\Controllers\Branch\FtlInvoiceController;
 use App\Http\Controllers\Branch\LinkedBiltyGroupController;
 use App\Http\Controllers\Branch\LorryHireController;
 use App\Http\Controllers\Branch\LorryHireEditController;
@@ -544,8 +545,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::middleware('company.capability:customer_invoices')->group(function () {
             Route::get('/invoices', [CustomerInvoiceController::class, 'index'])->name('branch.invoices.index');
-            Route::get('/invoices/create', [CustomerInvoiceController::class, 'create'])->name('branch.invoices.create');
-            Route::post('/invoices/route-create', [CustomerInvoiceController::class, 'routeCreate'])->name('branch.invoices.route-create');
+            Route::get('/invoices/ftl/create', [FtlInvoiceController::class, 'create'])->name('branch.ftl-invoices.create');
+            Route::post('/invoices/ftl/preview', [FtlInvoiceController::class, 'preview'])->name('branch.ftl-invoices.preview');
+            Route::post('/invoices/ftl', [FtlInvoiceController::class, 'store'])->name('branch.ftl-invoices.store');
+            Route::get('/invoices/ftl/{brokerInvoice}/edit', [FtlInvoiceController::class, 'edit'])->name('branch.ftl-invoices.edit');
+            Route::put('/invoices/ftl/{brokerInvoice}', [FtlInvoiceController::class, 'update'])->name('branch.ftl-invoices.update');
         });
 
         Route::middleware('company.capability:ownfleet.invoices')->group(function () {

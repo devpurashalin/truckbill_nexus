@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Branch;
 
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\CustomerInvoice\Enums\CustomerInvoiceSource;
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
 use App\Domains\CustomerInvoice\UnifiedCustomerInvoiceReadFacade;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
@@ -14,7 +15,6 @@ use App\Models\Company;
 use App\Models\Party;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -27,6 +27,7 @@ class CustomerInvoiceController extends Controller
         private readonly CompanyAccessService $access,
         private readonly UnifiedCustomerInvoiceReadFacade $invoices,
         private readonly FreightAmountPresentation $freightPresentation,
+        private readonly FtlInvoiceAccess $ftlAccess,
     ) {}
 
     public function index(Request $request, Company $company, Branch $branch): Response|JsonResponse
@@ -92,13 +93,15 @@ class CustomerInvoiceController extends Controller
         }
 
         $canCreateBroker = $this->invoices->canCreateBroker($actor, $company, $branch);
+        $canCreateFtl = $this->ftlAccess->creatableContexts($actor, $company, $branch) !== [];
+        $canCreatePartload = $this->invoices->canCreatePartload($actor, $company, $branch);
 
         return Inertia::render('branch/invoices/index', [
             'filters' => $filters,
             'permissions' => [
                 'can_create_own_fleet' => $this->invoices->canCreateOwnFleet($actor, $company, $branch),
                 'can_create_broker' => $canCreateBroker,
-                'can_create_partload' => $this->invoices->canCreatePartload($actor, $company, $branch),
+                'can_create_partload' => $canCreatePartload,
                 'can_view_own_fleet' => $this->invoices->canViewOwnFleet($actor, $company, $branch),
                 'can_view_broker' => $this->invoices->canViewBroker($actor, $company, $branch),
                 'can_view_partload' => $this->invoices->canViewPartload($actor, $company, $branch),
@@ -117,86 +120,14 @@ class CustomerInvoiceController extends Controller
             ],
             'urls' => [
                 'index' => route('branch.invoices.index', absolute: false),
-                'create' => route('branch.invoices.create', absolute: false),
+                'create' => $canCreateFtl ? route('branch.ftl-invoices.create', absolute: false) : null,
+                'create_partload' => $canCreatePartload ? route('branch.partload.invoices.create', absolute: false) : null,
                 'create_custom' => $canCreateBroker
                     ? route('branch.broker.custom-invoices.create', absolute: false)
                     : null,
                 'parties_options' => route('branch.parties.options', absolute: false),
             ],
             'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
-        ]);
-    }
-
-    public function create(Request $request, Company $company, Branch $branch): Response
-    {
-        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
-
-        if (! $this->invoices->canCreateOwnFleet($actor, $company, $branch)
-            && ! $this->invoices->canCreateBroker($actor, $company, $branch)
-            && ! $this->invoices->canCreatePartload($actor, $company, $branch)) {
-            abort(403, 'Not authorized to create customer invoices.');
-        }
-
-        return Inertia::render('branch/invoices/create', [
-            'eligibleReceipts' => $this->invoices
-                ->listEligibleLorryReceipts($actor, $company, $branch, $maySeeFreight)
-                ->values()
-                ->all(),
-            'permissions' => [
-                'can_view_freight' => $maySeeFreight,
-            ],
-            'urls' => [
-                'index' => route('branch.invoices.index', absolute: false),
-                'route_create' => route('branch.invoices.route-create', absolute: false),
-            ],
-            'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
-        ]);
-    }
-
-    public function routeCreate(Request $request, Company $company, Branch $branch): RedirectResponse
-    {
-        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-
-        $validated = $request->validate([
-            'lorry_receipt_ids' => ['required', 'array', 'min:1'],
-            'lorry_receipt_ids.*' => ['uuid'],
-        ]);
-
-        $source = $this->invoices->resolveSingleSource($company, $branch, $validated['lorry_receipt_ids']);
-
-        if ($source === CustomerInvoiceSource::OwnFleet) {
-            if (! $this->invoices->canCreateOwnFleet($actor, $company, $branch)) {
-                abort(403, 'Not authorized to create Own Fleet invoices.');
-            }
-
-            if (count($validated['lorry_receipt_ids']) === 1) {
-                return redirect()->route('branch.trip-invoices.create', [
-                    'lorry_receipt_id' => $validated['lorry_receipt_ids'][0],
-                ]);
-            }
-
-            return redirect()->route('branch.trip-invoices.consolidate', [
-                'lorry_receipt_ids' => $validated['lorry_receipt_ids'],
-            ]);
-        }
-
-        if ($source === CustomerInvoiceSource::Partload) {
-            if (! $this->invoices->canCreatePartload($actor, $company, $branch)) {
-                abort(403, 'Not authorized to create Partload invoices.');
-            }
-
-            return redirect()->route('branch.partload.invoices.create', [
-                'lorry_receipt_ids' => $validated['lorry_receipt_ids'],
-            ]);
-        }
-
-        if (! $this->invoices->canCreateBroker($actor, $company, $branch)) {
-            abort(403, 'Not authorized to create Broker invoices.');
-        }
-
-        return redirect()->route('branch.broker.invoices.create', [
-            'lorry_receipt_ids' => $validated['lorry_receipt_ids'],
         ]);
     }
 }

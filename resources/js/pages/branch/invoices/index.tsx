@@ -54,7 +54,8 @@ type Props = {
     };
     urls: {
         index: string;
-        create: string;
+        create: string | null;
+        create_partload: string | null;
         create_custom?: string | null;
         parties_options?: string;
     };
@@ -188,12 +189,30 @@ export default function CustomerInvoicesIndex({
                                     </Link>
                                 </Button>
                             ) : null}
-                            <Button asChild variant="primary" className="gap-2">
-                                <Link href={urls.create}>
-                                    <Plus className="size-4" />
-                                    Create invoice
-                                </Link>
-                            </Button>
+                            {urls.create_partload ? (
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    className="gap-2"
+                                >
+                                    <Link href={urls.create_partload}>
+                                        <Plus className="size-4" />
+                                        Create Partload invoice
+                                    </Link>
+                                </Button>
+                            ) : null}
+                            {urls.create ? (
+                                <Button
+                                    asChild
+                                    variant="primary"
+                                    className="gap-2"
+                                >
+                                    <Link href={urls.create}>
+                                        <Plus className="size-4" />
+                                        Create invoice
+                                    </Link>
+                                </Button>
+                            ) : null}
                         </div>
                     ) : null
                 }

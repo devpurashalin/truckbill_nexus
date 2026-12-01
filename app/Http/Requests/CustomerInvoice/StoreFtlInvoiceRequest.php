@@ -1,0 +1,60 @@
+<?php
+
+namespace App\Http\Requests\CustomerInvoice;
+
+use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Foundation\Http\FormRequest;
+
+/**
+ * Unified FTL invoice creation. Branch access, per-workflow permissions, Bilty eligibility and
+ * invoice-number uniqueness are enforced by the controller and `FtlInvoiceService`.
+ */
+class StoreFtlInvoiceRequest extends FormRequest
+{
+    /**
+     * @return array<string, ValidationRule|array<mixed>|string>
+     */
+    public function rules(): array
+    {
+        return [
+            'billing_customer_party_id' => ['required', 'uuid'],
+            'lorry_receipt_ids' => ['required', 'array', 'min:1', 'max:500'],
+            'lorry_receipt_ids.*' => ['required', 'uuid', 'distinct'],
+            'invoice_date' => ['required', 'date_format:Y-m-d'],
+            'due_date' => ['nullable', 'date_format:Y-m-d'],
+            'invoice_number' => ['required', 'string', 'max:64'],
+            'suggested_invoice_number' => ['required', 'string', 'max:64'],
+            'remark' => ['nullable', 'string', 'max:500'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'billing_customer_party_id.required' => 'Select the Customer.',
+            'lorry_receipt_ids.required' => 'Select at least one Delivered Bilty.',
+            'lorry_receipt_ids.min' => 'Select at least one Delivered Bilty.',
+            'invoice_date.required' => 'Enter the Invoice Date.',
+            'invoice_number.required' => 'Enter the Invoice Number.',
+        ];
+    }
+
+    /**
+     * @return array{billing_customer_party_id: string, lorry_receipt_ids: list<string>, invoice_date: string, due_date: string|null, invoice_number: string, suggested_invoice_number: string, remark: string|null}
+     */
+    public function payload(): array
+    {
+        return [
+            'billing_customer_party_id' => $this->string('billing_customer_party_id')->toString(),
+            'lorry_receipt_ids' => array_values(array_map('strval', (array) $this->validated('lorry_receipt_ids'))),
+            'invoice_date' => $this->string('invoice_date')->toString(),
+            'due_date' => $this->filled('due_date') ? $this->string('due_date')->toString() : null,
+            'invoice_number' => $this->string('invoice_number')->trim()->toString(),
+            'suggested_invoice_number' => $this->string('suggested_invoice_number')->trim()->toString(),
+            'remark' => $this->filled('remark') ? $this->string('remark')->toString() : null,
+        ];
+    }
+}

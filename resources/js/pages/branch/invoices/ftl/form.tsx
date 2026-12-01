@@ -1,0 +1,504 @@
+import { Head, Link, router } from '@inertiajs/react';
+import { useMemo, useState } from 'react';
+import { useConfirmationVisit } from '@/components/form-confirmation/use-confirmation-visit';
+import InputError from '@/components/input-error';
+import { FtlBiltyGroups } from '@/components/invoices/ftl/ftl-bilty-groups';
+import { FtlInvoiceConfirmationDialog } from '@/components/invoices/ftl/ftl-invoice-confirmation-dialog';
+import { FtlInvoiceSummary } from '@/components/invoices/ftl/ftl-invoice-summary';
+import type {
+    FtlBiltyGroup,
+    FtlCustomer,
+    FtlInvoiceDetails,
+    FtlPreviousState,
+} from '@/components/invoices/ftl/types';
+import { useFtlInvoicePreview } from '@/components/invoices/ftl/use-ftl-invoice-preview';
+import {
+    SearchablePartySelect,
+    type PartyOption,
+} from '@/components/searchable-party-select';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+    LrfPage,
+    LrfSection,
+} from '@/pages/branch/lorry-receipts/lr-form-sections';
+
+type Props = {
+    mode: 'create' | 'edit';
+    invoice: {
+        id: string;
+        invoice_number: string;
+        invoice_date: string | null;
+        due_date: string | null;
+        remark: string | null;
+    } | null;
+    customer: FtlCustomer | null;
+    customerOptions: PartyOption[];
+    groups: FtlBiltyGroup[];
+    selectedLorryReceiptIds: string[];
+    previous: FtlPreviousState | null;
+    defaults: {
+        invoice_date: string | null;
+        invoice_number: string;
+        credit_days: number;
+    };
+    permissions: { can_view_freight: boolean };
+    urls: {
+        index: string;
+        create: string;
+        preview: string;
+        store: string;
+        parties_options: string;
+        update?: string;
+        show?: string;
+    };
+};
+
+/**
+ * Unified FTL customer invoice (Broker + OwnFleet): Customer first, then Delivered Bilties grouped
+ * by Memo / POD, invoice details and the server-calculated summary, confirmed before saving.
+ */
+export default function FtlInvoiceForm(props: Props) {
+    const { mode, customer, customerOptions, urls } = props;
+    const isEdit = mode === 'edit';
+
+    const selectCustomer = (customerId: string) => {
+        router.get(urls.create, customerId ? { customer_id: customerId } : {}, {
+            preserveScroll: true,
+            replace: true,
+        });
+    };
+
+    return (
+        <>
+            <Head title={isEdit ? 'Edit Invoice' : 'Create Invoice'} />
+            <LrfPage
+                title={
+                    isEdit
+                        ? `Edit Invoice ${props.invoice?.invoice_number ?? ''}`
+                        : 'Create Invoice'
+                }
+                subtitle="Broker and OwnFleet Bilties delivered to one customer, billed together."
+                backHref={isEdit ? urls.show : urls.index}
+                backLabel={isEdit ? 'Invoice' : 'Invoices'}
+            >
+                <LrfSection
+                    step={1}
+                    title="Customer"
+                    description={
+                        isEdit
+                            ? 'The billing customer cannot change on an issued invoice.'
+                            : 'Select the billing customer to load their Delivered Bilties.'
+                    }
+                    tone="receipt"
+                >
+                    {isEdit && customer ? (
+                        <CustomerCard customer={customer} />
+                    ) : (
+                        <div className="grid gap-3 lg:grid-cols-[minmax(0,28rem)_minmax(0,1fr)]">
+                            <SearchablePartySelect
+                                id="billing_customer_party_id"
+                                name="billing_customer_party_id"
+                                label="Customer"
+                                options={customerOptions}
+                                searchUrl={urls.parties_options}
+                                role="customer"
+                                required
+                                value={customer?.id ?? ''}
+                                onValueChange={selectCustomer}
+                                emptyMessage="No Customers in this branch."
+                            />
+                            {customer ? (
+                                <CustomerCard customer={customer} />
+                            ) : null}
+                        </div>
+                    )}
+                </LrfSection>
+
+                {customer ? (
+                    <InvoiceWorkspace
+                        key={customer.id}
+                        {...props}
+                        customer={customer}
+                    />
+                ) : null}
+            </LrfPage>
+        </>
+    );
+}
+
+function CustomerCard({ customer }: { customer: FtlCustomer }) {
+    const location = [customer.city, customer.state].filter(Boolean).join(', ');
+
+    return (
+        <dl
+            className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-md border border-[#2D8CFF]/20 bg-[#2D8CFF]/5 px-3 py-2 text-sm sm:grid-cols-4"
+            data-testid="ftl-customer-card"
+        >
+            <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">Customer</dt>
+                <dd className="font-semibold break-words">{customer.name}</dd>
+            </div>
+            <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">City</dt>
+                <dd className="break-words">{location || '—'}</dd>
+            </div>
+            <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">GSTIN</dt>
+                <dd className="break-words">{customer.gstin || '—'}</dd>
+            </div>
+            <div className="min-w-0">
+                <dt className="text-xs text-muted-foreground">Phone</dt>
+                <dd className="break-words">
+                    {customer.contact_number || '—'}
+                </dd>
+            </div>
+        </dl>
+    );
+}
+
+function InvoiceWorkspace({
+    mode,
+    invoice,
+    customer,
+    groups,
+    selectedLorryReceiptIds,
+    previous,
+    defaults,
+    permissions,
+    urls,
+}: Props & { customer: FtlCustomer }) {
+    const isEdit = mode === 'edit';
+    const canViewFreight = permissions.can_view_freight;
+    const [selected, setSelected] = useState<Set<string>>(
+        () => new Set(selectedLorryReceiptIds),
+    );
+    const [details, setDetails] = useState<FtlInvoiceDetails>(() => ({
+        invoice_date: defaults.invoice_date ?? '',
+        due_date: invoice?.due_date ?? '',
+        invoice_number: defaults.invoice_number,
+        remark: invoice?.remark ?? '',
+    }));
+    const [clientErrors, setClientErrors] = useState<Record<string, string>>(
+        {},
+    );
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const visit = useConfirmationVisit();
+
+    const selectedIds = useMemo(() => [...selected], [selected]);
+    const preview = useFtlInvoicePreview({
+        url: urls.preview,
+        customerId: customer.id,
+        lorryReceiptIds: selectedIds,
+        invoiceId: invoice?.id ?? null,
+    });
+
+    const toggle = (id: string) => {
+        setSelected((current) => {
+            const next = new Set(current);
+            if (next.has(id)) {
+                next.delete(id);
+            } else {
+                next.add(id);
+            }
+
+            return next;
+        });
+    };
+    const toggleMany = (ids: string[], checked: boolean) => {
+        setSelected((current) => {
+            const next = new Set(current);
+            ids.forEach((id) => (checked ? next.add(id) : next.delete(id)));
+
+            return next;
+        });
+    };
+    const updateDetail = (field: keyof FtlInvoiceDetails, value: string) => {
+        setDetails((current) => ({ ...current, [field]: value }));
+        setClientErrors((current) => ({ ...current, [field]: '' }));
+    };
+
+    const errors = { ...visit.errors, ...clientErrors };
+    const totalCount = groups.reduce(
+        (count, group) => count + group.bilties.length,
+        0,
+    );
+    const reviewReady =
+        selected.size > 0 && preview.totals !== null && !preview.loading;
+
+    const review = () => {
+        const missing: Record<string, string> = {};
+        if (details.invoice_date === '') {
+            missing.invoice_date = 'Enter the Invoice Date.';
+        }
+        if (details.invoice_number.trim() === '') {
+            missing.invoice_number = 'Enter the Invoice Number.';
+        }
+        setClientErrors(missing);
+        if (Object.keys(missing).length > 0 || !reviewReady) {
+            return;
+        }
+        visit.clearErrors();
+        setConfirmOpen(true);
+    };
+
+    const confirm = (editRemark?: string) => {
+        const shared = {
+            lorry_receipt_ids: selectedIds,
+            invoice_date: details.invoice_date,
+            due_date: details.due_date || null,
+            remark: details.remark.trim() || null,
+        };
+        const close = { onSuccess: () => setConfirmOpen(false) };
+
+        if (isEdit && urls.update) {
+            visit.submit(
+                'put',
+                urls.update,
+                { ...shared, edit_remark: editRemark ?? '' },
+                close,
+            );
+
+            return;
+        }
+        visit.submit(
+            'post',
+            urls.store,
+            {
+                ...shared,
+                billing_customer_party_id: customer.id,
+                invoice_number: details.invoice_number.trim(),
+                suggested_invoice_number: defaults.invoice_number,
+            },
+            close,
+        );
+    };
+
+    return (
+        <>
+            <LrfSection
+                step={2}
+                title="Delivered Bilties"
+                description="Broker and OwnFleet Bilties awaiting invoice, grouped by Memo / POD. Bilties without a Memo are under NO POD."
+                tone="route"
+            >
+                {totalCount === 0 ? (
+                    <p
+                        className="rounded-md border border-dashed border-border px-4 py-6 text-center text-sm text-muted-foreground"
+                        data-testid="ftl-no-bilties"
+                    >
+                        No Delivered Bilties are awaiting invoice for{' '}
+                        {customer.name}.
+                    </p>
+                ) : (
+                    <FtlBiltyGroups
+                        groups={groups}
+                        selected={selected}
+                        onToggle={toggle}
+                        onToggleMany={toggleMany}
+                        canViewFreight={canViewFreight}
+                    />
+                )}
+                <InputError
+                    message={errors.lorry_receipt_ids}
+                    className="mt-2"
+                />
+            </LrfSection>
+
+            {selected.size > 0 ? (
+                <>
+                    <LrfSection
+                        step={3}
+                        title="Invoice Details"
+                        description="Invoice Number is generated automatically; edit it to use a manual number."
+                        tone="goods"
+                    >
+                        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                            <div className="space-y-1.5">
+                                <Label htmlFor="invoice_date" required>
+                                    Invoice Date
+                                </Label>
+                                <Input
+                                    id="invoice_date"
+                                    type="date"
+                                    value={details.invoice_date}
+                                    required
+                                    aria-invalid={
+                                        Boolean(errors.invoice_date) ||
+                                        undefined
+                                    }
+                                    onChange={(event) =>
+                                        updateDetail(
+                                            'invoice_date',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                <InputError message={errors.invoice_date} />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="invoice_number" required>
+                                    Invoice Number
+                                </Label>
+                                <Input
+                                    id="invoice_number"
+                                    value={details.invoice_number}
+                                    maxLength={64}
+                                    required
+                                    readOnly={isEdit}
+                                    aria-describedby="invoice_number_hint"
+                                    aria-invalid={
+                                        Boolean(errors.invoice_number) ||
+                                        undefined
+                                    }
+                                    onChange={(event) =>
+                                        updateDetail(
+                                            'invoice_number',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                <p
+                                    id="invoice_number_hint"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    {isEdit
+                                        ? 'The invoice number cannot change.'
+                                        : details.invoice_number.trim() ===
+                                            defaults.invoice_number
+                                          ? 'Next number in the series.'
+                                          : 'Manual number — must be unique.'}
+                                </p>
+                                <InputError message={errors.invoice_number} />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor="due_date">Due Date</Label>
+                                <Input
+                                    id="due_date"
+                                    type="date"
+                                    value={details.due_date}
+                                    min={details.invoice_date || undefined}
+                                    aria-describedby="due_date_hint"
+                                    onChange={(event) =>
+                                        updateDetail(
+                                            'due_date',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                <p
+                                    id="due_date_hint"
+                                    className="text-xs text-muted-foreground"
+                                >
+                                    Defaults to {defaults.credit_days} days
+                                    after the Invoice Date.
+                                </p>
+                                <InputError message={errors.due_date} />
+                            </div>
+                            <div className="space-y-1.5">
+                                <span className="text-sm font-medium">GST</span>
+                                <dl className="space-y-0.5 text-sm">
+                                    <div className="flex gap-1">
+                                        <dt className="text-muted-foreground">
+                                            Supplier GSTIN:
+                                        </dt>
+                                        <dd>
+                                            {preview.totals?.supplier_gstin ||
+                                                '—'}
+                                        </dd>
+                                    </div>
+                                    <div className="flex gap-1">
+                                        <dt className="text-muted-foreground">
+                                            Customer GSTIN:
+                                        </dt>
+                                        <dd>{customer.gstin || '—'}</dd>
+                                    </div>
+                                </dl>
+                            </div>
+                            <div className="space-y-1.5 md:col-span-2">
+                                <span className="text-sm font-medium">
+                                    Billing Address
+                                </span>
+                                <p className="text-sm break-words">
+                                    {[
+                                        customer.address,
+                                        customer.city,
+                                        customer.state,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(', ') || '—'}
+                                </p>
+                            </div>
+                            <div className="space-y-1.5 md:col-span-2">
+                                <Label htmlFor="remark">Remarks</Label>
+                                <textarea
+                                    id="remark"
+                                    className="min-h-16 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                    maxLength={500}
+                                    value={details.remark}
+                                    onChange={(event) =>
+                                        updateDetail(
+                                            'remark',
+                                            event.target.value,
+                                        )
+                                    }
+                                />
+                                <InputError message={errors.remark} />
+                            </div>
+                        </div>
+                    </LrfSection>
+
+                    <LrfSection
+                        step={4}
+                        title="Invoice Summary"
+                        description="Calculated by the server from the selected Bilties."
+                        tone="optional"
+                    >
+                        <FtlInvoiceSummary
+                            totals={preview.totals}
+                            loading={preview.loading}
+                            error={preview.error}
+                            canViewFreight={canViewFreight}
+                        />
+                    </LrfSection>
+                </>
+            ) : null}
+
+            <div className="flex flex-wrap justify-end gap-2 pb-6">
+                <Button asChild variant="outline">
+                    <Link href={isEdit && urls.show ? urls.show : urls.index}>
+                        Cancel
+                    </Link>
+                </Button>
+                <Button
+                    type="button"
+                    className="bg-[#2D8CFF] text-white hover:bg-[#1F6FD1]"
+                    disabled={!reviewReady || visit.processing}
+                    onClick={review}
+                    data-testid="ftl-review-invoice"
+                >
+                    {isEdit ? 'Review Changes' : 'Review Invoice'}
+                </Button>
+            </div>
+
+            {preview.totals ? (
+                <FtlInvoiceConfirmationDialog
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    mode={mode}
+                    customer={customer}
+                    details={details}
+                    groups={groups}
+                    selected={selected}
+                    totals={preview.totals}
+                    previous={previous}
+                    canViewFreight={canViewFreight}
+                    processing={visit.processing}
+                    errors={visit.errors}
+                    onConfirm={confirm}
+                />
+            ) : null}
+        </>
+    );
+}

@@ -274,21 +274,21 @@ test('LEG-BRO-00381 invoice create page loads without embedding all company cust
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
 
-    for ($i = 0; $i < 30; $i++) {
+    for ($i = 0; $i < 55; $i++) {
         invoiceParityCustomer($ctx, 'Bulk Invoice Create Customer '.$i);
     }
 
     invoiceParityActAs($ctx, 'member');
+    $this->get(route('branch.broker.invoices.create'))
+        ->assertRedirect(route('branch.ftl-invoices.create'));
 
-    $response = $this->get(route('branch.broker.invoices.create'));
-
-    $response->assertOk()
+    invoiceParityActAs($ctx, 'member');
+    $this->get(route('branch.ftl-invoices.create'))
+        ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
-            ->component('broker/invoices/create')
-            ->has('billingCustomers', 0));
-
-    $response->assertDontSee('Bulk Invoice Create Customer 0', false);
-    $response->assertDontSee('Bulk Invoice Create Customer 29', false);
+            ->component('branch/invoices/ftl/form')
+            ->has('customerOptions', 50)
+            ->where('urls.parties_options', route('branch.parties.options', absolute: false)));
 });
 
 test('LEG-BRO-00382 admin stores broker invoice marking lrs invoiced and posting accounting sales voucher', function () {
@@ -693,8 +693,7 @@ test('LEG-BRO-00393 invoice edit page loads cleanly when invoice has zero lr lin
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('broker/invoices/edit')
-            ->where('invoice.id', $invoice->id)
-            ->has('selectedLorryReceiptIds', 0));
+            ->where('invoice.id', $invoice->id));
 });
 
 test('LEG-BRO-00394 admin updates invoice memo selection releasing removed lrs and updating totals and accounting', function () {

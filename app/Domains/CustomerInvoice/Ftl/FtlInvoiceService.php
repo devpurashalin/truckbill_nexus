@@ -1,0 +1,540 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\CustomerInvoice\Ftl;
+
+use App\Domains\Accounting\OperationalAccountingPoster;
+use App\Domains\Broker\Enums\BrokerInvoiceStatus;
+use App\Domains\Broker\Invoice\Enums\BrokerInvoicePaymentStatus;
+use App\Domains\Consignment\Enums\LrStatus;
+use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\CustomerInvoice\Ftl\Exceptions\FtlInvoiceConflictException;
+use App\Domains\Master\Party\Enums\PartyRoleType;
+use App\Models\Branch;
+use App\Models\BrokerInvoice;
+use App\Models\BrokerInvoiceLine;
+use App\Models\Company;
+use App\Models\LorryReceipt;
+use App\Models\Party;
+use App\Models\User;
+use App\Support\Audit\AuditAction;
+use App\Support\Audit\AuditedTransaction;
+use App\Support\Audit\AuditWriter;
+use App\Support\Tenant\TenantContext;
+use App\Support\Tenant\TenantContextHolder;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Throwable;
+
+/**
+ * Unified FTL customer invoice lifecycle for Broker and OwnFleet Bilties (PO unified FTL invoice):
+ * eligibility, authoritative preview, atomic creation and audited revision.
+ *
+ * FTL invoices persist in `broker_invoices` / `broker_invoice_lines` so payments, printing,
+ * cancellation and accounting reuse the existing customer-invoice lifecycle. Partload billing
+ * stays independent.
+ */
+final class FtlInvoiceService
+{
+    private const LINE_UNIQUE_INDEX = 'broker_inv_lines_company_lr_active_unique';
+
+    private const FTL_CONTEXTS = [LrWorkflowContext::Broker, LrWorkflowContext::OwnFleet];
+
+    public function __construct(
+        private readonly FtlInvoiceAccess $access,
+        private readonly FtlInvoiceEligibility $eligibility = new FtlInvoiceEligibility,
+        private readonly FtlInvoiceCalculator $calculator = new FtlInvoiceCalculator,
+        private readonly FtlInvoiceNumbering $numbering = new FtlInvoiceNumbering,
+        private readonly FtlInvoiceBiltyGroups $groups = new FtlInvoiceBiltyGroups,
+        private readonly OperationalAccountingPoster $accounting = new OperationalAccountingPoster,
+        private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
+        private readonly AuditWriter $audit = new AuditWriter,
+    ) {}
+
+    /** Active Customer-role Party visible in the Branch. */
+    public function resolveCustomer(Company $company, Branch $branch, string $customerId): Party
+    {
+        $customer = Party::query()
+            ->visibleInBranch($company->id, $branch->id)
+            ->whereNull('deleted_at')
+            ->whereKey($customerId)
+            ->whereHas('roles', fn ($role) => $role->where('role', PartyRoleType::Customer->value)
+                ->whereNull('deleted_at')
+                ->whereNull('deactivated_at'))
+            ->first();
+
+        if ($customer === null) {
+            throw ValidationException::withMessages([
+                'billing_customer_party_id' => 'Select a valid Customer.',
+            ]);
+        }
+
+        return $customer;
+    }
+
+    /**
+     * Delivered Bilties of this customer the actor may invoice (plus those already on `$invoice`).
+     *
+     * @return Collection<int, LorryReceipt>
+     */
+    public function eligibleReceipts(
+        User $actor,
+        Company $company,
+        Branch $branch,
+        Party $customer,
+        ?BrokerInvoice $invoice = null,
+    ): Collection {
+        return $this->eligibility->eligibleReceipts(
+            $company,
+            $branch,
+            $customer->id,
+            $this->contextsFor($actor, $company, $branch, $invoice),
+            $invoice?->id,
+        );
+    }
+
+    /**
+     * Authoritative amounts for the current selection; nothing is persisted.
+     *
+     * @param  list<string>  $lorryReceiptIds
+     * @return array{receipts: Collection<int, LorryReceipt>, totals: array<string, mixed>}
+     */
+    public function preview(
+        User $actor,
+        Company $company,
+        Branch $branch,
+        Party $customer,
+        array $lorryReceiptIds,
+        ?BrokerInvoice $invoice = null,
+    ): array {
+        $receipts = $this->eligibility->selectedReceipts(
+            $company,
+            $branch,
+            $customer->id,
+            $lorryReceiptIds,
+            $this->contextsFor($actor, $company, $branch, $invoice),
+            $invoice?->id,
+        );
+
+        return [
+            'receipts' => $receipts,
+            'totals' => $this->calculator->invoiceTotals($company, $branch, $receipts, $customer),
+        ];
+    }
+
+    public function suggestedInvoiceNumber(Company $company): string
+    {
+        return $this->numbering->suggestedNumber($company);
+    }
+
+    /**
+     * @param  array{
+     *     billing_customer_party_id: string,
+     *     lorry_receipt_ids: list<string>,
+     *     invoice_date: string,
+     *     due_date?: string|null,
+     *     invoice_number: string,
+     *     suggested_invoice_number: string,
+     *     remark?: string|null
+     * }  $payload
+     */
+    public function create(User $actor, Company $company, Branch $branch, array $payload): BrokerInvoice
+    {
+        $this->assertSameTenant($company, $branch);
+        $customer = $this->resolveCustomer($company, $branch, $payload['billing_customer_party_id']);
+        $creatable = $this->access->creatableContexts($actor, $company, $branch);
+        ['invoice_date' => $invoiceDate, 'due_date' => $dueDate] = $this->dates($payload);
+        $remark = $this->optionalText($payload['remark'] ?? null);
+        $requestedNumber = trim($payload['invoice_number']);
+
+        try {
+            return $this->auditedTransaction->run(fn (): BrokerInvoice => $this->withTenant($company, $branch, function () use (
+                $actor, $company, $branch, $customer, $creatable, $payload, $invoiceDate, $dueDate, $remark, $requestedNumber,
+            ): BrokerInvoice {
+                $receipts = $this->eligibility->selectedReceipts(
+                    $company,
+                    $branch,
+                    $customer->id,
+                    $payload['lorry_receipt_ids'],
+                    self::FTL_CONTEXTS,
+                    lockForUpdate: true,
+                );
+                $this->access->assertCovers($this->contextsOf($receipts), $creatable, 'create');
+
+                $totals = $this->calculator->invoiceTotals($company, $branch, $receipts, $customer);
+                $invoiceId = (string) Str::uuid();
+                $number = $this->numbering->reserve($company, $requestedNumber, $payload['suggested_invoice_number'], $invoiceId);
+                $single = $receipts->count() === 1 ? $receipts->first() : null;
+
+                $invoice = BrokerInvoice::query()->create([
+                    'id' => $invoiceId,
+                    'company_id' => $company->id,
+                    'branch_id' => $branch->id,
+                    'lorry_receipt_id' => $single?->id,
+                    'lorry_hire_id' => $single?->lorryHire?->id,
+                    'billing_customer_party_id' => $customer->id,
+                    'invoice_number' => $number,
+                    'status' => BrokerInvoiceStatus::Issued,
+                    'payment_status' => BrokerInvoicePaymentStatus::Unpaid->value,
+                    'remark' => $remark,
+                    'invoice_date' => $invoiceDate,
+                    'due_date' => $dueDate,
+                    'taxable_total' => $totals['taxable_total'],
+                    'gst_amount' => $totals['gst_amount'],
+                    'invoice_total' => $totals['invoice_total'],
+                    'amount_received' => '0.00',
+                    'customer_tds_amount' => '0.00',
+                    'balance_due' => $totals['invoice_total'],
+                    'gst_rate_snapshot' => $this->financialSnapshot($totals),
+                    'created_by_user_id' => $actor->id,
+                ]);
+
+                $this->writeLines($invoice, $receipts, $totals['lines']);
+                $this->markInvoiced($company, $receipts->modelKeys());
+
+                $this->audit->write(
+                    AuditAction::Created,
+                    BrokerInvoice::class,
+                    $invoice->id,
+                    remark: $remark ?? 'Create FTL customer invoice',
+                    after: $invoice->fresh(['lines', 'billingCustomer'])?->toArray(),
+                );
+
+                $this->accounting->postBrokerInvoiceIssued($invoice->fresh() ?? $invoice, $actor);
+
+                return $invoice->fresh(['lines', 'billingCustomer']) ?? $invoice;
+            }));
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->translateUniqueViolation($e, $requestedNumber);
+        }
+    }
+
+    /**
+     * Revise Bilties, dates and remarks of an unpaid invoice. The invoice number and customer
+     * are immutable; the edit remark is mandatory and audited.
+     *
+     * @param  array{
+     *     lorry_receipt_ids: list<string>,
+     *     invoice_date: string,
+     *     due_date?: string|null,
+     *     remark?: string|null,
+     *     edit_remark: string
+     * }  $payload
+     */
+    public function update(User $actor, BrokerInvoice $invoice, array $payload): BrokerInvoice
+    {
+        $company = Company::query()->findOrFail($invoice->company_id);
+        $branch = Branch::query()->findOrFail($invoice->branch_id);
+        $editRemark = trim($payload['edit_remark']);
+        if ($editRemark === '') {
+            throw ValidationException::withMessages(['edit_remark' => 'Edit Remark is required.']);
+        }
+        ['invoice_date' => $invoiceDate, 'due_date' => $dueDate] = $this->dates($payload);
+        $remark = $this->optionalText($payload['remark'] ?? null);
+
+        try {
+            return $this->auditedTransaction->run(fn (): BrokerInvoice => $this->withTenant($company, $branch, function () use (
+                $actor, $invoice, $company, $branch, $payload, $invoiceDate, $dueDate, $remark, $editRemark,
+            ): BrokerInvoice {
+                $locked = BrokerInvoice::query()
+                    ->whereKey($invoice->id)
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                $previousReceipts = $this->assertEditable($actor, $company, $branch, $locked);
+                $editable = $this->access->editableContexts($actor, $company, $branch);
+
+                $customer = $this->resolveCustomer($company, $branch, (string) $locked->billing_customer_party_id);
+                $receipts = $this->eligibility->selectedReceipts(
+                    $company,
+                    $branch,
+                    $customer->id,
+                    $payload['lorry_receipt_ids'],
+                    self::FTL_CONTEXTS,
+                    $locked->id,
+                    lockForUpdate: true,
+                );
+                $this->access->assertCovers($this->contextsOf($receipts), $editable, 'edit');
+
+                $before = $locked->fresh(['lines'])?->toArray();
+                $previousDate = $locked->invoice_date?->toDateString();
+                $previousTotal = (float) $locked->invoice_total;
+                $totals = $this->calculator->invoiceTotals($company, $branch, $receipts, $customer);
+
+                $removedIds = array_values(array_diff($previousReceipts->modelKeys(), $receipts->modelKeys()));
+                $addedIds = array_values(array_diff($receipts->modelKeys(), $previousReceipts->modelKeys()));
+
+                BrokerInvoiceLine::query()
+                    ->where('broker_invoice_id', $locked->id)
+                    ->whereNull('deleted_at')
+                    ->each(fn (BrokerInvoiceLine $line) => $line->delete());
+                $this->writeLines($locked, $receipts, $totals['lines']);
+
+                if ($removedIds !== []) {
+                    LorryReceipt::query()
+                        ->where('company_id', $company->id)
+                        ->whereIn('id', $removedIds)
+                        ->where('status', LrStatus::Invoiced->value)
+                        ->update(['status' => LrStatus::Delivered->value]);
+                }
+                $this->markInvoiced($company, $addedIds);
+
+                $single = $receipts->count() === 1 ? $receipts->first() : null;
+                $locked->forceFill([
+                    'lorry_receipt_id' => $single?->id,
+                    'lorry_hire_id' => $single?->lorryHire?->id,
+                    'invoice_date' => $invoiceDate,
+                    'due_date' => $dueDate,
+                    'remark' => $remark,
+                    'taxable_total' => $totals['taxable_total'],
+                    'gst_amount' => $totals['gst_amount'],
+                    'invoice_total' => $totals['invoice_total'],
+                    'balance_due' => $totals['invoice_total'],
+                    'gst_rate_snapshot' => $this->financialSnapshot($totals),
+                ])->save();
+
+                $this->audit->write(
+                    AuditAction::Updated,
+                    BrokerInvoice::class,
+                    $locked->id,
+                    remark: $editRemark,
+                    before: $before,
+                    after: $locked->fresh(['lines', 'billingCustomer'])?->toArray(),
+                );
+
+                $fresh = $locked->fresh() ?? $locked;
+                if ($previousDate !== $invoiceDate || abs($previousTotal - (float) $fresh->invoice_total) >= 0.005) {
+                    $this->accounting->postBrokerInvoiceRevised($fresh, $actor, $editRemark);
+                }
+
+                return $locked->fresh(['lines', 'billingCustomer']) ?? $locked;
+            }));
+        } catch (UniqueConstraintViolationException $e) {
+            throw $this->translateUniqueViolation($e, (string) $invoice->invoice_number);
+        }
+    }
+
+    /**
+     * Lifecycle restrictions plus the actor's edit access to every workflow already on the invoice.
+     *
+     * @return Collection<int, LorryReceipt> The invoice's current Bilties.
+     */
+    public function assertEditable(User $actor, Company $company, Branch $branch, BrokerInvoice $invoice): Collection
+    {
+        $this->assertRevisable($invoice);
+        $receipts = $this->invoiceReceipts($invoice);
+        $this->access->assertCovers(
+            $this->contextsOf($receipts),
+            $this->access->editableContexts($actor, $company, $branch),
+            'edit',
+        );
+
+        return $receipts;
+    }
+
+    /**
+     * Financial / lifecycle restrictions on revising an invoice.
+     */
+    public function assertRevisable(BrokerInvoice $invoice): void
+    {
+        $blocker = match (true) {
+            $invoice->status === BrokerInvoiceStatus::Cancelled => 'Cancelled invoices cannot be edited.',
+            $invoice->custom_invoice_type !== null => 'Custom invoices are not edited from the FTL invoice screen.',
+            $invoice->payments()->whereNull('deleted_at')->exists(),
+            $invoice->payment_status !== BrokerInvoicePaymentStatus::Unpaid,
+            (float) $invoice->amount_received > 0,
+            (float) $invoice->customer_tds_amount > 0 => 'Invoices with recorded payments cannot be edited.',
+            default => null,
+        };
+
+        if ($blocker !== null) {
+            throw new FtlInvoiceConflictException($blocker);
+        }
+    }
+
+    /**
+     * Bilties currently on the invoice.
+     *
+     * @return Collection<int, LorryReceipt>
+     */
+    public function invoiceReceipts(BrokerInvoice $invoice): Collection
+    {
+        $ids = BrokerInvoiceLine::query()
+            ->where('broker_invoice_id', $invoice->id)
+            ->whereNull('deleted_at')
+            ->whereNotNull('lorry_receipt_id')
+            ->pluck('lorry_receipt_id')
+            ->all();
+
+        return LorryReceipt::query()
+            ->where('company_id', $invoice->company_id)
+            ->whereIn('id', $ids)
+            ->with(FtlInvoiceEligibility::PRESENTATION_RELATIONS)
+            ->get();
+    }
+
+    /**
+     * Workflows eligible for this actor: create rights for a new invoice, edit rights when revising.
+     *
+     * @return list<LrWorkflowContext>
+     */
+    private function contextsFor(User $actor, Company $company, Branch $branch, ?BrokerInvoice $invoice): array
+    {
+        return $invoice === null
+            ? $this->access->creatableContexts($actor, $company, $branch)
+            : $this->access->editableContexts($actor, $company, $branch);
+    }
+
+    /**
+     * @param  Collection<int, LorryReceipt>  $receipts
+     * @return list<LrWorkflowContext>
+     */
+    private function contextsOf(Collection $receipts): array
+    {
+        return array_values(array_unique(
+            $receipts->map(fn (LorryReceipt $receipt): LrWorkflowContext => $receipt->workflow_context)->all(),
+            SORT_REGULAR,
+        ));
+    }
+
+    /**
+     * @param  Collection<int, LorryReceipt>  $receipts
+     * @param  array<string, array{freight_amount: numeric-string, charges_amount: numeric-string, shortage_damage_amount: numeric-string, line_total: numeric-string}>  $amounts
+     */
+    private function writeLines(BrokerInvoice $invoice, Collection $receipts, array $amounts): void
+    {
+        $position = 1;
+        foreach ($this->groups->ordered($receipts) as $receipt) {
+            $line = $amounts[(string) $receipt->id];
+            BrokerInvoiceLine::query()->create([
+                'id' => (string) Str::uuid(),
+                'company_id' => $invoice->company_id,
+                'broker_invoice_id' => $invoice->id,
+                'lorry_receipt_id' => $receipt->id,
+                'lorry_hire_id' => $receipt->lorryHire?->id,
+                'memo_number' => $receipt->delivery?->memo_number,
+                'pod_number' => $receipt->delivery?->pod_number,
+                'description' => 'Bilty '.$receipt->lr_number,
+                'freight_amount' => $line['freight_amount'],
+                'charges_amount' => $line['charges_amount'],
+                'shortage_damage_amount' => $line['shortage_damage_amount'],
+                'line_total' => $line['line_total'],
+                'amount' => $line['line_total'],
+                'position' => $position++,
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, int|string>  $lorryReceiptIds
+     */
+    private function markInvoiced(Company $company, array $lorryReceiptIds): void
+    {
+        if ($lorryReceiptIds === []) {
+            return;
+        }
+
+        $updated = LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->whereIn('id', $lorryReceiptIds)
+            ->where('status', LrStatus::Delivered->value)
+            ->update(['status' => LrStatus::Invoiced->value]);
+
+        if ($updated !== count($lorryReceiptIds)) {
+            throw new FtlInvoiceConflictException('One or more selected Bilties are no longer Delivered.');
+        }
+    }
+
+    /**
+     * GST snapshot extended with the invoice-level financial breakdown at issue time.
+     *
+     * @param  array<string, mixed>  $totals
+     * @return array<string, mixed>
+     */
+    private function financialSnapshot(array $totals): array
+    {
+        return array_merge($totals['gst_rate_snapshot'], [
+            'bilty_count' => $totals['bilty_count'],
+            'charged_weight_kg' => $totals['charged_weight_kg'],
+            'freight_total' => $totals['freight_total'],
+            'charges_total' => $totals['charges_total'],
+            'deduction_total' => $totals['deduction_total'],
+            'round_off' => $totals['round_off'],
+        ]);
+    }
+
+    private function translateUniqueViolation(UniqueConstraintViolationException $e, string $number): Throwable
+    {
+        if (str_contains($e->getMessage(), self::LINE_UNIQUE_INDEX)) {
+            return new FtlInvoiceConflictException('One or more selected Bilties were invoiced by another user. Refresh and select again.', previous: $e);
+        }
+
+        return $this->numbering->duplicateNumber($number);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array{invoice_date: string, due_date: string|null}
+     */
+    private function dates(array $payload): array
+    {
+        $invoiceDate = CarbonImmutable::parse((string) $payload['invoice_date'])->toDateString();
+        $dueDate = filled($payload['due_date'] ?? null)
+            ? CarbonImmutable::parse((string) $payload['due_date'])->toDateString()
+            : null;
+
+        if ($dueDate !== null && $dueDate < $invoiceDate) {
+            throw ValidationException::withMessages([
+                'due_date' => 'Due Date cannot be earlier than the Invoice Date.',
+            ]);
+        }
+
+        return ['invoice_date' => $invoiceDate, 'due_date' => $dueDate];
+    }
+
+    private function optionalText(mixed $value): ?string
+    {
+        $text = trim((string) ($value ?? ''));
+
+        return $text === '' ? null : $text;
+    }
+
+    private function assertSameTenant(Company $company, Branch $branch): void
+    {
+        if ($branch->company_id !== $company->id) {
+            throw new FtlInvoiceConflictException('Branch does not belong to company.');
+        }
+    }
+
+    /**
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    private function withTenant(Company $company, Branch $branch, callable $callback): mixed
+    {
+        $previous = TenantContextHolder::get();
+        TenantContextHolder::inject(new TenantContext(
+            companyId: $company->id,
+            branchId: $branch->id,
+            ownerId: (string) $company->owner_user_id,
+            isInternal: false,
+            isOwnerScope: false,
+        ));
+
+        try {
+            return $callback();
+        } finally {
+            if ($previous === null) {
+                TenantContextHolder::clear();
+            } else {
+                TenantContextHolder::inject($previous);
+            }
+        }
+    }
+}

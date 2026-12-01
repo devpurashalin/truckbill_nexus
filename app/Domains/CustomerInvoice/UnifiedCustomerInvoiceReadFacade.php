@@ -2,11 +2,8 @@
 
 namespace App\Domains\CustomerInvoice;
 
-use App\Domains\Broker\Invoice\BrokerInvoiceService;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\CustomerInvoice\Enums\CustomerInvoiceSource;
-use App\Domains\OwnFleet\Invoice\TripInvoiceService;
-use App\Domains\Partload\Invoice\PartloadInvoiceService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
@@ -37,19 +34,11 @@ final class UnifiedCustomerInvoiceReadFacade
     private readonly CompanyCapabilityResolver $capabilities;
 
     public function __construct(
-        private readonly TripInvoiceService $tripInvoices,
-        private readonly BrokerInvoiceService $brokerInvoices,
         private readonly PermissionAuthorizer $authorizer,
         private readonly FreightAmountPresentation $freightPresentation,
         ?CompanyCapabilityResolver $capabilities = null,
-        private readonly ?PartloadInvoiceService $partloadInvoices = null,
     ) {
         $this->capabilities = $capabilities ?? app(CompanyCapabilityResolver::class);
-    }
-
-    private function partloadService(): PartloadInvoiceService
-    {
-        return $this->partloadInvoices ?? app(PartloadInvoiceService::class);
     }
 
     public function canViewOwnFleet(User $actor, Company $company, Branch $branch): bool
@@ -204,72 +193,6 @@ final class UnifiedCustomerInvoiceReadFacade
         }
 
         return $sources->first();
-    }
-
-    /**
-     * @return Collection<int, array<string, mixed>>
-     */
-    public function listEligibleLorryReceipts(
-        User $actor,
-        Company $company,
-        Branch $branch,
-        bool $maySeeFreight,
-    ): Collection {
-        $rows = new Collection;
-
-        if ($this->canCreateOwnFleet($actor, $company, $branch)) {
-            $this->tripInvoices->listInvoiceEligibleLorryReceipts($company, $branch)
-                ->each(function (LorryReceipt $lr) use ($rows, $maySeeFreight): void {
-                    $rows->push([
-                        'id' => $lr->id,
-                        'lr_number' => $lr->lr_number,
-                        'lr_date' => $lr->lr_date?->format('d-m-Y'),
-                        'billing_customer_name' => $lr->billingCustomer?->name,
-                        'billing_customer_party_id' => $lr->billing_customer_party_id,
-                        'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
-                        'source' => CustomerInvoiceSource::OwnFleet->value,
-                        'source_label' => CustomerInvoiceSource::OwnFleet->label(),
-                    ]);
-                });
-        }
-
-        if ($this->canCreateBroker($actor, $company, $branch)) {
-            $eligible = $this->brokerInvoices->listEligibleLorryReceipts($company, $branch);
-            foreach ([$eligible['with_memo'], $eligible['without_memo']] as $bucket) {
-                $bucket->each(function (LorryReceipt $lr) use ($rows, $maySeeFreight): void {
-                    $rows->push([
-                        'id' => $lr->id,
-                        'lr_number' => $lr->lr_number,
-                        'lr_date' => $lr->lr_date?->format('d-m-Y'),
-                        'billing_customer_name' => $lr->billingCustomer?->name,
-                        'billing_customer_party_id' => $lr->billing_customer_party_id,
-                        'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
-                        'source' => CustomerInvoiceSource::Broker->value,
-                        'source_label' => CustomerInvoiceSource::Broker->label(),
-                    ]);
-                });
-            }
-        }
-
-        if ($this->canCreatePartload($actor, $company, $branch)) {
-            $this->partloadService()->listEligibleLorryReceipts($company, $branch)
-                ->each(function (LorryReceipt $lr) use ($rows, $maySeeFreight): void {
-                    $dr = $lr->partloadDeliveryReceipt;
-                    $customer = ($dr !== null ? $dr->dueFromParty : null) ?? $lr->billingCustomer;
-                    $rows->push([
-                        'id' => $lr->id,
-                        'lr_number' => $lr->lr_number,
-                        'lr_date' => $lr->lr_date?->format('d-m-Y'),
-                        'billing_customer_name' => $customer?->name,
-                        'billing_customer_party_id' => ($customer !== null ? $customer->id : null) ?? $lr->billing_customer_party_id,
-                        'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
-                        'source' => CustomerInvoiceSource::Partload->value,
-                        'source_label' => CustomerInvoiceSource::Partload->label(),
-                    ]);
-                });
-        }
-
-        return $rows->sortBy('lr_number')->values();
     }
 
     /**

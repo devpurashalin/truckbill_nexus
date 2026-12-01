@@ -306,42 +306,42 @@ test.describe('Confirmation dialogs — Bilty, Hires, Payments and Invoices', ()
         await dismiss(page, 'Back to Edit');
         await expect(page.locator('#amount')).toHaveValue('1250.5');
 
-        await page.goto('/broker/invoices/create');
-        const checkbox = page.locator('label input[type="checkbox"]').first();
+        await page.goto('/invoices/ftl/create');
+        await selectOptionAt(page, '#billing_customer_party_id', 0);
+        await expect(page).toHaveURL(/customer_id=/, { timeout: 15_000 });
+        const groupCheckbox = page
+            .getByRole('checkbox', { name: /^Select all Bilties in / })
+            .first();
         test.skip(
-            !(await checkbox.isVisible().catch(() => false)),
+            !(await groupCheckbox.isVisible().catch(() => false)),
             'No uninvoiced demo Bilty.',
         );
-        await checkbox.check();
-        await selectOptionAt(page, '#billing_customer_party_id', 0);
-        await expect(page.getByText('Freight preview')).toBeVisible({
-            timeout: 15_000,
-        });
-        const issue = page.getByRole('button', { name: 'Issue invoice' });
-        await issue.click();
+        await groupCheckbox.check();
+        const review = page.getByTestId('ftl-review-invoice');
+        await expect(review).toBeEnabled({ timeout: 15_000 });
+        await review.click();
         const createDialog = await certifyConfirmation(
             page,
             'b-invoices',
             'invoice-create',
         );
-        await expect(createDialog.getByTestId('invoice-summary')).toContainText(
-            'Invoice Total',
-        );
         await expect(
-            createDialog.getByTestId('invoice-bilties-review'),
+            createDialog.getByTestId('ftl-confirmation-final-amount'),
+        ).toBeVisible();
+        await expect(
+            createDialog.getByTestId('ftl-confirmation-bilties'),
         ).toBeVisible();
         await dismiss(page, 'Back to Edit');
-        await expect(checkbox).toBeChecked();
+        await expect(groupCheckbox).toBeChecked();
 
-        await issue.click();
+        await review.click();
         await page
             .getByTestId('confirmation-dialog')
-            .getByRole('button', { name: 'Confirm & Create', exact: true })
+            .getByRole('button', { name: 'Confirm & Create Invoice' })
             .click();
         await expect(page).toHaveURL(/\/broker\/invoices\/[0-9a-f-]+$/, {
             timeout: 30_000,
         });
-        const invoicePath = new URL(page.url()).pathname;
 
         await page.getByRole('tab', { name: 'Payments' }).click();
         const savePayment = page.getByRole('button', { name: 'Save payment' });
@@ -378,9 +378,10 @@ test.describe('Confirmation dialogs — Bilty, Hires, Payments and Invoices', ()
 
         const editInvoice = page.getByRole('link', { name: 'Edit invoice' });
         if (await editInvoice.isVisible().catch(() => false)) {
-            await page.goto(`${invoicePath}/edit`);
-            await page.locator('#manual_invoice_number').fill('E2E-MANUAL-REF');
-            await page.getByRole('button', { name: 'Save invoice' }).click();
+            await editInvoice.click();
+            await expect(page).toHaveURL(/\/invoices\/ftl\/[0-9a-f-]+\/edit$/);
+            await page.locator('#remark').fill('E2E edit remark preview');
+            await page.getByTestId('ftl-review-invoice').click();
             const dialog = await certifyConfirmation(
                 page,
                 'b-invoices',
@@ -388,7 +389,7 @@ test.describe('Confirmation dialogs — Bilty, Hires, Payments and Invoices', ()
             );
             await expect(
                 dialog.getByTestId('change-comparison-table'),
-            ).toContainText('E2E-MANUAL-REF');
+            ).toContainText('E2E edit remark preview');
             await dismiss(page, 'Back to Edit');
         }
     });

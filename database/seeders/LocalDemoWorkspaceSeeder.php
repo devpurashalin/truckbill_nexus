@@ -19,7 +19,9 @@ use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Company\Enums\DataVisibility;
 use App\Domains\Consignment\Enums\FreightRateSemantics;
 use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\Consignment\LorryReceiptOperationalStatusService;
 use App\Domains\Consignment\LorryReceiptService;
 use App\Domains\Crm\Enums\InterestedProduct;
 use App\Domains\Crm\Enums\LeadSource;
@@ -814,6 +816,24 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 $customerParty,
                 $consignorParty,
                 $consigneeParty,
+                $catalogues,
+            );
+            $this->ensureFtlInvoiceFixtures(
+                $lorryReceipts,
+                app(LorryHireService::class),
+                app(BrokerDeliveryService::class),
+                app(TripService::class),
+                app(LorryReceiptOperationalStatusService::class),
+                $parties,
+                $company,
+                $head,
+                $owner,
+                $customerParty,
+                $consignorParty,
+                $consigneeParty,
+                $vehicleHead,
+                $fromStation,
+                $toStation,
                 $catalogues,
             );
             $this->ensurePartloadOperationalFixtures(
@@ -3606,6 +3626,130 @@ class LocalDemoWorkspaceSeeder extends Seeder
             'bank_cash_account_id' => $bank->id,
             'payment_date' => CarbonImmutable::now()->toDateString(),
         ]);
+    }
+
+    /**
+     * Unified FTL invoice fixtures (PO unified FTL invoice): Delivered Broker Bilties on two
+     * Memo / POD numbers (one with two goods rates) and Delivered OwnFleet Bilties without a memo
+     * (NO POD) for the same billing customer, all awaiting invoice.
+     *
+     * @param  array{truck: OwnerCatalogueItem, goods: OwnerCatalogueItem, package: OwnerCatalogueItem}  $catalogues
+     */
+    private function ensureFtlInvoiceFixtures(
+        LorryReceiptService $lorryReceipts,
+        LorryHireService $lorryHires,
+        BrokerDeliveryService $deliveries,
+        TripService $trips,
+        LorryReceiptOperationalStatusService $statuses,
+        PartyService $parties,
+        Company $company,
+        Branch $branch,
+        User $owner,
+        Party $billingCustomer,
+        Party $consignor,
+        Party $consignee,
+        Vehicle $ownVehicle,
+        Station $fromStation,
+        Station $toStation,
+        array $catalogues,
+    ): void {
+        $markerPrefix = 'demo-ftl:'.$company->id.':';
+        $exists = fn (string $key): bool => LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('external_gr_number', $markerPrefix.$key)
+            ->whereNull('deleted_at')
+            ->exists();
+        $goodsRow = fn (string $description, int $weightKg, int $ratePerMt): array => [
+            'goods_type_id' => $catalogues['goods']->id,
+            'package_type_id' => $catalogues['package']->id,
+            'goods_description' => $description,
+            'package_count' => 10,
+            'actual_weight' => $weightKg,
+            'charged_weight' => $weightKg,
+            'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+            'freight_rate' => $ratePerMt,
+        ];
+
+        $memos = [
+            'DEMO-FTL-MEMO-01' => [
+                'memo-01-a' => [$goodsRow('FTL demo cement bags', 8000, 1400)],
+                'memo-01-b' => [$goodsRow('FTL demo cement bags', 7500, 1400)],
+            ],
+            'DEMO-FTL-MEMO-02' => [
+                'memo-02-multi-rate' => [
+                    $goodsRow('FTL demo steel rods', 5000, 1600),
+                    $goodsRow('FTL demo steel plates', 3000, 1750),
+                ],
+            ],
+        ];
+
+        foreach ($memos as $memoNumber => $bilties) {
+            if ($exists((string) array_key_first($bilties))) {
+                continue;
+            }
+
+            $ids = [];
+            foreach ($bilties as $key => $goods) {
+                ['transporter' => $transporter, 'vehicle' => $vehicle] = $this->ensureBrokerAgencyPayee($parties, $owner, $company, $branch);
+                $lr = $lorryReceipts->create($company, $branch, $owner, [
+                    'workflow_context' => LrWorkflowContext::Broker->value,
+                    'vehicle_id' => $vehicle->id,
+                    'billing_customer_party_id' => $billingCustomer->id,
+                    'intended_payee_type' => 'agency',
+                    'intended_payee_party_id' => $transporter->id,
+                    'number_mode' => 'auto',
+                    'lr_date' => CarbonImmutable::now()->subDays(3)->toDateString(),
+                    'from_text' => $fromStation->name,
+                    'to_text' => $toStation->name,
+                    'external_gr_number' => $markerPrefix.$key,
+                    'consignor_party_id' => $consignor->id,
+                    'consignee_party_id' => $consignee->id,
+                    'goods' => $goods,
+                ]);
+                $lorryHires->createFromLorryReceipt($lr, $owner, [
+                    'hire_date' => CarbonImmutable::now()->subDays(3)->toDateString(),
+                    'remarks' => 'Demo FTL invoice hire',
+                    'goods_lines' => $this->brokerGoodsLinesFromLorryReceipt($lr),
+                ]);
+                $ids[] = $lr->id;
+            }
+
+            $deliveries->assignMemoPod($company, $branch, $owner, [
+                'lorry_receipt_ids' => $ids,
+                'memo_number' => $memoNumber,
+                'memo_date' => CarbonImmutable::now()->subDay()->toDateString(),
+                'mark_delivered' => true,
+            ]);
+        }
+
+        foreach (['own-a' => ['5000', '5180'], 'own-b' => ['5180', '5330']] as $key => [$startOdometer, $endOdometer]) {
+            if ($exists($key)) {
+                continue;
+            }
+
+            $lr = $lorryReceipts->create($company, $branch, $owner, [
+                'workflow_context' => LrWorkflowContext::OwnFleet->value,
+                'vehicle_id' => $ownVehicle->id,
+                'billing_customer_party_id' => $billingCustomer->id,
+                'number_mode' => 'auto',
+                'lr_date' => CarbonImmutable::now()->subDays(2)->toDateString(),
+                'from_station_id' => $fromStation->id,
+                'to_station_id' => $toStation->id,
+                'external_gr_number' => $markerPrefix.$key,
+                'consignor_party_id' => $consignor->id,
+                'consignee_party_id' => $consignee->id,
+                'goods' => [$goodsRow('FTL demo OwnFleet coils', 6000, 1500)],
+            ]);
+            $trips->createFromLorryReceipt($lr, $owner, ['vehicle_id' => $ownVehicle->id]);
+            $statuses->changeStatus($lr->fresh(), $owner, [
+                'status' => LrStatus::InProgress->value,
+                'starting_odometer' => $startOdometer,
+            ]);
+            $statuses->changeStatus($lr->fresh(), $owner, [
+                'status' => LrStatus::Delivered->value,
+                'ending_odometer' => $endOdometer,
+            ]);
+        }
     }
 
     private function slugCompany(string $name): string

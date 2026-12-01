@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Branch;
 
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Consignment\Enums\LrStatus;
+use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
 use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
@@ -39,6 +41,7 @@ use App\Models\TripExpense;
 use App\Models\TripPickup;
 use App\Models\User;
 use App\Support\Presentation\FreightAmountPresentation;
+use App\Support\Presentation\FtlInvoicePresentation;
 use App\Support\Weight\OperationalWeight;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -1067,9 +1070,11 @@ class TripController extends Controller
                     : null,
                 'dispatch' => route('branch.trips.dispatch', [$trip], absolute: false),
                 'complete' => route('branch.trips.complete', [$trip], absolute: false),
-                'invoice_create' => $canCreateInvoice
-                    ? route('branch.trip-invoices.create', ['lorry_receipt_id' => $lr->id], absolute: false)
-                    : null,
+                'invoice_create' => $lr === null ? null : app(FtlInvoicePresentation::class)->ownFleetInvoiceCreateUrl(
+                    $lr,
+                    app(FtlInvoiceAccess::class)->allowsCreate($actor, $company, $branch, LrWorkflowContext::OwnFleet),
+                    $canCreateInvoice,
+                ),
                 'invoice_show' => ($activeInvoice !== null && $canViewInvoice)
                     ? route('branch.trip-invoices.show', [$activeInvoice], absolute: false)
                     : null,

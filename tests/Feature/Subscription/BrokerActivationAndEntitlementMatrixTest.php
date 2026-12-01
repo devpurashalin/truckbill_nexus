@@ -452,12 +452,14 @@ test('broker purchase activates immediately without invoice approval and restore
         'branch.broker.daily-payments.index',
         'branch.broker.linked-bilties.index',
         'branch.broker.transporter-balances.index',
-        'branch.broker.invoices.create',
+        'branch.ftl-invoices.create',
         'branch.invoices.index',
         'branch.payments.index',
     ] as $routeName) {
         $this->get(route($routeName))->assertOk();
     }
+    $this->get(route('branch.broker.invoices.create'))
+        ->assertRedirect(route('branch.ftl-invoices.create'));
     $this->get(route('branch.broker.invoices.index'))
         ->assertRedirect(route('branch.invoices.index', ['source' => 'broker']));
 

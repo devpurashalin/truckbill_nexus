@@ -51,49 +51,17 @@ class BrokerInvoiceController extends Controller
         ));
     }
 
-    public function create(Request $request, Company $company, Branch $branch): Response
+    /**
+     * Broker Bilties are invoiced on the unified FTL invoice screen together with OwnFleet Bilties.
+     */
+    public function create(Request $request, Company $company, Branch $branch): RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_CREATE);
 
-        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
-        $billingCustomerId = $request->string('billing_customer_party_id')->toString() ?: null;
-
-        $eligible = $this->invoices->listEligibleLorryReceipts($company, $branch, $billingCustomerId);
-
-        $selectedCustomerIds = array_values(array_unique(array_filter(array_merge(
-            $billingCustomerId ? [$billingCustomerId] : [],
-            $eligible['with_memo']->pluck('billing_customer_party_id')->filter()->all(),
-            $eligible['without_memo']->pluck('billing_customer_party_id')->filter()->all(),
-        ))));
-
-        $customers = $selectedCustomerIds === []
-            ? []
-            : Party::query()
-                ->where('company_id', $company->id)
-                ->whereIn('id', $selectedCustomerIds)
-                ->whereNull('deleted_at')
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (Party $party): array => ['id' => $party->id, 'name' => $party->name])
-                ->values()
-                ->all();
-
-        return Inertia::render('broker/invoices/create', [
-            'filters' => ['billing_customer_party_id' => $billingCustomerId],
-            'billingCustomers' => $customers,
-            'creditDays' => BrokerInvoice::DEFAULT_CREDIT_DAYS,
-            'eligibleWithMemo' => $eligible['with_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
-            'eligibleWithoutMemo' => $eligible['without_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
-            'permissions' => $this->invoicePermissions($actor, $company, $branch, $maySeeFreight),
-            'urls' => [
-                'index' => route('branch.broker.invoices.index', absolute: false),
-                'store' => route('branch.broker.invoices.store', absolute: false),
-                'preview' => route('branch.broker.invoices.preview', absolute: false),
-                'filter' => route('branch.broker.invoices.create', absolute: false),
-                'parties_options' => route('branch.parties.options', absolute: false),
-            ],
-        ]);
+        return redirect()->route('branch.ftl-invoices.create', array_filter([
+            'customer_id' => $request->string('billing_customer_party_id')->toString() ?: null,
+        ]));
     }
 
     public function createCustom(Request $request, Company $company, Branch $branch): Response
@@ -380,7 +348,9 @@ class BrokerInvoiceController extends Controller
                 ->all(),
             'urls' => [
                 'index' => route('branch.broker.invoices.index', absolute: false),
-                'edit' => route('branch.broker.invoices.edit', [$brokerInvoice], absolute: false),
+                'edit' => $brokerInvoice->custom_invoice_type === null
+                    ? route('branch.ftl-invoices.edit', [$brokerInvoice], absolute: false)
+                    : route('branch.broker.invoices.edit', [$brokerInvoice], absolute: false),
                 'destroy' => route('branch.broker.invoices.destroy', [$brokerInvoice], absolute: false),
                 'cancel' => route('branch.broker.invoices.cancel', [$brokerInvoice], absolute: false),
                 'payment' => route('branch.broker.invoices.payments.store', [$brokerInvoice], absolute: false),
@@ -389,41 +359,27 @@ class BrokerInvoiceController extends Controller
         ]);
     }
 
-    public function edit(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): Response
+    public function edit(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): Response|RedirectResponse
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
         $this->assertInvoiceTenant($brokerInvoice, $company, $branch);
         $this->assertPermission($actor, $company, $branch, PermissionCodes::BROKER_INVOICE_EDIT);
 
-        $brokerInvoice->load(['lines.lorryReceipt', 'billingCustomer', 'payments']);
+        if ($brokerInvoice->custom_invoice_type === null) {
+            return redirect()->route('branch.ftl-invoices.edit', [$brokerInvoice]);
+        }
+
+        $brokerInvoice->load(['billingCustomer', 'payments']);
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
-
-        $eligible = $this->invoices->listEligibleLorryReceipts(
-            $company,
-            $branch,
-            $brokerInvoice->billing_customer_party_id,
-            $brokerInvoice->id,
-        );
-
-        $selectedLrIds = $brokerInvoice->lines
-            ->pluck('lorry_receipt_id')
-            ->filter()
-            ->map(fn (mixed $id): string => (string) $id)
-            ->values()
-            ->all();
 
         return Inertia::render('broker/invoices/edit', [
             'invoice' => $this->detailPayload($brokerInvoice, $maySeeFreight),
-            'selectedLorryReceiptIds' => $selectedLrIds,
-            'eligibleWithMemo' => $eligible['with_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
-            'eligibleWithoutMemo' => $eligible['without_memo']->map(fn (LorryReceipt $lr) => $this->eligiblePayload($lr, $maySeeFreight))->values()->all(),
             'permissions' => $this->invoicePermissions($actor, $company, $branch, $maySeeFreight, $brokerInvoice),
             'urls' => [
                 'show' => route('branch.broker.invoices.show', [$brokerInvoice], absolute: false),
                 'index' => route('branch.broker.invoices.index', absolute: false),
                 'update' => route('branch.broker.invoices.update', [$brokerInvoice], absolute: false),
                 'destroy' => route('branch.broker.invoices.destroy', [$brokerInvoice], absolute: false),
-                'preview' => route('branch.broker.invoices.preview', absolute: false),
             ],
         ]);
     }
@@ -581,23 +537,6 @@ class BrokerInvoiceController extends Controller
         }
 
         return redirect()->route('branch.broker.invoices.show', [$brokerInvoice]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function eligiblePayload(LorryReceipt $lr, bool $maySeeFreight): array
-    {
-        return [
-            'id' => $lr->id,
-            'lr_number' => $lr->lr_number,
-            'lr_date' => $lr->lr_date?->format('d-m-Y'),
-            'billing_customer_party_id' => $lr->billing_customer_party_id,
-            'billing_customer_name' => $lr->billingCustomer?->name,
-            'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
-            'memo_number' => $lr->delivery?->memo_number,
-            'pod_number' => $lr->delivery?->pod_number,
-        ];
     }
 
     /**
