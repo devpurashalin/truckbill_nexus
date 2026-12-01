@@ -89,10 +89,12 @@ import {
     computeMultiPointBalance,
     computeOwnFleetTripSummary,
     createInitialMultiPointDraft,
+    createInitialOneWayLegs,
     createInitialRoundTripLegs,
     emptyOwnFleetPlanningState,
     hydrateMultiPointFromServer,
     hydrateRoundTripLegsFromServer,
+    roundTripLegBillingCustomerId,
     summarizeRoundTripLegs,
     type BankCashAccountOption,
     type MultiPointDropDraft,
@@ -101,7 +103,7 @@ import {
     type RoundTripLegDraft,
     type TripType,
 } from '@/lib/ownfleet-trip';
-import { formatDisplayDateTime } from '@/lib/dates';
+import { formatDisplayDate } from '@/lib/dates';
 import {
     formatAmount,
     formatQuantity,
@@ -163,6 +165,8 @@ type TripPlanningDetail = {
         to_station_id: string | null;
         consignor_party_id?: string | null;
         consignee_party_id?: string | null;
+        billing_customer_party_id?: string | null;
+        billing_customer_name?: string | null;
         is_return_leg?: boolean;
         is_empty_leg?: boolean;
         goods_type_id?: string | null;
@@ -705,7 +709,7 @@ export default function LrForm({
             }
             return {
                 trip_type: tp.trip_type ?? 'one_way',
-                start_at: tp.start_at ?? `${todayIsoLocal()}T09:00`,
+                start_at: tp.start_at ?? `${todayIsoLocal()}T00:00`,
                 expected_end_at: tp.expected_end_at ?? '',
                 planned_starting_odometer: tp.planned_starting_odometer
                     ? normalizeEditableDecimal(tp.planned_starting_odometer, 1)
@@ -743,7 +747,11 @@ export default function LrForm({
             const serverLegs = lorryReceipt?.trip_planning?.route_legs ?? [];
             const fallbackDate = lorryReceipt?.lr_date ?? todayIsoLocal();
             if (serverLegs.length === 0) {
-                return createInitialRoundTripLegs(fallbackDate);
+                const initialType =
+                    lorryReceipt?.trip_planning?.trip_type ?? 'one_way';
+                return initialType === 'one_way'
+                    ? createInitialOneWayLegs(fallbackDate)
+                    : createInitialRoundTripLegs(fallbackDate);
             }
             return hydrateRoundTripLegsFromServer(
                 serverLegs.map((leg) => ({
@@ -752,6 +760,7 @@ export default function LrForm({
                     to_station_id: leg.to_station_id ?? '',
                 })),
                 fallbackDate,
+                lorryReceipt?.billing_customer_party_id ?? '',
             );
         },
     );
@@ -1456,7 +1465,10 @@ export default function LrForm({
             (sum, row) => sum + (parseNumeric(row.amount) ?? 0),
             0,
         );
-        if (ownFleetPlanning.trip_type === 'round_trip') {
+        if (
+            ownFleetPlanning.trip_type === 'round_trip' ||
+            ownFleetPlanning.trip_type === 'one_way'
+        ) {
             return {
                 totalActualMt: roundTripSummary.totalActualMt,
                 totalChargedMt: roundTripSummary.totalChargedMt,
@@ -1502,7 +1514,10 @@ export default function LrForm({
     );
 
     const routeDerivedDistanceKm = useMemo<number | null>(() => {
-        if (ownFleetPlanning.trip_type === 'round_trip') {
+        if (
+            ownFleetPlanning.trip_type === 'round_trip' ||
+            ownFleetPlanning.trip_type === 'one_way'
+        ) {
             return roundTripSummary.totalDistanceKm > 0
                 ? roundTripSummary.totalDistanceKm
                 : null;
@@ -1815,6 +1830,15 @@ export default function LrForm({
                 : '—';
         };
 
+        const lrNumberValueEarly = data.get('lr_number');
+        const lrDateValueEarly = data.get('lr_date');
+        const resolvedBiltyNo =
+            (typeof lrNumberValueEarly === 'string'
+                ? lrNumberValueEarly.trim()
+                : '') || 'Auto';
+        const resolvedBiltyDate =
+            typeof lrDateValueEarly === 'string' ? lrDateValueEarly : '';
+
         const customerName =
             formOptions.billingCustomers?.find(
                 (option) => option.id === billingCustomerId,
@@ -1882,6 +1906,22 @@ export default function LrForm({
                 const goodsName =
                     goodsTypes.find((g) => g.id === leg.goods_type_id)?.name ??
                     leg.goods_description.trim();
+                const isReturnLeg = idx === roundTripLegs.length - 1;
+                const legCustomerId = roundTripLegBillingCustomerId(
+                    leg,
+                    isReturnLeg,
+                    billingCustomerId,
+                );
+                const legCustomer =
+                    legCustomerId === ''
+                        ? '—'
+                        : legCustomerId === billingCustomerId
+                          ? customerName
+                          : leg.billing_customer_name ||
+                            (formOptions.billingCustomers?.find(
+                                (option) => option.id === legCustomerId,
+                            )?.name ??
+                                '—');
                 const freight = leg.is_empty_leg
                     ? 0
                     : computeFreightPreview({
@@ -1903,7 +1943,8 @@ export default function LrForm({
                     toStation: toName,
                     consignor: legConsignor,
                     consignee: legConsignee,
-                    isReturnLeg: leg.is_return_leg || idx > 0,
+                    billingCustomer: legCustomer,
+                    isReturnLeg,
                     isEmptyLeg: leg.is_empty_leg,
                     goodsLabel: goodsName,
                     actualWeightMt: leg.actual_weight || '0',
@@ -2024,9 +2065,22 @@ export default function LrForm({
                 );
                 pushScalarChange(
                     changes,
-                    'Start Date & Time',
-                    formatDisplayDateTime(origTrip.start_at),
-                    formatDisplayDateTime(ownFleetPlanning.start_at),
+                    'Trip Start Date',
+                    formatDisplayDate(
+                        (origTrip.start_at ?? resolvedBiltyDate).slice(0, 10),
+                    ),
+                    formatDisplayDate(resolvedBiltyDate),
+                    'Trip Planning',
+                );
+                pushScalarChange(
+                    changes,
+                    'Expected End Date',
+                    formatDisplayDate(
+                        (origTrip.expected_end_at ?? '').slice(0, 10),
+                    ),
+                    formatDisplayDate(
+                        ownFleetPlanning.expected_end_at.slice(0, 10),
+                    ),
                     'Trip Planning',
                 );
                 pushScalarChange(
@@ -2070,28 +2124,47 @@ export default function LrForm({
             }
 
             const originalGoods = mapGoodsFromReceipt(lorryReceipt.goods);
-            const originalSummary = computeLrSummary(
+            const originalLeadSummary = computeLrSummary(
                 originalGoods,
                 lorryReceipt.additional_charges.map((row) => ({
                     description: row.description,
                     amount: row.amount,
                 })),
             );
+            const originalServerLegs =
+                lorryReceipt.trip_planning?.route_legs ?? [];
+            const origLegReviews = hydrateRoundTripLegsFromServer(
+                originalServerLegs.map((leg) => ({
+                    ...leg,
+                    from_station_id: leg.from_station_id ?? '',
+                    to_station_id: leg.to_station_id ?? '',
+                })),
+                lorryReceipt.lr_date ?? todayIsoLocal(),
+            );
+            // A split Round Trip bills its loaded return leg on a sibling Bilty, so compare Trip-level totals.
+            const originalRoundTripTotals =
+                workflow === 'own_fleet' &&
+                ownFleetPlanning.trip_type === 'round_trip' &&
+                origLegReviews.length > 0
+                    ? summarizeRoundTripLegs(origLegReviews)
+                    : null;
+            const originalSummary = originalRoundTripTotals
+                ? {
+                      totalActual: originalRoundTripTotals.totalActualMt,
+                      totalCharged: originalRoundTripTotals.totalChargedMt,
+                      totalFreight: originalRoundTripTotals.totalFreight,
+                      totalAdditional: originalLeadSummary.totalAdditional,
+                      totalAmount:
+                          originalRoundTripTotals.totalFreight +
+                          (parseNumeric(originalLeadSummary.totalAdditional) ??
+                              0),
+                  }
+                : originalLeadSummary;
 
             if (
                 workflow === 'own_fleet' &&
                 ownFleetPlanning.trip_type === 'round_trip'
             ) {
-                const origLegReviews = hydrateRoundTripLegsFromServer(
-                    (lorryReceipt.trip_planning?.route_legs ?? []).map(
-                        (leg) => ({
-                            ...leg,
-                            from_station_id: leg.from_station_id ?? '',
-                            to_station_id: leg.to_station_id ?? '',
-                        }),
-                    ),
-                    lorryReceipt.lr_date ?? todayIsoLocal(),
-                );
                 const nextLegs = buildRoundTripLegReviews();
                 const maxLegs = Math.max(
                     origLegReviews.length,
@@ -2111,6 +2184,27 @@ export default function LrForm({
                         `Leg ${i + 1}`,
                         prevText,
                         nextText,
+                        'Round Trip Route',
+                    );
+                }
+                for (let i = 0; i < maxLegs; i += 1) {
+                    const prev = origLegReviews[i];
+                    const next = nextLegs[i];
+                    const prevCustomer =
+                        prev && !prev.is_empty_leg
+                            ? (prev.billing_customer_name ??
+                              customerName ??
+                              '—')
+                            : 'Empty segment';
+                    const nextCustomer =
+                        next && !next.isEmptyLeg
+                            ? next.billingCustomer
+                            : 'Empty segment';
+                    pushScalarChange(
+                        changes,
+                        `Segment ${i + 1} Billing Customer`,
+                        prevCustomer,
+                        nextCustomer,
                         'Round Trip Route',
                     );
                 }
@@ -2383,13 +2477,6 @@ export default function LrForm({
             return;
         }
 
-        const lrNumberValue = data.get('lr_number');
-        const lrDateValue = data.get('lr_date');
-        const resolvedBiltyNo =
-            (typeof lrNumberValue === 'string' ? lrNumberValue.trim() : '') ||
-            'Auto';
-        const resolvedBiltyDate =
-            typeof lrDateValue === 'string' ? lrDateValue : '';
         const substituteDriverLabel =
             useSubstituteDriver && substituteDriverPartyId !== ''
                 ? effectiveDriverName
@@ -2512,9 +2599,9 @@ export default function LrForm({
                         selectedVehicle?.primary_driver_name?.trim() ||
                         effectiveDriverName,
                     substituteDriver: substituteDriverLabel,
-                    startAt: formatDisplayDateTime(ownFleetPlanning.start_at),
-                    expectedEndAt: formatDisplayDateTime(
-                        ownFleetPlanning.expected_end_at,
+                    startAt: formatDisplayDate(resolvedBiltyDate),
+                    expectedEndAt: formatDisplayDate(
+                        ownFleetPlanning.expected_end_at.slice(0, 10),
                     ),
                     startingOdometerKm:
                         ownFleetPlanning.planned_starting_odometer,
@@ -2790,11 +2877,23 @@ export default function LrForm({
                                                     type="date"
                                                     className={dateFieldClass}
                                                     value={lrDate}
-                                                    onChange={(e) =>
-                                                        setLrDate(
-                                                            e.target.value,
-                                                        )
-                                                    }
+                                                    onChange={(e) => {
+                                                        const next =
+                                                            e.target.value;
+                                                        setLrDate(next);
+                                                        if (
+                                                            isOwnVehicle &&
+                                                            mode === 'create' &&
+                                                            next !== ''
+                                                        ) {
+                                                            setOwnFleetPlanning(
+                                                                (current) => ({
+                                                                    ...current,
+                                                                    start_at: `${next}T00:00`,
+                                                                }),
+                                                            );
+                                                        }
+                                                    }}
                                                 />
                                                 <InputError
                                                     message={errors.lr_date}
@@ -3204,12 +3303,24 @@ export default function LrForm({
                             {!isTruckFirstGate ? (
                                 <>
                                     {isOwnVehicle &&
-                                    ownFleetPlanning.trip_type ===
-                                        'round_trip' ? (
+                                    (ownFleetPlanning.trip_type ===
+                                        'round_trip' ||
+                                        ownFleetPlanning.trip_type ===
+                                            'one_way') ? (
                                         <LrfSection
                                             step={2}
-                                            title="Round Trip Journey & Freight"
-                                            description="Sequential outward, intermediate, and return journey legs with per-leg cargo and freight"
+                                            title={
+                                                ownFleetPlanning.trip_type ===
+                                                'round_trip'
+                                                    ? 'Round Trip Route & Freight'
+                                                    : 'One Way Route & Freight'
+                                            }
+                                            description={
+                                                ownFleetPlanning.trip_type ===
+                                                'round_trip'
+                                                    ? 'Origin → stops → Origin. Each loaded segment bills its own Customer on a sibling Bilty.'
+                                                    : 'Origin → optional stops → Destination. Intermediate stops alone are not Multi-Point.'
+                                            }
                                             tone="route"
                                         >
                                             <OwnFleetRoundTripSection
@@ -3223,6 +3334,19 @@ export default function LrForm({
                                                 }
                                                 consignees={
                                                     formOptions.consignees
+                                                }
+                                                billingCustomers={
+                                                    formOptions.billingCustomers ??
+                                                    []
+                                                }
+                                                outwardBillingCustomerId={
+                                                    billingCustomerId
+                                                }
+                                                tripType={
+                                                    ownFleetPlanning.trip_type ===
+                                                    'one_way'
+                                                        ? 'one_way'
+                                                        : 'round_trip'
                                                 }
                                                 goodsTypes={goodsTypes}
                                                 packageTypes={packageTypes}
@@ -3779,6 +3903,7 @@ export default function LrForm({
                                                         }),
                                                     )
                                                 }
+                                                biltyDate={lrDate}
                                                 vehicleLastOdometer={
                                                     selectedVehicle?.last_odometer_km
                                                 }
@@ -3808,8 +3933,7 @@ export default function LrForm({
                                         </LrfSection>
                                     ) : null}
 
-                                    {!isOwnVehicle ||
-                                    ownFleetPlanning.trip_type === 'one_way' ? (
+                                    {!isOwnVehicle ? (
                                         <LrfSection
                                             step={goodsStep}
                                             title="Goods & Charges"

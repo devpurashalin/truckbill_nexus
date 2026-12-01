@@ -22,8 +22,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Single Own Vehicle Bilty submission creates/updates LR(s) + internal Trip atomically.
  *
- * - One Way: 1 LR + 1 Trip
- * - Round Trip: 1 LR (outward/return goods breakdown) + 1 Trip + N TripRouteLegs
+ * - One Way: 1 LR (goods per loaded stop-segment) + 1 Trip + optional TripRouteLegs
+ * - Round Trip: N LRs (1 per loaded Origin→stops→Origin segment, each with own Billing Customer)
+ *   + 1 Trip + N TripRouteLegs linked to the Bilty billing them
  * - Multi-Point (builder): N LRs (1 per Pickup→Drop allocation) + 1 shared Trip + Pickups/Drops/Allocations
  */
 final class OwnFleetBiltyTripOrchestrator
@@ -56,6 +57,11 @@ final class OwnFleetBiltyTripOrchestrator
                 && is_array($payload['route_legs'] ?? null)
                 && $payload['route_legs'] !== [];
 
+            $isOneWayWithLegs = $createTrip
+                && $tripType === 'one_way'
+                && is_array($payload['route_legs'] ?? null)
+                && $payload['route_legs'] !== [];
+
             $isMultiPointBuilder = $createTrip
                 && $tripType === 'multi_point'
                 && (
@@ -68,10 +74,14 @@ final class OwnFleetBiltyTripOrchestrator
             }
 
             $roundTripLegs = null;
+            $oneWayLegs = null;
             $lrPayload = $payload;
             if ($isRoundTripWithLegs) {
                 $roundTripLegs = $this->routes->normalizeRoundTripLegs($company, $branch, $payload['route_legs']);
                 $lrPayload = $this->routes->applyRoundTripToLrPayload($roundTripLegs, $payload);
+            } elseif ($isOneWayWithLegs) {
+                $oneWayLegs = $this->routes->normalizeOneWayLegs($company, $branch, $payload['route_legs']);
+                $lrPayload = $this->routes->applyOneWayToLrPayload($oneWayLegs, $payload);
             }
 
             $lr = $this->lorryReceipts->create($company, $branch, $actor, $lrPayload);
@@ -80,7 +90,11 @@ final class OwnFleetBiltyTripOrchestrator
                 return ['lorry_receipt' => $lr, 'trip' => null];
             }
 
-            $tripPayload = $this->extractTripPayload($lr, $lrPayload, $isRoundTripWithLegs);
+            $tripPayload = $this->extractTripPayload(
+                $lr,
+                $lrPayload,
+                $isRoundTripWithLegs || $isOneWayWithLegs,
+            );
 
             try {
                 $trip = $this->trips->createFromLorryReceipt($lr, $actor, $tripPayload);
@@ -96,7 +110,26 @@ final class OwnFleetBiltyTripOrchestrator
             ])->save();
 
             if ($roundTripLegs !== null) {
-                $this->routes->syncRoundTripLegs($trip, $roundTripLegs);
+                $bilties = $this->routes->syncRoundTripWithBilties(
+                    trip: $trip,
+                    company: $company,
+                    branch: $branch,
+                    actor: $actor,
+                    legs: $roundTripLegs,
+                    topPayload: $payload,
+                    existingLrs: [$lr],
+                    isNewManualNumber: true,
+                );
+
+                return [
+                    'lorry_receipt' => $bilties[0]->fresh(['vehicle', 'driver', 'trip', 'linkedTrip']) ?? $bilties[0],
+                    'trip' => $trip->fresh(['routeLegs', 'pickups.station', 'drops.station']) ?? $trip,
+                    'lorry_receipts' => $bilties,
+                ];
+            }
+
+            if ($oneWayLegs !== null) {
+                $this->routes->syncOneWayLegs($trip, $oneWayLegs, $lr);
             }
 
             return [
@@ -141,6 +174,10 @@ final class OwnFleetBiltyTripOrchestrator
                 : ($lockedTrip->trip_type ?? 'one_way');
 
             $isRoundTripWithLegs = $targetTripType === 'round_trip'
+                && is_array($payload['route_legs'] ?? null)
+                && $payload['route_legs'] !== [];
+
+            $isOneWayWithLegs = $targetTripType === 'one_way'
                 && is_array($payload['route_legs'] ?? null)
                 && $payload['route_legs'] !== [];
 
@@ -226,18 +263,59 @@ final class OwnFleetBiltyTripOrchestrator
             }
 
             $roundTripLegs = null;
+            $oneWayLegs = null;
             $lrPayload = $payload;
             if ($isRoundTripWithLegs) {
                 if ($lockReason !== null) {
                     throw ValidationException::withMessages([
-                        'route_legs' => 'Round Trip legs are locked because '.$lockReason,
+                        'route_legs' => 'Round Trip route is locked because '.$lockReason,
                     ]);
                 }
                 $roundTripLegs = $this->routes->normalizeRoundTripLegs($company, $branch, $payload['route_legs']);
                 $lrPayload = $this->routes->applyRoundTripToLrPayload($roundTripLegs, $payload);
+            } elseif ($isOneWayWithLegs) {
+                if ($lockReason !== null) {
+                    throw ValidationException::withMessages([
+                        'route_legs' => 'One Way route is locked because '.$lockReason,
+                    ]);
+                }
+                $oneWayLegs = $this->routes->normalizeOneWayLegs($company, $branch, $payload['route_legs']);
+                $lrPayload = $this->routes->applyOneWayToLrPayload($oneWayLegs, $payload);
             }
 
             $leadLr = $existingLrs->first() ?? $lorryReceipt;
+
+            if ($roundTripLegs !== null) {
+                $this->routes->clearTripMovements($lockedTrip);
+                try {
+                    $updatedTrip = $this->trips->updatePendingFromLorryReceipt(
+                        $lockedTrip,
+                        $actor,
+                        $this->extractTripUpdatePayload($lrPayload, $targetTripType),
+                    );
+                } catch (ValidationException $e) {
+                    throw $e;
+                } catch (TripConflictException|TripDomainException $e) {
+                    throw ValidationException::withMessages(['status' => $e->getMessage()]);
+                }
+
+                $bilties = $this->routes->syncRoundTripWithBilties(
+                    trip: $updatedTrip,
+                    company: $company,
+                    branch: $branch,
+                    actor: $actor,
+                    legs: $roundTripLegs,
+                    topPayload: $payload,
+                    existingLrs: array_values($existingLrs->all()),
+                );
+
+                return [
+                    'lorry_receipt' => $bilties[0]->fresh(['vehicle', 'driver', 'trip', 'linkedTrip']) ?? $bilties[0],
+                    'trip' => $updatedTrip->fresh(['routeLegs', 'pickups.station', 'drops.station']) ?? $updatedTrip,
+                    'lorry_receipts' => $bilties,
+                ];
+            }
+
             $updatedLr = $this->lorryReceipts->update($leadLr, $actor, $lrPayload);
 
             $updatedLr->forceFill([
@@ -247,10 +325,10 @@ final class OwnFleetBiltyTripOrchestrator
                 'trip_drop_code' => null,
             ])->save();
 
-            if ($targetTripType === 'one_way' || $roundTripLegs !== null) {
+            if ($targetTripType === 'one_way' || $oneWayLegs !== null) {
                 $this->routes->clearTripMovements($lockedTrip);
                 foreach ($existingLrs->slice(1) as $surplusLr) {
-                    $this->routes->softDeleteSiblingLr($surplusLr, 'Switched Trip Type from Multi-Point to '.$targetTripType);
+                    $this->routes->softDeleteSiblingLr($surplusLr, 'Switched Trip Type to '.$targetTripType);
                 }
                 if ($lockedTrip->lorry_receipt_id !== $updatedLr->id) {
                     $lockedTrip->forceFill(['lorry_receipt_id' => $updatedLr->id])->save();
@@ -269,8 +347,8 @@ final class OwnFleetBiltyTripOrchestrator
                 throw ValidationException::withMessages(['status' => $e->getMessage()]);
             }
 
-            if ($roundTripLegs !== null) {
-                $this->routes->syncRoundTripLegs($updatedTrip, $roundTripLegs);
+            if ($oneWayLegs !== null) {
+                $this->routes->syncOneWayLegs($updatedTrip, $oneWayLegs, $updatedLr);
             }
 
             return [
@@ -471,8 +549,8 @@ final class OwnFleetBiltyTripOrchestrator
             'use_substitute_driver' => (bool) ($payload['use_substitute_driver'] ?? false),
             'substitute_driver_party_id' => $this->nullableScalarString($payload['substitute_driver_party_id'] ?? null),
             'trip_type' => $this->nullableScalarString($payload['trip_type'] ?? null),
-            'start_at' => $this->nullableScalarString($payload['start_at'] ?? null),
-            'expected_end_at' => $this->nullableScalarString($payload['expected_end_at'] ?? null),
+            'start_at' => $this->resolveTripStartAt($payload, $lr),
+            'expected_end_at' => $this->resolveExpectedEndDate($payload),
             'planned_starting_odometer' => $this->nullableScalarString($payload['planned_starting_odometer'] ?? null),
             'expected_distance' => $this->nullableScalarString($payload['expected_distance'] ?? null),
             'planned_diesel_liters' => $this->nullableScalarString($payload['planned_diesel_liters'] ?? null),
@@ -502,6 +580,48 @@ final class OwnFleetBiltyTripOrchestrator
     }
 
     /**
+     * Bilty Date is the Trip Start Date (PO OwnFleet reconstruction, 1 Dec 2026). No start-time input;
+     * timestamps use start-of-day for new/edited Pending trips while historical timestamps stay untouched.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveTripStartAt(array $payload, ?LorryReceipt $lr = null): ?string
+    {
+        // Bilty Date is authoritative for Trip Start; ignore any leftover start_at form values.
+        $biltyDate = $this->nullableScalarString($payload['lr_date'] ?? null)
+            ?? $lr?->lr_date?->toDateString();
+
+        if ($biltyDate !== null) {
+            return $biltyDate.'T00:00';
+        }
+
+        $explicit = $this->nullableScalarString($payload['start_at'] ?? null);
+        if ($explicit === null) {
+            return null;
+        }
+
+        return strlen($explicit) === 10 ? $explicit.'T00:00' : $explicit;
+    }
+
+    /**
+     * Expected End Date only (no time). Stored as end-of-day local for stable comparisons.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private function resolveExpectedEndDate(array $payload): ?string
+    {
+        $raw = $this->nullableScalarString($payload['expected_end_at'] ?? null)
+            ?? $this->nullableScalarString($payload['expected_end_date'] ?? null);
+        if ($raw === null) {
+            return null;
+        }
+
+        $date = strlen($raw) >= 10 ? substr($raw, 0, 10) : $raw;
+
+        return $date.'T23:59';
+    }
+
+    /**
      * @param  array<string, mixed>  $payload
      * @return array<string, mixed>
      */
@@ -512,8 +632,8 @@ final class OwnFleetBiltyTripOrchestrator
             'use_substitute_driver' => (bool) ($payload['use_substitute_driver'] ?? false),
             'substitute_driver_party_id' => $payload['substitute_driver_party_id'] ?? null,
             'trip_type' => $tripType,
-            'start_at' => $payload['start_at'] ?? null,
-            'expected_end_at' => $payload['expected_end_at'] ?? null,
+            'start_at' => $this->resolveTripStartAt($payload),
+            'expected_end_at' => $this->resolveExpectedEndDate($payload),
             'planned_starting_odometer' => $payload['planned_starting_odometer'] ?? null,
             'expected_distance' => $payload['expected_distance'] ?? null,
             'planned_diesel_liters' => $payload['planned_diesel_liters'] ?? null,

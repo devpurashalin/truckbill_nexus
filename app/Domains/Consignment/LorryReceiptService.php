@@ -849,11 +849,18 @@ final class LorryReceiptService
         }
     }
 
-    private function assertBillingCustomer(Company $company, Branch $branch, ?string $partyId): void
-    {
+    /**
+     * Active Customer-role Party visible in the Branch; `$field` keys the validation error.
+     */
+    public function assertBillingCustomer(
+        Company $company,
+        Branch $branch,
+        ?string $partyId,
+        string $field = 'billing_customer_party_id',
+    ): void {
         if ($partyId === null || $partyId === '') {
             throw ValidationException::withMessages([
-                'billing_customer_party_id' => 'Billing Customer is required.',
+                $field => 'Billing Customer is required.',
             ]);
         }
 
@@ -865,7 +872,7 @@ final class LorryReceiptService
 
         if ($party === null) {
             throw ValidationException::withMessages([
-                'billing_customer_party_id' => 'Billing Customer must belong to this company and be visible in the active branch.',
+                $field => 'Billing Customer must belong to this company and be visible in the active branch.',
             ]);
         }
 
@@ -879,7 +886,7 @@ final class LorryReceiptService
 
         if (! $hasRole) {
             throw ValidationException::withMessages([
-                'billing_customer_party_id' => 'Billing Customer must have an active Customer role.',
+                $field => 'Billing Customer must have an active Customer role.',
             ]);
         }
     }

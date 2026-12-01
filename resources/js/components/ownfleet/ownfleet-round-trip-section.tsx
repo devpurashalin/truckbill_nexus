@@ -31,6 +31,7 @@ import { mtToKg } from '@/lib/operational-weight';
 import {
     classifyLegLoad,
     emptyRoundTripLeg,
+    roundTripLegBillingCustomerId,
     summarizeRoundTripLegs,
     syncRoundTripLegGoods,
     type RoundTripLegDraft,
@@ -53,6 +54,11 @@ type Props = {
     stations: NamedOption[];
     consignors: PartyOption[];
     consignees: PartyOption[];
+    billingCustomers: PartyOption[];
+    /** Receipt Details Billing Customer; each loaded Round Trip segment defaults to it. */
+    outwardBillingCustomerId: string;
+    /** one_way: open route. round_trip: last stop locked to Origin with per-segment customers. */
+    tripType?: 'one_way' | 'round_trip';
     goodsTypes: NamedOption[];
     packageTypes: NamedOption[];
     rateTypeOptions: RateOption[];
@@ -83,6 +89,9 @@ export function OwnFleetRoundTripSection({
     stations,
     consignors,
     consignees,
+    billingCustomers,
+    outwardBillingCustomerId,
+    tripType = 'round_trip',
     goodsTypes,
     packageTypes,
     rateTypeOptions,
@@ -250,7 +259,14 @@ export function OwnFleetRoundTripSection({
     }, 0);
 
     return (
-        <div className="space-y-3" data-testid="ownfleet-round-trip-section">
+        <div
+            className="space-y-3"
+            data-testid={
+                tripType === 'one_way'
+                    ? 'ownfleet-one-way-section'
+                    : 'ownfleet-round-trip-section'
+            }
+        >
             {/* Hidden lead route compatibility inputs */}
             <input type="hidden" name="from_station_id" value={firstFrom} />
             <input type="hidden" name="to_station_id" value={firstTo} />
@@ -349,11 +365,18 @@ export function OwnFleetRoundTripSection({
                 {legs.map((leg, index) => {
                     const isFirst = index === 0;
                     const isLast = index === legs.length - 1;
-                    const legLabel = isFirst
-                        ? 'Leg 1 · Outward Journey'
-                        : isLast
-                          ? `Leg ${index + 1} · Return Journey`
-                          : `Leg ${index + 1} · Intermediate Stop`;
+                    const legLabel =
+                        tripType === 'one_way'
+                            ? isFirst
+                                ? 'Leg 1 · Origin → Stop / Destination'
+                                : isLast
+                                  ? `Leg ${index + 1} · Final Destination`
+                                  : `Leg ${index + 1} · Intermediate Stop`
+                            : isFirst
+                              ? 'Leg 1 · From Origin'
+                              : isLast
+                                ? `Leg ${index + 1} · Return to Origin`
+                                : `Leg ${index + 1} · Intermediate Stop`;
                     const loadBadge = classifyLegLoad(
                         leg.actual_weight,
                         truckCapacityMt,
@@ -362,6 +385,8 @@ export function OwnFleetRoundTripSection({
                     const legFreight = leg.is_empty_leg
                         ? 0
                         : (computeFreightPreview(leg) ?? 0);
+                    const billsOwnCustomer =
+                        tripType === 'round_trip' && !leg.is_empty_leg;
 
                     return (
                         <div
@@ -380,8 +405,19 @@ export function OwnFleetRoundTripSection({
                             <input
                                 type="hidden"
                                 name={`route_legs[${index}][is_return_leg]`}
-                                value={leg.is_return_leg || isLast ? '1' : '0'}
+                                value={
+                                    tripType === 'round_trip' && isLast
+                                        ? '1'
+                                        : '0'
+                                }
                             />
+                            {tripType === 'round_trip' && isLast ? (
+                                <input
+                                    type="hidden"
+                                    name={`route_legs[${index}][to_station_id]`}
+                                    value={legs[0]?.from_station_id ?? ''}
+                                />
+                            ) : null}
                             <input
                                 type="hidden"
                                 name={`route_legs[${index}][is_empty_leg]`}
@@ -431,7 +467,7 @@ export function OwnFleetRoundTripSection({
                                                     })
                                                 }
                                             />
-                                            Empty return (no cargo)
+                                            Empty segment (no cargo)
                                         </label>
                                     ) : null}
 
@@ -454,7 +490,14 @@ export function OwnFleetRoundTripSection({
                             </div>
 
                             {/* Route & Party Row */}
-                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                            <div
+                                className={cn(
+                                    'grid gap-3 sm:grid-cols-2',
+                                    billsOwnCustomer
+                                        ? 'lg:grid-cols-6'
+                                        : 'lg:grid-cols-5',
+                                )}
+                            >
                                 <div className="space-y-1">
                                     <div className="flex items-center justify-between gap-1">
                                         <Label
@@ -563,11 +606,19 @@ export function OwnFleetRoundTripSection({
                                         id={`leg_${index}_to_station`}
                                         name={`route_legs[${index}][to_station_id]`}
                                         className={fieldClass}
-                                        value={leg.to_station_id}
+                                        value={
+                                            tripType === 'round_trip' && isLast
+                                                ? (legs[0]?.from_station_id ??
+                                                  leg.to_station_id)
+                                                : leg.to_station_id
+                                        }
                                         onChange={(e) =>
                                             updateLeg(index, {
                                                 to_station_id: e.target.value,
                                             })
+                                        }
+                                        disabled={
+                                            tripType === 'round_trip' && isLast
                                         }
                                         required
                                     >
@@ -630,6 +681,56 @@ export function OwnFleetRoundTripSection({
                                         emptyMessage="Search consignee…"
                                     />
                                 </div>
+
+                                {billsOwnCustomer ? (
+                                    <div
+                                        className="space-y-1"
+                                        data-testid={`round-trip-segment-${index}-billing-customer`}
+                                    >
+                                        <SearchablePartySelect
+                                            id={`leg_${index}_billing_customer`}
+                                            name={`route_legs[${index}][billing_customer_party_id]`}
+                                            label="Segment Billing Customer"
+                                            options={billingCustomers}
+                                            searchUrl={partiesOptionsUrl}
+                                            role="customer"
+                                            createStoreUrl={partiesStoreUrl}
+                                            createHref={partiesCreateUrl}
+                                            createLabel="Add"
+                                            createRole="customer"
+                                            required
+                                            value={roundTripLegBillingCustomerId(
+                                                leg,
+                                                true,
+                                                outwardBillingCustomerId,
+                                            )}
+                                            onPartyChange={(party) =>
+                                                updateLeg(index, {
+                                                    billing_customer_party_id:
+                                                        party === null ||
+                                                        party.id ===
+                                                            outwardBillingCustomerId
+                                                            ? ''
+                                                            : party.id,
+                                                    billing_customer_name:
+                                                        party?.name ?? '',
+                                                })
+                                            }
+                                            emptyMessage="Search customer…"
+                                            error={
+                                                errors[
+                                                    `route_legs.${index}.billing_customer_party_id`
+                                                ]
+                                            }
+                                        />
+                                        <p className="text-[11px] text-muted-foreground">
+                                            {leg.billing_customer_party_id ===
+                                            ''
+                                                ? 'Same as Receipt Details. Own Bilty on this Trip.'
+                                                : 'Own Bilty on this Trip.'}
+                                        </p>
+                                    </div>
+                                ) : null}
 
                                 <div className="space-y-1">
                                     <Label

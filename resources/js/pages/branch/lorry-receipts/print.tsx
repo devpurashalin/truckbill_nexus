@@ -23,6 +23,7 @@ type GstSummary = {
 };
 
 type LorryReceipt = {
+    id: string;
     lr_number: string;
     lr_date: string | null;
     workflow_context: string;
@@ -57,6 +58,7 @@ type LorryReceipt = {
             sequence_no: number;
             from_station_name: string | null;
             to_station_name: string | null;
+            lorry_receipt_id: string | null;
             is_return_leg: boolean;
             is_empty_leg: boolean;
             goods_type_name: string | null;
@@ -142,6 +144,14 @@ export default function LorryReceiptPrint({
                           '',
                   },
               ];
+    // Each Bilty prints only the legs it bills: a Round Trip return customer never sees outward freight.
+    const printedRouteLegs = (
+        lorryReceipt.trip_planning?.route_legs ?? []
+    ).filter(
+        (leg) =>
+            leg.lorry_receipt_id === lorryReceipt.id ||
+            leg.lorry_receipt_id === null,
+    );
 
     return (
         <>
@@ -339,8 +349,7 @@ export default function LorryReceiptPrint({
                             </table>
                         </section>
 
-                        {lorryReceipt.trip_planning?.route_legs &&
-                        lorryReceipt.trip_planning.route_legs.length > 0 ? (
+                        {printedRouteLegs.length > 0 ? (
                             <section>
                                 <h2 className="mb-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
                                     Round Trip Route Legs
@@ -368,49 +377,46 @@ export default function LorryReceiptPrint({
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {lorryReceipt.trip_planning.route_legs.map(
-                                            (leg) => (
-                                                <tr
-                                                    key={leg.id}
-                                                    className="border-b border-border/60"
-                                                >
+                                        {printedRouteLegs.map((leg) => (
+                                            <tr
+                                                key={leg.id}
+                                                className="border-b border-border/60"
+                                            >
+                                                <td className="py-1.5">
+                                                    #{leg.sequence_no}{' '}
+                                                    {leg.is_empty_leg
+                                                        ? 'Empty'
+                                                        : leg.is_return_leg
+                                                          ? 'Return'
+                                                          : 'Outward'}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {leg.from_station_name ??
+                                                        '—'}{' '}
+                                                    →{' '}
+                                                    {leg.to_station_name ?? '—'}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {leg.is_empty_leg
+                                                        ? 'Empty deadhead'
+                                                        : leg.goods_description ||
+                                                          leg.goods_type_name ||
+                                                          'Loaded'}
+                                                </td>
+                                                <td className="py-1.5">
+                                                    {leg.is_empty_leg
+                                                        ? '0.000 MT'
+                                                        : `${formatKgAsMt(leg.actual_weight)} / ${formatKgAsMt(leg.charged_weight)}`}
+                                                </td>
+                                                {copy.show_amount ? (
                                                     <td className="py-1.5">
-                                                        #{leg.sequence_no}{' '}
-                                                        {leg.is_empty_leg
-                                                            ? 'Empty'
-                                                            : leg.is_return_leg
-                                                              ? 'Return'
-                                                              : 'Outward'}
+                                                        {formatAmount(
+                                                            leg.freight_amount,
+                                                        )}
                                                     </td>
-                                                    <td className="py-1.5">
-                                                        {leg.from_station_name ??
-                                                            '—'}{' '}
-                                                        →{' '}
-                                                        {leg.to_station_name ??
-                                                            '—'}
-                                                    </td>
-                                                    <td className="py-1.5">
-                                                        {leg.is_empty_leg
-                                                            ? 'Empty deadhead'
-                                                            : leg.goods_description ||
-                                                              leg.goods_type_name ||
-                                                              'Loaded'}
-                                                    </td>
-                                                    <td className="py-1.5">
-                                                        {leg.is_empty_leg
-                                                            ? '0.000 MT'
-                                                            : `${formatKgAsMt(leg.actual_weight)} / ${formatKgAsMt(leg.charged_weight)}`}
-                                                    </td>
-                                                    {copy.show_amount ? (
-                                                        <td className="py-1.5">
-                                                            {formatAmount(
-                                                                leg.freight_amount,
-                                                            )}
-                                                        </td>
-                                                    ) : null}
-                                                </tr>
-                                            ),
-                                        )}
+                                                ) : null}
+                                            </tr>
+                                        ))}
                                     </tbody>
                                 </table>
                             </section>

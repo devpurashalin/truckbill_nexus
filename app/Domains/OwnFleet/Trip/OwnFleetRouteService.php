@@ -28,12 +28,13 @@ use App\Support\Audit\AuditAction;
 use App\Support\Audit\AuditWriter;
 use App\Support\Weight\OperationalWeight;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
  * OwnFleet Trip Type route normalization & atomic persistence:
- * - Round Trip sequential route legs (`TripRouteLeg`)
+ * - Round Trip sequential route legs (`TripRouteLeg`) and the sibling Bilty billing a loaded return leg
  * - Multi-Point pickups, drops, allocations & multi-Bilty generation (`LorryReceipt` per P→D allocation)
  */
 final class OwnFleetRouteService
@@ -60,6 +61,7 @@ final class OwnFleetRouteService
         $normalized = [];
         $loadedCount = 0;
         $totalFreight = '0.00';
+        $lastIndex = count($rawLegs) - 1;
 
         foreach (array_values($rawLegs) as $index => $raw) {
             if (! is_array($raw)) {
@@ -107,9 +109,7 @@ final class OwnFleetRouteService
             );
 
             $isEmpty = filter_var($raw['is_empty_leg'] ?? false, FILTER_VALIDATE_BOOL);
-            $isReturn = array_key_exists('is_return_leg', $raw)
-                ? filter_var($raw['is_return_leg'], FILTER_VALIDATE_BOOL)
-                : $index === count($rawLegs) - 1;
+            $isReturn = $index === $lastIndex;
 
             if ($isEmpty) {
                 $normalized[] = [
@@ -118,6 +118,7 @@ final class OwnFleetRouteService
                     'to_station_id' => $toId,
                     'consignor_party_id' => $consignorId,
                     'consignee_party_id' => $consigneeId,
+                    'billing_customer_party_id' => null,
                     'pickup_date' => $pickupDate,
                     'is_return_leg' => $isReturn,
                     'is_empty_leg' => true,
@@ -195,6 +196,17 @@ final class OwnFleetRouteService
                 ]);
             }
 
+            // PO-P4-ROUND-TRIP-CUSTOMER: every loaded segment may bill its own Customer.
+            $billingCustomerId = $this->optionalUuid($raw['billing_customer_party_id'] ?? null);
+            if ($billingCustomerId !== null) {
+                $this->lorryReceipts->assertBillingCustomer(
+                    $company,
+                    $branch,
+                    $billingCustomerId,
+                    "route_legs.{$index}.billing_customer_party_id",
+                );
+            }
+
             $loadedCount++;
             $totalFreight = bcadd($totalFreight, $this->toNumericString($freightAmount, 2), 2);
 
@@ -204,6 +216,7 @@ final class OwnFleetRouteService
                 'to_station_id' => $toId,
                 'consignor_party_id' => $consignorId,
                 'consignee_party_id' => $consigneeId,
+                'billing_customer_party_id' => $billingCustomerId,
                 'pickup_date' => $pickupDate,
                 'is_return_leg' => $isReturn,
                 'is_empty_leg' => false,
@@ -250,7 +263,8 @@ final class OwnFleetRouteService
     }
 
     /**
-     * Derive primary LR route, goods rows, EWBs, and fallback distance from Round Trip legs.
+     * Primary Round Trip Bilty carries only the first loaded segment; later loaded segments are sibling Bilties
+     * (PO-P4-ROUND-TRIP-CUSTOMER). Trip distance still sums every segment.
      *
      * @param  list<array<string, mixed>>  $legs
      * @param  array<string, mixed>  $topPayload
@@ -258,11 +272,224 @@ final class OwnFleetRouteService
      */
     public function applyRoundTripToLrPayload(array $legs, array $topPayload): array
     {
-        $first = $legs[0];
-        $stationNames = Station::query()
-            ->whereIn('id', collect($legs)->flatMap(fn (array $leg): array => [$leg['from_station_id'], $leg['to_station_id']])->unique()->all())
-            ->pluck('name', 'id');
+        $firstLoaded = $this->firstLoadedLeg($legs);
+        if ($firstLoaded === null) {
+            throw ValidationException::withMessages([
+                'route_legs' => 'At least one Round Trip segment must carry cargo.',
+            ]);
+        }
 
+        return $this->applySequentialLegToLrPayload($legs, $topPayload, onlyFirstLoaded: true);
+    }
+
+    /**
+     * One Way sequential stops: every loaded segment becomes a goods row on the single primary Bilty (legacy parity).
+     *
+     * @param  list<array<string, mixed>>  $legs
+     * @param  array<string, mixed>  $topPayload
+     * @return array<string, mixed>
+     */
+    public function applyOneWayToLrPayload(array $legs, array $topPayload): array
+    {
+        return $this->applySequentialLegToLrPayload($legs, $topPayload, onlyFirstLoaded: false);
+    }
+
+    /**
+     * Validate One Way sequential route legs (Origin → stops → Destination; must NOT return to Origin).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function normalizeOneWayLegs(Company $company, Branch $branch, mixed $rawLegs): array
+    {
+        if (! is_array($rawLegs) || $rawLegs === []) {
+            throw ValidationException::withMessages([
+                'route_legs' => 'One Way requires at least one route segment (Origin to Destination).',
+            ]);
+        }
+
+        // Reuse Round Trip field normalization, then enforce open (non-circular) route and no per-segment customers.
+        $raw = array_values($rawLegs);
+        $origin = is_array($raw[0] ?? null) ? ($raw[0]['from_station_id'] ?? null) : null;
+        $last = is_array($raw[array_key_last($raw)] ?? null) ? $raw[array_key_last($raw)] : null;
+        $dest = is_array($last) ? ($last['to_station_id'] ?? null) : null;
+        if ($origin !== null && $dest !== null && (string) $origin === (string) $dest) {
+            throw ValidationException::withMessages([
+                'route_legs' => 'One Way must not return to Origin. Choose Round Trip for a circular route.',
+            ]);
+        }
+
+        $closedPayload = $this->forceOpenLoopPayload($raw);
+        $normalized = $this->normalizeRoundTripLegs($company, $branch, $closedPayload);
+        // Drop the synthetic empty closing leg used only to satisfy Round Trip closed-loop validation.
+        if (count($closedPayload) === count($raw) + 1) {
+            array_pop($normalized);
+        }
+
+        foreach ($normalized as $i => $leg) {
+            $normalized[$i]['billing_customer_party_id'] = null;
+            $normalized[$i]['is_return_leg'] = false;
+            $normalized[$i]['sequence_no'] = $i + 1;
+        }
+
+        if ($normalized === []) {
+            throw ValidationException::withMessages([
+                'route_legs' => 'One Way requires at least one route segment (Origin to Destination).',
+            ]);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $legs
+     * @return array<string, mixed>|null
+     */
+    public function firstLoadedLeg(array $legs): ?array
+    {
+        foreach ($legs as $leg) {
+            if (! $leg['is_empty_leg']) {
+                return $leg;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Loaded Round Trip segments in sequence order (each becomes its own Bilty).
+     *
+     * @param  list<array<string, mixed>>  $legs
+     * @return list<array<string, mixed>>
+     */
+    public function loadedRoundTripSegments(array $legs): array
+    {
+        return array_values(array_filter($legs, fn (array $leg): bool => ! $leg['is_empty_leg']));
+    }
+
+    /**
+     * @deprecated Prefer loadedRoundTripSegments — kept for call sites expecting the last loaded return only.
+     *
+     * @param  list<array<string, mixed>>  $legs
+     * @return array<string, mixed>|null
+     */
+    public function loadedReturnLeg(array $legs): ?array
+    {
+        $loaded = $this->loadedRoundTripSegments($legs);
+
+        return $loaded === [] ? null : $loaded[array_key_last($loaded)];
+    }
+
+    /**
+     * True when the Trip already has sibling segment Bilties beyond the primary Round Trip Bilty.
+     */
+    public function returnLegBilty(Trip $trip): ?LorryReceipt
+    {
+        return LorryReceipt::query()
+            ->where('company_id', $trip->company_id)
+            ->where('trip_id', $trip->id)
+            ->whereNull('deleted_at')
+            ->where('trip_sequence_no', '>', 1)
+            ->orderBy('trip_sequence_no')
+            ->first();
+    }
+
+    /**
+     * Create/update one Bilty per loaded Round Trip segment on the shared Trip (PO-P4-ROUND-TRIP-CUSTOMER).
+     * Empty segments stay on the Trip with no Bilty. Additional charges stay on the lead (first) Bilty only.
+     *
+     * @param  list<array<string, mixed>>  $legs
+     * @param  array<string, mixed>  $topPayload
+     * @param  list<LorryReceipt>  $existingLrs  Lead first, then siblings
+     * @return list<LorryReceipt>
+     */
+    public function syncRoundTripWithBilties(
+        Trip $trip,
+        Company $company,
+        Branch $branch,
+        User $actor,
+        array $legs,
+        array $topPayload,
+        array $existingLrs = [],
+        bool $isNewManualNumber = false,
+    ): array {
+        $loaded = $this->loadedRoundTripSegments($legs);
+        if ($loaded === []) {
+            throw ValidationException::withMessages([
+                'route_legs' => 'At least one Round Trip segment must carry cargo.',
+            ]);
+        }
+
+        $stationNames = $this->roundTripStationNames($legs);
+        $manualBase = trim((string) ($topPayload['lr_number'] ?? $topPayload['manual_number'] ?? ''));
+        $resulting = [];
+        $legLrMap = []; // sequence_no => lr id
+
+        foreach ($loaded as $idx => $leg) {
+            $seq = $idx + 1;
+            $payload = $this->segmentBiltyPayload($trip, $leg, $topPayload, $stationNames, $seq === 1);
+
+            $existing = $existingLrs[$idx] ?? null;
+            if ($existing !== null) {
+                $lr = $this->lorryReceipts->update($existing, $actor, $payload);
+            } else {
+                if ($isNewManualNumber && $manualBase !== '') {
+                    $payload['lr_number'] = count($loaded) === 1
+                        ? $manualBase
+                        : mb_substr($manualBase, 0, 58).'-'.$seq;
+                }
+                $lr = $this->lorryReceipts->create($company, $branch, $actor, $payload);
+            }
+
+            $lr->forceFill([
+                'trip_id' => $trip->id,
+                'trip_sequence_no' => $seq,
+                'trip_pickup_code' => null,
+                'trip_drop_code' => null,
+                'driver_party_id' => $trip->driver_party_id,
+            ])->save();
+
+            $resulting[] = $lr;
+            $legLrMap[(int) $leg['sequence_no']] = $lr->id;
+        }
+
+        foreach (array_slice($existingLrs, count($loaded)) as $surplus) {
+            $this->softDeleteSiblingLr($surplus, 'Round Trip segment removed on Pending edit');
+        }
+
+        if ($trip->lorry_receipt_id !== $resulting[0]->id) {
+            $trip->forceFill(['lorry_receipt_id' => $resulting[0]->id])->save();
+        }
+
+        $this->syncRoundTripLegs($trip, $legs, $legLrMap);
+
+        return $resulting;
+    }
+
+    /**
+     * Persist One Way sequential legs, all billing on the primary Bilty.
+     *
+     * @param  list<array<string, mixed>>  $legs
+     */
+    public function syncOneWayLegs(Trip $trip, array $legs, LorryReceipt $primaryLr): void
+    {
+        $map = [];
+        foreach ($legs as $leg) {
+            if (! $leg['is_empty_leg']) {
+                $map[(int) $leg['sequence_no']] = $primaryLr->id;
+            }
+        }
+        $this->syncRoundTripLegs($trip, $legs, $map);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $legs
+     * @param  array<string, mixed>  $topPayload
+     * @return array<string, mixed>
+     */
+    private function applySequentialLegToLrPayload(array $legs, array $topPayload, bool $onlyFirstLoaded): array
+    {
+        $first = $legs[0];
+        $stationNames = $this->roundTripStationNames($legs);
         $goods = [];
         $ewayBills = is_array($topPayload['eway_bills'] ?? null) ? array_values($topPayload['eway_bills']) : [];
         $seenEwb = [];
@@ -274,6 +501,7 @@ final class OwnFleetRouteService
 
         $legDistanceSum = '0.0';
         $hasDistance = false;
+        $includedLoaded = 0;
 
         foreach ($legs as $leg) {
             if ($leg['distance_km'] !== null && is_numeric($leg['distance_km'])) {
@@ -285,44 +513,34 @@ final class OwnFleetRouteService
                 continue;
             }
 
-            $fromLabel = (string) ($stationNames[$leg['from_station_id']] ?? 'Origin');
-            $toLabel = (string) ($stationNames[$leg['to_station_id']] ?? 'Dest');
-            $legTag = ($leg['is_return_leg'] ? 'Return' : 'Leg '.$leg['sequence_no']).": {$fromLabel} → {$toLabel}";
-            $desc = filled($leg['goods_description'])
-                ? $legTag.' — '.$leg['goods_description']
-                : $legTag;
+            if ($onlyFirstLoaded && $includedLoaded >= 1) {
+                continue;
+            }
 
-            $goods[] = [
-                'goods_type_id' => $leg['goods_type_id'],
-                'package_type_id' => $leg['package_type_id'],
-                'goods_description' => mb_substr($desc, 0, 255),
-                'package_count' => $leg['package_count'],
-                'actual_weight' => $leg['actual_weight'],
-                'charged_weight' => $leg['charged_weight'],
-                'freight_rate_type' => $leg['freight_rate_type']->value,
-                'rate_semantics' => $leg['rate_semantics']->value,
-                'freight_rate' => $leg['freight_rate'],
-                'goods_value' => $leg['goods_value'],
-            ];
+            $goods[] = $this->roundTripGoodsRow($leg, $stationNames);
+            $includedLoaded++;
 
             if ($leg['ewaybill_no'] !== null && $leg['ewaybill_expiry'] !== null && ! isset($seenEwb[$leg['ewaybill_no']])) {
-                $ewayBills[] = [
-                    'ewb_number' => $leg['ewaybill_no'],
-                    'ewb_date' => $leg['pickup_date'],
-                    'valid_until' => $leg['ewaybill_expiry'],
-                ];
+                $ewayBills[] = $this->roundTripEwayBill($leg);
                 $seenEwb[$leg['ewaybill_no']] = true;
             }
         }
 
+        $firstLoaded = $this->firstLoadedLeg($legs) ?? $first;
         $outPayload = $topPayload;
+        $finalLeg = $legs[count($legs) - 1];
         $outPayload['from_station_id'] = $first['from_station_id'];
-        $outPayload['to_station_id'] = $first['to_station_id'];
-        if (! filled($outPayload['consignor_party_id'] ?? null) && $first['consignor_party_id'] !== null) {
-            $outPayload['consignor_party_id'] = $first['consignor_party_id'];
+        $outPayload['to_station_id'] = $onlyFirstLoaded
+            ? $firstLoaded['to_station_id']
+            : $finalLeg['to_station_id'];
+        if (! filled($outPayload['consignor_party_id'] ?? null) && $firstLoaded['consignor_party_id'] !== null) {
+            $outPayload['consignor_party_id'] = $firstLoaded['consignor_party_id'];
         }
-        if (! filled($outPayload['consignee_party_id'] ?? null) && $first['consignee_party_id'] !== null) {
-            $outPayload['consignee_party_id'] = $first['consignee_party_id'];
+        if (! filled($outPayload['consignee_party_id'] ?? null) && $firstLoaded['consignee_party_id'] !== null) {
+            $outPayload['consignee_party_id'] = $firstLoaded['consignee_party_id'];
+        }
+        if ($onlyFirstLoaded && filled($firstLoaded['billing_customer_party_id'] ?? null)) {
+            $outPayload['billing_customer_party_id'] = $firstLoaded['billing_customer_party_id'];
         }
         $outPayload['goods'] = $goods;
         $outPayload['eway_bills'] = $ewayBills;
@@ -335,11 +553,131 @@ final class OwnFleetRouteService
     }
 
     /**
-     * Replace Round Trip route legs atomically and clear any legacy Multi-Point stops.
+     * @param  array<string, mixed>  $leg
+     * @param  array<string, mixed>  $topPayload
+     * @param  Collection<string, string>  $stationNames
+     * @return array<string, mixed>
+     */
+    private function segmentBiltyPayload(Trip $trip, array $leg, array $topPayload, Collection $stationNames, bool $isLead): array
+    {
+        $ewayBills = $leg['ewaybill_no'] !== null && $leg['ewaybill_expiry'] !== null
+            ? [$this->roundTripEwayBill($leg)]
+            : [];
+
+        return [
+            'workflow_context' => LrWorkflowContext::OwnFleet->value,
+            'vehicle_id' => (string) $trip->vehicle_id,
+            'driver_party_id' => $trip->driver_party_id,
+            'billing_customer_party_id' => $leg['billing_customer_party_id'] ?? ($topPayload['billing_customer_party_id'] ?? null),
+            'lr_date' => $topPayload['lr_date'] ?? $leg['pickup_date'],
+            'from_station_id' => $leg['from_station_id'],
+            'to_station_id' => $leg['to_station_id'],
+            'consignor_party_id' => $leg['consignor_party_id'],
+            'consignee_party_id' => $leg['consignee_party_id'],
+            'goods' => [$this->roundTripGoodsRow($leg, $stationNames)],
+            'eway_bills' => $ewayBills,
+            'additional_charges' => $isLead ? ($topPayload['additional_charges'] ?? []) : [],
+            'goods_value' => $leg['goods_value'],
+            'external_gr_number' => $isLead ? ($topPayload['external_gr_number'] ?? null) : null,
+            'client_invoice_number' => $isLead ? ($topPayload['client_invoice_number'] ?? null) : null,
+            'reference_by' => $isLead ? ($topPayload['reference_by'] ?? null) : null,
+            'reference_by_party_id' => $isLead ? ($topPayload['reference_by_party_id'] ?? null) : null,
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rawLegs
+     * @return list<array<string, mixed>>
+     */
+    private function forceOpenLoopPayload(array $rawLegs): array
+    {
+        // normalizeRoundTripLegs requires a closed loop; temporarily mirror last destination away from origin
+        // by appending a dummy? No — call shared field normalizer instead. Simpler: duplicate normalize body
+        // is heavy. Trick: if already open, temporarily set last to = first from for validation then revert —
+        // too risky. Instead inline by calling a shared private. For now: if open, append synthetic return empty
+        // for normalize then drop it.
+        $legs = $rawLegs;
+        $first = is_array($legs[0] ?? null) ? $legs[0] : null;
+        $lastIndex = count($legs) - 1;
+        $last = $lastIndex >= 0 && is_array($legs[$lastIndex] ?? null) ? $legs[$lastIndex] : null;
+        if ($first === null || $last === null) {
+            return $legs;
+        }
+        $origin = $first['from_station_id'] ?? null;
+        $dest = $last['to_station_id'] ?? null;
+        if ($origin === null || $dest === null || (string) $origin === (string) $dest) {
+            return $legs;
+        }
+
+        $legs[] = [
+            'from_station_id' => $dest,
+            'to_station_id' => $origin,
+            'is_empty_leg' => true,
+            'is_return_leg' => true,
+        ];
+
+        return $legs;
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $legs
+     * @return Collection<string, string>
+     */
+    private function roundTripStationNames(array $legs): Collection
+    {
+        return Station::query()
+            ->whereIn('id', collect($legs)->flatMap(fn (array $leg): array => [$leg['from_station_id'], $leg['to_station_id']])->unique()->all())
+            ->pluck('name', 'id');
+    }
+
+    /**
+     * @param  array<string, mixed>  $leg
+     * @param  Collection<string, string>  $stationNames
+     * @return array<string, mixed>
+     */
+    private function roundTripGoodsRow(array $leg, Collection $stationNames): array
+    {
+        $fromLabel = (string) ($stationNames[$leg['from_station_id']] ?? 'Origin');
+        $toLabel = (string) ($stationNames[$leg['to_station_id']] ?? 'Dest');
+        $legTag = 'Leg '.$leg['sequence_no'].": {$fromLabel} → {$toLabel}";
+        $desc = filled($leg['goods_description'])
+            ? $legTag.' — '.$leg['goods_description']
+            : $legTag;
+
+        return [
+            'goods_type_id' => $leg['goods_type_id'],
+            'package_type_id' => $leg['package_type_id'],
+            'goods_description' => mb_substr($desc, 0, 255),
+            'package_count' => $leg['package_count'],
+            'actual_weight' => $leg['actual_weight'],
+            'charged_weight' => $leg['charged_weight'],
+            'freight_rate_type' => $leg['freight_rate_type']->value,
+            'rate_semantics' => $leg['rate_semantics']->value,
+            'freight_rate' => $leg['freight_rate'],
+            'goods_value' => $leg['goods_value'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $leg
+     * @return array{ewb_number: string, ewb_date: mixed, valid_until: mixed}
+     */
+    private function roundTripEwayBill(array $leg): array
+    {
+        return [
+            'ewb_number' => $leg['ewaybill_no'],
+            'ewb_date' => $leg['pickup_date'],
+            'valid_until' => $leg['ewaybill_expiry'],
+        ];
+    }
+
+    /**
+     * Replace Round Trip / One Way route legs, linking loaded segments to the Bilty that bills them.
      *
      * @param  list<array<string, mixed>>  $legs
+     * @param  array<int, string>  $legLrMap  sequence_no => lorry_receipt_id
      */
-    public function syncRoundTripLegs(Trip $trip, array $legs): void
+    private function syncRoundTripLegs(Trip $trip, array $legs, array $legLrMap): void
     {
         TripRouteLeg::query()
             ->where('trip_id', $trip->id)
@@ -351,6 +689,7 @@ final class OwnFleetRouteService
                 'id' => (string) Str::uuid(),
                 'company_id' => $trip->company_id,
                 'trip_id' => $trip->id,
+                'lorry_receipt_id' => $legLrMap[(int) $leg['sequence_no']] ?? null,
                 'sequence_no' => $leg['sequence_no'],
                 'from_station_id' => $leg['from_station_id'],
                 'to_station_id' => $leg['to_station_id'],

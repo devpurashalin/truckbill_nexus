@@ -319,8 +319,9 @@ class LorryReceiptController extends Controller
             $createdList = $created['lorry_receipts'] ?? [$lr];
             $msg = count($createdList) > 1
                 ? sprintf(
-                    'Created %d Multi-Point Bilties (%s) on shared OwnFleet Trip.',
+                    'Created %d %s Bilties (%s) on shared OwnFleet Trip.',
                     count($createdList),
+                    $trip->trip_type === 'round_trip' ? 'Round Trip' : 'Multi-Point',
                     collect($createdList)->pluck('lr_number')->implode(', '),
                 )
                 : 'Bilty created with OwnFleet Trip context.';
@@ -478,6 +479,11 @@ class LorryReceiptController extends Controller
             return redirect()->route('branch.broker.linked-bilties.edit', [$linkedGroup]);
         }
 
+        $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
+        if ($this->isRoundTripReturnBilty($lorryReceipt, $linkedTrip)) {
+            return redirect()->route('branch.lorry-receipts.edit', [$linkedTrip?->lorry_receipt_id]);
+        }
+
         $lorryReceipt->load([
             'goodsRows.goodsType',
             'goodsRows.packageType',
@@ -487,7 +493,6 @@ class LorryReceiptController extends Controller
             'intendedPayee',
             'referenceByParty',
         ]);
-        $linkedTrip = $this->trips->tripForLorryReceipt($lorryReceipt);
         $linkedTrip?->loadMissing($this->ownFleetTripRelations());
         $lorryReceipt->setRelation('trip', $linkedTrip);
         $context = $lorryReceipt->workflow_context;
@@ -722,6 +727,7 @@ class LorryReceiptController extends Controller
             'routeLegs.consignee',
             'routeLegs.goodsType',
             'routeLegs.packageType',
+            'routeLegs.lorryReceipt.billingCustomer',
             'pickups.station',
             'pickups.consignor',
             'pickups.goodsType',
@@ -735,7 +741,19 @@ class LorryReceiptController extends Controller
             'lorryReceipts.consignor',
             'lorryReceipts.consignee',
             'lorryReceipts.goodsRows',
+            'lorryReceipts.billingCustomer',
         ];
+    }
+
+    /**
+     * Sibling Bilty billing a Round Trip return leg; edits run through the Trip's primary Bilty form.
+     */
+    private function isRoundTripReturnBilty(LorryReceipt $lorryReceipt, ?Trip $trip): bool
+    {
+        return $trip !== null
+            && $trip->trip_type === 'round_trip'
+            && filled($trip->lorry_receipt_id)
+            && (string) $trip->lorry_receipt_id !== (string) $lorryReceipt->id;
     }
 
     /**
@@ -755,8 +773,11 @@ class LorryReceiptController extends Controller
                 }
             }
         }
-        $isStructuredOwnFleetRoute = ($tripType === 'round_trip' && is_array($routeLegs) && $routeLegs !== [])
-            || ($tripType === 'multi_point' && ($request->input('multi_point_mode') === 'builder' || $hasDropAllocs));
+        $isStructuredOwnFleetRoute = (
+            ($tripType === 'round_trip' || $tripType === 'one_way')
+            && is_array($routeLegs)
+            && $routeLegs !== []
+        ) || ($tripType === 'multi_point' && ($request->input('multi_point_mode') === 'builder' || $hasDropAllocs));
 
         $coreRules = $this->biltyCorePayloadRules($forUpdate);
         if ($isStructuredOwnFleetRoute) {
@@ -793,6 +814,7 @@ class LorryReceiptController extends Controller
             'route_legs.*.to_station_id' => ['required', 'uuid'],
             'route_legs.*.consignor_party_id' => ['nullable', 'uuid'],
             'route_legs.*.consignee_party_id' => ['nullable', 'uuid'],
+            'route_legs.*.billing_customer_party_id' => ['nullable', 'uuid'],
             'route_legs.*.pickup_date' => ['nullable', 'date'],
             'route_legs.*.is_return_leg' => ['sometimes', 'boolean'],
             'route_legs.*.is_empty_leg' => ['sometimes', 'boolean'],
@@ -1227,6 +1249,10 @@ class LorryReceiptController extends Controller
                     'consignor_name' => $leg->consignor?->name,
                     'consignee_party_id' => $leg->consignee_party_id,
                     'consignee_name' => $leg->consignee?->name,
+                    'lorry_receipt_id' => $leg->lorry_receipt_id,
+                    'lr_number' => $leg->lorryReceipt?->lr_number,
+                    'billing_customer_party_id' => $leg->lorryReceipt?->billing_customer_party_id,
+                    'billing_customer_name' => $leg->lorryReceipt?->billingCustomer?->name,
                     'pickup_date' => $leg->pickup_date?->toDateString(),
                     'is_return_leg' => $leg->is_return_leg,
                     'is_empty_leg' => $leg->is_empty_leg,
@@ -1321,6 +1347,7 @@ class LorryReceiptController extends Controller
                     'to_station_name' => $sib->toStation?->name,
                     'consignor_name' => $sib->consignor?->name,
                     'consignee_name' => $sib->consignee?->name,
+                    'billing_customer_name' => $sib->billingCustomer?->name,
                     'actual_weight' => $actual,
                     'charged_weight' => $charged,
                     'freight_total' => $this->freightPresentation->presentAmount($sib->freight_total, $maySeeFreight),

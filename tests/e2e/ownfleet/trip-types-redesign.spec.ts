@@ -132,11 +132,10 @@ async function selectPartyOption(
 }
 
 async function fillScheduleAndDieselPlanning(page: Page): Promise<void> {
-    const today = todayIsoDate();
     const tomorrow = addDaysIsoDate(1);
 
-    await page.locator('#trip_start_at').fill(`${today}T09:00`);
-    await page.locator('#trip_expected_end_at').fill(`${tomorrow}T18:00`);
+    await expect(page.getByTestId('trip-start-date-from-bilty')).toBeVisible();
+    await page.locator('#trip_expected_end_at').fill(tomorrow);
     await page.locator('#expected_distance').fill('360');
     await page.locator('#planned_mileage_km_per_liter').fill('4.50');
     await expect(page.locator('#planned_diesel_liters')).toHaveValue('80.00');
@@ -212,27 +211,35 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
         await selectPartyOption(page, 'driver_party_id', /Substitute/i);
         await expect(page.getByTestId('driver-substitute-badge')).toBeVisible();
 
-        await selectStationByIndex(page, '#from_station_id', 0);
-        await selectStationByIndex(page, '#to_station_id', 1);
-
-        await fillScheduleAndDieselPlanning(page);
-
-        await selectOptionAt(page, 'select[name="goods[0][goods_type_id]"]', 0);
+        await expect(
+            page.getByTestId('ownfleet-round-trip-section'),
+        ).toBeVisible();
+        await selectStationByIndex(page, '#leg_0_from_station', 0);
+        await selectStationByIndex(page, '#leg_0_to_station', 1);
         await selectOptionAt(
             page,
-            'select[name="goods[0][package_type_id]"]',
+            'select[name="route_legs[0][goods_type_id]"]',
             0,
         );
-        await page.locator('input[name="goods[0][package_count]"]').fill('8');
-        await page.getByLabel('Actual weight MT row 1').fill('5');
-        await page.getByLabel('Charged weight MT row 1').fill('5.5');
+        await selectOptionAt(
+            page,
+            'select[name="route_legs[0][package_type_id]"]',
+            0,
+        );
+        await page.locator('#leg_0_actual_weight').fill('5');
+        await page.locator('#leg_0_charged_weight').fill('5.5');
         await page
-            .locator('select[name="goods[0][freight_rate_type]"]')
+            .locator('#leg_0_rate_type')
             .selectOption('per_charged_weight');
-        await page.locator('input[name="goods[0][freight_rate]"]').fill('3000');
+        await page.locator('#leg_0_freight_rate').fill('3000');
         await page
-            .locator('input[name="goods[0][goods_description]"]')
+            .locator('input[name="route_legs[0][goods_description]"]')
             .fill(`One Way Coils ${runId}`);
+        await page
+            .locator('input[name="route_legs[0][distance_km]"]')
+            .fill('180');
+
+        await fillScheduleAndDieselPlanning(page);
 
         await expect(page.getByText('16,500.00').first()).toBeVisible();
         await page.screenshot({
@@ -293,7 +300,7 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
             'aria-checked',
             'true',
         );
-        await page.getByLabel('Charged weight MT row 1').fill('6');
+        await page.locator('#leg_0_charged_weight').fill('6');
         await page.getByRole('button', { name: 'Save Bilty' }).click();
 
         await assertDialogFitsViewport(page);
@@ -330,8 +337,9 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
         await selectFirstOwnVehicle(page);
 
         // Seed meaningful One Way route so Trip Type switch triggers confirmation guard
-        await selectStationByIndex(page, '#from_station_id', 0);
-        await selectStationByIndex(page, '#to_station_id', 1);
+        await selectStationByIndex(page, '#leg_0_from_station', 0);
+        await selectStationByIndex(page, '#leg_0_to_station', 1);
+        await page.locator('#leg_0_actual_weight').fill('2');
 
         await page.getByTestId('trip-type-round_trip').click();
         await expect(

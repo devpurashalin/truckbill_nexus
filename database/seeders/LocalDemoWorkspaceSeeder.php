@@ -399,6 +399,18 @@ class LocalDemoWorkspaceSeeder extends Seeder
             [PartyRoleType::Customer->value],
             $companyName === self::COMPANY_A_NAME ? 'Mumbai' : 'Ahmedabad',
         );
+        // Bills the loaded return leg of the Round Trip fixture (PO-P4-ROUND-TRIP-CUSTOMER).
+        $returnCustomerParty = $this->ensureParty(
+            $parties,
+            $owner,
+            $company,
+            null,
+            'demo-party:'.$company->id.':customer-2',
+            $companyName === self::COMPANY_A_NAME ? 'Alpha Return Customer' : 'Beta Return Customer',
+            [PartyRoleType::Customer->value],
+            $companyName === self::COMPANY_A_NAME ? 'Pune' : 'Surat',
+        );
+
         if ($companyName === self::COMPANY_A_NAME && $customerParty->default_bilty_charge === null) {
             // Partload-entitled demo customer showcases the conditional Partload Default Charges section.
             $customerParty->forceFill([
@@ -764,6 +776,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $midStation,
             $toStation,
             $customerParty,
+            $returnCustomerParty,
             $consignorParty,
             $consigneeParty,
             $catalogues,
@@ -2196,6 +2209,8 @@ class LocalDemoWorkspaceSeeder extends Seeder
 
     /**
      * Valid OwnFleet fixtures for every Trip Type (One Way completed + Round Trip & Multi-Point pending).
+     * The Round Trip's loaded return leg bills a different customer on its own Bilty; an older single-Bilty
+     * fixture still Pending is upgraded in place.
      *
      * @param  array{truck: OwnerCatalogueItem, goods: OwnerCatalogueItem, package: OwnerCatalogueItem}  $catalogues
      */
@@ -2213,6 +2228,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
         Station $midStation,
         Station $toStation,
         Party $billingCustomer,
+        Party $returnBillingCustomer,
         Party $consignor,
         Party $consignee,
         array $catalogues,
@@ -2278,75 +2294,101 @@ class LocalDemoWorkspaceSeeder extends Seeder
         }
 
         $roundTripMarker = 'demo-ownfleet:'.$company->id.':round-trip-pending';
-        $hasActiveRoundTripVehicle = Trip::query()
-            ->where('company_id', $company->id)
-            ->where('vehicle_id', $roundTripVehicle->id)
-            ->whereIn('status', ['pending', 'in_progress'])
-            ->whereNull('deleted_at')
-            ->exists();
-        if (! $hasActiveRoundTripVehicle && ! LorryReceipt::query()->where('company_id', $company->id)->where('external_gr_number', $roundTripMarker)->whereNull('deleted_at')->exists()) {
-            $orchestrator->create($company, $branch, $actor, [
-                'workflow_context' => LrWorkflowContext::OwnFleet->value,
-                'vehicle_id' => $roundTripVehicle->id,
-                'driver_party_id' => $roundTripVehicle->primary_driver_party_id,
-                'billing_customer_party_id' => $billingCustomer->id,
-                'number_mode' => 'auto',
-                'lr_date' => $today->toDateString(),
-                'external_gr_number' => $roundTripMarker,
-                'trip_type' => 'round_trip',
-                'start_at' => $today->setTime(9, 0)->format('Y-m-d\TH:i'),
-                'expected_end_at' => $today->addDays(1)->setTime(21, 0)->format('Y-m-d\TH:i'),
-                'planned_starting_odometer' => '12450.0',
-                'expected_distance' => '320.0',
-                'planned_mileage_km_per_liter' => '4.50',
-                'planned_diesel_liters' => '71.11',
-                'diesel_rate_per_liter' => '95.00',
-                'diesel_budget' => '6755.45',
-                'planned_driver_advance' => '3500.00',
-                'planning_notes' => 'Demo Round Trip closed-loop fixture (Outward + Loaded Return)',
-                'route_legs' => [
-                    [
-                        'from_station_id' => $fromStation->id,
-                        'to_station_id' => $midStation->id,
-                        'consignor_party_id' => $consignor->id,
-                        'consignee_party_id' => $consignee->id,
-                        'pickup_date' => $today->toDateString(),
-                        'is_return_leg' => false,
-                        'is_empty_leg' => false,
-                        'goods_type_id' => $catalogues['goods']->id,
-                        'package_type_id' => $catalogues['package']->id,
-                        'goods_description' => 'Outward machinery crates',
-                        'package_count' => 10,
-                        'actual_weight' => '5000.000',
-                        'charged_weight' => '5000.000',
-                        'freight_rate_type' => FreightRateType::PerChargedWeight->value,
-                        'rate_semantics' => FreightRateSemantics::WeightMt->value,
-                        'freight_rate' => '2800.00',
-                        'goods_value' => '320000.00',
-                        'distance_km' => '160.0',
-                    ],
-                    [
-                        'from_station_id' => $midStation->id,
-                        'to_station_id' => $fromStation->id,
-                        'consignor_party_id' => $consignee->id,
-                        'consignee_party_id' => $consignor->id,
-                        'pickup_date' => $today->addDay()->toDateString(),
-                        'is_return_leg' => true,
-                        'is_empty_leg' => false,
-                        'goods_type_id' => $catalogues['goods']->id,
-                        'package_type_id' => $catalogues['package']->id,
-                        'goods_description' => 'Return pallets cargo',
-                        'package_count' => 7,
-                        'actual_weight' => '3500.000',
-                        'charged_weight' => '3500.000',
-                        'freight_rate_type' => FreightRateType::PerChargedWeight->value,
-                        'rate_semantics' => FreightRateSemantics::WeightMt->value,
-                        'freight_rate' => '2600.00',
-                        'goods_value' => '180000.00',
-                        'distance_km' => '160.0',
-                    ],
+        $roundTripPayload = [
+            'workflow_context' => LrWorkflowContext::OwnFleet->value,
+            'vehicle_id' => $roundTripVehicle->id,
+            'driver_party_id' => $roundTripVehicle->primary_driver_party_id,
+            'billing_customer_party_id' => $billingCustomer->id,
+            'number_mode' => 'auto',
+            'lr_date' => $today->toDateString(),
+            'external_gr_number' => $roundTripMarker,
+            'trip_type' => 'round_trip',
+            'expected_end_at' => $today->addDays(1)->toDateString(),
+            'planned_starting_odometer' => '12450.0',
+            'expected_distance' => '320.0',
+            'planned_mileage_km_per_liter' => '4.50',
+            'planned_diesel_liters' => '71.11',
+            'diesel_rate_per_liter' => '95.00',
+            'diesel_budget' => '6755.45',
+            'planned_driver_advance' => '3500.00',
+            'planning_notes' => 'Demo Round Trip Origin→Mid→Dest→Origin with per-segment Billing Customer',
+            'route_legs' => [
+                [
+                    'from_station_id' => $fromStation->id,
+                    'to_station_id' => $midStation->id,
+                    'consignor_party_id' => $consignor->id,
+                    'consignee_party_id' => $consignee->id,
+                    'pickup_date' => $today->toDateString(),
+                    'billing_customer_party_id' => $billingCustomer->id,
+                    'is_return_leg' => false,
+                    'is_empty_leg' => false,
+                    'goods_type_id' => $catalogues['goods']->id,
+                    'package_type_id' => $catalogues['package']->id,
+                    'goods_description' => 'Outward machinery crates',
+                    'package_count' => 10,
+                    'actual_weight' => '5000.000',
+                    'charged_weight' => '5000.000',
+                    'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                    'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                    'freight_rate' => '2800.00',
+                    'goods_value' => '320000.00',
+                    'distance_km' => '120.0',
                 ],
-            ]);
+                [
+                    'from_station_id' => $midStation->id,
+                    'to_station_id' => $toStation->id,
+                    'consignor_party_id' => $consignee->id,
+                    'consignee_party_id' => $consignor->id,
+                    'pickup_date' => $today->toDateString(),
+                    'is_return_leg' => false,
+                    'is_empty_leg' => true,
+                    'distance_km' => '40.0',
+                ],
+                [
+                    'from_station_id' => $toStation->id,
+                    'to_station_id' => $fromStation->id,
+                    'consignor_party_id' => $consignee->id,
+                    'consignee_party_id' => $consignor->id,
+                    'pickup_date' => $today->addDay()->toDateString(),
+                    'billing_customer_party_id' => $returnBillingCustomer->id,
+                    'is_return_leg' => true,
+                    'is_empty_leg' => false,
+                    'goods_type_id' => $catalogues['goods']->id,
+                    'package_type_id' => $catalogues['package']->id,
+                    'goods_description' => 'Return pallets cargo',
+                    'package_count' => 7,
+                    'actual_weight' => '3500.000',
+                    'charged_weight' => '3500.000',
+                    'freight_rate_type' => FreightRateType::PerChargedWeight->value,
+                    'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                    'freight_rate' => '2600.00',
+                    'goods_value' => '180000.00',
+                    'distance_km' => '160.0',
+                ],
+            ],
+        ];
+        $roundTripLead = LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('external_gr_number', $roundTripMarker)
+            ->whereNull('deleted_at')
+            ->first();
+        $roundTripTrip = $roundTripLead === null ? null : $trips->tripForLorryReceipt($roundTripLead);
+        if ($roundTripLead === null) {
+            $hasActiveRoundTripVehicle = Trip::query()
+                ->where('company_id', $company->id)
+                ->where('vehicle_id', $roundTripVehicle->id)
+                ->whereIn('status', ['pending', 'in_progress'])
+                ->whereNull('deleted_at')
+                ->exists();
+            if (! $hasActiveRoundTripVehicle) {
+                $orchestrator->create($company, $branch, $actor, $roundTripPayload);
+            }
+        } elseif (
+            $roundTripTrip?->trip_type === 'round_trip'
+            && $orchestrator->tripStructuralLockReason($roundTripTrip) === null
+            && app(OwnFleetRouteService::class)->returnLegBilty($roundTripTrip) === null
+        ) {
+            $orchestrator->update($roundTripLead, $actor, $roundTripPayload);
         }
 
         $multiPointMarker = 'demo-ownfleet:'.$company->id.':multi-point-pending';

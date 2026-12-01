@@ -1,11 +1,11 @@
-import { formatDisplayDate } from '@/lib/dates';
-import { licenceExpiryStatus } from '@/lib/driver-licence';
 import {
     computeFreightPreview,
     syncGoodsRow,
     type BiltyGoodsFieldSource,
     type BiltyGoodsRow,
 } from '@/lib/bilty-goods';
+import { formatDisplayDate } from '@/lib/dates';
+import { licenceExpiryStatus } from '@/lib/driver-licence';
 import { DEFAULT_FREIGHT_RATE_TYPE } from '@/lib/freight-rate-type-options';
 import {
     formatFixed,
@@ -30,17 +30,17 @@ export const TRIP_TYPE_OPTIONS: Array<{
     {
         value: 'one_way',
         label: 'One Way',
-        subtitle: 'Single origin → destination · 1 Bilty',
+        subtitle: 'Origin → optional stops → Destination · 1 Bilty',
     },
     {
         value: 'round_trip',
         label: 'Round Trip',
-        subtitle: 'Outward & return journey · 1 Bilty',
+        subtitle: 'Origin → stops → Origin · 1 Bilty per loaded segment',
     },
     {
         value: 'multi_point',
         label: 'Multi-Point',
-        subtitle: 'Multiple pickups & deliveries · 1 Bilty per leg',
+        subtitle: 'Multiple pickups & deliveries · 1 Bilty per allocation',
     },
 ];
 
@@ -80,6 +80,9 @@ export type RoundTripLegDraft = BiltyGoodsRow & {
     to_station_id: string;
     consignor_party_id: string;
     consignee_party_id: string;
+    /** Loaded Round Trip segment override; '' follows Receipt Details Billing Customer. */
+    billing_customer_party_id: string;
+    billing_customer_name: string;
     pickup_date: string;
     is_return_leg: boolean;
     is_empty_leg: boolean;
@@ -132,7 +135,8 @@ export function emptyOwnFleetPlanningState(
 ): OwnFleetTripPlanningState {
     return {
         trip_type: 'one_way',
-        start_at: `${todayDate}T09:00`,
+        /** Internal mirror of Bilty Date (start-of-day); operators no longer enter this. */
+        start_at: `${todayDate}T00:00`,
         expected_end_at: '',
         planned_starting_odometer: '',
         expected_distance: '',
@@ -159,6 +163,8 @@ export function emptyRoundTripLeg(
         to_station_id: '',
         consignor_party_id: '',
         consignee_party_id: '',
+        billing_customer_party_id: '',
+        billing_customer_name: '',
         pickup_date: todayDate,
         is_return_leg: false,
         is_empty_leg: false,
@@ -236,6 +242,22 @@ export function createInitialRoundTripLegs(
         is_empty_leg: true,
     });
     return [outward, returnLeg];
+}
+
+/** One Way starts as a single Origin → Destination segment (stops are optional). */
+export function createInitialOneWayLegs(
+    todayDate: string,
+    seed?: {
+        fromStationId?: string;
+        toStationId?: string;
+        consignorId?: string;
+        consigneeId?: string;
+        goodsRow?: BiltyGoodsRow | null;
+        ewbNo?: string;
+        ewbExpiry?: string;
+    },
+): RoundTripLegDraft[] {
+    return createInitialRoundTripLegs(todayDate, seed).slice(0, 1);
 }
 
 export function syncRoundTripLegGoods(
@@ -934,12 +956,32 @@ export function computeMultiPointBalance(
     };
 }
 
+/**
+ * Billing Customer for a Round Trip segment (PO-P4-ROUND-TRIP-CUSTOMER):
+ * each loaded segment may override; empty segments bill nobody.
+ */
+export function roundTripLegBillingCustomerId(
+    leg: Pick<RoundTripLegDraft, 'billing_customer_party_id' | 'is_empty_leg'>,
+    _isReturnLeg: boolean,
+    outwardBillingCustomerId: string,
+): string {
+    if (leg.is_empty_leg) {
+        return '';
+    }
+    if (leg.billing_customer_party_id !== '') {
+        return leg.billing_customer_party_id;
+    }
+    return outwardBillingCustomerId;
+}
+
 export function hydrateRoundTripLegsFromServer(
     legs: Array<{
         from_station_id: string;
         to_station_id: string;
         consignor_party_id?: string | null;
         consignee_party_id?: string | null;
+        billing_customer_party_id?: string | null;
+        billing_customer_name?: string | null;
         pickup_date?: string | null;
         is_return_leg?: boolean;
         is_empty_leg?: boolean;
@@ -959,8 +1001,13 @@ export function hydrateRoundTripLegsFromServer(
         expected_mileage_km_per_liter?: string | null;
     }>,
     fallbackDate: string,
+    outwardBillingCustomerId = '',
 ): RoundTripLegDraft[] {
     return legs.map((leg) => {
+        const ownSegmentCustomer =
+            !leg.is_empty_leg &&
+            Boolean(leg.billing_customer_party_id) &&
+            leg.billing_customer_party_id !== outwardBillingCustomerId;
         const actualMt = leg.is_empty_leg
             ? ''
             : normalizeEditableDecimal(kgToMt(leg.actual_weight), 3);
@@ -972,6 +1019,12 @@ export function hydrateRoundTripLegsFromServer(
             to_station_id: leg.to_station_id ?? '',
             consignor_party_id: leg.consignor_party_id ?? '',
             consignee_party_id: leg.consignee_party_id ?? '',
+            billing_customer_party_id: ownSegmentCustomer
+                ? (leg.billing_customer_party_id ?? '')
+                : '',
+            billing_customer_name: ownSegmentCustomer
+                ? (leg.billing_customer_name ?? '')
+                : '',
             pickup_date: leg.pickup_date ?? fallbackDate,
             is_return_leg: Boolean(leg.is_return_leg),
             is_empty_leg: Boolean(leg.is_empty_leg),

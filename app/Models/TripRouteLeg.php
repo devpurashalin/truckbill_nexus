@@ -16,6 +16,7 @@ use Illuminate\Support\Str;
  * @property string $id
  * @property string $company_id
  * @property string $trip_id
+ * @property string|null $lorry_receipt_id Bilty billing this leg (null for empty legs)
  * @property int $sequence_no
  * @property string $from_station_id
  * @property string $to_station_id
@@ -52,6 +53,7 @@ class TripRouteLeg extends Model
         'id',
         'company_id',
         'trip_id',
+        'lorry_receipt_id',
         'sequence_no',
         'from_station_id',
         'to_station_id',
@@ -111,6 +113,12 @@ class TripRouteLeg extends Model
     public function trip(): BelongsTo
     {
         return $this->belongsTo(Trip::class);
+    }
+
+    /** @return BelongsTo<LorryReceipt, $this> */
+    public function lorryReceipt(): BelongsTo
+    {
+        return $this->belongsTo(LorryReceipt::class);
     }
 
     /** @return BelongsTo<Station, $this> */

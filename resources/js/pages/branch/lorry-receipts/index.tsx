@@ -481,6 +481,18 @@ export default function LorryReceiptsIndex({
                                                                     }
                                                                 </span>
                                                             ) : null}
+                                                            {row.trip_type ===
+                                                                'round_trip' &&
+                                                            row.trip_sequence_no ===
+                                                                2 ? (
+                                                                <span
+                                                                    className="rounded border border-indigo-200 bg-indigo-50 px-1 py-0 text-[10px] font-medium text-indigo-800"
+                                                                    title="Return-leg Bilty on the same Round Trip"
+                                                                    data-testid="lr-return-leg-badge"
+                                                                >
+                                                                    Return
+                                                                </span>
+                                                            ) : null}
                                                             {row.trip_pickup_code &&
                                                             row.trip_drop_code ? (
                                                                 <span

@@ -46,6 +46,8 @@ type Props = {
     mayViewFreight: boolean;
     hasRecordedAdvance?: boolean;
     bankCashAccounts: BankCashAccountOption[];
+    /** Bilty Date is the Trip Start Date — no separate start datetime. */
+    biltyDate?: string | null;
     errors: Record<string, string | undefined>;
 };
 
@@ -63,8 +65,10 @@ export function OwnFleetTripPlanningSection({
     mayViewFreight,
     hasRecordedAdvance = false,
     bankCashAccounts,
+    biltyDate = null,
     errors,
 }: Props) {
+    const biltyDateOnly = (biltyDate ?? '').trim().slice(0, 10);
     const syncDerivedFuelAndBudget = (
         patch: Partial<OwnFleetTripPlanningState>,
     ) => {
@@ -124,9 +128,9 @@ export function OwnFleetTripPlanningSection({
         vehicleLastOdometer,
     );
     const scheduleInvalid =
-        state.start_at.trim() !== '' &&
         state.expected_end_at.trim() !== '' &&
-        state.expected_end_at < state.start_at;
+        biltyDateOnly !== '' &&
+        state.expected_end_at.slice(0, 10) < biltyDateOnly;
 
     const advanceNum = Number(state.planned_driver_advance);
     const hasPositiveAdvance =
@@ -166,19 +170,19 @@ export function OwnFleetTripPlanningSection({
                     </div>
                     <div className="grid gap-3 sm:grid-cols-2">
                         <div className="space-y-1">
-                            <Label htmlFor="trip_start_at" className="text-xs">
-                                Start Date &amp; Time
-                            </Label>
-                            <Input
-                                id="trip_start_at"
-                                name="start_at"
-                                type="datetime-local"
-                                className="h-9 bg-white"
-                                value={state.start_at}
-                                onChange={(e) =>
-                                    onChange({ start_at: e.target.value })
-                                }
-                            />
+                            <Label className="text-xs">Trip Start Date</Label>
+                            <div
+                                className="flex h-9 items-center rounded-md border border-dashed border-slate-300 bg-white px-3 text-sm text-slate-700"
+                                data-testid="trip-start-date-from-bilty"
+                            >
+                                {biltyDateOnly !== ''
+                                    ? biltyDateOnly
+                                    : 'Same as Bilty Date'}
+                            </div>
+                            <p className="text-[11px] text-muted-foreground">
+                                Uses the Bilty Date from Receipt Details. No
+                                separate start time.
+                            </p>
                             <InputError message={errors.start_at} />
                         </div>
                         <div className="space-y-1">
@@ -186,15 +190,15 @@ export function OwnFleetTripPlanningSection({
                                 htmlFor="trip_expected_end_at"
                                 className="text-xs"
                             >
-                                Expected End Date &amp; Time
+                                Expected End Date
                             </Label>
                             <Input
                                 id="trip_expected_end_at"
                                 name="expected_end_at"
-                                type="datetime-local"
-                                min={state.start_at || undefined}
+                                type="date"
+                                min={biltyDateOnly || undefined}
                                 className="h-9 bg-white"
-                                value={state.expected_end_at}
+                                value={state.expected_end_at.slice(0, 10)}
                                 onChange={(e) =>
                                     onChange({
                                         expected_end_at: e.target.value,
@@ -203,8 +207,8 @@ export function OwnFleetTripPlanningSection({
                             />
                             {scheduleInvalid ? (
                                 <p className="text-[11px] text-red-600">
-                                    Expected end date cannot be earlier than
-                                    start date.
+                                    Expected end date cannot precede the Bilty
+                                    Date.
                                 </p>
                             ) : null}
                             <InputError message={errors.expected_end_at} />

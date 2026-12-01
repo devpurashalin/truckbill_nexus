@@ -146,6 +146,9 @@ type Props = {
             to_station_name: string | null;
             consignor_name: string | null;
             consignee_name: string | null;
+            lorry_receipt_id: string | null;
+            lr_number: string | null;
+            billing_customer_name: string | null;
             is_return_leg: boolean;
             is_empty_leg: boolean;
             goods_type_name: string | null;
@@ -168,6 +171,7 @@ type Props = {
             to_station_name: string | null;
             consignor_name: string | null;
             consignee_name: string | null;
+            billing_customer_name: string | null;
             actual_weight: string;
             charged_weight: string;
             freight_total: string | null;
@@ -709,6 +713,8 @@ export default function LorryReceiptShow({
                                     headers={[
                                         'Leg',
                                         'Route',
+                                        'Billing Customer',
+                                        'Bilty No.',
                                         'Cargo / Status',
                                         'Weight (act. / chg.)',
                                         ...(mayViewFreight ? ['Freight'] : []),
@@ -731,6 +737,22 @@ export default function LorryReceiptShow({
                                             <td className="px-2.5 py-2">
                                                 {leg.from_station_name ?? '—'} →{' '}
                                                 {leg.to_station_name ?? '—'}
+                                            </td>
+                                            <td
+                                                className="px-2.5 py-2"
+                                                data-testid={`route-leg-${leg.sequence_no}-customer`}
+                                            >
+                                                {leg.billing_customer_name ??
+                                                    '—'}
+                                            </td>
+                                            <td className="px-2.5 py-2 whitespace-nowrap">
+                                                {leg.lr_number ?? '—'}
+                                                {leg.lorry_receipt_id ===
+                                                lorryReceipt.id ? (
+                                                    <span className="ml-1.5 text-xs text-slate-500">
+                                                        (current)
+                                                    </span>
+                                                ) : null}
                                             </td>
                                             <td className="px-2.5 py-2">
                                                 {leg.is_empty_leg
@@ -765,6 +787,7 @@ export default function LorryReceiptShow({
                                         'Bilty No.',
                                         'Allocation',
                                         'Route',
+                                        'Billing Customer',
                                         'Weight (chg.)',
                                         ...(mayViewFreight ? ['Freight'] : []),
                                         'Status',
@@ -793,11 +816,21 @@ export default function LorryReceiptShow({
                                                 {sib.trip_pickup_code &&
                                                 sib.trip_drop_code
                                                     ? `${sib.trip_pickup_code} → ${sib.trip_drop_code}`
-                                                    : '—'}
+                                                    : linkedTrip.trip_type ===
+                                                        'round_trip'
+                                                      ? sib.trip_sequence_no ===
+                                                        2
+                                                          ? 'Return leg'
+                                                          : 'Outward'
+                                                      : '—'}
                                             </td>
                                             <td className="px-2.5 py-2">
                                                 {sib.from_station_name ?? '—'} →{' '}
                                                 {sib.to_station_name ?? '—'}
+                                            </td>
+                                            <td className="px-2.5 py-2">
+                                                {sib.billing_customer_name ??
+                                                    '—'}
                                             </td>
                                             <td className="px-2.5 py-2 whitespace-nowrap tabular-nums">
                                                 {formatKgAsMt(

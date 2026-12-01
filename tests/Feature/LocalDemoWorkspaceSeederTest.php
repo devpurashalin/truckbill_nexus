@@ -15,6 +15,7 @@ use App\Models\LinkedBiltyGroupPaymentIdempotency;
 use App\Models\LorryHire;
 use App\Models\LorryHireCustomAmount;
 use App\Models\LorryHireRevision;
+use App\Models\LorryReceipt;
 use App\Models\Party;
 use App\Models\Role;
 use App\Models\RolePermission;
@@ -151,6 +152,19 @@ test('local demo seeder creates isolated companies roles masters and enquiries i
         ->and(LorryHireRevision::query()->where('company_id', $companyA->id)->exists())
         ->toBeTrue();
 
+    $roundTripLead = LorryReceipt::query()
+        ->where('company_id', $companyA->id)
+        ->where('external_gr_number', 'demo-ownfleet:'.$companyA->id.':round-trip-pending')
+        ->whereNull('deleted_at')
+        ->firstOrFail();
+    $roundTripBilties = LorryReceipt::query()
+        ->where('trip_id', $roundTripLead->trip_id)
+        ->whereNull('deleted_at')
+        ->with('billingCustomer')
+        ->orderBy('trip_sequence_no')
+        ->get();
+    expect($roundTripBilties->pluck('billingCustomer.name')->all())->toBe(['Alpha Retail Customer', 'Alpha Return Customer']);
+
     $managerRole = Role::query()->where('slug', LocalDemoWorkspaceSeeder::ROLE_MANAGER)->firstOrFail();
     $codes = RolePermission::query()
         ->where('role_id', $managerRole->id)
@@ -223,6 +237,8 @@ test('local demo seeder creates isolated companies roles masters and enquiries i
 
     Http::assertNothingSent();
     Mail::assertNothingSent();
+
+    expect(LorryReceipt::query()->where('trip_id', $roundTripLead->trip_id)->whereNull('deleted_at')->count())->toBe(2);
 });
 
 test('local demo seeder upgrades existing workspace with unpaid linked bilty group via combined payment', function () {

@@ -6,17 +6,26 @@ use App\Domains\Auth\WebSessionService;
 use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Consignment\Enums\FreightRateSemantics;
 use App\Domains\Consignment\Enums\FreightRateType;
+use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
+use App\Domains\Consignment\LorryReceiptOperationalStatusService;
+use App\Domains\CustomerInvoice\Ftl\Exceptions\FtlInvoiceConflictException;
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
+use App\Domains\Master\Party\Enums\PartyRoleType;
+use App\Domains\Master\Party\PartyService;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Trip\TripExpenseService;
 use App\Domains\Rbac\Enums\PermissionDomain;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Rbac\RoleAssignmentService;
+use App\Domains\Subscription\Enums\SubscriptionModule;
+use App\Models\BrokerInvoice;
 use App\Models\CustomerWebSession;
 use App\Models\DriverAdvanceEntry;
 use App\Models\LorryReceipt;
 use App\Models\OwnerCatalogueItem;
+use App\Models\Party;
 use App\Models\Role;
 use App\Models\Station;
 use App\Models\Trip;
@@ -31,10 +40,12 @@ use App\Support\Audit\AuditEntry;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 
 require_once __DIR__.'/../../Support/OwnFleetTripHelpers.php';
+require_once __DIR__.'/../../Support/BrokerLorryHireHelpers.php';
 
 beforeEach(function () {
     TenantContextHolder::clear();
@@ -141,6 +152,8 @@ test('one way ownfleet bilty creates and edits trip atomically without posting f
         ->and($lr->freight_total)->toBe('16500.00')
         ->and($trip->trip_type)->toBe('one_way')
         ->and($trip->status)->toBe(TripStatus::Pending)
+        ->and($trip->start_at)->not->toBeNull()
+        ->and($trip->start_at?->timezone((string) ($ctx['company']->timezone ?? 'Asia/Kolkata'))->toDateString())->toBe($lr->lr_date?->toDateString())
         ->and($trip->diesel_budget)->toBe('9500.00')
         ->and($trip->planned_driver_advance)->toBe('2500.00')
         ->and(TripExpense::query()->where('trip_id', $trip->id)->count())->toBe(0)
@@ -337,9 +350,17 @@ test('round trip ownfleet validates closed sequential legs, supports empty and l
 
     $lr->refresh();
     $updatedLegs = TripRouteLeg::query()->where('trip_id', $trip->id)->whereNull('deleted_at')->orderBy('sequence_no')->get();
-    expect($lr->freight_total)->toBe('18500.00')
+    $returnLr = LorryReceipt::query()->where('trip_id', $trip->id)->where('trip_sequence_no', 2)->firstOrFail();
+
+    // PO-P4-ROUND-TRIP-CUSTOMER: the loaded return leg is billed on its own sibling Bilty.
+    expect($lr->freight_total)->toBe('10000.00')
+        ->and($returnLr->freight_total)->toBe('8500.00')
+        ->and($returnLr->billing_customer_party_id)->toBe($customer->id)
         ->and($updatedLegs)->toHaveCount(3)
+        ->and($updatedLegs[0]->lorry_receipt_id)->toBe($lr->id)
+        ->and($updatedLegs[1]->lorry_receipt_id)->toBeNull()
         ->and($updatedLegs[2]->is_return_leg)->toBeTrue()
+        ->and($updatedLegs[2]->lorry_receipt_id)->toBe($returnLr->id)
         ->and($updatedLegs[2]->freight_amount)->toBe('8500.00');
 });
 
@@ -795,4 +816,541 @@ test('cross-tenant isolation denies access to another company ownfleet round tri
     $this->get(route('branch.lorry-receipts.edit', [$lrA]))->assertNotFound();
     ownFleetHttpAs($ctxB['member'], $ctxB);
     $this->patch(route('branch.lorry-receipts.update', [$lrA]), ['trip_type' => 'one_way'])->assertNotFound();
+});
+
+function roundTripSecondCustomer(array $ctx, string $name = 'Return Leg Customer', string $pan = 'AACCR2001R'): Party
+{
+    tripActivate($ctx['company'], $ctx['branch']);
+
+    return app(PartyService::class)->create(
+        actor: $ctx['member'],
+        company: $ctx['company'],
+        branch: null,
+        attributes: [
+            'name' => $name,
+            'contact_number' => '9800050001',
+            'state' => 'MH',
+            'city' => 'Nashik',
+            'pan' => $pan,
+            'is_gst_applicable' => true,
+        ],
+        roles: [['role' => PartyRoleType::Customer->value, 'attributes' => []]],
+        remark: 'Round Trip return leg billing customer',
+    );
+}
+
+/**
+ * @return array<string, mixed>
+ */
+function roundTripCustomerPayload(
+    array $ctx,
+    Party $outwardCustomer,
+    ?string $returnCustomerId,
+    bool $returnLoaded = true,
+    string $returnFreight = '8500',
+): array {
+    $returnLeg = $returnLoaded
+        ? [
+            'from_station_id' => $ctx['toStation']->id,
+            'to_station_id' => $ctx['fromStation']->id,
+            'billing_customer_party_id' => $returnCustomerId,
+            'goods_type_id' => $ctx['goodsType']->id,
+            'package_type_id' => $ctx['packageType']->id,
+            'goods_description' => 'Return cement',
+            'actual_weight' => '3000.000',
+            'charged_weight' => '3000.000',
+            'freight_rate_type' => FreightRateType::FixedAmount->value,
+            'rate_semantics' => FreightRateSemantics::WeightMt->value,
+            'freight_rate' => $returnFreight,
+            'distance_km' => '210',
+            'is_empty_leg' => false,
+        ]
+        : [
+            'from_station_id' => $ctx['toStation']->id,
+            'to_station_id' => $ctx['fromStation']->id,
+            'distance_km' => '210',
+            'is_empty_leg' => true,
+        ];
+
+    return [
+        'form_mode' => 'truck',
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'billing_customer_party_id' => $outwardCustomer->id,
+        'lr_date' => now()->toDateString(),
+        'trip_type' => 'round_trip',
+        'additional_charges' => [['description' => 'Loading', 'amount' => '500']],
+        'route_legs' => [
+            [
+                'from_station_id' => $ctx['fromStation']->id,
+                'to_station_id' => $ctx['toStation']->id,
+                'goods_type_id' => $ctx['goodsType']->id,
+                'package_type_id' => $ctx['packageType']->id,
+                'goods_description' => 'Outward coils',
+                'actual_weight' => '4000.000',
+                'charged_weight' => '4000.000',
+                'freight_rate_type' => FreightRateType::FixedAmount->value,
+                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                'freight_rate' => '10000',
+                'distance_km' => '200',
+                'is_empty_leg' => false,
+            ],
+            $returnLeg,
+        ],
+    ];
+}
+
+/**
+ * @return Collection<int, LorryReceipt>
+ */
+function roundTripActiveBilties(Trip $trip): Collection
+{
+    return LorryReceipt::query()
+        ->where('trip_id', $trip->id)
+        ->whereNull('deleted_at')
+        ->orderBy('trip_sequence_no')
+        ->get();
+}
+
+function roundTripCompanyTrip(array $ctx): Trip
+{
+    return Trip::query()->where('company_id', $ctx['company']->id)->whereNull('deleted_at')->firstOrFail();
+}
+
+test('round trip loaded return leg bills its own customer on a sibling bilty of the same trip', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1101A');
+    $returnCustomer = roundTripSecondCustomer($ctx);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), roundTripCustomerPayload($ctx, $outward, $returnCustomer->id))
+        ->assertRedirect()
+        ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'Created 2 Round Trip Bilties'));
+
+    $trip = roundTripCompanyTrip($ctx);
+    $bilties = roundTripActiveBilties($trip);
+    $lead = $bilties[0];
+    $return = $bilties[1];
+    $legs = TripRouteLeg::query()->where('trip_id', $trip->id)->whereNull('deleted_at')->orderBy('sequence_no')->get();
+
+    expect($bilties)->toHaveCount(2)
+        ->and($trip->lorry_receipt_id)->toBe($lead->id)
+        ->and($lead->trip_sequence_no)->toBe(1)
+        ->and($lead->billing_customer_party_id)->toBe($outward->id)
+        ->and($lead->freight_total)->toBe('10000.00')
+        ->and($lead->additional_charges_total)->toBe('500.00')
+        ->and($return->trip_sequence_no)->toBe(2)
+        ->and($return->billing_customer_party_id)->toBe($returnCustomer->id)
+        ->and($return->workflow_context)->toBe(LrWorkflowContext::OwnFleet)
+        ->and($return->vehicle_id)->toBe($ctx['vehicle']->id)
+        ->and($return->from_station_id)->toBe($ctx['toStation']->id)
+        ->and($return->to_station_id)->toBe($ctx['fromStation']->id)
+        ->and($return->freight_total)->toBe('8500.00')
+        ->and($return->additional_charges_total)->toBe('0.00')
+        ->and($return->goodsRows()->count())->toBe(1)
+        ->and($trip->expected_distance)->toBe('410.0')
+        ->and($legs[0]->lorry_receipt_id)->toBe($lead->id)
+        ->and($legs[1]->lorry_receipt_id)->toBe($return->id);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.lorry-receipts.show', [$lead]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('linkedTrip.route_legs.0.billing_customer_name', 'Invoice Customer')
+            ->where('linkedTrip.route_legs.1.billing_customer_name', 'Return Leg Customer')
+            ->where('linkedTrip.route_legs.1.lr_number', $return->lr_number)
+            ->where('linkedTrip.sibling_bilties', fn ($siblings) => collect($siblings)->pluck('billing_customer_name')->sort()->values()->all()
+                === ['Invoice Customer', 'Return Leg Customer']));
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.lorry-receipts.edit', [$return]))
+        ->assertRedirect(route('branch.lorry-receipts.edit', [$lead]));
+});
+
+test('round trip return leg defaults to the outward customer and emptying it removes the return bilty', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1102B');
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), roundTripCustomerPayload($ctx, $outward, null))->assertRedirect();
+
+    $trip = roundTripCompanyTrip($ctx);
+    [$lead, $return] = roundTripActiveBilties($trip)->all();
+    expect($return->billing_customer_party_id)->toBe($outward->id);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->patch(route('branch.lorry-receipts.update', [$lead]), roundTripCustomerPayload($ctx, $outward, null, returnLoaded: false))
+        ->assertRedirect();
+
+    $legs = TripRouteLeg::query()->where('trip_id', $trip->id)->whereNull('deleted_at')->orderBy('sequence_no')->get();
+    expect(roundTripActiveBilties($trip)->modelKeys())->toBe([$lead->id])
+        ->and($lead->fresh()->freight_total)->toBe('10000.00')
+        ->and(LorryReceipt::withTrashed()->find($return->id)?->deleted_at)->not->toBeNull()
+        ->and($legs[1]->is_empty_leg)->toBeTrue()
+        ->and($legs[1]->lorry_receipt_id)->toBeNull();
+});
+
+test('editing a round trip reuses the return bilty, changes its customer and never duplicates it', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1103C');
+    $returnCustomer = roundTripSecondCustomer($ctx);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), roundTripCustomerPayload($ctx, $outward, null))->assertRedirect();
+    $trip = roundTripCompanyTrip($ctx);
+    [$lead, $originalReturn] = roundTripActiveBilties($trip)->all();
+
+    foreach (range(1, 2) as $attempt) {
+        ownFleetHttpAs($ctx['member'], $ctx);
+        $this->patch(
+            route('branch.lorry-receipts.update', [$lead]),
+            roundTripCustomerPayload($ctx, $outward, $returnCustomer->id, returnFreight: '9000'),
+        )->assertRedirect();
+    }
+
+    $bilties = roundTripActiveBilties($trip);
+    expect($bilties)->toHaveCount(2)
+        ->and($bilties[1]->id)->toBe($originalReturn->id)
+        ->and($bilties[1]->billing_customer_party_id)->toBe($returnCustomer->id)
+        ->and($bilties[1]->freight_total)->toBe('9000.00')
+        ->and($bilties[0]->billing_customer_party_id)->toBe($outward->id)
+        ->and(LorryReceipt::withTrashed()->where('company_id', $ctx['company']->id)->count())->toBe(2);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->patch(route('branch.lorry-receipts.update', [$lead]), roundTripCustomerPayload($ctx, $outward, null, returnLoaded: false))
+        ->assertRedirect();
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->patch(route('branch.lorry-receipts.update', [$lead]), roundTripCustomerPayload($ctx, $outward, $returnCustomer->id))
+        ->assertRedirect();
+
+    $reloaded = roundTripActiveBilties($trip);
+    expect($reloaded)->toHaveCount(2)
+        ->and($reloaded[1]->id)->not->toBe($originalReturn->id)
+        ->and($reloaded[1]->billing_customer_party_id)->toBe($returnCustomer->id)
+        ->and(TripRouteLeg::query()->where('trip_id', $trip->id)->whereNull('deleted_at')->where('is_return_leg', true)->value('lorry_receipt_id'))
+        ->toBe($reloaded[1]->id);
+});
+
+test('round trip segment customer must be an active customer of the company and the route must close the loop', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1104D');
+    $consignorOnly = app(PartyService::class)->create(
+        actor: $ctx['member'],
+        company: $ctx['company'],
+        branch: null,
+        attributes: ['name' => 'Consignor Only', 'contact_number' => '9800050002', 'state' => 'MH', 'city' => 'Pune', 'is_gst_applicable' => false],
+        roles: [['role' => PartyRoleType::Consignor->value, 'attributes' => []]],
+        remark: 'Consignor only party',
+    );
+    $other = tripWorkspace();
+    $foreignCustomer = tripCreateBillingCustomer($other, 'AACCP1199Z');
+
+    foreach ([$foreignCustomer->id, $consignorOnly->id] as $invalidCustomerId) {
+        ownFleetHttpAs($ctx['member'], $ctx);
+        $this->post(route('branch.lorry-receipts.store'), roundTripCustomerPayload($ctx, $outward, $invalidCustomerId))
+            ->assertSessionHasErrors('route_legs.1.billing_customer_party_id');
+    }
+
+    $openLoop = roundTripCustomerPayload($ctx, $outward, null);
+    $openLoop['route_legs'][1]['to_station_id'] = ownFleetMidStation($ctx, 'Elsewhere')->id;
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), $openLoop)
+        ->assertSessionHasErrors('route_legs.1.to_station_id');
+
+    expect(LorryReceipt::query()->where('company_id', $ctx['company']->id)->count())->toBe(0)
+        ->and(Trip::query()->where('company_id', $ctx['company']->id)->count())->toBe(0);
+});
+
+test('round trip legs and the return customer are locked once the trip is dispatched', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1105E');
+    $returnCustomer = roundTripSecondCustomer($ctx);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), roundTripCustomerPayload($ctx, $outward, $returnCustomer->id))->assertRedirect();
+    $trip = roundTripCompanyTrip($ctx);
+    [$lead, $return] = roundTripActiveBilties($trip)->all();
+
+    tripActivate($ctx['company'], $ctx['branch']);
+    app(LorryReceiptOperationalStatusService::class)->changeStatus($lead, $ctx['member'], [
+        'status' => LrStatus::InProgress->value,
+        'starting_odometer' => '1000',
+    ]);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->patch(route('branch.lorry-receipts.update', [$lead]), roundTripCustomerPayload($ctx, $outward, $outward->id, returnFreight: '1'))
+        ->assertSessionHasErrors('route_legs');
+
+    $return->refresh();
+    expect($return->status)->toBe(LrStatus::InProgress)
+        ->and($return->billing_customer_party_id)->toBe($returnCustomer->id)
+        ->and($return->freight_total)->toBe('8500.00');
+});
+
+test('no-freight viewers see each leg customer but no leg or sibling freight', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1106F');
+    $returnCustomer = roundTripSecondCustomer($ctx);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), roundTripCustomerPayload($ctx, $outward, $returnCustomer->id))->assertRedirect();
+    [, $return] = roundTripActiveBilties(roundTripCompanyTrip($ctx))->all();
+
+    $viewer = ownFleetNoFreightViewer($ctx);
+    ownFleetHttpAs($viewer, $ctx);
+    $this->get(route('branch.lorry-receipts.show', [$return]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('lorryReceipt.freight_total', null)
+            ->where('linkedTrip.route_legs.0.freight_amount', null)
+            ->where('linkedTrip.route_legs.1.freight_amount', null)
+            ->where('linkedTrip.route_legs.1.billing_customer_name', 'Return Leg Customer')
+            ->where('linkedTrip.sibling_bilties', fn ($siblings) => collect($siblings)->every(
+                fn (array $sibling): bool => $sibling['freight_total'] === null,
+            )));
+});
+
+test('each customer invoices only its own delivered round trip leg bilty from the unified ftl invoice', function () {
+    $ctx = tripWorkspace([SubscriptionModule::Broker->value, SubscriptionModule::OwnFleet->value]);
+    tripActivate($ctx['company'], $ctx['branch']);
+    tripEnsureCompanyGstSnapshot($ctx['company']);
+    brokerGrantInvoicePermissions();
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1107G');
+    $returnCustomer = roundTripSecondCustomer($ctx);
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), roundTripCustomerPayload($ctx, $outward, $returnCustomer->id))->assertRedirect();
+    [$lead, $return] = roundTripActiveBilties(roundTripCompanyTrip($ctx))->all();
+
+    tripActivate($ctx['company'], $ctx['branch']);
+    $status = app(LorryReceiptOperationalStatusService::class);
+    $status->changeStatus($lead, $ctx['member'], ['status' => LrStatus::InProgress->value, 'starting_odometer' => '1000']);
+    $status->changeStatus($lead->fresh(), $ctx['member'], ['status' => LrStatus::Delivered->value, 'ending_odometer' => '1420']);
+    $status->changeStatus($return->fresh(), $ctx['member'], ['status' => LrStatus::Delivered->value]);
+
+    $ftl = app(FtlInvoiceService::class);
+    expect($ftl->eligibleReceipts($ctx['member'], $ctx['company'], $ctx['branch'], $outward)->modelKeys())->toBe([$lead->id])
+        ->and($ftl->eligibleReceipts($ctx['member'], $ctx['company'], $ctx['branch'], $returnCustomer)->modelKeys())->toBe([$return->id]);
+
+    $invoiceFor = function (Party $customer, LorryReceipt $receipt) use ($ctx, $ftl): BrokerInvoice {
+        $suggested = $ftl->suggestedInvoiceNumber($ctx['company']);
+
+        return $ftl->create($ctx['member'], $ctx['company'], $ctx['branch'], [
+            'billing_customer_party_id' => $customer->id,
+            'lorry_receipt_ids' => [$receipt->id],
+            'invoice_date' => now()->toDateString(),
+            'due_date' => null,
+            'invoice_number' => $suggested,
+            'suggested_invoice_number' => $suggested,
+            'remark' => null,
+        ]);
+    };
+
+    expect(fn () => $invoiceFor($outward, $return))->toThrow(FtlInvoiceConflictException::class);
+
+    $outwardInvoice = $invoiceFor($outward, $lead);
+    $returnInvoice = $invoiceFor($returnCustomer, $return);
+
+    expect($outwardInvoice->lines()->pluck('lorry_receipt_id')->all())->toBe([$lead->id])
+        ->and($outwardInvoice->lines()->value('freight_amount'))->toBe('10000.00')
+        ->and($returnInvoice->billing_customer_party_id)->toBe($returnCustomer->id)
+        ->and($returnInvoice->lines()->pluck('lorry_receipt_id')->all())->toBe([$return->id])
+        ->and($returnInvoice->lines()->value('freight_amount'))->toBe('8500.00')
+        ->and(bcadd((string) $outwardInvoice->taxable_total, (string) $returnInvoice->taxable_total, 2))->toBe('19000.00')
+        ->and($lead->fresh()->status)->toBe(LrStatus::Invoiced)
+        ->and($return->fresh()->status)->toBe(LrStatus::Invoiced);
+});
+
+test('one way with intermediate stops keeps a single bilty and open route', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $customer = tripCreateBillingCustomer($ctx, 'AACCP1201A');
+    $mid = ownFleetMidStation($ctx, 'One Way Mid');
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $response = $this->post(route('branch.lorry-receipts.store'), [
+        'form_mode' => 'truck',
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'billing_customer_party_id' => $customer->id,
+        'lr_date' => now()->toDateString(),
+        'trip_type' => 'one_way',
+        'expected_end_at' => now()->addDays(2)->toDateString(),
+        'route_legs' => [
+            [
+                'from_station_id' => $ctx['fromStation']->id,
+                'to_station_id' => $mid->id,
+                'goods_type_id' => $ctx['goodsType']->id,
+                'package_type_id' => $ctx['packageType']->id,
+                'goods_description' => 'Leg 1 cargo',
+                'actual_weight' => '2000.000',
+                'charged_weight' => '2000.000',
+                'freight_rate_type' => FreightRateType::FixedAmount->value,
+                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                'freight_rate' => '4000',
+                'distance_km' => '100',
+                'is_empty_leg' => false,
+            ],
+            [
+                'from_station_id' => $mid->id,
+                'to_station_id' => $ctx['toStation']->id,
+                'goods_type_id' => $ctx['goodsType']->id,
+                'package_type_id' => $ctx['packageType']->id,
+                'goods_description' => 'Leg 2 cargo',
+                'actual_weight' => '1500.000',
+                'charged_weight' => '1500.000',
+                'freight_rate_type' => FreightRateType::FixedAmount->value,
+                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                'freight_rate' => '3500',
+                'distance_km' => '120',
+                'is_empty_leg' => false,
+            ],
+        ],
+    ]);
+    if ($response->exception !== null) {
+        throw $response->exception;
+    }
+    $response->assertRedirect()->assertSessionHasNoErrors();
+
+    $trip = Trip::query()->where('company_id', $ctx['company']->id)->whereNull('deleted_at')->firstOrFail();
+    $bilties = LorryReceipt::query()->where('trip_id', $trip->id)->whereNull('deleted_at')->get();
+    $legs = TripRouteLeg::query()->where('trip_id', $trip->id)->whereNull('deleted_at')->orderBy('sequence_no')->get();
+
+    expect($bilties)->toHaveCount(1)
+        ->and($trip->trip_type)->toBe('one_way')
+        ->and($bilties[0]->from_station_id)->toBe($ctx['fromStation']->id)
+        ->and($bilties[0]->to_station_id)->toBe($ctx['toStation']->id)
+        ->and($bilties[0]->freight_total)->toBe('7500.00')
+        ->and($bilties[0]->goodsRows()->count())->toBe(2)
+        ->and($legs)->toHaveCount(2)
+        ->and($legs->every(fn (TripRouteLeg $leg): bool => $leg->lorry_receipt_id === $bilties[0]->id))->toBeTrue()
+        ->and($legs->last()->to_station_id)->not->toBe($legs->first()->from_station_id);
+});
+
+test('round trip with three loaded segments creates three sibling bilties and per-segment customers', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1202B');
+    $midCustomer = roundTripSecondCustomer($ctx, 'Mid Segment Customer', 'AACCM1202M');
+    $returnCustomer = roundTripSecondCustomer($ctx, 'Return Segment Customer', 'AACCR1202R');
+    $mid = ownFleetMidStation($ctx, 'RT Mid Hub');
+
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), [
+        'form_mode' => 'truck',
+        'vehicle_id' => $ctx['vehicle']->id,
+        'driver_party_id' => $ctx['primaryDriver']->id,
+        'billing_customer_party_id' => $outward->id,
+        'lr_date' => now()->toDateString(),
+        'trip_type' => 'round_trip',
+        'expected_end_at' => now()->addDay()->toDateString(),
+        'additional_charges' => [['description' => 'Loading', 'amount' => '250']],
+        'route_legs' => [
+            [
+                'from_station_id' => $ctx['fromStation']->id,
+                'to_station_id' => $mid->id,
+                'billing_customer_party_id' => $outward->id,
+                'goods_type_id' => $ctx['goodsType']->id,
+                'package_type_id' => $ctx['packageType']->id,
+                'goods_description' => 'Segment 1',
+                'actual_weight' => '2000.000',
+                'charged_weight' => '2000.000',
+                'freight_rate_type' => FreightRateType::FixedAmount->value,
+                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                'freight_rate' => '5000',
+                'distance_km' => '80',
+                'is_empty_leg' => false,
+            ],
+            [
+                'from_station_id' => $mid->id,
+                'to_station_id' => $ctx['toStation']->id,
+                'billing_customer_party_id' => $midCustomer->id,
+                'goods_type_id' => $ctx['goodsType']->id,
+                'package_type_id' => $ctx['packageType']->id,
+                'goods_description' => 'Segment 2',
+                'actual_weight' => '1800.000',
+                'charged_weight' => '1800.000',
+                'freight_rate_type' => FreightRateType::FixedAmount->value,
+                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                'freight_rate' => '4500',
+                'distance_km' => '90',
+                'is_empty_leg' => false,
+            ],
+            [
+                'from_station_id' => $ctx['toStation']->id,
+                'to_station_id' => $ctx['fromStation']->id,
+                'billing_customer_party_id' => $returnCustomer->id,
+                'goods_type_id' => $ctx['goodsType']->id,
+                'package_type_id' => $ctx['packageType']->id,
+                'goods_description' => 'Segment 3 return',
+                'actual_weight' => '1600.000',
+                'charged_weight' => '1600.000',
+                'freight_rate_type' => FreightRateType::FixedAmount->value,
+                'rate_semantics' => FreightRateSemantics::WeightMt->value,
+                'freight_rate' => '4000',
+                'distance_km' => '170',
+                'is_empty_leg' => false,
+            ],
+        ],
+    ])->assertRedirect()
+        ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'Created 3 Round Trip Bilties'));
+
+    $trip = roundTripCompanyTrip($ctx);
+    $bilties = roundTripActiveBilties($trip);
+    $legs = TripRouteLeg::query()->where('trip_id', $trip->id)->whereNull('deleted_at')->orderBy('sequence_no')->get();
+
+    expect($bilties)->toHaveCount(3)
+        ->and($bilties->pluck('billing_customer_party_id')->all())->toBe([
+            $outward->id,
+            $midCustomer->id,
+            $returnCustomer->id,
+        ])
+        ->and($bilties[0]->additional_charges_total)->toBe('250.00')
+        ->and($bilties[1]->additional_charges_total)->toBe('0.00')
+        ->and($bilties[2]->additional_charges_total)->toBe('0.00')
+        ->and($legs)->toHaveCount(3)
+        ->and($legs[0]->lorry_receipt_id)->toBe($bilties[0]->id)
+        ->and($legs[1]->lorry_receipt_id)->toBe($bilties[1]->id)
+        ->and($legs[2]->lorry_receipt_id)->toBe($bilties[2]->id)
+        ->and($legs->last()->to_station_id)->toBe($legs->first()->from_station_id);
+});
+
+test('the route leg bilty backfill keeps historical round trips on their single customer', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $outward = tripCreateBillingCustomer($ctx, 'AACCP1108H');
+
+    $historical = roundTripCustomerPayload($ctx, $outward, null, returnLoaded: false);
+    ownFleetHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.store'), $historical)->assertRedirect();
+    $trip = roundTripCompanyTrip($ctx);
+
+    // Pre-decision Round Trips kept every loaded leg on the single primary Bilty.
+    TripRouteLeg::query()->where('trip_id', $trip->id)->update(['lorry_receipt_id' => null]);
+    TripRouteLeg::query()->where('trip_id', $trip->id)->where('sequence_no', 2)->update(['is_empty_leg' => false]);
+    TripRouteLeg::query()->create([
+        'company_id' => $trip->company_id,
+        'trip_id' => $trip->id,
+        'sequence_no' => 3,
+        'from_station_id' => $ctx['fromStation']->id,
+        'to_station_id' => $ctx['fromStation']->id,
+        'is_return_leg' => false,
+        'is_empty_leg' => true,
+    ]);
+
+    $migration = require database_path('migrations/2026_12_01_120000_link_round_trip_route_legs_to_bilties.php');
+    $migration->down();
+    $migration->up();
+
+    $legs = TripRouteLeg::query()->where('trip_id', $trip->id)->orderBy('sequence_no')->get();
+    expect($legs[0]->lorry_receipt_id)->toBe($trip->lorry_receipt_id)
+        ->and($legs[1]->lorry_receipt_id)->toBe($trip->lorry_receipt_id)
+        ->and($legs[2]->lorry_receipt_id)->toBeNull()
+        ->and(LorryReceipt::query()->find($trip->lorry_receipt_id)?->billing_customer_party_id)->toBe($outward->id);
 });
