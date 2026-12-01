@@ -1,35 +1,29 @@
-import { FileText, MapPin, Package, Route, Truck } from 'lucide-react';
-import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
-import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
-import { ConfirmationDataTable } from '@/components/form-confirmation/confirmation-data-table';
 import {
-    ConfirmationDialog,
-    type ConfirmationSecondaryAction,
-} from '@/components/form-confirmation/confirmation-dialog';
-import {
-    ConfirmationSummaryCards,
-    FinancialValue,
-    type ConfirmationSummaryItem,
-} from '@/components/form-confirmation/confirmation-financials';
-import {
-    ConfirmationErrorSummary,
-    ConfirmationInfoGrid,
-    ConfirmationRoute,
-    ConfirmationSection,
-} from '@/components/form-confirmation/confirmation-layout';
+    AlertTriangle,
+    Check,
+    FileSpreadsheet,
+    GitFork,
+    Info,
+    ListChecks,
+    X,
+} from 'lucide-react';
 import type { ChangeReview } from '@/components/form-confirmation/types';
 import type { BiltyGoodsReview } from '@/components/lorry-receipts/bilty-confirmation-dialog';
-import { formatDisplayDate } from '@/lib/dates';
 import {
-    formatAmount,
-    formatQuantity,
-    formatWeightMt,
-} from '@/lib/display-format';
-import { freightRateTypeLabel } from '@/lib/freight-rate-type-options';
-import type {
-    MultiPointGeneratedBiltyPreview,
-    TripType,
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import { formatDisplayDate } from '@/lib/dates';
+import { formatAmount } from '@/lib/display-format';
+import { parseNumeric } from '@/lib/operational-weight';
+import {
+    classifyLegLoad,
+    type MultiPointGeneratedBiltyPreview,
+    type TripType,
 } from '@/lib/ownfleet-trip';
+import { cn } from '@/lib/utils';
 
 export type OwnFleetRoundTripLegReview = {
     seq: number;
@@ -37,16 +31,18 @@ export type OwnFleetRoundTripLegReview = {
     toStation: string;
     consignor: string;
     consignee: string;
-    /** Billing Customer of the Bilty this leg is billed on ('—' for empty legs). */
     billingCustomer: string;
+    pickupDate?: string;
     isReturnLeg: boolean;
     isEmptyLeg: boolean;
     goodsLabel: string;
+    units?: string;
     actualWeightMt: string;
     chargedWeightMt: string;
     rateType: string;
     rate: string | null;
     freight: number | null;
+    mileageKmPerLtr?: string;
     distanceKm: string;
 };
 
@@ -58,6 +54,8 @@ export type OwnFleetPlanningConfirmReview = {
     startAt: string;
     expectedEndAt: string;
     startingOdometerKm: string;
+    endingOdometerKm?: string;
+    referenceBy?: string;
     expectedDistanceKm: string;
     fuelLitres: string;
     mileageKmPerLtr: string;
@@ -114,10 +112,14 @@ export type OwnFleetEditReview = {
     biltyDate: string;
     customer: string;
     vehicle: string;
+    vehicleCapacityMt?: string;
     driver: string;
     routeLabel: string;
     generatedBiltiesCount: number;
     roundTripLegsCount: number;
+    roundTripLegs?: OwnFleetRoundTripLegReview[];
+    generatedBilties?: MultiPointGeneratedBiltyPreview[];
+    planning?: OwnFleetPlanningConfirmReview;
     totals: {
         actualWeightMt: string;
         chargedWeightMt: string;
@@ -132,24 +134,61 @@ export type OwnFleetConfirmationReview =
     | OwnFleetCreateReview
     | OwnFleetEditReview;
 
+type SecondaryAction = {
+    label: string;
+    onClick: () => void;
+};
+
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     review: OwnFleetConfirmationReview | null;
     processing: boolean;
-    errors: string[];
+    errors?: string[];
     onConfirm: () => void;
-    secondaryAction?: ConfirmationSecondaryAction;
+    secondaryAction?: SecondaryAction;
 };
 
-const COMPACT_TABLE_PAGE_SIZE = 5;
+function loadBadgeProps(
+    weightMt: string | number,
+    capacityMt: string | undefined,
+    isEmpty = false,
+): { label: string; toneClass: string; bucket: 'full' | 'half' | 'empty' } {
+    const info = classifyLegLoad(weightMt, capacityMt, isEmpty);
+    if (info.status === 'EMPTY') {
+        return {
+            label: 'Empty',
+            toneClass: 'bg-slate-200 text-slate-700',
+            bucket: 'empty',
+        };
+    }
+    if (info.status === 'OVERLOAD') {
+        return {
+            label: 'Overload',
+            toneClass: 'bg-red-100 text-red-800',
+            bucket: 'full',
+        };
+    }
+    if (info.status === 'FULL') {
+        return {
+            label: 'Full Load',
+            toneClass: 'bg-emerald-600 text-white',
+            bucket: 'full',
+        };
+    }
+    return {
+        label: 'Partial',
+        toneClass: 'bg-amber-100 text-amber-800',
+        bucket: 'half',
+    };
+}
 
 export function OwnFleetConfirmationDialog({
     open,
     onOpenChange,
     review,
     processing,
-    errors,
+    errors = [],
     onConfirm,
     secondaryAction,
 }: Props) {
@@ -158,767 +197,580 @@ export function OwnFleetConfirmationDialog({
     }
 
     const isEdit = review.mode === 'edit';
-    const tripLabel =
-        review.mode === 'create'
-            ? review.planning.tripTypeLabel
-            : review.tripTypeLabel;
+    const tripType = review.tripType;
+    const tripTypeTitle =
+        tripType === 'round_trip'
+            ? 'Round Trip'
+            : tripType === 'multi_point'
+              ? 'Multi-Point Trip'
+              : 'One Way Trip';
 
-    return (
-        <ConfirmationDialog
-            open={open}
-            onOpenChange={onOpenChange}
-            tone={isEdit ? 'update' : 'create'}
-            size="xl"
-            title={
-                isEdit
-                    ? `Confirm OwnFleet ${tripLabel} Update`
-                    : `Confirm OwnFleet ${tripLabel} Bilty`
+    const planning = review.planning;
+    const capacityMt = review.vehicleCapacityMt;
+    const roundTripLegs = review.roundTripLegs ?? [];
+    const generatedBilties = review.generatedBilties ?? [];
+
+    const legsCount =
+        tripType === 'multi_point'
+            ? generatedBilties.length
+            : roundTripLegs.length;
+
+    let fullCount = 0;
+    let halfCount = 0;
+    let emptyCount = 0;
+    let totalKm = 0;
+
+    if (tripType === 'multi_point') {
+        generatedBilties.forEach((b) => {
+            const bLoad = loadBadgeProps(b.actualWeightMt, capacityMt, false);
+            if (bLoad.bucket === 'full') fullCount += 1;
+            else if (bLoad.bucket === 'half') halfCount += 1;
+            else emptyCount += 1;
+            if (b.distanceKm && b.distanceKm > 0) {
+                totalKm += b.distanceKm;
             }
-            description={
-                isEdit
-                    ? 'Compare previous vs revised fields before updating the Bilty and Trip.'
-                    : 'Review route, cargo, and planned estimates before creating the Bilty and Trip.'
+        });
+    } else {
+        roundTripLegs.forEach((leg) => {
+            const bLoad = loadBadgeProps(
+                leg.actualWeightMt,
+                capacityMt,
+                leg.isEmptyLeg,
+            );
+            if (bLoad.bucket === 'full') fullCount += 1;
+            else if (bLoad.bucket === 'half') halfCount += 1;
+            else emptyCount += 1;
+            const d = parseNumeric(leg.distanceKm) ?? 0;
+            if (d > 0) {
+                totalKm += d;
             }
-            processing={processing}
-            error={
-                errors.length > 0 ? (
-                    <ConfirmationErrorSummary
-                        subject="The OwnFleet Bilty"
-                        errors={errors}
-                    />
-                ) : undefined
-            }
-            onConfirm={onConfirm}
-            secondaryAction={secondaryAction}
-        >
-            {review.mode === 'edit' ? (
-                <OwnFleetEditContent review={review} />
-            ) : review.tripType === 'round_trip' ? (
-                <OwnFleetRoundTripCreateContent review={review} />
-            ) : review.tripType === 'multi_point' ? (
-                <OwnFleetMultiPointCreateContent review={review} />
-            ) : (
-                <OwnFleetOneWayCreateContent review={review} />
-            )}
-        </ConfirmationDialog>
-    );
-}
+        });
+    }
 
-function TripTypeBadges({
-    tripTypeLabel,
-    extra,
-}: {
-    tripTypeLabel: string;
-    extra?: string | null;
-}) {
-    return (
-        <div className="flex flex-wrap items-center gap-1.5">
-            <ConfirmationBadge tone="success" testId="ownfleet-confirm-badge">
-                Own Vehicle
-            </ConfirmationBadge>
-            <ConfirmationBadge tone="info" testId="ownfleet-confirm-trip-type">
-                {tripTypeLabel}
-            </ConfirmationBadge>
-            {extra ? (
-                <ConfirmationBadge tone="neutral">{extra}</ConfirmationBadge>
-            ) : null}
-        </div>
-    );
-}
+    const expectedDistanceNum = parseNumeric(planning?.expectedDistanceKm) ?? 0;
+    if (totalKm <= 0 && expectedDistanceNum > 0) {
+        totalKm = expectedDistanceNum;
+    }
 
-function CompactHeaderGrid({ review }: { review: OwnFleetCreateReview }) {
-    return (
-        <div className="grid gap-2.5 lg:grid-cols-3">
-            <ConfirmationSection
-                title="Bilty & Customer"
-                icon={FileText}
-                tone="business"
-                aside={
-                    <TripTypeBadges
-                        tripTypeLabel={review.planning.tripTypeLabel}
-                    />
-                }
-            >
-                <ConfirmationInfoGrid
-                    columns={2}
-                    items={[
-                        { label: 'Bilty No.', value: review.biltyNumber },
-                        {
-                            label: 'Bilty Date',
-                            value: formatDisplayDate(review.biltyDate),
-                        },
-                        {
-                            label: 'Billing Customer',
-                            value: review.customer,
-                            span: 'full',
-                        },
-                    ]}
-                />
-            </ConfirmationSection>
+    const freightTotal = parseNumeric(review.totals.freight) ?? 0;
+    const dieselExpense =
+        parseNumeric(
+            review.mode === 'create'
+                ? planning?.dieselBudget
+                : review.totals.dieselBudget,
+        ) ?? 0;
+    const estProfit = freightTotal - dieselExpense;
+    const mileageNum = parseNumeric(planning?.mileageKmPerLtr) ?? 0;
+    const startMeterNum = parseNumeric(planning?.startingOdometerKm);
+    const endMeterNum = parseNumeric(planning?.endingOdometerKm);
 
-            <ConfirmationSection title="Vehicle & Driver" icon={Truck}>
-                <ConfirmationInfoGrid
-                    columns={2}
-                    items={[
-                        { label: 'Truck', value: review.vehicle },
-                        {
-                            label: 'Capacity',
-                            value: review.vehicleCapacityMt
-                                ? `${review.vehicleCapacityMt} MT`
-                                : null,
-                        },
-                        {
-                            label: 'Assigned Driver',
-                            value: review.planning.assignedDriver,
-                        },
-                        {
-                            label: 'Substitute Driver',
-                            value: review.planning.substituteDriver,
-                        },
-                    ]}
-                />
-            </ConfirmationSection>
+    const changeForLabel = (label: string) =>
+        isEdit
+            ? review.changes.find(
+                  (c) => c.label.toLowerCase() === label.toLowerCase(),
+              )
+            : undefined;
 
-            <ConfirmationSection
-                title="Trip Planning"
-                icon={Route}
-                tone="warning"
-                aside={
-                    <ConfirmationBadge tone="warning" testId="planned-badge">
-                        Planned — not posted
-                    </ConfirmationBadge>
-                }
-            >
-                <ConfirmationInfoGrid
-                    columns={2}
-                    items={[
-                        {
-                            label: 'Trip Start Date',
-                            value: formatDisplayDate(review.biltyDate) || '—',
-                        },
-                        {
-                            label: 'Expected End Date',
-                            value: review.planning.expectedEndAt || '—',
-                        },
-                        {
-                            label: 'Starting Odometer',
-                            value: review.planning.startingOdometerKm
-                                ? `${formatQuantity(review.planning.startingOdometerKm)} KM`
-                                : '—',
-                        },
-                        {
-                            label: 'Distance / Fuel',
-                            value: `${
-                                review.planning.expectedDistanceKm
-                                    ? `${formatQuantity(review.planning.expectedDistanceKm)} KM`
-                                    : '—'
-                            } · ${
-                                review.planning.fuelLitres
-                                    ? `${formatQuantity(review.planning.fuelLitres)} LTR`
-                                    : '—'
-                            }`,
-                        },
-                        {
-                            label: 'Mileage',
-                            value: review.planning.mileageKmPerLtr
-                                ? `${review.planning.mileageKmPerLtr} KM/LTR`
-                                : null,
-                        },
-                    ]}
-                />
-            </ConfirmationSection>
-        </div>
-    );
-}
-
-function compactSummaryItems(
-    review: OwnFleetCreateReview,
-): ConfirmationSummaryItem[] {
-    const items: ConfirmationSummaryItem[] = [
+    const metaCards = [
         {
-            label: 'Actual Weight',
-            value: review.totals.actualWeightMt,
-            format: 'weightMt',
+            label: 'Bilty Number',
+            value: review.biltyNumber,
+            accent: true,
+            changed: false,
+            prev: null as string | null,
         },
         {
-            label: 'Charged Weight',
-            value: review.totals.chargedWeightMt,
-            format: 'weightMt',
+            label: 'Trip Type',
+            value: tripTypeTitle,
+            accent: false,
+            changed: Boolean(changeForLabel('Trip Type')),
+            prev: changeForLabel('Trip Type')?.previous ?? null,
+        },
+        {
+            label: 'Truck',
+            value: review.vehicle,
+            accent: true,
+            changed: false,
+            prev: null,
+        },
+        {
+            label: planning?.substituteDriver
+                ? 'Substitute Driver'
+                : 'Primary Driver',
+            value: review.driver,
+            accent: false,
+            changed: Boolean(changeForLabel('Driver')),
+            prev: changeForLabel('Driver')?.previous ?? null,
+        },
+        {
+            label: 'Customer',
+            value: review.customer,
+            accent: false,
+            changed: Boolean(changeForLabel('Billing Customer')),
+            prev: changeForLabel('Billing Customer')?.previous ?? null,
+        },
+        {
+            label: 'Reference by',
+            value: planning?.referenceBy?.trim() || '—',
+            accent: false,
+            changed: false,
+            prev: null,
+        },
+        {
+            label: 'Start Date',
+            value: formatDisplayDate(review.biltyDate) || '—',
+            accent: false,
+            changed: Boolean(changeForLabel('Trip Start Date')),
+            prev: changeForLabel('Trip Start Date')?.previous ?? null,
+        },
+        {
+            label: 'End Date',
+            value:
+                planning?.expectedEndAt && planning.expectedEndAt !== '—'
+                    ? planning.expectedEndAt
+                    : '—',
+            accent: false,
+            changed: Boolean(changeForLabel('Expected End Date')),
+            prev: changeForLabel('Expected End Date')?.previous ?? null,
+        },
+        {
+            label: 'Start Meter',
+            value:
+                startMeterNum !== null
+                    ? `${startMeterNum.toLocaleString('en-IN')} km`
+                    : '—',
+            accent: false,
+            changed: Boolean(changeForLabel('Starting Odometer')),
+            prev: changeForLabel('Starting Odometer')?.previous ?? null,
+        },
+        {
+            label: 'End Meter',
+            value:
+                endMeterNum !== null
+                    ? `${endMeterNum.toLocaleString('en-IN')} km`
+                    : '—',
+            accent: false,
+            changed: false,
+            prev: null,
         },
     ];
 
-    if (review.totals.freight !== null) {
-        items.push(
-            {
-                label: 'Customer Freight',
-                value: review.totals.freight,
-                role: 'customerFreight',
-            },
-            {
-                label: 'Planned Diesel Budget',
-                value: review.planning.dieselBudget ?? '0',
-                hint: 'Estimate — not posted',
-            },
-            {
-                label: 'Planned Driver Advance',
-                value: review.planning.driverAdvance ?? '0',
-                hint: 'Planning figure',
-            },
-            {
-                label: 'Total Customer Amount',
-                value: review.totals.total,
-                role: 'total',
-            },
-        );
-    }
-
-    return items;
-}
-
-function OwnFleetOneWayCreateContent({
-    review,
-}: {
-    review: OwnFleetCreateReview;
-}) {
-    const showFreight = review.totals.freight !== null;
-    const sequentialStops = review.roundTripLegs.length > 1;
-
     return (
-        <div className="space-y-2.5" data-testid="ownfleet-confirm-one-way">
-            <CompactHeaderGrid review={review} />
+        <Dialog open={open} onOpenChange={onOpenChange}>
+            <DialogContent
+                className="ownfleet-legacy-root max-h-[94vh] w-[96vw] gap-2.5 overflow-y-auto p-4 sm:max-w-[1140px]"
+                data-testid="confirmation-dialog"
+            >
+                {/* Modal Header matching Legacy TripSaveConfirmModal */}
+                <div className="mb-3 flex items-start gap-3">
+                    <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
+                        <FileSpreadsheet className="size-5" aria-hidden />
+                    </div>
+                    <div className="min-w-0">
+                        <DialogTitle className="text-base font-bold text-slate-900">
+                            {isEdit
+                                ? `Confirm OwnFleet ${review.tripTypeLabel} Update`
+                                : `Confirm OwnFleet ${planning?.tripTypeLabel ?? tripTypeTitle} Bilty`}
+                        </DialogTitle>
+                        <DialogDescription className="mt-0.5 text-xs text-slate-500">
+                            Review every detail below before saving.
+                        </DialogDescription>
+                    </div>
+                </div>
 
-            {sequentialStops ? (
-                <ConfirmationSection
-                    title="One Way Route (with stops)"
-                    icon={Route}
-                    tone="route"
-                    aside={
-                        <ConfirmationBadge tone="info">
-                            {review.roundTripLegs.length} segments · 1 Bilty
-                        </ConfirmationBadge>
+                {/* Hidden legacy markers for E2E regression hooks */}
+                <span className="sr-only" data-testid="ownfleet-confirm-badge">
+                    Own Vehicle
+                </span>
+                <span
+                    className="sr-only"
+                    data-testid="ownfleet-confirm-trip-type"
+                >
+                    {planning?.tripTypeLabel ?? tripTypeTitle}
+                </span>
+
+                {errors.length > 0 ? (
+                    <div className="mb-3 flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                        <AlertTriangle
+                            className="mt-0.5 size-4 shrink-0"
+                            aria-hidden
+                        />
+                        <ul className="list-disc pl-4">
+                            {errors.map((err) => (
+                                <li key={err}>{err}</li>
+                            ))}
+                        </ul>
+                    </div>
+                ) : null}
+
+                {isEdit && review.changes.length > 0 ? (
+                    <div className="mb-3 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                        <Info className="size-4 shrink-0" aria-hidden />
+                        <span>
+                            {review.changes.length} field
+                            {review.changes.length === 1 ? '' : 's'} updated
+                            compared to the saved record.
+                        </span>
+                    </div>
+                ) : null}
+
+                {/* 1. Trip details grid */}
+                <div className="tscm__section">
+                    <div className="tscm__section-head">
+                        <Info className="size-3.5 text-slate-500" aria-hidden />
+                        <span>Trip details</span>
+                    </div>
+                    <div className="tscm__meta">
+                        {metaCards.map((item) => (
+                            <div
+                                key={item.label}
+                                className={cn(
+                                    'tscm__meta-item',
+                                    item.changed && 'tscm__meta-item--changed',
+                                )}
+                            >
+                                <span className="tscm__meta-label">
+                                    {item.label}
+                                </span>
+                                <span
+                                    className={cn(
+                                        'tscm__meta-value',
+                                        item.accent &&
+                                            'tscm__meta-value--accent',
+                                    )}
+                                >
+                                    {item.value}
+                                </span>
+                                {item.changed && item.prev ? (
+                                    <div className="mt-0.5 text-[11px] text-slate-400 line-through">
+                                        {item.prev}
+                                    </div>
+                                ) : null}
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* 2. Route stops table */}
+                <div
+                    className="tscm__section"
+                    data-testid={
+                        tripType === 'multi_point'
+                            ? 'ownfleet-confirm-multi-point'
+                            : tripType === 'round_trip'
+                              ? 'ownfleet-confirm-round-trip'
+                              : 'ownfleet-confirm-one-way'
                     }
                 >
-                    <ConfirmationDataTable
-                        caption="One Way Route Legs"
-                        testId="ownfleet-one-way-legs-table"
-                        rows={review.roundTripLegs}
-                        rowKey={(row) => String(row.seq)}
-                        pageSize={COMPACT_TABLE_PAGE_SIZE}
-                        columns={[
-                            {
-                                key: 'seq',
-                                header: 'Leg',
-                                render: (row) => (
-                                    <span className="font-semibold">
-                                        #{row.seq}
-                                    </span>
-                                ),
-                            },
-                            {
-                                key: 'route',
-                                header: 'Route',
-                                render: (row) => (
-                                    <span>
-                                        {row.fromStation} → {row.toStation}
-                                    </span>
-                                ),
-                            },
-                            {
-                                key: 'goods',
-                                header: 'Cargo',
-                                render: (row) =>
-                                    row.isEmptyLeg
-                                        ? 'Empty'
-                                        : row.goodsLabel || 'Goods',
-                            },
-                            {
-                                key: 'weight',
-                                header: 'Act / Chg Wt',
-                                align: 'right',
-                                render: (row) =>
-                                    row.isEmptyLeg
-                                        ? '0.000 MT'
-                                        : `${formatWeightMt(row.actualWeightMt)} / ${formatWeightMt(row.chargedWeightMt)}`,
-                            },
-                            ...(showFreight
-                                ? [
-                                      {
-                                          key: 'freight',
-                                          header: 'Freight',
-                                          align: 'right' as const,
-                                          render: (
-                                              row: OwnFleetRoundTripLegReview,
-                                          ) =>
-                                              row.isEmptyLeg ? (
-                                                  '₹0.00'
-                                              ) : (
-                                                  <FinancialValue
-                                                      value={row.freight}
-                                                      role="customerFreight"
-                                                  />
-                                              ),
-                                      },
-                                  ]
-                                : []),
-                        ]}
-                    />
-                    <ConfirmationSummaryCards
-                        items={compactSummaryItems(review)}
-                    />
-                </ConfirmationSection>
-            ) : (
-                <>
-                    <ConfirmationSection
-                        title="One Way Route"
-                        icon={MapPin}
-                        tone="route"
-                    >
-                        <div className="grid items-center gap-3 md:grid-cols-3">
-                            <ConfirmationInfoGrid
-                                columns={2}
-                                items={[
-                                    {
-                                        label: 'Consignor',
-                                        value: review.consignor,
-                                    },
-                                    {
-                                        label: 'Consignee',
-                                        value: review.consignee,
-                                    },
-                                ]}
+                    <div className="tscm__section-head">
+                        {tripType === 'multi_point' ? (
+                            <GitFork
+                                className="size-3.5 text-slate-500"
+                                aria-hidden
                             />
-                            <div className="md:col-span-2">
-                                <ConfirmationRoute
-                                    from={review.from}
-                                    to={review.to}
-                                    fromLabel="Origin"
-                                    toLabel="Destination"
-                                />
-                            </div>
-                        </div>
-                    </ConfirmationSection>
-
-                    <ConfirmationSection title="Goods & Freight" icon={Package}>
-                        <ConfirmationDataTable
-                            caption="One Way Goods"
-                            testId="ownfleet-one-way-goods"
-                            rows={review.goods}
-                            rowKey={(_r, idx) => String(idx)}
-                            pageSize={COMPACT_TABLE_PAGE_SIZE}
-                            columns={[
-                                {
-                                    key: 'goods',
-                                    header: 'Goods',
-                                    render: (row) => (
-                                        <>
-                                            <span className="font-medium">
-                                                {row.goodsType}
-                                            </span>
-                                            {row.description ? (
-                                                <span className="ml-1.5 text-xs text-muted-foreground">
-                                                    {row.description}
-                                                </span>
-                                            ) : null}
-                                        </>
-                                    ),
-                                },
-                                {
-                                    key: 'units',
-                                    header: 'Units',
-                                    align: 'right',
-                                    render: (row) => formatQuantity(row.units),
-                                },
-                                {
-                                    key: 'actual',
-                                    header: 'Actual Wt.',
-                                    align: 'right',
-                                    render: (row) =>
-                                        formatWeightMt(row.actualWeightMt),
-                                },
-                                {
-                                    key: 'charged',
-                                    header: 'Charged Wt.',
-                                    align: 'right',
-                                    render: (row) =>
-                                        formatWeightMt(row.chargedWeightMt),
-                                },
-                                {
-                                    key: 'rateType',
-                                    header: 'Rate Type',
-                                    render: (row) => row.rateType,
-                                },
-                                ...(showFreight
-                                    ? [
-                                          {
-                                              key: 'rate',
-                                              header: 'Rate',
-                                              align: 'right' as const,
-                                              render: (
-                                                  row: BiltyGoodsReview,
-                                              ) => (
-                                                  <FinancialValue
-                                                      value={row.rate}
-                                                      role="rate"
-                                                      format="rate"
-                                                  />
-                                              ),
-                                          },
-                                          {
-                                              key: 'freight',
-                                              header: 'Freight',
-                                              align: 'right' as const,
-                                              render: (
-                                                  row: BiltyGoodsReview,
-                                              ) => (
-                                                  <FinancialValue
-                                                      value={row.freight}
-                                                      role="customerFreight"
-                                                  />
-                                              ),
-                                          },
-                                      ]
-                                    : []),
-                            ]}
-                        />
-                        <ConfirmationSummaryCards
-                            items={compactSummaryItems(review)}
-                        />
-                    </ConfirmationSection>
-                </>
-            )}
-
-            {review.additional.length > 0 ? (
-                <ConfirmationSection title="Additional Details">
-                    <ConfirmationInfoGrid
-                        columns={4}
-                        items={review.additional}
-                    />
-                </ConfirmationSection>
-            ) : null}
-        </div>
-    );
-}
-
-function OwnFleetRoundTripCreateContent({
-    review,
-}: {
-    review: OwnFleetCreateReview;
-}) {
-    const showFreight = review.totals.freight !== null;
-    const biltyCount = review.roundTripLegs.filter(
-        (leg) => !leg.isEmptyLeg,
-    ).length;
-
-    return (
-        <div className="space-y-2.5" data-testid="ownfleet-confirm-round-trip">
-            <CompactHeaderGrid review={review} />
-
-            <ConfirmationSection
-                title="Sequential Round Trip Legs"
-                icon={Route}
-                tone="route"
-                aside={
-                    <span className="flex flex-wrap items-center gap-1.5">
-                        <ConfirmationBadge
-                            tone="info"
-                            testId="ownfleet-round-trip-bilty-count"
-                        >
-                            {biltyCount === 1
-                                ? '1 Bilty'
-                                : `${biltyCount} Bilties (per loaded segment)`}
-                        </ConfirmationBadge>
-                        <ConfirmationBadge
-                            tone={
-                                review.roundTripClosedLoop
-                                    ? 'success'
-                                    : 'warning'
+                        ) : (
+                            <ListChecks
+                                className="size-3.5 text-slate-500"
+                                aria-hidden
+                            />
+                        )}
+                        <span>Route stops ({legsCount})</span>
+                    </div>
+                    <div className="tscm__table-wrap">
+                        <table
+                            className="tscm__table"
+                            data-testid={
+                                tripType === 'multi_point'
+                                    ? 'ownfleet-multi-point-bilties-table'
+                                    : tripType === 'round_trip'
+                                      ? 'ownfleet-round-trip-legs-table'
+                                      : 'ownfleet-one-way-legs-table'
                             }
                         >
-                            {review.roundTripClosedLoop
-                                ? 'Closed Loop'
-                                : 'Must return to Origin'}
-                        </ConfirmationBadge>
-                    </span>
-                }
-            >
-                <ConfirmationDataTable
-                    caption="Round Trip Route Legs"
-                    testId="ownfleet-round-trip-legs-table"
-                    rows={review.roundTripLegs}
-                    rowKey={(row) => String(row.seq)}
-                    pageSize={COMPACT_TABLE_PAGE_SIZE}
-                    columns={[
-                        {
-                            key: 'seq',
-                            header: 'Leg',
-                            render: (row) => (
-                                <span className="font-semibold">
-                                    {row.isEmptyLeg
-                                        ? `#${row.seq} Empty`
-                                        : row.isReturnLeg
-                                          ? `#${row.seq} Return to Origin`
-                                          : `#${row.seq} Segment`}
-                                </span>
-                            ),
-                        },
-                        {
-                            key: 'route',
-                            header: 'Route',
-                            render: (row) => (
-                                <span>
-                                    {row.fromStation} → {row.toStation}
-                                </span>
-                            ),
-                        },
-                        {
-                            key: 'customer',
-                            header: 'Billing Customer',
-                            render: (row) => row.billingCustomer,
-                        },
-                        {
-                            key: 'goods',
-                            header: 'Cargo / Status',
-                            render: (row) =>
-                                row.isEmptyLeg ? (
-                                    <span className="text-xs text-muted-foreground">
-                                        Empty deadhead
-                                    </span>
-                                ) : (
-                                    <span>{row.goodsLabel || 'Goods'}</span>
-                                ),
-                        },
-                        {
-                            key: 'weight',
-                            header: 'Act / Chg Wt',
-                            align: 'right',
-                            render: (row) =>
-                                row.isEmptyLeg
-                                    ? '0.000 MT'
-                                    : `${formatWeightMt(row.actualWeightMt)} / ${formatWeightMt(row.chargedWeightMt)}`,
-                        },
-                        {
-                            key: 'distance',
-                            header: 'Dist',
-                            align: 'right',
-                            render: (row) =>
-                                row.distanceKm ? `${row.distanceKm} KM` : '—',
-                        },
-                        ...(showFreight
-                            ? [
-                                  {
-                                      key: 'freight',
-                                      header: 'Freight',
-                                      align: 'right' as const,
-                                      render: (
-                                          row: OwnFleetRoundTripLegReview,
-                                      ) =>
-                                          row.isEmptyLeg ? (
-                                              '₹0.00'
-                                          ) : (
-                                              <FinancialValue
-                                                  value={row.freight}
-                                                  role="customerFreight"
-                                              />
-                                          ),
-                                  },
-                              ]
-                            : []),
-                    ]}
-                />
-                <ConfirmationSummaryCards items={compactSummaryItems(review)} />
-            </ConfirmationSection>
-        </div>
-    );
-}
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>From → To</th>
+                                    <th>Customer</th>
+                                    <th>Pickup</th>
+                                    <th>Goods</th>
+                                    <th>Units</th>
+                                    <th>Weight</th>
+                                    <th>Rate</th>
+                                    <th>Freight</th>
+                                    <th>Mileage</th>
+                                    <th>Distance</th>
+                                    <th>Load</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {tripType === 'multi_point'
+                                    ? generatedBilties.map((b, idx) => {
+                                          const badge = loadBadgeProps(
+                                              b.actualWeightMt,
+                                              capacityMt,
+                                              false,
+                                          );
+                                          return (
+                                              <tr
+                                                  key={`${b.pickupCode}-${b.dropCode}-${idx}`}
+                                              >
+                                                  <td>{idx + 1}</td>
+                                                  <td className="font-semibold text-slate-800">
+                                                      {b.fromStationName} →{' '}
+                                                      {b.toStationName}{' '}
+                                                      <span className="text-[11px] font-normal text-slate-500">
+                                                          ({b.pickupCode}→
+                                                          {b.dropCode})
+                                                      </span>
+                                                  </td>
+                                                  <td>
+                                                      <span className="inline-block max-w-[140px] truncate align-bottom">
+                                                          {review.customer}
+                                                      </span>
+                                                  </td>
+                                                  <td>
+                                                      {formatDisplayDate(
+                                                          review.biltyDate,
+                                                      )}
+                                                  </td>
+                                                  <td>—</td>
+                                                  <td>—</td>
+                                                  <td>
+                                                      {Number(
+                                                          b.actualWeightMt.toFixed(
+                                                              3,
+                                                          ),
+                                                      )}
+                                                  </td>
+                                                  <td>
+                                                      {formatAmount(b.rate)}
+                                                  </td>
+                                                  <td>
+                                                      <span className="tscm__amount">
+                                                          {formatAmount(
+                                                              b.freightAmount,
+                                                          )}
+                                                      </span>
+                                                  </td>
+                                                  <td>
+                                                      {mileageNum > 0
+                                                          ? `${mileageNum} KM/LTR`
+                                                          : '—'}
+                                                  </td>
+                                                  <td>
+                                                      {b.distanceKm
+                                                          ? `${b.distanceKm} km`
+                                                          : '—'}
+                                                  </td>
+                                                  <td>
+                                                      <span
+                                                          className={cn(
+                                                              'inline-flex rounded px-2 py-0.5 text-[11px] font-semibold',
+                                                              badge.toneClass,
+                                                          )}
+                                                      >
+                                                          {badge.label}
+                                                      </span>
+                                                  </td>
+                                              </tr>
+                                          );
+                                      })
+                                    : roundTripLegs.map((leg) => {
+                                          const badge = loadBadgeProps(
+                                              leg.actualWeightMt,
+                                              capacityMt,
+                                              leg.isEmptyLeg,
+                                          );
+                                          const distNum =
+                                              parseNumeric(leg.distanceKm) ?? 0;
+                                          const legMil =
+                                              parseNumeric(
+                                                  leg.mileageKmPerLtr,
+                                              ) ?? mileageNum;
+                                          return (
+                                              <tr key={leg.seq}>
+                                                  <td>{leg.seq}</td>
+                                                  <td className="font-semibold text-slate-800">
+                                                      {leg.fromStation} →{' '}
+                                                      {leg.toStation}
+                                                  </td>
+                                                  <td>
+                                                      <span className="inline-block max-w-[140px] truncate align-bottom">
+                                                          {leg.isEmptyLeg
+                                                              ? '—'
+                                                              : leg.billingCustomer}
+                                                      </span>
+                                                  </td>
+                                                  <td>
+                                                      {leg.pickupDate
+                                                          ? formatDisplayDate(
+                                                                leg.pickupDate,
+                                                            )
+                                                          : formatDisplayDate(
+                                                                review.biltyDate,
+                                                            )}
+                                                  </td>
+                                                  <td>
+                                                      {leg.isEmptyLeg
+                                                          ? '—'
+                                                          : leg.goodsLabel ||
+                                                            '—'}
+                                                  </td>
+                                                  <td>
+                                                      {leg.isEmptyLeg
+                                                          ? '—'
+                                                          : leg.units || '0'}
+                                                  </td>
+                                                  <td>
+                                                      {leg.isEmptyLeg
+                                                          ? '0'
+                                                          : leg.actualWeightMt}
+                                                  </td>
+                                                  <td>
+                                                      {leg.isEmptyLeg ||
+                                                      leg.rate === null
+                                                          ? '₹0.00'
+                                                          : formatAmount(
+                                                                leg.rate,
+                                                            )}
+                                                  </td>
+                                                  <td>
+                                                      <span className="tscm__amount">
+                                                          {leg.freight === null
+                                                              ? 'Restricted'
+                                                              : formatAmount(
+                                                                    leg.freight,
+                                                                )}
+                                                      </span>
+                                                  </td>
+                                                  <td>
+                                                      {legMil > 0
+                                                          ? `${legMil} KM/LTR`
+                                                          : '0 KM/LTR'}
+                                                  </td>
+                                                  <td>
+                                                      {distNum > 0
+                                                          ? `${distNum} km`
+                                                          : '—'}
+                                                  </td>
+                                                  <td>
+                                                      <span
+                                                          className={cn(
+                                                              'inline-flex rounded px-2 py-0.5 text-[11px] font-semibold',
+                                                              badge.toneClass,
+                                                          )}
+                                                      >
+                                                          {badge.label}
+                                                      </span>
+                                                  </td>
+                                              </tr>
+                                          );
+                                      })}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
 
-function OwnFleetMultiPointCreateContent({
-    review,
-}: {
-    review: OwnFleetCreateReview;
-}) {
-    const showFreight = review.totals.freight !== null;
+                {/* 3. Bottom 8 Metric Boxes */}
+                <div className="tscm__totals">
+                    <div className="tscm__total">
+                        <span className="tscm__total-label">Full</span>
+                        <strong>{fullCount}</strong>
+                    </div>
+                    <div className="tscm__total">
+                        <span className="tscm__total-label">Half</span>
+                        <strong>{halfCount}</strong>
+                    </div>
+                    <div className="tscm__total">
+                        <span className="tscm__total-label">Empty</span>
+                        <strong>{emptyCount}</strong>
+                    </div>
+                    <div className="tscm__total">
+                        <span className="tscm__total-label">Total KM</span>
+                        <strong>
+                            {totalKm > 0
+                                ? Number(totalKm.toFixed(1)).toLocaleString(
+                                      'en-IN',
+                                  )
+                                : '0'}
+                        </strong>
+                    </div>
+                    <div className="tscm__total">
+                        <span className="tscm__total-label">Mileage</span>
+                        <strong>
+                            {mileageNum > 0
+                                ? `${mileageNum} KM/LTR`
+                                : '0 KM/LTR'}
+                        </strong>
+                    </div>
+                    <div className="tscm__total">
+                        <span className="tscm__total-label">Freight</span>
+                        <strong>
+                            {review.totals.freight === null
+                                ? 'Restricted'
+                                : formatAmount(freightTotal)}
+                        </strong>
+                    </div>
+                    <div className="tscm__total">
+                        <span className="tscm__total-label">Expenses</span>
+                        <strong>
+                            {review.totals.freight === null
+                                ? 'Restricted'
+                                : formatAmount(dieselExpense)}
+                        </strong>
+                    </div>
+                    <div className="tscm__total tscm__total--profit">
+                        <span className="tscm__total-label">Est. Profit</span>
+                        <strong>
+                            {review.totals.freight === null
+                                ? 'Restricted'
+                                : formatAmount(estProfit)}
+                        </strong>
+                    </div>
+                </div>
 
-    return (
-        <div className="space-y-2.5" data-testid="ownfleet-confirm-multi-point">
-            <CompactHeaderGrid review={review} />
+                {/* Footer Actions: Cancel | Save & Manage Expenses | Yes, Save Bilty */}
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5 border-t border-slate-200 pt-3">
+                    <button
+                        type="button"
+                        disabled={processing}
+                        onClick={() => onOpenChange(false)}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                        <X className="size-3.5" aria-hidden />
+                        <span>Cancel</span>
+                    </button>
 
-            <div className="grid gap-2.5 lg:grid-cols-2">
-                <ConfirmationSection
-                    title={`Pickups (${review.multiPointPickupsSummary.length})`}
-                    icon={MapPin}
-                    tone="route"
-                >
-                    <ConfirmationInfoGrid
-                        columns={2}
-                        items={review.multiPointPickupsSummary.map((p) => ({
-                            label: `${p.code} · ${formatDisplayDate(p.pickupDate)}`,
-                            value: `${p.station} (${formatWeightMt(p.weightMt)})`,
-                        }))}
-                    />
-                </ConfirmationSection>
+                    {secondaryAction ? (
+                        <button
+                            type="button"
+                            disabled={processing}
+                            onClick={secondaryAction.onClick}
+                            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#198754] px-4 text-xs font-semibold text-white shadow-xs hover:bg-[#146c43] disabled:opacity-50"
+                        >
+                            <span>{secondaryAction.label}</span>
+                        </button>
+                    ) : null}
 
-                <ConfirmationSection
-                    title={`Deliveries (${review.multiPointDropsSummary.length})`}
-                    icon={MapPin}
-                    tone="route"
-                >
-                    <ConfirmationInfoGrid
-                        columns={2}
-                        items={review.multiPointDropsSummary.map((d) => ({
-                            label: d.code,
-                            value: `${d.station} (${formatWeightMt(d.weightMt)})`,
-                        }))}
-                    />
-                </ConfirmationSection>
-            </div>
-
-            <ConfirmationSection
-                title={`Generated Bilties (${review.generatedBilties.length})`}
-                icon={Package}
-                aside={
-                    <ConfirmationBadge tone="info">
-                        Atomic save on shared Trip
-                    </ConfirmationBadge>
-                }
-            >
-                <ConfirmationDataTable
-                    caption="Multi-Point Generated Bilties"
-                    testId="ownfleet-multi-point-bilties-table"
-                    rows={review.generatedBilties}
-                    rowKey={(row) =>
-                        `${row.seq}-${row.pickupCode}-${row.dropCode}`
-                    }
-                    pageSize={COMPACT_TABLE_PAGE_SIZE}
-                    columns={[
-                        {
-                            key: 'seq',
-                            header: 'Bilty',
-                            render: (row) => (
-                                <span className="font-semibold">
-                                    #{row.seq} ({row.pickupCode}→{row.dropCode})
-                                </span>
-                            ),
-                        },
-                        {
-                            key: 'route',
-                            header: 'Route',
-                            render: (row) =>
-                                `${row.fromStationName} → ${row.toStationName}`,
-                        },
-                        {
-                            key: 'parties',
-                            header: 'Consignor → Consignee',
-                            render: (row) =>
-                                `${row.consignorName} → ${row.consigneeName}`,
-                        },
-                        {
-                            key: 'weight',
-                            header: 'Act / Chg Wt',
-                            align: 'right',
-                            render: (row) =>
-                                `${formatWeightMt(row.actualWeightMt)} / ${formatWeightMt(row.chargedWeightMt)}`,
-                        },
-                        ...(showFreight
-                            ? [
-                                  {
-                                      key: 'rate',
-                                      header: 'Rate',
-                                      align: 'right' as const,
-                                      render: (
-                                          row: MultiPointGeneratedBiltyPreview,
-                                      ) => (
-                                          <span className="text-xs">
-                                              {freightRateTypeLabel(
-                                                  row.rateType,
-                                              )}{' '}
-                                              @ {row.rate}
-                                          </span>
-                                      ),
-                                  },
-                                  {
-                                      key: 'freight',
-                                      header: 'Freight',
-                                      align: 'right' as const,
-                                      render: (
-                                          row: MultiPointGeneratedBiltyPreview,
-                                      ) => (
-                                          <FinancialValue
-                                              value={row.freightAmount}
-                                              role="customerFreight"
-                                          />
-                                      ),
-                                  },
-                              ]
-                            : []),
-                    ]}
-                />
-                <ConfirmationSummaryCards items={compactSummaryItems(review)} />
-            </ConfirmationSection>
-        </div>
-    );
-}
-
-function OwnFleetEditContent({ review }: { review: OwnFleetEditReview }) {
-    const showFreight = review.totals.freight !== null;
-
-    return (
-        <div
-            className="space-y-2.5"
-            data-testid={`ownfleet-confirm-edit-${review.tripType}`}
-        >
-            <ConfirmationSection
-                title="OwnFleet Bilty & Trip Summary"
-                icon={FileText}
-                tone="business"
-                aside={
-                    <TripTypeBadges
-                        tripTypeLabel={review.tripTypeLabel}
-                        extra={
-                            review.tripType === 'multi_point'
-                                ? `${review.generatedBiltiesCount} Bilties`
-                                : review.tripType === 'round_trip'
-                                  ? `${review.roundTripLegsCount} Legs`
-                                  : null
-                        }
-                    />
-                }
-            >
-                <ConfirmationInfoGrid
-                    columns={4}
-                    items={[
-                        { label: 'Bilty No.', value: review.biltyNumber },
-                        {
-                            label: 'Bilty Date',
-                            value: formatDisplayDate(review.biltyDate),
-                        },
-                        { label: 'Vehicle', value: review.vehicle },
-                        { label: 'Driver', value: review.driver },
-                        { label: 'Customer', value: review.customer },
-                        { label: 'Route', value: review.routeLabel },
-                        {
-                            label: 'Actual / Charged Wt',
-                            value: `${formatWeightMt(review.totals.actualWeightMt)} / ${formatWeightMt(review.totals.chargedWeightMt)}`,
-                        },
-                        ...(showFreight
-                            ? [
-                                  {
-                                      label: 'Freight / Diesel / Adv.',
-                                      value: `${formatAmount(review.totals.freight)} · ${formatAmount(review.totals.dieselBudget)} · ${formatAmount(review.totals.driverAdvance)}`,
-                                  },
-                              ]
-                            : []),
-                    ]}
-                />
-            </ConfirmationSection>
-
-            {review.changes.length > 0 ? (
-                <ChangeComparisonTable changes={review.changes} />
-            ) : (
-                <p className="rounded-md border border-dashed border-border px-3 py-2 text-sm text-muted-foreground">
-                    No field changes detected. You can still confirm to re-sync
-                    or click Back to Edit.
-                </p>
-            )}
-        </div>
+                    <button
+                        type="button"
+                        disabled={processing}
+                        onClick={onConfirm}
+                        data-testid="ownfleet-confirm-submit"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-blue-600 bg-white px-4 text-xs font-semibold text-blue-600 hover:bg-blue-50 disabled:opacity-50"
+                    >
+                        <Check className="size-3.5" aria-hidden />
+                        <span>
+                            {processing
+                                ? 'Saving…'
+                                : isEdit
+                                  ? 'Yes, Update Bilty'
+                                  : 'Yes, Save Bilty'}
+                        </span>
+                    </button>
+                </div>
+            </DialogContent>
+        </Dialog>
     );
 }

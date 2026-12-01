@@ -3,6 +3,7 @@
 @import 'tw-animate-css';
 
 @import './lrf-operational.css';
+@import './ownfleet-legacy.css';
 @import './fb-detail-operational.css';
 @import './broker-freight-bookings.css';
 @import './broker-operational-print.css';

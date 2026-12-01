@@ -81,17 +81,24 @@ import {
     type OwnFleetConfirmationReview,
     type OwnFleetRoundTripLegReview,
 } from '@/components/ownfleet/ownfleet-confirmation-dialog';
+import { OwnFleetAdvancedSection } from '@/components/ownfleet/ownfleet-advanced-section';
 import { OwnFleetDriverTripTypePanel } from '@/components/ownfleet/ownfleet-driver-trip-type-panel';
 import { OwnFleetMultiPointSection } from '@/components/ownfleet/ownfleet-multi-point-section';
-import { OwnFleetRoundTripSection } from '@/components/ownfleet/ownfleet-round-trip-section';
-import { OwnFleetTripPlanningSection } from '@/components/ownfleet/ownfleet-trip-planning-section';
+import { OwnFleetRouteStopsSection } from '@/components/ownfleet/ownfleet-route-stops-section';
+import { OwnFleetStep1MetricsBar } from '@/components/ownfleet/ownfleet-step1-metrics-bar';
+import { OwnFleetTripSummarySection } from '@/components/ownfleet/ownfleet-trip-summary-section';
 import {
     TRIP_TYPE_LABEL,
+    calculateDieselBudget,
+    calculateExpectedRunningKm,
+    calculatePlannedDiesel,
+    classifyLegLoad,
     computeMultiPointBalance,
     computeOwnFleetTripSummary,
     createInitialMultiPointDraft,
     createInitialOneWayLegs,
     createInitialRoundTripLegs,
+    driverLicenseWarning,
     emptyOwnFleetPlanningState,
     hydrateMultiPointFromServer,
     hydrateRoundTripLegsFromServer,
@@ -151,6 +158,7 @@ type TripPlanningDetail = {
     start_at: string | null;
     expected_end_at: string | null;
     planned_starting_odometer: string | null;
+    ending_odometer?: string | null;
     expected_distance: string | null;
     planned_diesel_liters: string | null;
     diesel_rate_per_liter: string | null;
@@ -717,6 +725,9 @@ export default function LrForm({
                 planned_starting_odometer: tp.planned_starting_odometer
                     ? normalizeEditableDecimal(tp.planned_starting_odometer, 1)
                     : '',
+                ending_odometer: tp.ending_odometer
+                    ? normalizeEditableDecimal(tp.ending_odometer, 1)
+                    : '',
                 expected_distance: tp.expected_distance
                     ? normalizeEditableDecimal(tp.expected_distance, 1)
                     : '',
@@ -934,8 +945,8 @@ export default function LrForm({
         selectedVehicle?.ownership === 'own';
     const subtitle = isTruckFirstGate
         ? 'Enter the receipt details and select a Truck. Broker or OwnFleet fields load automatically from the Truck ownership.'
-        : isOwnVehicle && ownFleetPlanning.trip_type === 'one_way'
-          ? 'Complete steps 1–4 to save. Optional details can be added anytime.'
+        : isOwnVehicle
+          ? 'Complete steps 1–4 to save. Reference, End Meter & Notes are optional.'
           : 'Complete steps 1–3 to save. Optional details can be added anytime.';
     const showPayTo = isMarketVehicle;
     const marketVehicleHasOwner = Boolean(selectedVehicle?.owner_party_id);
@@ -1520,6 +1531,112 @@ export default function LrForm({
         roundTripSummary.totalDistanceKm,
     ]);
 
+    const ownFleetLoadMix = useMemo(() => {
+        const cap = selectedVehicle?.capacity_mt;
+        let full = 0;
+        let half = 0;
+        let empty = 0;
+
+        if (ownFleetPlanning.trip_type === 'multi_point') {
+            multiPointBalance.generatedBilties.forEach((b) => {
+                const load = classifyLegLoad(b.actualWeightMt, cap, false);
+                if (load.status === 'EMPTY') empty += 1;
+                else if (load.status === 'HALF') half += 1;
+                else full += 1;
+            });
+        } else {
+            roundTripLegs.forEach((leg) => {
+                const load = classifyLegLoad(
+                    leg.actual_weight,
+                    cap,
+                    leg.is_empty_leg,
+                );
+                if (load.status === 'EMPTY') empty += 1;
+                else if (load.status === 'HALF') half += 1;
+                else full += 1;
+            });
+        }
+
+        return { full, half, empty };
+    }, [
+        multiPointBalance.generatedBilties,
+        ownFleetPlanning.trip_type,
+        roundTripLegs,
+        selectedVehicle?.capacity_mt,
+    ]);
+
+    const ownFleetLicenseAlert = useMemo(() => {
+        if (!isOwnVehicle) {
+            return null;
+        }
+        const effectiveExpiry =
+            driverParty?.license_expiry ??
+            (driverPartyId === (selectedVehicle?.primary_driver_party_id ?? '')
+                ? selectedVehicle?.primary_driver_license_expiry
+                : null);
+        return driverLicenseWarning(
+            effectiveExpiry,
+            lrDate || ownFleetPlanning.start_at,
+        );
+    }, [
+        driverParty?.license_expiry,
+        driverPartyId,
+        isOwnVehicle,
+        lrDate,
+        ownFleetPlanning.start_at,
+        selectedVehicle?.primary_driver_license_expiry,
+        selectedVehicle?.primary_driver_party_id,
+    ]);
+
+    useEffect(() => {
+        if (!isOwnVehicle || ownFleetPlanning.planned_diesel_manually_set) {
+            return;
+        }
+        const runningKm = calculateExpectedRunningKm(
+            ownFleetPlanning.planned_starting_odometer,
+            ownFleetPlanning.ending_odometer,
+        );
+        const targetKm =
+            runningKm !== null && runningKm > 0
+                ? runningKm
+                : (routeDerivedDistanceKm ??
+                  parseNumeric(ownFleetPlanning.expected_distance) ??
+                  0);
+        const autoDiesel = calculatePlannedDiesel(
+            targetKm > 0 ? targetKm : null,
+            ownFleetPlanning.planned_mileage_km_per_liter,
+        );
+        const nextLiters =
+            autoDiesel !== null ? Math.min(autoDiesel, 10000).toFixed(2) : '';
+        const autoBudget = calculateDieselBudget(
+            nextLiters,
+            ownFleetPlanning.diesel_rate_per_liter,
+        );
+        const nextBudget = autoBudget !== null ? autoBudget.toFixed(2) : '';
+
+        if (
+            nextLiters !== ownFleetPlanning.planned_diesel_liters ||
+            nextBudget !== ownFleetPlanning.diesel_budget
+        ) {
+            setOwnFleetPlanning((cur) => ({
+                ...cur,
+                planned_diesel_liters: nextLiters,
+                diesel_budget: nextBudget,
+            }));
+        }
+    }, [
+        isOwnVehicle,
+        ownFleetPlanning.diesel_budget,
+        ownFleetPlanning.diesel_rate_per_liter,
+        ownFleetPlanning.ending_odometer,
+        ownFleetPlanning.expected_distance,
+        ownFleetPlanning.planned_diesel_liters,
+        ownFleetPlanning.planned_diesel_manually_set,
+        ownFleetPlanning.planned_mileage_km_per_liter,
+        ownFleetPlanning.planned_starting_odometer,
+        routeDerivedDistanceKm,
+    ]);
+
     const handleOwnFleetDriverChange = useCallback(
         (nextDriverId: string, nextDriverOption: PartyOption | null) => {
             setDriverPartyId(nextDriverId);
@@ -1844,6 +1961,63 @@ export default function LrForm({
             resolvedContext === 'own_fleet' ? 'own_fleet' : 'broker';
 
         if (workflow === 'own_fleet') {
+            if (!billingCustomerId) {
+                setTripValidationError('Please select a Billing Customer.');
+                return;
+            }
+            if (!driverPartyId) {
+                setTripValidationError('Please select a Driver.');
+                return;
+            }
+            const endDateOnly = ownFleetPlanning.expected_end_at
+                .trim()
+                .slice(0, 10);
+            const startDateOnly = (lrDate || '').trim().slice(0, 10);
+            if (startDateOnly && endDateOnly && endDateOnly < startDateOnly) {
+                setTripValidationError(
+                    'Expected end date cannot precede the Bilty Date.',
+                );
+                return;
+            }
+            if (ownFleetPlanning.trip_type === 'one_way') {
+                if (roundTripLegs.length === 0) {
+                    setTripValidationError(
+                        'Add at least one route stop with Source and Stop 1.',
+                    );
+                    return;
+                }
+                for (let idx = 0; idx < roundTripLegs.length; idx += 1) {
+                    const leg = roundTripLegs[idx];
+                    if (!leg.from_station_id || !leg.to_station_id) {
+                        setTripValidationError(
+                            `Stop ${idx + 1}: select both From and To stations.`,
+                        );
+                        return;
+                    }
+                    if (leg.from_station_id === leg.to_station_id) {
+                        setTripValidationError(
+                            `Stop ${idx + 1}: Destination station must differ from origin station.`,
+                        );
+                        return;
+                    }
+                    if (!leg.is_empty_leg) {
+                        const wt = parseNumeric(leg.actual_weight) ?? 0;
+                        const rateVal = parseNumeric(leg.freight_rate) ?? 0;
+                        if (wt <= 0) {
+                            setTripValidationError(
+                                `Stop ${idx + 1}: enter cargo weight (Ton).`,
+                            );
+                            return;
+                        }
+                        if (rateVal <= 0) {
+                            setTripValidationError(
+                                `Stop ${idx + 1}: enter rate or freight amount.`,
+                            );
+                            return;
+                        }
+                    }
+                }
+            }
             if (
                 ownFleetPlanning.trip_type === 'round_trip' &&
                 roundTripSummary.validationIssues.length > 0
@@ -2010,14 +2184,19 @@ export default function LrForm({
                     consignor: legConsignor,
                     consignee: legConsignee,
                     billingCustomer: legCustomer,
+                    pickupDate: leg.pickup_date,
                     isReturnLeg,
                     isEmptyLeg: leg.is_empty_leg,
                     goodsLabel: goodsName,
+                    units: leg.package_count,
                     actualWeightMt: leg.actual_weight || '0',
                     chargedWeightMt: leg.charged_weight || '0',
                     rateType: freightRateTypeLabel(leg.freight_rate_type),
                     rate: mayViewFreight ? leg.freight_rate : null,
                     freight: mayViewFreight ? freight : null,
+                    mileageKmPerLtr:
+                        leg.expected_mileage_km_per_liter ||
+                        ownFleetPlanning.planned_mileage_km_per_liter,
                     distanceKm: leg.distance_km,
                 };
             });
@@ -2589,11 +2768,60 @@ export default function LrForm({
                     biltyDate: lrDate,
                     customer: customerName,
                     vehicle: vehicleLabel,
+                    vehicleCapacityMt: selectedVehicle?.capacity_mt
+                        ? formatFixed(
+                              parseNumeric(selectedVehicle.capacity_mt) ?? 0,
+                              2,
+                          )
+                        : '',
                     driver: effectiveDriverName,
                     routeLabel: routeSummaryLabel,
                     generatedBiltiesCount:
                         multiPointBalance.generatedBilties.length,
                     roundTripLegsCount: roundTripLegs.length,
+                    roundTripLegs: buildRoundTripLegReviews(),
+                    generatedBilties: multiPointBalance.generatedBilties,
+                    planning: {
+                        tripType: ownFleetPlanning.trip_type,
+                        tripTypeLabel:
+                            TRIP_TYPE_LABEL[ownFleetPlanning.trip_type],
+                        assignedDriver:
+                            selectedVehicle?.primary_driver_name?.trim() ||
+                            effectiveDriverName,
+                        substituteDriver:
+                            useSubstituteDriver &&
+                            substituteDriverPartyId !== ''
+                                ? effectiveDriverName
+                                : null,
+                        startAt: formatDisplayDate(resolvedBiltyDate),
+                        expectedEndAt: formatDisplayDate(
+                            ownFleetPlanning.expected_end_at.slice(0, 10),
+                        ),
+                        startingOdometerKm:
+                            ownFleetPlanning.planned_starting_odometer,
+                        endingOdometerKm: ownFleetPlanning.ending_odometer,
+                        referenceBy:
+                            referenceBy.trim() ||
+                            (referenceByPartyId !== '' &&
+                            referenceByPartyId ===
+                                (lorryReceipt.reference_by_party_id ?? '')
+                                ? (lorryReceipt.reference_by_party_name ?? '')
+                                : ''),
+                        expectedDistanceKm: String(
+                            routeDerivedDistanceKm ??
+                                (ownFleetPlanning.expected_distance || '0'),
+                        ),
+                        fuelLitres: ownFleetPlanning.planned_diesel_liters,
+                        mileageKmPerLtr:
+                            ownFleetPlanning.planned_mileage_km_per_liter,
+                        dieselBudget: mayViewFreight
+                            ? ownFleetPlanning.diesel_budget || null
+                            : null,
+                        driverAdvance: mayViewFreight
+                            ? ownFleetPlanning.planned_driver_advance || null
+                            : null,
+                        notes: ownFleetPlanning.planning_notes,
+                    },
                     totals: {
                         actualWeightMt: targetActual,
                         chargedWeightMt: targetCharged,
@@ -2777,7 +3005,12 @@ export default function LrForm({
                     ),
                     startingOdometerKm:
                         ownFleetPlanning.planned_starting_odometer,
-                    expectedDistanceKm: ownFleetPlanning.expected_distance,
+                    endingOdometerKm: ownFleetPlanning.ending_odometer,
+                    referenceBy: referenceBy.trim(),
+                    expectedDistanceKm: String(
+                        routeDerivedDistanceKm ??
+                            (ownFleetPlanning.expected_distance || '0'),
+                    ),
                     fuelLitres: ownFleetPlanning.planned_diesel_liters,
                     mileageKmPerLtr:
                         ownFleetPlanning.planned_mileage_km_per_liter,
@@ -2890,7 +3123,11 @@ export default function LrForm({
         const form = document.getElementById(
             'lorry-receipt-form',
         ) as HTMLFormElement | null;
-        if (form !== null && !form.reportValidity()) {
+        if (
+            form !== null &&
+            resolvedContext !== 'own_fleet' &&
+            !form.reportValidity()
+        ) {
             return;
         }
         if (form !== null) {
@@ -3470,6 +3707,31 @@ export default function LrForm({
                                         </LrfReceiptCard>
                                     ) : null}
                                 </div>
+
+                                {!isTruckFirstGate && isOwnVehicle ? (
+                                    <OwnFleetStep1MetricsBar
+                                        state={ownFleetPlanning}
+                                        onChange={(patch) =>
+                                            setOwnFleetPlanning((cur) => ({
+                                                ...cur,
+                                                ...patch,
+                                            }))
+                                        }
+                                        biltyDate={lrDate || todayIsoLocal()}
+                                        vehicleLastOdometer={
+                                            selectedVehicle?.last_odometer_km
+                                        }
+                                        vehicleTankCapacity={
+                                            selectedVehicle?.fuel_tank_capacity_ltr
+                                        }
+                                        routeDistanceKm={
+                                            routeDerivedDistanceKm ?? 0
+                                        }
+                                        mayViewFreight={mayViewFreight}
+                                        licenseAlert={ownFleetLicenseAlert}
+                                        errors={errors}
+                                    />
+                                ) : null}
                             </LrfSection>
 
                             {!isTruckFirstGate ? (
@@ -3479,200 +3741,132 @@ export default function LrForm({
                                         'round_trip' ||
                                         ownFleetPlanning.trip_type ===
                                             'one_way') ? (
-                                        <LrfSection
-                                            step={2}
-                                            title={
-                                                ownFleetPlanning.trip_type ===
-                                                'round_trip'
-                                                    ? 'Round Trip Route & Freight'
-                                                    : 'One Way Route & Freight'
+                                        <OwnFleetRouteStopsSection
+                                            legs={roundTripLegs}
+                                            onChangeLegs={setRoundTripLegs}
+                                            stations={stations}
+                                            consignors={formOptions.consignors}
+                                            consignees={formOptions.consignees}
+                                            billingCustomers={
+                                                formOptions.billingCustomers ??
+                                                []
                                             }
-                                            description={
-                                                ownFleetPlanning.trip_type ===
-                                                'round_trip'
-                                                    ? 'Origin → stops → Origin. Each loaded segment bills its own Customer on a sibling Bilty.'
-                                                    : 'Origin → optional stops → Destination. Intermediate stops alone are not Multi-Point.'
+                                            outwardBillingCustomerId={
+                                                billingCustomerId
                                             }
-                                            tone="route"
-                                        >
-                                            <OwnFleetRoundTripSection
-                                                legs={roundTripLegs}
-                                                onChangeLegs={setRoundTripLegs}
-                                                charges={charges}
-                                                onChangeCharges={setCharges}
-                                                stations={stations}
-                                                consignors={
-                                                    formOptions.consignors
-                                                }
-                                                consignees={
-                                                    formOptions.consignees
-                                                }
-                                                billingCustomers={
-                                                    formOptions.billingCustomers ??
-                                                    []
-                                                }
-                                                outwardBillingCustomerId={
-                                                    billingCustomerId
-                                                }
-                                                tripType={
-                                                    ownFleetPlanning.trip_type ===
-                                                    'one_way'
-                                                        ? 'one_way'
-                                                        : 'round_trip'
-                                                }
-                                                goodsTypes={goodsTypes}
-                                                packageTypes={packageTypes}
-                                                rateTypeOptions={
-                                                    formOptions.rateTypeOptions
-                                                }
-                                                truckCapacityMt={
-                                                    selectedVehicle?.capacity_mt ??
-                                                    null
-                                                }
-                                                defaultPickupDate={
-                                                    lrDate || todayIsoLocal()
-                                                }
-                                                mayViewFreight={mayViewFreight}
-                                                canQuickCreateStations={
-                                                    canQuickCreateCatalogues &&
-                                                    Boolean(urls.stations_store)
-                                                }
-                                                canQuickCreateCatalogues={
-                                                    canQuickCreateCatalogues &&
-                                                    Boolean(
-                                                        urls.goods_types_store ||
-                                                        urls.package_types_store,
-                                                    )
-                                                }
-                                                onQuickCreateStation={(
+                                            tripType={
+                                                ownFleetPlanning.trip_type ===
+                                                'one_way'
+                                                    ? 'one_way'
+                                                    : 'round_trip'
+                                            }
+                                            onRequestReturnToSource={() =>
+                                                handleRequestTripTypeChange(
+                                                    'round_trip',
+                                                )
+                                            }
+                                            goodsTypes={goodsTypes}
+                                            truckCapacityMt={
+                                                selectedVehicle?.capacity_mt ??
+                                                null
+                                            }
+                                            defaultPickupDate={
+                                                lrDate || todayIsoLocal()
+                                            }
+                                            mayViewFreight={mayViewFreight}
+                                            canQuickCreateStations={
+                                                canQuickCreateCatalogues &&
+                                                Boolean(urls.stations_store)
+                                            }
+                                            canQuickCreateCatalogues={
+                                                canQuickCreateCatalogues &&
+                                                Boolean(
+                                                    urls.goods_types_store ||
+                                                    urls.package_types_store,
+                                                )
+                                            }
+                                            onQuickCreateStation={(onCreated) =>
+                                                setStationQuickCreateTarget({
                                                     onCreated,
-                                                ) =>
-                                                    setStationQuickCreateTarget(
-                                                        {
-                                                            onCreated,
-                                                        },
-                                                    )
-                                                }
-                                                onQuickCreateCatalogue={(
+                                                })
+                                            }
+                                            onQuickCreateCatalogue={(
+                                                kind,
+                                                onCreated,
+                                            ) =>
+                                                setCatalogueQuickCreate({
                                                     kind,
+                                                    rowIndex: -1,
                                                     onCreated,
-                                                ) =>
-                                                    setCatalogueQuickCreate({
-                                                        kind,
-                                                        rowIndex: -1,
-                                                        onCreated,
-                                                    })
-                                                }
-                                                partiesOptionsUrl={
-                                                    urls.parties_options
-                                                }
-                                                partiesStoreUrl={
-                                                    urls.parties_store
-                                                }
-                                                partiesCreateUrl={
-                                                    urls.parties_create
-                                                }
-                                                errors={errors}
-                                            />
-                                        </LrfSection>
+                                                })
+                                            }
+                                            partiesOptionsUrl={
+                                                urls.parties_options
+                                            }
+                                            partiesStoreUrl={urls.parties_store}
+                                            partiesCreateUrl={
+                                                urls.parties_create
+                                            }
+                                            errors={errors}
+                                        />
                                     ) : isOwnVehicle &&
                                       ownFleetPlanning.trip_type ===
                                           'multi_point' ? (
-                                        <LrfSection
-                                            step={2}
-                                            title="Multi-Point Pickups, Deliveries & Allocations"
-                                            description="Configure pickup stops, delivery stops, and cargo allocations on a single Trip"
-                                            tone="route"
-                                        >
-                                            <OwnFleetMultiPointSection
-                                                pickups={multiPointPickups}
-                                                drops={multiPointDrops}
-                                                onChangePickupsAndDrops={(
+                                        <OwnFleetMultiPointSection
+                                            pickups={multiPointPickups}
+                                            drops={multiPointDrops}
+                                            onChangePickupsAndDrops={(
+                                                nextPickups,
+                                                nextDrops,
+                                            ) => {
+                                                setMultiPointPickups(
                                                     nextPickups,
-                                                    nextDrops,
-                                                ) => {
-                                                    setMultiPointPickups(
-                                                        nextPickups,
-                                                    );
-                                                    setMultiPointDrops(
-                                                        nextDrops,
-                                                    );
-                                                }}
-                                                charges={charges}
-                                                onChangeCharges={setCharges}
-                                                stations={stations}
-                                                consignors={
-                                                    formOptions.consignors
-                                                }
-                                                consignees={
-                                                    formOptions.consignees
-                                                }
-                                                goodsTypes={goodsTypes}
-                                                packageTypes={packageTypes}
-                                                rateTypeOptions={
-                                                    formOptions.rateTypeOptions
-                                                }
-                                                billingCustomerName={
-                                                    formOptions.billingCustomers?.find(
-                                                        (c) =>
-                                                            c.id ===
-                                                            billingCustomerId,
-                                                    )?.name ?? null
-                                                }
-                                                defaultPickupDate={
-                                                    lrDate || todayIsoLocal()
-                                                }
-                                                mayViewFreight={mayViewFreight}
-                                                canQuickCreateStations={
-                                                    canQuickCreateCatalogues &&
-                                                    Boolean(urls.stations_store)
-                                                }
-                                                canQuickCreateCatalogues={
-                                                    canQuickCreateCatalogues &&
-                                                    Boolean(
-                                                        urls.goods_types_store ||
-                                                        urls.package_types_store,
-                                                    )
-                                                }
-                                                onQuickCreateStation={(
+                                                );
+                                                setMultiPointDrops(nextDrops);
+                                            }}
+                                            stations={stations}
+                                            consignors={formOptions.consignors}
+                                            consignees={formOptions.consignees}
+                                            goodsTypes={goodsTypes}
+                                            defaultPickupDate={
+                                                lrDate || todayIsoLocal()
+                                            }
+                                            mayViewFreight={mayViewFreight}
+                                            canQuickCreateStations={
+                                                canQuickCreateCatalogues &&
+                                                Boolean(urls.stations_store)
+                                            }
+                                            canQuickCreateCatalogues={
+                                                canQuickCreateCatalogues &&
+                                                Boolean(
+                                                    urls.goods_types_store ||
+                                                    urls.package_types_store,
+                                                )
+                                            }
+                                            onQuickCreateStation={(onCreated) =>
+                                                setStationQuickCreateTarget({
                                                     onCreated,
-                                                ) =>
-                                                    setStationQuickCreateTarget(
-                                                        {
-                                                            onCreated,
-                                                        },
-                                                    )
-                                                }
-                                                onQuickCreateCatalogue={(
+                                                })
+                                            }
+                                            onQuickCreateCatalogue={(
+                                                kind,
+                                                onCreated,
+                                            ) =>
+                                                setCatalogueQuickCreate({
                                                     kind,
+                                                    rowIndex: -1,
                                                     onCreated,
-                                                ) =>
-                                                    setCatalogueQuickCreate({
-                                                        kind,
-                                                        rowIndex: -1,
-                                                        onCreated,
-                                                    })
-                                                }
-                                                partiesOptionsUrl={
-                                                    urls.parties_options
-                                                }
-                                                partiesStoreUrl={
-                                                    urls.parties_store
-                                                }
-                                                partiesCreateUrl={
-                                                    urls.parties_create
-                                                }
-                                                siblingBilties={
-                                                    mode === 'edit'
-                                                        ? (lorryReceipt
-                                                              ?.trip_planning
-                                                              ?.sibling_bilties ??
-                                                          [])
-                                                        : []
-                                                }
-                                                errors={errors}
-                                            />
-                                        </LrfSection>
+                                                })
+                                            }
+                                            partiesOptionsUrl={
+                                                urls.parties_options
+                                            }
+                                            partiesStoreUrl={urls.parties_store}
+                                            partiesCreateUrl={
+                                                urls.parties_create
+                                            }
+                                            errors={errors}
+                                        />
                                     ) : needsTextLocations ||
                                       needsStations ||
                                       needsParties ||
@@ -4059,50 +4253,17 @@ export default function LrForm({
                                     ) : null}
 
                                     {isOwnVehicle ? (
-                                        <LrfSection
-                                            step={3}
-                                            title="Trip Planning"
-                                            description="Schedule, distance, diesel planning, driver advance and live planning summary"
-                                            tone="optional"
-                                        >
-                                            <OwnFleetTripPlanningSection
-                                                state={ownFleetPlanning}
-                                                onChange={(patch) =>
-                                                    setOwnFleetPlanning(
-                                                        (current) => ({
-                                                            ...current,
-                                                            ...patch,
-                                                        }),
-                                                    )
-                                                }
-                                                biltyDate={lrDate}
-                                                vehicleLastOdometer={
-                                                    selectedVehicle?.last_odometer_km
-                                                }
-                                                vehicleDefaultMileage={
-                                                    selectedVehicle?.default_mileage_km_per_liter
-                                                }
-                                                vehicleTankCapacity={
-                                                    selectedVehicle?.fuel_tank_capacity_ltr
-                                                }
-                                                routeExpectedDistanceKm={
-                                                    routeDerivedDistanceKm
-                                                }
-                                                routeTotals={
-                                                    activeOwnFleetRouteTotals
-                                                }
-                                                mayViewFreight={mayViewFreight}
-                                                hasRecordedAdvance={Boolean(
-                                                    lorryReceipt?.trip_planning
-                                                        ?.has_recorded_advance,
-                                                )}
-                                                bankCashAccounts={
-                                                    formOptions.bankCashAccounts ??
-                                                    []
-                                                }
-                                                errors={errors}
-                                            />
-                                        </LrfSection>
+                                        <OwnFleetTripSummarySection
+                                            planning={ownFleetPlanning}
+                                            totalDistanceKm={
+                                                routeDerivedDistanceKm ?? 0
+                                            }
+                                            totalFreight={
+                                                activeOwnFleetRouteTotals.totalFreight
+                                            }
+                                            loadMix={ownFleetLoadMix}
+                                            mayViewFreight={mayViewFreight}
+                                        />
                                     ) : null}
 
                                     {!isOwnVehicle ? (
@@ -5215,132 +5376,179 @@ export default function LrForm({
                                         </LrfSection>
                                     ) : null}
 
-                                    <LrfSection
-                                        step={optionalStep}
-                                        title="Optional Details"
-                                        description="External GR, client invoice, declared cargo value, and reference. These do not change freight."
-                                        tone="receipt"
-                                    >
-                                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                                            <div className="space-y-1">
-                                                <Label htmlFor="external_gr_number">
-                                                    GR Number
-                                                </Label>
-                                                <Input
-                                                    id="external_gr_number"
-                                                    name="external_gr_number"
-                                                    value={externalGrNumber}
-                                                    onChange={(e) =>
-                                                        setExternalGrNumber(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="External / reference GR"
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="client_invoice_number">
-                                                    Invoice Number
-                                                </Label>
-                                                <Input
-                                                    id="client_invoice_number"
-                                                    name="client_invoice_number"
-                                                    value={clientInvoiceNumber}
-                                                    onChange={(e) =>
-                                                        setClientInvoiceNumber(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    placeholder="Client material / E-Way invoice"
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label htmlFor="goods_value">
-                                                    Goods Value
-                                                </Label>
-                                                <Input
-                                                    id="goods_value"
-                                                    name="goods_value"
-                                                    value={declaredGoodsValue}
-                                                    onChange={(e) =>
-                                                        setDeclaredGoodsValue(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    inputMode="decimal"
-                                                    placeholder={
-                                                        summary.totalGoodsValue !==
-                                                        '0.00'
-                                                            ? `Sum of rows ${formatAmount(summary.totalGoodsValue)}`
-                                                            : 'Declared cargo value'
-                                                    }
-                                                />
-                                                <p className="text-[11px] text-slate-500">
-                                                    Leave blank to use the sum
-                                                    of goods-row values. Not
-                                                    freight revenue.
-                                                </p>
-                                            </div>
-                                            <div className="space-y-1">
-                                                <SearchablePartySelect
-                                                    id="reference_by_party_id"
-                                                    name="reference_by_party_id"
-                                                    label="Reference By"
-                                                    options={
-                                                        lorryReceipt?.reference_by_party_id
-                                                            ? [
-                                                                  {
-                                                                      id: lorryReceipt.reference_by_party_id,
-                                                                      name:
-                                                                          lorryReceipt.reference_by_party_name ??
-                                                                          lorryReceipt.reference_by_party_id,
-                                                                  },
-                                                              ]
-                                                            : []
-                                                    }
-                                                    value={referenceByPartyId}
-                                                    onValueChange={(next) => {
-                                                        setReferenceByPartyId(
-                                                            next,
-                                                        );
-                                                        if (next === '') {
-                                                            setReferenceBy('');
+                                    {isOwnVehicle ? (
+                                        <OwnFleetAdvancedSection
+                                            planning={ownFleetPlanning}
+                                            onChangePlanning={(patch) =>
+                                                setOwnFleetPlanning((cur) => ({
+                                                    ...cur,
+                                                    ...patch,
+                                                }))
+                                            }
+                                            referenceByPartyId={
+                                                referenceByPartyId
+                                            }
+                                            referenceByPartyName={
+                                                lorryReceipt?.reference_by_party_name
+                                            }
+                                            referenceByText={referenceBy}
+                                            onReferencePartyChange={(
+                                                nextId,
+                                                nextText,
+                                            ) => {
+                                                setReferenceByPartyId(nextId);
+                                                if (nextText !== undefined) {
+                                                    setReferenceBy(nextText);
+                                                }
+                                            }}
+                                            partiesOptionsUrl={
+                                                urls.parties_options
+                                            }
+                                            partiesStoreUrl={urls.parties_store}
+                                            partiesCreateUrl={
+                                                urls.parties_create
+                                            }
+                                            errors={errors}
+                                        />
+                                    ) : (
+                                        <LrfSection
+                                            step={optionalStep}
+                                            title="Optional Details"
+                                            description="External GR, client invoice, declared cargo value, and reference. These do not change freight."
+                                            tone="receipt"
+                                        >
+                                            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="external_gr_number">
+                                                        GR Number
+                                                    </Label>
+                                                    <Input
+                                                        id="external_gr_number"
+                                                        name="external_gr_number"
+                                                        value={externalGrNumber}
+                                                        onChange={(e) =>
+                                                            setExternalGrNumber(
+                                                                e.target.value,
+                                                            )
                                                         }
-                                                    }}
-                                                    searchUrl={
-                                                        urls.parties_options
-                                                    }
-                                                    role="general_vendor"
-                                                    roles={[
-                                                        'general_vendor',
-                                                        'customer',
-                                                        'transporter',
-                                                    ]}
-                                                    createStoreUrl={
-                                                        urls.parties_store
-                                                    }
-                                                    createHref={
-                                                        urls.parties_create
-                                                    }
-                                                    createLabel="Add"
-                                                    createRole="customer"
-                                                    emptyMessage="No eligible reference parties in this branch."
-                                                />
-                                                {referenceBy &&
-                                                !referenceByPartyId ? (
-                                                    <p className="text-[11px] text-muted-foreground">
-                                                        Historical text
-                                                        reference: {referenceBy}
+                                                        placeholder="External / reference GR"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="client_invoice_number">
+                                                        Invoice Number
+                                                    </Label>
+                                                    <Input
+                                                        id="client_invoice_number"
+                                                        name="client_invoice_number"
+                                                        value={
+                                                            clientInvoiceNumber
+                                                        }
+                                                        onChange={(e) =>
+                                                            setClientInvoiceNumber(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        placeholder="Client material / E-Way invoice"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="goods_value">
+                                                        Goods Value
+                                                    </Label>
+                                                    <Input
+                                                        id="goods_value"
+                                                        name="goods_value"
+                                                        value={
+                                                            declaredGoodsValue
+                                                        }
+                                                        onChange={(e) =>
+                                                            setDeclaredGoodsValue(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        inputMode="decimal"
+                                                        placeholder={
+                                                            summary.totalGoodsValue !==
+                                                            '0.00'
+                                                                ? `Sum of rows ${formatAmount(summary.totalGoodsValue)}`
+                                                                : 'Declared cargo value'
+                                                        }
+                                                    />
+                                                    <p className="text-[11px] text-slate-500">
+                                                        Leave blank to use the
+                                                        sum of goods-row values.
+                                                        Not freight revenue.
                                                     </p>
-                                                ) : null}
-                                                <input
-                                                    type="hidden"
-                                                    name="reference_by"
-                                                    value={referenceBy}
-                                                />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <SearchablePartySelect
+                                                        id="reference_by_party_id"
+                                                        name="reference_by_party_id"
+                                                        label="Reference By"
+                                                        options={
+                                                            lorryReceipt?.reference_by_party_id
+                                                                ? [
+                                                                      {
+                                                                          id: lorryReceipt.reference_by_party_id,
+                                                                          name:
+                                                                              lorryReceipt.reference_by_party_name ??
+                                                                              lorryReceipt.reference_by_party_id,
+                                                                      },
+                                                                  ]
+                                                                : []
+                                                        }
+                                                        value={
+                                                            referenceByPartyId
+                                                        }
+                                                        onValueChange={(
+                                                            next,
+                                                        ) => {
+                                                            setReferenceByPartyId(
+                                                                next,
+                                                            );
+                                                            if (next === '') {
+                                                                setReferenceBy(
+                                                                    '',
+                                                                );
+                                                            }
+                                                        }}
+                                                        searchUrl={
+                                                            urls.parties_options
+                                                        }
+                                                        role="general_vendor"
+                                                        roles={[
+                                                            'general_vendor',
+                                                            'customer',
+                                                            'transporter',
+                                                        ]}
+                                                        createStoreUrl={
+                                                            urls.parties_store
+                                                        }
+                                                        createHref={
+                                                            urls.parties_create
+                                                        }
+                                                        createLabel="Add"
+                                                        createRole="customer"
+                                                        emptyMessage="No eligible reference parties in this branch."
+                                                    />
+                                                    {referenceBy &&
+                                                    !referenceByPartyId ? (
+                                                        <p className="text-[11px] text-muted-foreground">
+                                                            Historical text
+                                                            reference:{' '}
+                                                            {referenceBy}
+                                                        </p>
+                                                    ) : null}
+                                                    <input
+                                                        type="hidden"
+                                                        name="reference_by"
+                                                        value={referenceBy}
+                                                    />
+                                                </div>
                                             </div>
-                                        </div>
-                                    </LrfSection>
+                                        </LrfSection>
+                                    )}
                                 </>
                             ) : null}
 
@@ -5364,14 +5572,82 @@ export default function LrForm({
                                         Cancel
                                     </Link>
                                 </Button>
+                                {!isTruckFirstGate &&
+                                isOwnVehicle &&
+                                mode === 'create' ? (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        className="lrf-btn lrf-btn--outline"
+                                        onClick={() => {
+                                            const todayDate =
+                                                lrDate || todayIsoLocal();
+                                            const fresh =
+                                                emptyOwnFleetPlanningState(
+                                                    todayDate,
+                                                );
+                                            fresh.trip_type =
+                                                ownFleetPlanning.trip_type;
+                                            if (
+                                                selectedVehicle?.last_odometer_km
+                                            ) {
+                                                fresh.planned_starting_odometer =
+                                                    normalizeEditableDecimal(
+                                                        selectedVehicle.last_odometer_km,
+                                                        1,
+                                                    );
+                                            }
+                                            if (
+                                                selectedVehicle?.default_mileage_km_per_liter
+                                            ) {
+                                                fresh.planned_mileage_km_per_liter =
+                                                    normalizeEditableDecimal(
+                                                        selectedVehicle.default_mileage_km_per_liter,
+                                                        2,
+                                                    );
+                                            }
+                                            setOwnFleetPlanning(fresh);
+                                            setRoundTripLegs(
+                                                fresh.trip_type === 'round_trip'
+                                                    ? createInitialRoundTripLegs(
+                                                          todayDate,
+                                                      )
+                                                    : createInitialOneWayLegs(
+                                                          todayDate,
+                                                      ),
+                                            );
+                                            const freshMp =
+                                                createInitialMultiPointDraft(
+                                                    todayDate,
+                                                );
+                                            setMultiPointPickups(
+                                                freshMp.pickups,
+                                            );
+                                            setMultiPointDrops(freshMp.drops);
+                                            setReferenceByPartyId('');
+                                            setReferenceBy('');
+                                            setTripValidationError(null);
+                                        }}
+                                    >
+                                        Clear
+                                    </Button>
+                                ) : null}
                                 {!isTruckFirstGate ? (
                                     <Button
                                         type="submit"
-                                        className="lrf-btn lrf-btn--brand"
+                                        className={
+                                            isOwnVehicle
+                                                ? 'trf-head-btn trf-head-btn--solid h-9 px-5'
+                                                : 'lrf-btn lrf-btn--brand'
+                                        }
                                         disabled={processing}
                                         onClick={handleSaveClick}
                                     >
-                                        Save Bilty
+                                        {isOwnVehicle
+                                            ? mode === 'edit'
+                                                ? 'Update'
+                                                : 'Save'
+                                            : 'Save Bilty'}
                                     </Button>
                                 ) : null}
                             </LrfActions>
@@ -5462,9 +5738,12 @@ export default function LrForm({
                         errors={confirmErrors}
                         onConfirm={handleConfirm}
                         secondaryAction={
-                            mode === 'create' && canManageExpenses
+                            canManageExpenses
                                 ? {
-                                      label: 'Save & Manage Expenses',
+                                      label:
+                                          mode === 'edit'
+                                              ? 'Update & Add Expenses'
+                                              : 'Save & Add Expenses',
                                       onClick: handleConfirmAndCreateTrip,
                                   }
                                 : undefined

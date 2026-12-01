@@ -531,9 +531,12 @@ class LorryReceiptController extends Controller
 
         try {
             if ($lorryReceipt->workflow_context === LrWorkflowContext::OwnFleet) {
-                $updated = $this->ownFleetBiltyTrip->update($lorryReceipt, $actor, $payload)['lorry_receipt'];
+                $updatedResult = $this->ownFleetBiltyTrip->update($lorryReceipt, $actor, $payload);
+                $updated = $updatedResult['lorry_receipt'];
+                $trip = $updatedResult['trip'];
             } else {
                 $updated = $this->lorryReceipts->update($lorryReceipt, $actor, $payload);
+                $trip = null;
             }
         } catch (ValidationException $e) {
             throw $e;
@@ -541,6 +544,16 @@ class LorryReceiptController extends Controller
             abort(403, $e->getMessage());
         } catch (LorryReceiptDomainException $e) {
             throw ValidationException::withMessages(['status' => $e->getMessage()]);
+        }
+
+        if (
+            $request->boolean('redirect_to_trip')
+            && $trip !== null
+            && $this->customerAllows($actor, $company, $branch, PermissionCodes::TRIP_VIEW)
+        ) {
+            return redirect()
+                ->route('branch.trips.expenses', [$trip])
+                ->with('success', 'Lorry Receipt updated. Continue with Trip expenses.');
         }
 
         return redirect()
@@ -800,6 +813,7 @@ class LorryReceiptController extends Controller
             'start_at' => ['nullable', 'date'],
             'expected_end_at' => ['nullable', 'date'],
             'planned_starting_odometer' => ['nullable', 'numeric', 'min:0'],
+            'ending_odometer' => ['nullable', 'numeric', 'min:0'],
             'expected_distance' => ['nullable', 'numeric', 'min:0'],
             'planned_diesel_liters' => ['nullable', 'numeric', 'min:0'],
             'diesel_rate_per_liter' => ['nullable', 'numeric', 'min:0'],
@@ -1229,6 +1243,7 @@ class LorryReceiptController extends Controller
             'start_at' => $trip->start_at?->timezone($timezone)->format('Y-m-d\TH:i'),
             'expected_end_at' => $trip->expected_end_at?->timezone($timezone)->format('Y-m-d\TH:i'),
             'planned_starting_odometer' => $trip->planned_starting_odometer !== null ? (string) $trip->planned_starting_odometer : null,
+            'ending_odometer' => $trip->ending_odometer !== null ? (string) $trip->ending_odometer : null,
             'expected_distance' => $trip->expected_distance !== null ? (string) $trip->expected_distance : null,
             'planned_diesel_liters' => $trip->planned_diesel_liters !== null ? (string) $trip->planned_diesel_liters : null,
             'diesel_rate_per_liter' => $this->freightPresentation->presentAmount($trip->diesel_rate_per_liter, $maySeeFreight),
@@ -1261,7 +1276,7 @@ class LorryReceiptController extends Controller
                     'package_type_id' => $leg->package_type_id,
                     'package_type_name' => $leg->packageType?->name,
                     'goods_description' => $leg->goods_description,
-                    'package_count' => $leg->package_count !== null ? (string) $leg->package_count : null,
+                    'package_count' => $leg->package_count !== null ? (string) (int) round((float) $leg->package_count) : null,
                     'actual_weight' => (string) $leg->actual_weight,
                     'charged_weight' => (string) $leg->charged_weight,
                     'freight_rate_type' => ($leg->freight_rate_type ?? FreightRateType::PerChargedWeight)->value,
@@ -1311,7 +1326,7 @@ class LorryReceiptController extends Controller
                             'package_type_id' => $a->package_type_id,
                             'package_type_name' => $a->packageType?->name,
                             'goods_description' => $a->goods_description,
-                            'package_count' => $a->package_count !== null ? (string) $a->package_count : null,
+                            'package_count' => $a->package_count !== null ? (string) (int) round((float) $a->package_count) : null,
                             'actual_weight' => (string) ($a->actual_weight ?? $a->allocation_weight),
                             'charged_weight' => (string) ($a->charged_weight ?? $a->actual_weight ?? $a->allocation_weight),
                             'freight_rate_type' => $a->freight_rate_type ?? 'per_charged_weight',

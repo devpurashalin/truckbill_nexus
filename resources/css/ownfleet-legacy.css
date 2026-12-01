@@ -1,0 +1,1497 @@
+/* Legacy TruckBill OwnFleet UI reconstruction — exact layout, compactness & tokens */
+.ownfleet-legacy-root {
+    --radius: 12px;
+    --border: var(--brand-border, #e2e8f0);
+    --shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --primary: #0d6efd;
+    --primary-dark: #0a58ca;
+    --success: #198754;
+    --success-dark: #146c43;
+    --warning: #fd7e14;
+    --danger: #dc3545;
+    --text: var(--brand-text-primary, #334155);
+    --muted: var(--brand-text-muted, #64748b);
+    --fs-title: 0.9rem;
+    --fs-desc: 0.72rem;
+    --fs-label: 0.68rem;
+    --fs-input: 0.8rem;
+    --fs-meta: 0.7rem;
+    --fs-btn: 0.78rem;
+    --fs-value: 0.86rem;
+    --fs-hint: 0.76rem;
+    --input-min-h: 34px;
+}
+
+/* ── Section 1 Bottom Metric Cards Strip (End Date + Meter + Diesel + Fuel Avg) ── */
+.trf-vehicle-info {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.trf-vehicle-info--five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.trf-vehicle-info--metrics {
+    --metrics-label-h: 2.4rem;
+    --metrics-value-h: 32px;
+    --metrics-meta-h: auto;
+    align-items: stretch;
+}
+
+.trf-vehicle-info__item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 0;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fafafa;
+}
+
+.trf-vehicle-info__item--editable {
+    background: #fff;
+}
+
+.trf-vehicle-info__item--error {
+    border-color: #ef4444;
+    background: #fff5f5;
+}
+
+.trf-vehicle-info--metrics .trf-vehicle-info__item {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    column-gap: 8px;
+    align-items: start;
+    padding: 8px 10px;
+}
+
+.trf-vehicle-info--metrics .trf-vehicle-info__icon {
+    grid-column: 1;
+    grid-row: 1;
+    margin-top: 0;
+}
+
+.trf-vehicle-info--metrics .trf-vehicle-info__field {
+    grid-column: 2;
+    display: grid;
+    grid-template-rows: minmax(var(--metrics-label-h), auto) var(
+            --metrics-value-h
+        ) var(--metrics-meta-h);
+    row-gap: 4px;
+    align-content: start;
+    align-items: start;
+    min-width: 0;
+}
+
+.trf-vehicle-info__icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 7px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--bg, #f1f5f9);
+    color: var(--ic, #475569);
+}
+
+.trf-vehicle-info__name {
+    display: block;
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: #64748b;
+    line-height: 1.2;
+}
+
+.trf-vehicle-info__optional {
+    font-weight: 500;
+    color: #9ca3af;
+}
+
+.trf-vehicle-info--metrics .trf-vehicle-info__value {
+    grid-row: 2;
+    display: flex;
+    align-items: stretch;
+    min-height: var(--metrics-value-h);
+    height: var(--metrics-value-h);
+}
+
+.trf-input {
+    width: 100%;
+    min-height: 30px;
+    padding: 4px 8px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 7px;
+    font-size: 0.8rem;
+    font-family: inherit;
+    background: #fff;
+    color: #0f172a;
+    transition:
+        border-color 0.15s,
+        box-shadow 0.15s;
+}
+
+.trf-input:focus {
+    outline: none;
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.14);
+}
+
+.trf-input:disabled {
+    background: #f8fafc;
+    color: #94a3b8;
+    cursor: not-allowed;
+}
+
+.trf-vehicle-info--metrics .trf-input--metric {
+    width: 100%;
+    min-height: var(--metrics-value-h);
+    height: var(--metrics-value-h);
+    padding: 3px 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    background: #fff;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 6px;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+.trf-vehicle-info--metrics .trf-input--metric.trf-input--error {
+    border-color: #dc3545;
+    box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.12);
+}
+
+.trf-vehicle-info--metrics .trf-vehicle-info__meta-slot {
+    grid-row: 3;
+    display: flex;
+    align-items: flex-start;
+    padding-top: 2px;
+    min-height: 1.15em;
+}
+
+.trf-vehicle-info__meta {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: baseline;
+    gap: 3px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.trf-vehicle-info__meta-label {
+    font-size: 0.6rem;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.trf-vehicle-info__meta-val {
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.trf-vehicle-info__val {
+    display: block;
+    margin-top: 1px;
+    font-size: 0.86rem;
+    font-weight: 800;
+    color: #1e293b;
+    line-height: 1.2;
+}
+
+.trf-vehicle-info__val--profit {
+    color: #16a34a;
+}
+
+.trf-vehicle-info__val--loss {
+    color: #dc2626;
+}
+
+/* ── Warning / Info Banners ── */
+.trf-alert {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 500;
+}
+
+.trf-alert--warn {
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+}
+
+.trf-alert--danger {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+}
+
+.trf-alert--info {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+}
+
+.trf-alert--ok {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+/* ── Route Type Pill Badge (Section 2 header) ── */
+.trf-route-type-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-width: 6.25rem;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.7rem;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+
+.trf-route-type-badge--round {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.trf-route-type-badge--oneway {
+    background: #eff6ff;
+    color: #1d4ed8;
+    border: 1px solid #bfdbfe;
+}
+
+.trf-route-type-badge--multi {
+    background: #f5f3ff;
+    color: #5b21b6;
+    border: 1px solid #ddd6fe;
+}
+
+/* ── Section 2 Header Buttons ── */
+.trf-route-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.trf-head-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 5px 12px;
+    border-radius: 8px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    line-height: 1.2;
+    font-family: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+        background 0.15s,
+        border-color 0.15s,
+        box-shadow 0.15s,
+        opacity 0.15s;
+}
+
+.trf-head-btn--solid {
+    min-width: 7.5rem;
+    background: #198754;
+    color: #fff;
+    border: 1.5px solid #198754;
+    box-shadow: 0 1px 3px rgba(25, 135, 84, 0.25);
+}
+
+.trf-head-btn--solid:hover:not(:disabled) {
+    background: #146c43;
+    border-color: #146c43;
+}
+
+.trf-head-btn--ghost {
+    background: #fff;
+    color: #146c43;
+    border: 1.5px solid #198754;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+
+.trf-head-btn--ghost:hover:not(:disabled) {
+    background: #f0fdf4;
+}
+
+.trf-head-btn--ghost-neutral {
+    background: #fff;
+    color: #334155;
+    border: 1.5px solid #cbd5e1;
+}
+
+.trf-head-btn--ghost-neutral:hover:not(:disabled) {
+    background: #f8fafc;
+}
+
+.trf-head-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+/* ── Pills ── */
+.trf-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+}
+
+.trf-pill--blue {
+    background: #dbeafe;
+    color: #1d4ed8;
+}
+
+.trf-pill--green {
+    background: #d1e7dd;
+    color: #0f5132;
+}
+
+.trf-pill--red {
+    background: #f8d7da;
+    color: #842029;
+}
+
+.trf-pill--orange {
+    background: #fff3cd;
+    color: #664d03;
+}
+
+.trf-pill--gray {
+    background: #f1f5f9;
+    color: #475569;
+}
+
+/* ── Two-Column Route & Stops Rail Board ── */
+.trf-route-board {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.trf-route-group {
+    display: grid;
+    grid-template-columns: minmax(225px, 248px) minmax(0, 1fr);
+    column-gap: 14px;
+    align-items: stretch;
+}
+
+.trf-route-group__left {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    height: 100%;
+    align-self: stretch;
+}
+
+.trf-route-group__right {
+    display: flex;
+    min-width: 0;
+    min-height: 100%;
+    align-self: stretch;
+}
+
+.trf-route-station {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    column-gap: 10px;
+    align-items: start;
+    flex: 0 0 auto;
+    min-height: 0;
+}
+
+.trf-route-group--primary .trf-route-station--home {
+    flex: 1 1 auto;
+    align-items: stretch;
+}
+
+.trf-route-group--primary .trf-route-station--stop {
+    flex: 0 0 auto;
+    align-self: stretch;
+}
+
+.trf-route-group--stop .trf-route-station {
+    flex: 1 1 auto;
+    align-items: stretch;
+}
+
+.trf-route-board__rail {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    align-self: stretch;
+    min-height: 100%;
+    padding-top: 2px;
+}
+
+.trf-route-board__dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    background: #198754;
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.78rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
+    box-shadow: 0 0 0 3px #fff;
+}
+
+.trf-route-board__dot--empty {
+    background: #fd7e14;
+}
+
+.trf-route-board__line {
+    width: 3px;
+    flex: 1;
+    min-height: 18px;
+    margin-top: 2px;
+    border-radius: 999px;
+    background: #86efac;
+}
+
+.trf-route-board__line--lead {
+    flex: 1 1 auto;
+    min-height: 18px;
+    margin-top: 0;
+    margin-bottom: 2px;
+}
+
+.trf-route-group--stop .trf-route-board__station {
+    align-self: end;
+}
+
+.trf-route-board__station {
+    min-width: 0;
+    width: 100%;
+}
+
+.trf-route-board__label-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    margin-bottom: 5px;
+}
+
+.trf-route-board__label {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #475569;
+}
+
+.trf-route-station-select {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    height: 46px;
+    padding: 6px 10px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.trf-route-station-select:focus {
+    outline: none;
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 3px rgba(13, 110, 253, 0.14);
+}
+
+.trf-route-station-select:disabled {
+    background: #f8fafc;
+    color: #64748b;
+    cursor: not-allowed;
+}
+
+.trf-mini-icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    border: 1px solid #bbf7d0;
+    background: #f0fdf4;
+    color: #15803d;
+    font-size: 0.72rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.trf-mini-icon-btn:hover {
+    background: #dcfce7;
+}
+
+.trf-leg__station-clear {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+    border: 1px solid #e2e8f0;
+    background: #fff;
+    color: #94a3b8;
+    cursor: pointer;
+}
+
+.trf-leg__station-clear:hover:not(:disabled) {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+}
+
+/* ── Stop Details Accordion Card (Right Column) ── */
+.trf-leg__card {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+
+.trf-leg__summary {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 12px;
+    border: none;
+    border-bottom: 1px solid #eef2f7;
+    background: #f8fafc;
+    cursor: pointer;
+    text-align: left;
+    font-family: inherit;
+}
+
+.trf-leg__summary--collapsed {
+    border-bottom: none;
+}
+
+.trf-leg__summary:hover {
+    background: #f1f5f9;
+}
+
+.trf-leg__summary-main {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    min-width: 0;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.trf-leg__summary-stop {
+    color: #1d4ed8;
+    font-weight: 700;
+}
+
+.trf-leg__summary-sep {
+    color: #cbd5e1;
+}
+
+.trf-leg__summary-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.trf-leg__summary-freight {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: #166534;
+}
+
+.trf-leg__summary-freight.is-empty {
+    color: #94a3b8;
+    font-weight: 600;
+}
+
+.trf-leg__fields {
+    --leg-control-h: 34px;
+    --leg-head-h: 20px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    column-gap: 12px;
+    row-gap: 8px;
+    align-items: end;
+    padding: 10px 12px 8px;
+    min-width: 0;
+}
+
+.trf-leg__cargo-row {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns:
+        minmax(0, 1.45fr)
+        minmax(0, 0.85fr)
+        minmax(0, 0.72fr)
+        minmax(0, 0.82fr)
+        minmax(0, 0.82fr)
+        minmax(0, 1.2fr);
+    column-gap: 10px;
+    align-items: end;
+    min-width: 0;
+}
+
+.trf-lf {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+}
+
+.trf-field-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: var(--leg-head-h, 20px);
+}
+
+.trf-lf__lbl {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trf-pf__req {
+    color: #dc2626;
+    margin-left: 2px;
+}
+
+.trf-leg__fields .trf-input,
+.trf-leg__fields select.trf-input {
+    height: var(--leg-control-h);
+    min-height: var(--leg-control-h);
+    max-height: var(--leg-control-h);
+    font-size: 0.74rem;
+    padding: 4px 8px;
+}
+
+.trf-leg__fields button[role='combobox'] {
+    height: var(--leg-control-h) !important;
+    min-height: var(--leg-control-h) !important;
+    font-size: 0.74rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.trf-num-field {
+    position: relative;
+}
+
+.trf-num-field--prefix .trf-input {
+    padding-left: 22px;
+}
+
+.trf-num-field__prefix {
+    position: absolute;
+    left: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #64748b;
+    pointer-events: none;
+}
+
+.trf-lf--freight .trf-num-field {
+    background: linear-gradient(180deg, #f0fdf4 0%, #ecfdf5 100%);
+    border: 1.5px solid #4ade80;
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(22, 101, 52, 0.08);
+}
+
+.trf-lf--freight .trf-num-field .trf-input {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: #14532d;
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.trf-lf--freight .trf-num-field__prefix {
+    font-weight: 700;
+    color: #15803d;
+}
+
+.trf-same-cust {
+    display: flex;
+    align-items: center;
+    height: 34px;
+    padding: 0 10px;
+    font-size: 0.74rem;
+    font-weight: 500;
+    color: #475569;
+    border: 1.5px dashed #cbd5e1;
+    border-radius: 7px;
+    background: #f9fafb;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.trf-switch-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 20px;
+    padding: 0 6px 0 3px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.58rem;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.trf-switch-pill.is-on {
+    border-color: #93c5fd;
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.trf-switch-pill__track {
+    position: relative;
+    width: 20px;
+    height: 12px;
+    border-radius: 999px;
+    background: #cbd5e1;
+    transition: background 0.15s;
+}
+
+.trf-switch-pill.is-on .trf-switch-pill__track {
+    background: #0d6efd;
+}
+
+.trf-switch-pill__thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #fff;
+    transition: transform 0.15s;
+}
+
+.trf-switch-pill.is-on .trf-switch-pill__thumb {
+    transform: translateX(8px);
+}
+
+/* ── Stop Card Bottom Meta Strip ── */
+.trf-leg__meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: auto;
+    padding: 7px 12px;
+    border-top: 1px solid #eef2f7;
+    background: #f8fafc;
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #475569;
+}
+
+.trf-leg__meta-group {
+    display: inline-flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+}
+
+.trf-leg__meta-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.trf-meta-input {
+    height: 28px;
+    padding: 2px 8px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 6px;
+    background: #fff;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.trf-meta-input:focus {
+    outline: none;
+    border-color: #0d6efd;
+}
+
+.trf-add-stop-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    min-height: 36px;
+    border: 2px dashed #d1d5db;
+    border-radius: 10px;
+    padding: 6px 14px;
+    cursor: pointer;
+    background: transparent;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #198754;
+    transition: all 0.15s;
+}
+
+.trf-add-stop-row:hover {
+    border-color: #198754;
+    background: rgba(209, 231, 221, 0.25);
+}
+
+/* ── Section 3 Trip Summary (Performance Card + 6 Metrics) ── */
+.trf-summary-compact {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.trf-summary-metrics {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.trf-summary-metrics__item {
+    min-width: 0;
+    padding: 7px 9px;
+    gap: 7px;
+}
+
+.trf-summary-metrics__item .trf-vehicle-info__icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+}
+
+.trf-summary-metrics__text {
+    min-width: 0;
+    flex: 1;
+}
+
+.trf-summary-metrics__item .trf-vehicle-info__name {
+    font-size: 0.6rem;
+    line-height: 1.15;
+}
+
+.trf-summary-metrics__item .trf-vehicle-info__val {
+    font-size: 0.76rem;
+    font-weight: 800;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.trf-summary-metrics__item--hero {
+    background: #f8fbff;
+    border-color: #bfdbfe;
+}
+
+.trf-summary-loadmix {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.trf-summary-loadmix__line {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.trf-summary-loadmix__key {
+    font-size: 0.6rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.trf-summary-loadmix__val {
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #1e293b;
+}
+
+/* ── Diesel Performance Card (Legacy TripDieselPerformanceCard) ── */
+.ownfleet-legacy-root .trip-performance-card {
+    border-width: 1px;
+    border-style: solid;
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.ownfleet-legacy-root .trip-performance-card--pending {
+    border-color: #ced4da;
+}
+
+.ownfleet-legacy-root .trip-performance-card--under {
+    border-color: #f1aeb5;
+}
+
+.ownfleet-legacy-root .trip-performance-card--within {
+    border-color: #9ec5fe;
+}
+
+.ownfleet-legacy-root .trip-performance-card--over {
+    border-color: #a3cfbb;
+}
+
+.ownfleet-legacy-root .trip-performance-card__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 8px 14px;
+    color: #fff;
+}
+
+.ownfleet-legacy-root
+    .trip-performance-card--pending
+    .trip-performance-card__header {
+    background: linear-gradient(135deg, #6c757d 0%, #5c636a 100%);
+}
+
+.ownfleet-legacy-root
+    .trip-performance-card--under
+    .trip-performance-card__header {
+    background: linear-gradient(135deg, #dc3545 0%, #b02a37 100%);
+}
+
+.ownfleet-legacy-root
+    .trip-performance-card--within
+    .trip-performance-card__header {
+    background: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+}
+
+.ownfleet-legacy-root
+    .trip-performance-card--over
+    .trip-performance-card__header {
+    background: linear-gradient(135deg, #198754 0%, #146c43 100%);
+}
+
+.ownfleet-legacy-root .trip-performance-card__title {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #fff;
+}
+
+.ownfleet-legacy-root .trip-performance-card__badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.18);
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: #fff;
+}
+
+.ownfleet-legacy-root .trip-performance-card__body {
+    padding: 10px 14px;
+}
+
+.ownfleet-legacy-root .trip-performance-metrics {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 0;
+    overflow-x: auto;
+}
+
+.ownfleet-legacy-root .trip-performance-metrics__item {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    flex: 1 1 0;
+    min-width: 110px;
+    padding: 4px 10px;
+    border: none;
+    border-radius: 0;
+    background: transparent;
+    text-align: center;
+}
+
+.ownfleet-legacy-root .trip-performance-metrics__item:first-child {
+    padding-left: 0;
+}
+
+.ownfleet-legacy-root .trip-performance-metrics__label {
+    font-size: 0.7rem;
+    color: #6c757d;
+    margin-bottom: 3px;
+    white-space: nowrap;
+}
+
+.ownfleet-legacy-root .trip-performance-metrics__label--with-info {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+.ownfleet-legacy-root .trip-performance-metrics__value {
+    font-size: 0.94rem;
+    font-weight: 700;
+    color: #212529;
+    white-space: nowrap;
+}
+
+.trip-performance-metrics__value--under {
+    color: #dc3545;
+}
+
+.trip-performance-metrics__value--within {
+    color: #0d6efd;
+}
+
+.trip-performance-metrics__value--over {
+    color: #198754;
+}
+
+.trip-performance-metrics__value--muted {
+    color: #6c757d;
+}
+
+.trip-performance-metrics__divider {
+    width: 1px;
+    align-self: stretch;
+    background: #dee2e6;
+    flex-shrink: 0;
+}
+
+.trip-performance-metrics__divider--amount {
+    width: 0;
+    border-left: 1px dashed #ced4da;
+    background: transparent;
+    margin: 0 4px;
+}
+
+.trip-performance-status {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+}
+
+.trip-performance-status--pending {
+    background: #f8f9fa;
+    color: #495057;
+}
+
+.trip-performance-status--under {
+    background: #f8d7da;
+    color: #842029;
+}
+
+.trip-performance-status--within {
+    background: #cfe2ff;
+    color: #084298;
+}
+
+.trip-performance-status--over {
+    background: #d1e7dd;
+    color: #0f5132;
+}
+
+/* ── Multi-Point Pickups & Drops (Legacy TripMultiPointRouteBuilder) ── */
+.tmp-builder {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.tmp-section-title {
+    margin: 2px 0 4px;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.tmp-card {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    overflow: hidden;
+}
+
+.tmp-drop-card {
+    border-left: 3px solid #198754;
+}
+
+.tmp-pickup__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 12px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.tmp-pickup__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 10px;
+}
+
+.tmp-pickup__code {
+    font-size: 0.8rem;
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.tmp-pickup__code--drop {
+    color: #146c43;
+}
+
+.tmp-pickup__meta {
+    font-size: 0.72rem;
+    color: #64748b;
+}
+
+.tmp-fields {
+    display: grid;
+    gap: 8px 10px;
+    padding: 9px 12px;
+    align-items: end;
+}
+
+.tmp-fields--pickup {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(
+            0,
+            1.1fr
+        ) minmax(5.5rem, 0.55fr) minmax(7.5rem, 0.75fr);
+}
+
+.tmp-fields--drop {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+
+.tmp-allocations {
+    border-top: 1px solid #e2e8f0;
+    padding: 8px 12px 10px;
+    background: #f8fafc;
+}
+
+.tmp-allocations__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+
+.tmp-allocations__title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.tmp-allocation {
+    margin-bottom: 8px;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.tmp-allocation:last-child {
+    margin-bottom: 0;
+}
+
+.tmp-allocation__line {
+    display: grid;
+    gap: 6px 8px;
+    align-items: end;
+}
+
+.tmp-allocation__line--primary {
+    grid-template-columns: minmax(0, 1.55fr) minmax(5.5rem, 0.5fr) minmax(
+            5.5rem,
+            0.5fr
+        ) minmax(6.5rem, 0.6fr) 28px;
+}
+
+.tmp-allocation__line--cargo {
+    margin-top: 6px;
+    grid-template-columns: minmax(5.5rem, 0.55fr) minmax(5rem, 0.5fr) minmax(
+            0,
+            1.1fr
+        ) minmax(7.5rem, 0.7fr) minmax(8rem, 0.85fr);
+}
+
+.tmp-builder .trf-input,
+.tmp-builder select.trf-input {
+    height: 34px;
+    min-height: 34px;
+    font-size: 0.76rem;
+}
+
+.tmp-builder button[role='combobox'] {
+    height: 34px !important;
+    min-height: 34px !important;
+    font-size: 0.76rem !important;
+}
+
+/* ── Confirmation Modal (Legacy TripSaveConfirmModal) ── */
+.tscm__section {
+    margin-bottom: 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    overflow: hidden;
+}
+
+.tscm__section-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.tscm__meta {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.tscm__meta-item {
+    padding: 7px 12px;
+    border-right: 1px solid #f1f5f9;
+    border-bottom: 1px solid #f1f5f9;
+    min-width: 0;
+}
+
+.tscm__meta-item:nth-child(4n) {
+    border-right: 0;
+}
+
+.tscm__meta-item--changed {
+    background: #fffbeb;
+}
+
+.tscm__meta-label {
+    display: block;
+    font-size: 0.68rem;
+    color: #64748b;
+    margin-bottom: 2px;
+}
+
+.tscm__meta-value {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #0f172a;
+    word-break: break-word;
+}
+
+.tscm__meta-value--accent {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 5px;
+    background: rgba(45, 140, 255, 0.1);
+    color: #1d4ed8;
+}
+
+.tscm__table-wrap {
+    overflow-x: auto;
+}
+
+.tscm__table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.tscm__table thead th {
+    white-space: nowrap;
+    background: #f8fafc;
+    font-size: 0.67rem;
+    font-weight: 600;
+    color: #64748b;
+    border-bottom: 1px solid #e2e8f0;
+    padding: 5px 7px;
+    text-align: left;
+}
+
+.tscm__table td {
+    font-size: 0.73rem;
+    vertical-align: middle;
+    padding: 6px 7px;
+    border-bottom: 1px solid #f1f5f9;
+    white-space: nowrap;
+}
+
+.tscm__table tr:last-child td {
+    border-bottom: none;
+}
+
+.tscm__table-row--changed {
+    background: #fffbeb;
+}
+
+.tscm__amount {
+    display: inline-block;
+    font-weight: 700;
+    color: #1d4ed8;
+    background: rgba(45, 140, 255, 0.1);
+    border-radius: 5px;
+    padding: 1px 6px;
+}
+
+.tscm__totals {
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.tscm__total {
+    min-width: 0;
+    text-align: center;
+    padding: 7px 4px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+}
+
+.tscm__total--profit {
+    background: rgba(47, 179, 111, 0.08);
+    border-color: rgba(47, 179, 111, 0.25);
+}
+
+.tscm__total-label {
+    display: block;
+    font-size: 0.62rem;
+    color: #64748b;
+    margin-bottom: 2px;
+}
+
+.tscm__total strong {
+    font-size: 0.8rem;
+    color: #0f172a;
+}
+
+/* ── Responsive Breakpoints ── */
+@media (max-width: 1199px) {
+    .trf-vehicle-info--five,
+    .trf-vehicle-info--metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .trf-summary-metrics {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .tmp-fields--pickup {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .tscm__meta {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .tscm__totals {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 991px) {
+    .trf-route-group {
+        grid-template-columns: 1fr;
+        row-gap: 10px;
+    }
+
+    .trf-leg__fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .trf-leg__cargo-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        row-gap: 8px;
+    }
+}
+
+@media (max-width: 767px) {
+    .trf-vehicle-info--five,
+    .trf-vehicle-info--metrics,
+    .trf-summary-metrics,
+    .tmp-fields--pickup,
+    .tmp-fields--drop,
+    .tmp-allocation__line--primary,
+    .tmp-allocation__line--cargo,
+    .tscm__meta,
+    .tscm__totals {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

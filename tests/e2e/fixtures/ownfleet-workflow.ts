@@ -197,22 +197,11 @@ export async function createOwnFleetLrViaUi(
         'select[name="route_legs[0][goods_type_id]"]',
         0,
     );
-    await selectOptionAt(
-        page,
-        'select[name="route_legs[0][package_type_id]"]',
-        0,
-    );
-    await page
-        .locator('input[name="route_legs[0][goods_description]"]')
-        .fill(goodsDescription);
-    await page.locator('#leg_0_units').fill('1');
-    // Operational entry is MT; 1.000 MT → 1000 KG canonical storage.
     await page.locator('#leg_0_actual_weight').fill('1');
-    await page.locator('#leg_0_charged_weight').fill('1');
-    await page.locator('#leg_0_freight_rate').fill('15000');
+    await page.locator('#leg_0_rate').fill('15000');
 
-    await page.getByRole('button', { name: 'Save Bilty' }).click();
-    await confirmFormDialog(page);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await confirmOwnFleetDialog(page, 'Yes, Save Bilty');
     await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/, {
         timeout: 30_000,
     });

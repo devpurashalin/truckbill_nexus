@@ -39,7 +39,7 @@ test.describe('OwnFleet Receipt Details layout', () => {
         await expect(page.getByTestId('trip-type-round_trip')).toBeVisible();
         await expect(page.getByTestId('trip-type-multi_point')).toBeVisible();
         await expect(
-            page.getByTestId('ownfleet-round-trip-section'),
+            page.getByTestId('ownfleet-one-way-section'),
         ).toBeVisible();
         await expect(
             page.getByTestId('trip-start-date-from-bilty'),
@@ -48,5 +48,9 @@ test.describe('OwnFleet Receipt Details layout', () => {
         await expect(page.locator('input[type="datetime-local"]')).toHaveCount(
             0,
         );
+        await page.getByTestId('trip-type-round_trip').click();
+        await expect(
+            page.getByTestId('ownfleet-round-trip-section'),
+        ).toBeVisible();
     });
 });

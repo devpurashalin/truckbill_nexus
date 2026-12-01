@@ -1,0 +1,197 @@
+import { ChevronDown } from 'lucide-react';
+import { useState } from 'react';
+import InputError from '@/components/input-error';
+import { SearchablePartySelect } from '@/components/searchable-party-select';
+import { normalizeEditableDecimal } from '@/lib/operational-weight';
+import type { OwnFleetTripPlanningState } from '@/lib/ownfleet-trip';
+import { cn } from '@/lib/utils';
+
+type Props = {
+    planning: OwnFleetTripPlanningState;
+    onChangePlanning: (patch: Partial<OwnFleetTripPlanningState>) => void;
+    referenceByPartyId: string;
+    referenceByPartyName?: string | null;
+    referenceByText: string;
+    onReferencePartyChange: (nextId: string, nextText?: string) => void;
+    partiesOptionsUrl?: string | null;
+    partiesStoreUrl?: string | null;
+    partiesCreateUrl?: string | null;
+    errors: Record<string, string | undefined>;
+};
+
+export function OwnFleetAdvancedSection({
+    planning,
+    onChangePlanning,
+    referenceByPartyId,
+    referenceByPartyName,
+    referenceByText,
+    onReferencePartyChange,
+    partiesOptionsUrl,
+    partiesStoreUrl,
+    partiesCreateUrl,
+    errors,
+}: Props) {
+    const [open, setOpen] = useState(
+        Boolean(
+            planning.ending_odometer ||
+            referenceByPartyId ||
+            planning.planning_notes,
+        ),
+    );
+
+    return (
+        <section
+            className={cn(
+                'lrf-section lrf-section--collapsible ownfleet-legacy-root',
+                open && 'lrf-section--open',
+            )}
+            data-testid="ownfleet-advanced-section"
+        >
+            <button
+                type="button"
+                className="lrf-section__head lrf-section__head--plain lrf-section__head--toggle w-full"
+                aria-expanded={open}
+                onClick={() => setOpen((v) => !v)}
+            >
+                <div className="lrf-section__head-left">
+                    <div
+                        className="lrf-step-num lrf-step-num--gray"
+                        aria-hidden
+                    >
+                        4
+                    </div>
+                    <div>
+                        <h2 className="lrf-section__title">
+                            Reference, End Meter &amp; Notes
+                        </h2>
+                        <p className="lrf-section__desc">
+                            End meter reading, optional reference party and trip
+                            notes
+                        </p>
+                    </div>
+                </div>
+                <ChevronDown
+                    className={cn(
+                        'size-4 text-slate-500 transition-transform duration-200',
+                        open && 'rotate-180',
+                    )}
+                    aria-hidden
+                />
+            </button>
+
+            <div className={cn('lrf-section__body', !open && 'hidden')}>
+                <div className="grid gap-3 md:grid-cols-3">
+                    {/* End Meter Reading */}
+                    <div className="trf-lf">
+                        <label
+                            htmlFor="ending_odometer"
+                            className="trf-lf__lbl text-xs"
+                        >
+                            End Meter Reading
+                        </label>
+                        <input
+                            id="ending_odometer"
+                            name="ending_odometer"
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="0"
+                            value={planning.ending_odometer}
+                            onChange={(e) =>
+                                onChangePlanning({
+                                    ending_odometer: normalizeEditableDecimal(
+                                        e.target.value,
+                                        1,
+                                    ),
+                                })
+                            }
+                            className="trf-input h-9"
+                        />
+                        <InputError message={errors.ending_odometer} />
+                    </div>
+
+                    {/* Reference */}
+                    <div className="trf-lf">
+                        <SearchablePartySelect
+                            id="reference_by_party_id"
+                            name="reference_by_party_id"
+                            label="Reference"
+                            options={
+                                referenceByPartyId
+                                    ? [
+                                          {
+                                              id: referenceByPartyId,
+                                              name:
+                                                  referenceByPartyName ??
+                                                  referenceByPartyId,
+                                          },
+                                      ]
+                                    : []
+                            }
+                            value={referenceByPartyId}
+                            onValueChange={(next) => {
+                                onReferencePartyChange(
+                                    next,
+                                    next === '' ? '' : undefined,
+                                );
+                            }}
+                            onPartyChange={(party) => {
+                                if (party) {
+                                    onReferencePartyChange(
+                                        party.id,
+                                        party.name,
+                                    );
+                                }
+                            }}
+                            searchUrl={partiesOptionsUrl}
+                            role="general_vendor"
+                            roles={[
+                                'general_vendor',
+                                'customer',
+                                'transporter',
+                            ]}
+                            createStoreUrl={partiesStoreUrl}
+                            createHref={partiesCreateUrl}
+                            createLabel="Add"
+                            createRole="customer"
+                            emptyMessage="Select reference"
+                        />
+                        {referenceByText && !referenceByPartyId ? (
+                            <p className="text-[11px] text-slate-500">
+                                Historical: {referenceByText}
+                            </p>
+                        ) : null}
+                        <input
+                            type="hidden"
+                            name="reference_by"
+                            value={referenceByText}
+                        />
+                    </div>
+
+                    {/* Trip Notes */}
+                    <div className="trf-lf">
+                        <label
+                            htmlFor="planning_notes"
+                            className="trf-lf__lbl text-xs"
+                        >
+                            Trip Notes
+                        </label>
+                        <input
+                            id="planning_notes"
+                            name="planning_notes"
+                            type="text"
+                            value={planning.planning_notes}
+                            onChange={(e) =>
+                                onChangePlanning({
+                                    planning_notes: e.target.value,
+                                })
+                            }
+                            placeholder="Optional notes, instructions, or remarks for this trip..."
+                            className="trf-input h-9"
+                        />
+                        <InputError message={errors.planning_notes} />
+                    </div>
+                </div>
+            </div>
+        </section>
+    );
+}

@@ -61,6 +61,7 @@ export type OwnFleetTripPlanningState = {
     start_at: string;
     expected_end_at: string;
     planned_starting_odometer: string;
+    ending_odometer: string;
     expected_distance: string;
     planned_diesel_liters: string;
     diesel_rate_per_liter: string;
@@ -139,6 +140,7 @@ export function emptyOwnFleetPlanningState(
         start_at: `${todayDate}T00:00`,
         expected_end_at: '',
         planned_starting_odometer: '',
+        ending_odometer: '',
         expected_distance: '',
         planned_diesel_liters: '',
         diesel_rate_per_liter: '',
@@ -479,6 +481,122 @@ export function calculateDieselBudget(
         return null;
     }
     return roundTo(liters * rate, 2);
+}
+
+export type OwnFleetDieselPerformance = {
+    planned_mileage_km_per_liter: number;
+    planned_diesel_liters: number;
+    diesel_rate_per_liter: number | null;
+    total_trip_cost: number | null;
+    expected_total_km: number;
+    actual_total_km: number | null;
+    rate_per_km: number | null;
+    unused_km: number | null;
+    extra_km: number | null;
+    remaining_amount: number | null;
+    performance_status: 'over' | 'under' | 'within' | 'pending';
+    unused_diesel_liters: number | null;
+    extra_diesel_liters: number | null;
+    extra_diesel_cost: number | null;
+};
+
+/** Legacy `tripFuelCalculator.js`: End - Start when valid end >= start and start > 0. */
+export function calculateExpectedRunningKm(
+    startMeterRaw: string | number | null | undefined,
+    endMeterRaw: string | number | null | undefined,
+): number | null {
+    const start = parseNumeric(String(startMeterRaw ?? ''));
+    const endStr = String(endMeterRaw ?? '').trim();
+    if (endStr === '') {
+        return null;
+    }
+    const end = parseNumeric(endStr);
+    if (start === null || start <= 0 || end === null || end < start) {
+        return null;
+    }
+    return roundTo(end - start, 2);
+}
+
+/** Legacy `TripFuelCalculator.calculatePerformanceSummary`. */
+export function calculateDieselPerformanceSummary(params: {
+    plannedMileageKmPerLiter?: string | number | null;
+    plannedDieselLiters?: string | number | null;
+    dieselRatePerLiter?: string | number | null;
+    actualTotalKm?: string | number | null;
+}): OwnFleetDieselPerformance | null {
+    const plannedMileage = Number(params.plannedMileageKmPerLiter ?? 0);
+    const plannedDiesel = Number(params.plannedDieselLiters ?? 0);
+    const dieselRate = Number(params.dieselRatePerLiter ?? 0);
+    const actualKm = Number(params.actualTotalKm ?? 0);
+
+    if (
+        !Number.isFinite(plannedMileage) ||
+        plannedMileage <= 0 ||
+        !Number.isFinite(plannedDiesel) ||
+        plannedDiesel <= 0
+    ) {
+        return null;
+    }
+
+    const expectedTotalKm =
+        calculateExpectedTotalKm(plannedDiesel, plannedMileage) ?? 0;
+    const totalTripCost =
+        dieselRate > 0 ? roundTo(plannedDiesel * dieselRate, 2) : null;
+    const ratePerKm =
+        totalTripCost !== null && expectedTotalKm > 0
+            ? roundTo(totalTripCost / expectedTotalKm, 2)
+            : null;
+    const hasActual = Number.isFinite(actualKm) && actualKm > 0;
+
+    let extraKm = 0;
+    let unusedKm = 0;
+    let performanceStatus: OwnFleetDieselPerformance['performance_status'] =
+        hasActual ? 'within' : 'pending';
+
+    if (hasActual) {
+        const diffKm = roundTo(actualKm - expectedTotalKm, 2);
+        if (diffKm > 0) {
+            extraKm = diffKm;
+            performanceStatus = 'over';
+        } else if (diffKm < 0) {
+            unusedKm = Math.abs(diffKm);
+            performanceStatus = 'under';
+        }
+    }
+
+    const extraDiesel =
+        extraKm > 0 && plannedMileage > 0
+            ? roundTo(extraKm / plannedMileage, 2)
+            : 0;
+    const unusedDiesel =
+        unusedKm > 0 && plannedMileage > 0
+            ? roundTo(unusedKm / plannedMileage, 2)
+            : 0;
+    const extraDieselCost =
+        extraDiesel > 0 && dieselRate > 0
+            ? roundTo(extraDiesel * dieselRate, 2)
+            : 0;
+    const remainingAmount =
+        unusedKm > 0 && ratePerKm !== null
+            ? roundTo(unusedKm * ratePerKm, 2)
+            : 0;
+
+    return {
+        planned_mileage_km_per_liter: roundTo(plannedMileage, 2),
+        planned_diesel_liters: roundTo(plannedDiesel, 2),
+        diesel_rate_per_liter: dieselRate > 0 ? roundTo(dieselRate, 2) : null,
+        total_trip_cost: totalTripCost,
+        expected_total_km: expectedTotalKm,
+        actual_total_km: hasActual ? roundTo(actualKm, 2) : null,
+        rate_per_km: ratePerKm,
+        unused_km: hasActual ? roundTo(unusedKm, 2) : null,
+        extra_km: hasActual ? extraKm : null,
+        remaining_amount: hasActual ? remainingAmount : null,
+        performance_status: performanceStatus,
+        unused_diesel_liters: hasActual ? unusedDiesel : null,
+        extra_diesel_liters: hasActual ? extraDiesel : null,
+        extra_diesel_cost: hasActual ? extraDieselCost : null,
+    };
 }
 
 export function calculateRatePerKm(
@@ -1031,7 +1149,10 @@ export function hydrateRoundTripLegsFromServer(
             goods_type_id: leg.goods_type_id ?? '',
             package_type_id: leg.package_type_id ?? '',
             goods_description: leg.goods_description ?? '',
-            package_count: leg.package_count ?? '',
+            package_count:
+                leg.package_count && parseNumeric(leg.package_count) !== null
+                    ? String(Math.round(parseNumeric(leg.package_count) ?? 0))
+                    : '',
             actual_weight: actualMt,
             charged_weight: chargedMt,
             freight_rate_type:
@@ -1126,7 +1247,15 @@ export function hydrateMultiPointFromServer(
                           goods_type_id: a.goods_type_id ?? '',
                           package_type_id: a.package_type_id ?? '',
                           goods_description: a.goods_description ?? '',
-                          package_count: a.package_count ?? '',
+                          package_count:
+                              a.package_count &&
+                              parseNumeric(a.package_count) !== null
+                                  ? String(
+                                        Math.round(
+                                            parseNumeric(a.package_count) ?? 0,
+                                        ),
+                                    )
+                                  : '',
                           actual_weight: actualMt,
                           charged_weight: chargedMt,
                           freight_rate_type:

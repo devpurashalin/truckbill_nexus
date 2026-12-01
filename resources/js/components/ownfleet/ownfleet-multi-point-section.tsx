@@ -1,9 +1,10 @@
 import {
     AlertTriangle,
     CheckCircle2,
-    FileText,
+    GitFork,
+    Info,
     Plus,
-    Trash2,
+    X,
 } from 'lucide-react';
 import { useLayoutEffect, useRef } from 'react';
 import InputError from '@/components/input-error';
@@ -11,21 +12,13 @@ import {
     SearchablePartySelect,
     type PartyOption,
 } from '@/components/searchable-party-select';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import { computeFreightPreview } from '@/lib/bilty-goods';
+import { formatAmount } from '@/lib/display-format';
 import {
-    computeFreightPreview,
-    isUnitsRequired,
-    type BiltyGoodsFieldSource,
-} from '@/lib/bilty-goods';
-import { formatAmount, formatWeightMt } from '@/lib/display-format';
-import {
-    FREIGHT_RATE_TYPE_OPTIONS,
-    freightRateTypeLabel,
-} from '@/lib/freight-rate-type-options';
-import { formatFixed, mtToKg, parseNumeric } from '@/lib/operational-weight';
+    mtToKg,
+    normalizeEditableDecimal,
+    parseNumeric,
+} from '@/lib/operational-weight';
 import {
     computeMultiPointBalance,
     emptyMultiPointAllocation,
@@ -38,14 +31,8 @@ import {
     type MultiPointPickupDraft,
 } from '@/lib/ownfleet-trip';
 import { cn } from '@/lib/utils';
-import {
-    LrfInnerPanel,
-    LrfSummaryMetrics,
-} from '@/pages/branch/lorry-receipts/lr-form-sections';
 
 type NamedOption = { id: string; name: string };
-type RateOption = { value: string; label: string };
-type ChargeRow = { description: string; amount: string };
 
 type Props = {
     pickups: MultiPointPickupDraft[];
@@ -54,22 +41,11 @@ type Props = {
         pickups: MultiPointPickupDraft[],
         drops: MultiPointDropDraft[],
     ) => void;
-    charges: ChargeRow[];
-    onChangeCharges: (next: ChargeRow[]) => void;
     stations: NamedOption[];
     consignors: PartyOption[];
     consignees: PartyOption[];
     goodsTypes: NamedOption[];
-    packageTypes: NamedOption[];
-    rateTypeOptions: RateOption[];
     defaultPickupDate: string;
-    billingCustomerName?: string | null;
-    siblingBilties?: Array<{
-        id: string;
-        lr_number: string;
-        trip_pickup_code?: string | null;
-        trip_drop_code?: string | null;
-    }>;
     mayViewFreight: boolean;
     canQuickCreateStations?: boolean;
     canQuickCreateCatalogues?: boolean;
@@ -84,75 +60,15 @@ type Props = {
     errors: Record<string, string | undefined>;
 };
 
-const fieldClass =
-    'flex h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm';
-
-function AllocationPickupSelect({
-    id,
-    value,
-    onValueChange,
-    choices,
-}: {
-    id: string;
-    value: string;
-    onValueChange: (pickupIndex: string) => void;
-    choices: Array<{ key: string; index: number; label: string }>;
-}) {
-    const ref = useRef<HTMLSelectElement>(null);
-    const hasSelection = choices.some(
-        (choice) => String(choice.index) === value,
-    );
-    const selected = hasSelection ? value : '';
-
-    useLayoutEffect(() => {
-        const el = ref.current;
-        if (!el || selected === '' || el.value === selected) {
-            return;
-        }
-
-        // Option values are pickup indexes, which stay stable across the
-        // create and edit pages. The browser still restores a stale value
-        // onto this select id after React commits, which clears a required
-        // field even though the allocation is already bound.
-        el.value = selected;
-    }, [choices, selected]);
-
-    return (
-        <select
-            ref={ref}
-            id={id}
-            className={`${fieldClass} bg-white`}
-            value={selected}
-            data-expected-pickup={selected}
-            autoComplete="off"
-            onChange={(event) => onValueChange(event.target.value)}
-            required
-        >
-            {selected === '' ? <option value="">Select Pickup</option> : null}
-            {choices.map((choice) => (
-                <option key={choice.key} value={String(choice.index)}>
-                    {choice.label}
-                </option>
-            ))}
-        </select>
-    );
-}
-
 export function OwnFleetMultiPointSection({
     pickups,
     drops,
     onChangePickupsAndDrops,
-    charges,
-    onChangeCharges,
     stations,
     consignors,
     consignees,
     goodsTypes,
-    packageTypes,
-    rateTypeOptions,
     defaultPickupDate,
-    billingCustomerName = null,
-    siblingBilties = [],
     mayViewFreight,
     canQuickCreateStations = false,
     canQuickCreateCatalogues = false,
@@ -163,13 +79,8 @@ export function OwnFleetMultiPointSection({
     partiesCreateUrl,
     errors,
 }: Props) {
-    const allowedRateTypes = rateTypeOptions.filter((opt) =>
-        FREIGHT_RATE_TYPE_OPTIONS.some((f) => f.value === opt.value),
-    );
-    const activeRateOptions =
-        allowedRateTypes.length > 0 ? allowedRateTypes : rateTypeOptions;
-
     const sectionRef = useRef<HTMLDivElement>(null);
+
     const balance = computeMultiPointBalance(
         pickups,
         drops,
@@ -178,76 +89,69 @@ export function OwnFleetMultiPointSection({
         consignees,
     );
 
-    useLayoutEffect(() => {
-        const form = sectionRef.current?.closest('form');
-        if (!form) {
-            return;
-        }
-
-        const syncPickupSelects = (event: Event): void => {
-            const target = event.target;
-            form.querySelectorAll<HTMLSelectElement>(
-                'select[data-expected-pickup]',
-            ).forEach((el) => {
-                if (target instanceof Node && el.contains(target)) {
-                    return;
-                }
-                const expected = el.dataset.expectedPickup ?? '';
-                if (expected !== '' && el.value !== expected) {
-                    el.value = expected;
-                }
-            });
-        };
-
-        form.addEventListener('pointerdown', syncPickupSelects, true);
-
-        return () => {
-            form.removeEventListener('pointerdown', syncPickupSelects, true);
-        };
-    }, []);
-
     const pickupIndexMap = new Map<string, number>();
     pickups.forEach((p, idx) => pickupIndexMap.set(p._key, idx));
-
-    useLayoutEffect(() => {
-        const pickupKeys = new Set(pickups.map((pickup) => pickup._key));
-        let changed = false;
-        const nextDrops = drops.map((drop) => {
-            const taken = new Set(
-                drop.allocations
-                    .map((alloc) => alloc.pickup_key)
-                    .filter((key) => pickupKeys.has(key)),
-            );
-            let dropChanged = false;
-            const allocations = drop.allocations.map((alloc) => {
-                if (pickupKeys.has(alloc.pickup_key)) {
-                    return alloc;
-                }
-                const fallback =
-                    pickups.find((pickup) => !taken.has(pickup._key)) ??
-                    pickups[0];
-                if (!fallback) {
-                    return alloc;
-                }
-                taken.add(fallback._key);
-                dropChanged = true;
-                changed = true;
-
-                return { ...alloc, pickup_key: fallback._key };
-            });
-
-            return dropChanged ? { ...drop, allocations } : drop;
-        });
-        if (changed) {
-            onChangePickupsAndDrops(pickups, nextDrops);
-        }
-    }, [drops, onChangePickupsAndDrops, pickups]);
 
     const firstPickupStationId = pickups[0]?.station_id ?? '';
     const firstDropStationId = drops[0]?.station_id ?? '';
 
     const stationName = (id: string) =>
-        stations.find((s) => s.id === id)?.name || 'Select';
+        stations.find((s) => s.id === id)?.name || 'Select station';
+
+    // Default allocation pickup_key to P001 cleanly when empty.
+    useLayoutEffect(() => {
+        if (pickups.length === 0) {
+            return;
+        }
+        const firstKey = pickups[0]._key;
+        let changed = false;
+        const nextDrops = drops.map((d) => ({
+            ...d,
+            allocations: d.allocations.map((a) => {
+                if (
+                    a.pickup_key === '' ||
+                    !pickups.some((p) => p._key === a.pickup_key)
+                ) {
+                    changed = true;
+                    return {
+                        ...a,
+                        pickup_key: firstKey,
+                        goods_type_id:
+                            a.goods_type_id || pickups[0].goods_type_id,
+                    };
+                }
+                return a;
+            }),
+        }));
+        if (changed) {
+            onChangePickupsAndDrops(pickups, nextDrops);
+        }
+    }, [drops, onChangePickupsAndDrops, pickups]);
+
+    const addPickup = () => {
+        const added = emptyMultiPointPickup(defaultPickupDate, pickups.length);
+        const renamed = renumberMultiPointCodes([...pickups, added], drops);
+        onChangePickupsAndDrops(renamed.pickups, renamed.drops);
+    };
+
+    const removePickup = (pickupIndex: number) => {
+        if (pickups.length <= 1) {
+            return;
+        }
+        const removedKey = pickups[pickupIndex]._key;
+        const remaining = pickups.filter((_, i) => i !== pickupIndex);
+        const fallbackKey = remaining[0]?._key ?? '';
+        const cleanedDrops = drops.map((drop) => ({
+            ...drop,
+            allocations: drop.allocations.map((a) =>
+                a.pickup_key === removedKey
+                    ? { ...a, pickup_key: fallbackKey }
+                    : a,
+            ),
+        }));
+        const renamed = renumberMultiPointCodes(remaining, cleanedDrops);
+        onChangePickupsAndDrops(renamed.pickups, renamed.drops);
+    };
 
     const updatePickup = (
         index: number,
@@ -256,91 +160,77 @@ export function OwnFleetMultiPointSection({
         const nextPickups = pickups.map((p, i) =>
             i === index ? { ...p, ...patch } : p,
         );
-        onChangePickupsAndDrops(nextPickups, drops);
-    };
+        // Sync pickup goods type onto linked allocations lacking goods type.
+        const targetKey = pickups[index]._key;
+        const nextDrops =
+            patch.goods_type_id !== undefined
+                ? drops.map((d) => ({
+                      ...d,
+                      allocations: d.allocations.map((a) =>
+                          a.pickup_key === targetKey && !a.goods_type_id
+                              ? {
+                                    ...a,
+                                    goods_type_id: patch.goods_type_id ?? '',
+                                }
+                              : a,
+                      ),
+                  }))
+                : drops;
 
-    const addPickup = () => {
-        const lastDate =
-            pickups[pickups.length - 1]?.pickup_date || defaultPickupDate;
-        const added = emptyMultiPointPickup(lastDate, pickups.length);
-        const renumbered = renumberMultiPointCodes([...pickups, added], drops);
-        onChangePickupsAndDrops(renumbered.pickups, renumbered.drops);
-    };
-
-    const removePickup = (index: number) => {
-        if (pickups.length <= 1) {
-            return;
-        }
-        const removedKey = pickups[index]._key;
-        const nextPickups = pickups.filter((_, i) => i !== index);
-        const fallbackKey = nextPickups[0]?._key ?? '';
-        const nextDrops = drops.map((d) => {
-            const filteredAllocs = d.allocations.filter(
-                (a) => a.pickup_key !== removedKey,
-            );
-            return {
-                ...d,
-                allocations:
-                    filteredAllocs.length > 0
-                        ? filteredAllocs
-                        : [
-                              emptyMultiPointAllocation({
-                                  pickup_key: fallbackKey,
-                              }),
-                          ],
-            };
-        });
-        const renumbered = renumberMultiPointCodes(nextPickups, nextDrops);
-        onChangePickupsAndDrops(renumbered.pickups, renumbered.drops);
-    };
-
-    const updateDrop = (
-        dropIndex: number,
-        patch: Partial<MultiPointDropDraft>,
-    ) => {
-        onChangePickupsAndDrops(
-            pickups,
-            drops.map((d, i) => (i === dropIndex ? { ...d, ...patch } : d)),
-        );
+        onChangePickupsAndDrops(nextPickups, nextDrops);
     };
 
     const addDrop = () => {
-        const unallocatedPickup =
-            pickups.find((p) => {
-                const bal = balance.perPickup.find(
-                    (b) => b.pickup_key === p._key,
-                );
-                return bal && bal.remainingMt > 0.0005;
-            }) ?? pickups[0];
+        const defaultPickup = pickups[0];
         const added = emptyMultiPointDrop(
             drops.length,
-            unallocatedPickup?._key ?? '',
+            defaultPickup?._key ?? '',
+            {
+                allocations: [
+                    emptyMultiPointAllocation({
+                        pickup_key: defaultPickup?._key ?? '',
+                        goods_type_id: defaultPickup?.goods_type_id ?? '',
+                    }),
+                ],
+            },
         );
-        const renumbered = renumberMultiPointCodes(pickups, [...drops, added]);
-        onChangePickupsAndDrops(renumbered.pickups, renumbered.drops);
+        const renamed = renumberMultiPointCodes(pickups, [...drops, added]);
+        onChangePickupsAndDrops(renamed.pickups, renamed.drops);
     };
 
     const removeDrop = (dropIndex: number) => {
         if (drops.length <= 1) {
             return;
         }
-        const nextDrops = drops.filter((_, i) => i !== dropIndex);
-        const renumbered = renumberMultiPointCodes(pickups, nextDrops);
-        onChangePickupsAndDrops(renumbered.pickups, renumbered.drops);
+        const remaining = drops.filter((_, i) => i !== dropIndex);
+        const renamed = renumberMultiPointCodes(pickups, remaining);
+        onChangePickupsAndDrops(renamed.pickups, renamed.drops);
+    };
+
+    const updateDrop = (
+        dropIndex: number,
+        patch: Partial<MultiPointDropDraft>,
+    ) => {
+        const nextDrops = drops.map((d, i) =>
+            i === dropIndex ? { ...d, ...patch } : d,
+        );
+        onChangePickupsAndDrops(pickups, nextDrops);
     };
 
     const addAllocation = (dropIndex: number) => {
         const drop = drops[dropIndex];
         const usedKeys = new Set(drop.allocations.map((a) => a.pickup_key));
-        const candidate =
+        const unusedPickup =
             pickups.find((p) => !usedKeys.has(p._key)) ?? pickups[0];
-        const nextAlloc = emptyMultiPointAllocation({
-            pickup_key: candidate?._key ?? '',
-            goods_type_id: candidate?.goods_type_id ?? '',
-            goods_description: candidate?.goods_description ?? '',
+        if (!unusedPickup) {
+            return;
+        }
+        const newAlloc = emptyMultiPointAllocation({
+            pickup_key: unusedPickup._key,
+            goods_type_id: unusedPickup.goods_type_id,
         });
         updateDrop(dropIndex, {
-            allocations: [...drop.allocations, nextAlloc],
+            allocations: [...drop.allocations, newAlloc],
         });
     };
 
@@ -358,42 +248,31 @@ export function OwnFleetMultiPointSection({
         dropIndex: number,
         allocIndex: number,
         patch: Partial<MultiPointAllocationDraft>,
-        source?: BiltyGoodsFieldSource,
+        syncSource?: 'actual_weight' | 'match_actual' | 'other',
     ) => {
         const drop = drops[dropIndex];
-        const nextAllocs = drop.allocations.map((alloc, i) => {
+        const nextAllocs = drop.allocations.map((a, i) => {
             if (i !== allocIndex) {
-                return alloc;
+                return a;
             }
-            const nextPatch = { ...patch };
+            const nextPatch: Partial<MultiPointAllocationDraft> = { ...patch };
             if (
                 patch.pickup_key !== undefined &&
-                patch.pickup_key !== alloc.pickup_key
+                patch.pickup_key !== a.pickup_key
             ) {
-                const targetPickup = pickups.find(
-                    (p) => p._key === patch.pickup_key,
-                );
-                if (targetPickup) {
-                    if (!alloc.goods_type_id && targetPickup.goods_type_id) {
-                        nextPatch.goods_type_id = targetPickup.goods_type_id;
-                    }
-                    if (
-                        !alloc.goods_description &&
-                        targetPickup.goods_description
-                    ) {
-                        nextPatch.goods_description =
-                            targetPickup.goods_description;
-                    }
+                const target = pickups.find((p) => p._key === patch.pickup_key);
+                if (target && !a.goods_type_id) {
+                    nextPatch.goods_type_id = target.goods_type_id;
                 }
             }
-            return source
-                ? syncAllocationGoods(alloc, nextPatch, source)
-                : { ...alloc, ...nextPatch };
+            return syncSource
+                ? syncAllocationGoods(a, nextPatch, syncSource)
+                : { ...a, ...nextPatch };
         });
         updateDrop(dropIndex, { allocations: nextAllocs });
     };
 
-    const availablePickupOptionsForAllocation = (
+    const pickupOptionsForAlloc = (
         drop: MultiPointDropDraft,
         currentAlloc: MultiPointAllocationDraft,
     ) => {
@@ -409,23 +288,22 @@ export function OwnFleetMultiPointSection({
                     p._key === currentAlloc.pickup_key,
             )
             .map((p) => {
-                const pBal = balance.perPickup.find(
+                const bal = balance.perPickup.find(
                     (b) => b.pickup_key === p._key,
                 );
-                const rem = pBal ? pBal.remainingMt : 0;
+                const rem = bal ? bal.remainingMt : 0;
+                const w = parseNumeric(p.weight) ?? 0;
                 return {
                     key: p._key,
-                    index: pickupIndexMap.get(p._key) ?? 0,
-                    code: p.pickup_code,
-                    label: `${p.pickup_code} · ${stationName(p.station_id)} · ${formatFixed(parseNumeric(p.weight) ?? 0, 3)} MT (Rem ${formatFixed(rem, 3)} MT)`,
+                    label: `${p.pickup_code} · ${stationName(p.station_id)} · ${Number(w.toFixed(3))}t (rem ${Number(rem.toFixed(3))})`,
                 };
             });
     };
 
     return (
-        <div
+        <section
             ref={sectionRef}
-            className="space-y-3"
+            className="lrf-section ownfleet-legacy-root"
             data-testid="ownfleet-multi-point-section"
         >
             <input type="hidden" name="multi_point_mode" value="builder" />
@@ -450,1107 +328,934 @@ export function OwnFleetMultiPointSection({
                 value={drops[0]?.consignee_party_id ?? ''}
             />
 
-            {/* Single Billing Customer Notice + Live Cargo Balance Bar */}
-            <div
-                className={cn(
-                    'flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs',
-                    balance.isBalanced
-                        ? 'border-emerald-300 bg-emerald-50/70 text-emerald-950'
-                        : balance.remainingMt < -0.0005
-                          ? 'border-red-300 bg-red-50/70 text-red-950'
-                          : 'border-amber-300 bg-amber-50/70 text-amber-950',
-                )}
-                data-testid="mp-balance-bar"
-            >
-                <div className="flex flex-wrap items-center gap-3">
-                    <span className="font-semibold">
-                        {billingCustomerName
-                            ? `Billing Customer: ${billingCustomerName} · `
-                            : 'Single Billing Customer per Trip · '}
-                        Generates {balance.generatedBilties.length} connected
-                        Bilt
-                        {balance.generatedBilties.length === 1 ? 'y' : 'ies'}
-                        {siblingBilties.length > 1
-                            ? ` (${siblingBilties.map((b) => b.lr_number).join(', ')})`
-                            : ''}
-                    </span>
-                    <span className="tabular-nums">
-                        Total Pickup:{' '}
-                        <strong>
-                            {formatFixed(balance.totalPickupMt, 3)} MT
-                        </strong>
-                    </span>
-                    <span className="tabular-nums">
-                        Allocated:{' '}
-                        <strong>
-                            {formatFixed(balance.totalAllocatedMt, 3)} MT
-                        </strong>
-                    </span>
-                    <span className="tabular-nums">
-                        Remaining:{' '}
-                        <strong>
-                            {formatFixed(balance.remainingMt, 3)} MT
-                        </strong>
-                    </span>
+            {/* Green Section 2 Header */}
+            <div className="lrf-section__head lrf-section__head--green">
+                <div className="lrf-section__head-left">
+                    <div
+                        className="lrf-step-num lrf-step-num--green"
+                        aria-hidden
+                    >
+                        2
+                    </div>
+                    <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="lrf-section__title">
+                                Pickups &amp; Drops
+                            </h2>
+                            <span className="trf-route-type-badge trf-route-type-badge--multi">
+                                <GitFork className="size-3" aria-hidden />
+                                Multi-Point
+                            </span>
+                        </div>
+                        <p className="lrf-section__desc">
+                            Add pickups and drops — link each drop to one or
+                            more pickups
+                        </p>
+                    </div>
                 </div>
 
-                {balance.isBalanced ? (
-                    <Badge className="gap-1 bg-emerald-700 text-[11px] text-white">
-                        <CheckCircle2 className="size-3" aria-hidden />
-                        Weight Balanced
-                    </Badge>
-                ) : (
-                    <Badge
-                        variant="outline"
-                        className={cn(
-                            'gap-1 text-[11px]',
-                            balance.remainingMt < -0.0005
-                                ? 'border-red-400 bg-white text-red-800'
-                                : 'border-amber-400 bg-white text-amber-900',
-                        )}
-                    >
-                        <AlertTriangle className="size-3" aria-hidden />
-                        {balance.remainingMt < -0.0005
-                            ? 'Over-allocated'
-                            : 'Total pickup weight must equal total delivery weight'}
-                    </Badge>
-                )}
+                <div className="lrf-section__head-right">
+                    <div className="trf-route-actions">
+                        <button
+                            type="button"
+                            onClick={addDrop}
+                            data-testid="mp-add-drop"
+                            className="trf-head-btn trf-head-btn--ghost"
+                        >
+                            <span>Add Drop</span>
+                        </button>
+                        <button
+                            type="button"
+                            onClick={addPickup}
+                            data-testid="mp-add-pickup"
+                            className="trf-head-btn trf-head-btn--solid"
+                        >
+                            <Plus className="size-3.5" aria-hidden />
+                            <span>Add Pickup</span>
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <InputError
-                message={errors.multi_point_pickups ?? errors.multi_point_drops}
-            />
+            <div className="lrf-section__body tmp-builder">
+                {/* Legacy Balance Bar */}
+                <div
+                    className={cn(
+                        'trf-alert justify-between',
+                        balance.remainingMt < -0.0005
+                            ? 'trf-alert--danger'
+                            : balance.remainingMt > 0.0005
+                              ? 'trf-alert--warn'
+                              : balance.isBalanced
+                                ? 'trf-alert--info'
+                                : 'trf-alert--info',
+                    )}
+                    data-testid="mp-balance-bar"
+                >
+                    <div className="flex items-center gap-2">
+                        {balance.remainingMt < -0.0005 ||
+                        balance.remainingMt > 0.0005 ? (
+                            <AlertTriangle
+                                className="size-4 shrink-0"
+                                aria-hidden
+                            />
+                        ) : balance.isBalanced ? (
+                            <CheckCircle2
+                                className="size-4 shrink-0 text-emerald-700"
+                                aria-hidden
+                            />
+                        ) : (
+                            <Info className="size-4 shrink-0" aria-hidden />
+                        )}
+                        <span>
+                            Pickup {Number(balance.totalPickupMt.toFixed(3))}{' '}
+                            ton · Allocated{' '}
+                            {Number(balance.totalAllocatedMt.toFixed(3))} ton ·
+                            Remaining {Number(balance.remainingMt.toFixed(3))}{' '}
+                            ton. Link each drop to one or more pickups with
+                            weight.
+                        </span>
+                    </div>
+                    <span className="rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                        Generates {balance.generatedBilties.length}{' '}
+                        {balance.generatedBilties.length === 1
+                            ? 'Bilty'
+                            : 'Bilties'}
+                    </span>
+                </div>
 
-            {/* Pickups Panel */}
-            <LrfInnerPanel
-                title={`Pickups (${pickups.length})`}
-                action={
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={addPickup}
-                        data-testid="mp-add-pickup"
-                    >
-                        <Plus className="mr-1 size-3.5" aria-hidden />
-                        Add Pickup
-                    </Button>
-                }
-            >
-                <div className="space-y-3">
-                    {pickups.map((pickup, pIdx) => {
-                        const pBal = balance.perPickup[pIdx];
-                        return (
-                            <div
-                                key={pickup._key}
-                                data-testid={`mp-pickup-${pIdx}`}
-                                className="space-y-2.5 rounded-lg border border-border bg-white p-3"
-                            >
-                                <input
-                                    type="hidden"
-                                    name={`multi_point_pickups[${pIdx}][pickup_code]`}
-                                    value={pickup.pickup_code}
-                                />
-                                <input
-                                    type="hidden"
-                                    name={`multi_point_pickups[${pIdx}][weight]`}
-                                    value={mtToKg(pickup.weight)}
-                                />
+                {/* PICKUPS */}
+                <h3 className="tmp-section-title">PICKUPS</h3>
+                {pickups.map((pickup, pIdx) => {
+                    const pBal = balance.perPickup.find(
+                        (b) => b.pickup_key === pickup._key,
+                    );
+                    const pickupWt = parseNumeric(pickup.weight) ?? 0;
+                    const remWt = pBal ? pBal.remainingMt : pickupWt;
 
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Badge className="bg-slate-800 text-[11px] text-white">
-                                            {pickup.pickup_code}
-                                        </Badge>
-                                        <span className="text-xs font-medium text-slate-700">
-                                            {stationName(pickup.station_id)}
-                                        </span>
-                                        {pBal ? (
-                                            <Badge
-                                                variant="outline"
-                                                className={cn(
-                                                    'text-[11px] tabular-nums',
-                                                    pBal.isBalanced
-                                                        ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
-                                                        : pBal.isOverAllocated
-                                                          ? 'border-red-300 bg-red-50 text-red-800'
-                                                          : 'border-amber-300 bg-amber-50 text-amber-900',
-                                                )}
+                    return (
+                        <div
+                            key={pickup._key}
+                            className="tmp-card"
+                            data-testid={`mp-pickup-${pIdx}`}
+                        >
+                            <input
+                                type="hidden"
+                                name={`multi_point_pickups[${pIdx}][pickup_code]`}
+                                value={pickup.pickup_code}
+                            />
+                            <input
+                                type="hidden"
+                                name={`multi_point_pickups[${pIdx}][weight]`}
+                                value={mtToKg(pickup.weight)}
+                            />
+
+                            <div className="tmp-pickup__header">
+                                <div className="tmp-pickup__title">
+                                    <span className="tmp-pickup__code">
+                                        {pickup.pickup_code}
+                                    </span>
+                                    <span className="tmp-pickup__meta">
+                                        Weight {Number(pickupWt.toFixed(3))} ton
+                                        · Remaining {Number(remWt.toFixed(3))}{' '}
+                                        ton
+                                    </span>
+                                </div>
+                                <button
+                                    type="button"
+                                    disabled={pickups.length <= 1}
+                                    onClick={() => removePickup(pIdx)}
+                                    className="trf-leg__station-clear"
+                                    title={`Remove ${pickup.pickup_code}`}
+                                >
+                                    <X className="size-3.5" aria-hidden />
+                                </button>
+                            </div>
+
+                            <div className="tmp-fields tmp-fields--pickup">
+                                {/* 1. Station* */}
+                                <div className="trf-lf">
+                                    <div className="trf-field-head">
+                                        <label
+                                            htmlFor={`mp_pickup_${pIdx}_station`}
+                                            className="trf-lf__lbl"
+                                        >
+                                            Station
+                                            <span className="trf-pf__req">
+                                                *
+                                            </span>
+                                        </label>
+                                        {canQuickCreateStations &&
+                                        onQuickCreateStation ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    onQuickCreateStation((id) =>
+                                                        updatePickup(pIdx, {
+                                                            station_id: id,
+                                                        }),
+                                                    )
+                                                }
+                                                className="trf-mini-icon-btn"
+                                                title="Add Station"
                                             >
-                                                Remaining:{' '}
-                                                {formatFixed(
-                                                    pBal.remainingMt,
-                                                    3,
-                                                )}{' '}
-                                                MT
-                                            </Badge>
+                                                +
+                                            </button>
                                         ) : null}
                                     </div>
-                                    {pickups.length > 1 ? (
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="destructive"
-                                            className="h-7 gap-1 px-2 text-xs"
-                                            onClick={() => removePickup(pIdx)}
-                                        >
-                                            <Trash2
-                                                className="size-3"
-                                                aria-hidden
-                                            />
-                                            Remove
-                                        </Button>
-                                    ) : null}
+                                    <select
+                                        id={`mp_pickup_${pIdx}_station`}
+                                        name={`multi_point_pickups[${pIdx}][station_id]`}
+                                        value={pickup.station_id}
+                                        required
+                                        onChange={(e) =>
+                                            updatePickup(pIdx, {
+                                                station_id: e.target.value,
+                                            })
+                                        }
+                                        className="trf-input"
+                                    >
+                                        <option value="">Select station</option>
+                                        {stations.map((s) => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError
+                                        message={
+                                            errors[
+                                                `multi_point_pickups.${pIdx}.station_id`
+                                            ]
+                                        }
+                                    />
                                 </div>
 
-                                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center justify-between gap-1">
-                                            <Label
-                                                htmlFor={`mp_pickup_${pIdx}_station`}
-                                                className="text-xs"
-                                                required
+                                {/* 2. Consignor */}
+                                <div className="trf-lf">
+                                    <SearchablePartySelect
+                                        id={`mp_pickup_${pIdx}_consignor`}
+                                        name={`multi_point_pickups[${pIdx}][consignor_party_id]`}
+                                        label="Consignor"
+                                        options={consignors}
+                                        searchUrl={partiesOptionsUrl}
+                                        role="consignor"
+                                        createStoreUrl={partiesStoreUrl}
+                                        createHref={partiesCreateUrl}
+                                        createLabel="Add"
+                                        createRole="consignor"
+                                        value={pickup.consignor_party_id}
+                                        onValueChange={(nextId) =>
+                                            updatePickup(pIdx, {
+                                                consignor_party_id: nextId,
+                                            })
+                                        }
+                                        emptyMessage="Select consignor"
+                                    />
+                                </div>
+
+                                {/* 3. Goods* */}
+                                <div className="trf-lf">
+                                    <div className="trf-field-head">
+                                        <label
+                                            htmlFor={`mp_pickup_${pIdx}_goods`}
+                                            className="trf-lf__lbl"
+                                        >
+                                            Goods
+                                            <span className="trf-pf__req">
+                                                *
+                                            </span>
+                                        </label>
+                                        {canQuickCreateCatalogues &&
+                                        onQuickCreateCatalogue ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    onQuickCreateCatalogue(
+                                                        'goods',
+                                                        (id) =>
+                                                            updatePickup(pIdx, {
+                                                                goods_type_id:
+                                                                    id,
+                                                            }),
+                                                    )
+                                                }
+                                                className="trf-mini-icon-btn"
+                                                title="Add Goods Type"
                                             >
-                                                Pickup Station
-                                            </Label>
-                                            {canQuickCreateStations &&
-                                            onQuickCreateStation ? (
-                                                <button
-                                                    type="button"
-                                                    className="text-[11px] font-medium text-[#2D8CFF] hover:underline"
-                                                    onClick={() =>
-                                                        onQuickCreateStation(
-                                                            (stationId) =>
-                                                                updatePickup(
-                                                                    pIdx,
-                                                                    {
-                                                                        station_id:
-                                                                            stationId,
-                                                                    },
-                                                                ),
-                                                        )
-                                                    }
-                                                >
-                                                    + Add
-                                                </button>
-                                            ) : null}
-                                        </div>
-                                        <select
-                                            id={`mp_pickup_${pIdx}_station`}
-                                            name={`multi_point_pickups[${pIdx}][station_id]`}
-                                            className={fieldClass}
-                                            value={pickup.station_id}
-                                            onChange={(e) =>
-                                                updatePickup(pIdx, {
-                                                    station_id: e.target.value,
-                                                })
-                                            }
-                                            required
-                                        >
-                                            <option value="">Select</option>
-                                            {stations.map((s) => (
-                                                <option key={s.id} value={s.id}>
-                                                    {s.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <InputError
-                                            message={
-                                                errors[
-                                                    `multi_point_pickups.${pIdx}.station_id`
-                                                ]
-                                            }
-                                        />
+                                                +
+                                            </button>
+                                        ) : null}
                                     </div>
+                                    <select
+                                        id={`mp_pickup_${pIdx}_goods`}
+                                        name={`multi_point_pickups[${pIdx}][goods_type_id]`}
+                                        value={pickup.goods_type_id}
+                                        onChange={(e) =>
+                                            updatePickup(pIdx, {
+                                                goods_type_id: e.target.value,
+                                            })
+                                        }
+                                        className="trf-input"
+                                    >
+                                        <option value="">Select goods</option>
+                                        {goodsTypes.map((g) => (
+                                            <option key={g.id} value={g.id}>
+                                                {g.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <input
+                                        type="hidden"
+                                        name={`multi_point_pickups[${pIdx}][goods_description]`}
+                                        value={pickup.goods_description}
+                                    />
+                                </div>
 
-                                    <div className="space-y-1">
-                                        <SearchablePartySelect
-                                            id={`mp_pickup_${pIdx}_consignor`}
-                                            name={`multi_point_pickups[${pIdx}][consignor_party_id]`}
-                                            label="Consignor (optional)"
-                                            options={consignors}
-                                            searchUrl={partiesOptionsUrl}
-                                            role="consignor"
-                                            createStoreUrl={partiesStoreUrl}
-                                            createHref={partiesCreateUrl}
-                                            createLabel="Add"
-                                            createRole="consignor"
-                                            value={pickup.consignor_party_id}
-                                            onValueChange={(val) =>
-                                                updatePickup(pIdx, {
-                                                    consignor_party_id: val,
-                                                })
-                                            }
-                                            emptyMessage="Search consignor…"
-                                        />
-                                    </div>
-
-                                    <div className="space-y-1">
-                                        <div className="flex items-center justify-between gap-1">
-                                            <Label className="text-xs">
-                                                Goods Type
-                                            </Label>
-                                            {canQuickCreateCatalogues &&
-                                            onQuickCreateCatalogue ? (
-                                                <button
-                                                    type="button"
-                                                    className="text-[11px] font-medium text-[#2D8CFF] hover:underline"
-                                                    onClick={() =>
-                                                        onQuickCreateCatalogue(
-                                                            'goods',
-                                                            (itemId) =>
-                                                                updatePickup(
-                                                                    pIdx,
-                                                                    {
-                                                                        goods_type_id:
-                                                                            itemId,
-                                                                    },
-                                                                ),
-                                                        )
-                                                    }
-                                                >
-                                                    + Add
-                                                </button>
-                                            ) : null}
-                                        </div>
-                                        <select
-                                            name={`multi_point_pickups[${pIdx}][goods_type_id]`}
-                                            className={fieldClass}
-                                            value={pickup.goods_type_id}
-                                            onChange={(e) =>
-                                                updatePickup(pIdx, {
-                                                    goods_type_id:
-                                                        e.target.value,
-                                                })
-                                            }
-                                        >
-                                            <option value="">Select</option>
-                                            {goodsTypes.map((g) => (
-                                                <option key={g.id} value={g.id}>
-                                                    {g.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                    </div>
-
-                                    <div className="space-y-1">
-                                        <Label className="text-xs">
-                                            Cargo Description
-                                        </Label>
-                                        <Input
-                                            name={`multi_point_pickups[${pIdx}][goods_description]`}
-                                            className="h-9"
-                                            placeholder="Optional goods info"
-                                            value={pickup.goods_description}
-                                            onChange={(e) =>
-                                                updatePickup(pIdx, {
-                                                    goods_description:
-                                                        e.target.value,
-                                                })
-                                            }
-                                        />
-                                    </div>
-
-                                    <div className="space-y-1">
-                                        <Label
+                                {/* 4. Weight (t)* */}
+                                <div className="trf-lf">
+                                    <div className="trf-field-head">
+                                        <label
                                             htmlFor={`mp_pickup_${pIdx}_weight`}
-                                            className="text-xs"
-                                            required
+                                            className="trf-lf__lbl"
                                         >
-                                            Pickup Weight (MT)
-                                        </Label>
-                                        <Input
-                                            id={`mp_pickup_${pIdx}_weight`}
-                                            type="number"
-                                            min="0.001"
-                                            step="0.001"
-                                            required
-                                            className="h-9"
-                                            value={pickup.weight}
-                                            onChange={(e) =>
-                                                updatePickup(pIdx, {
-                                                    weight: e.target.value,
-                                                })
-                                            }
-                                        />
-                                        <InputError
-                                            message={
-                                                errors[
-                                                    `multi_point_pickups.${pIdx}.weight`
-                                                ]
-                                            }
-                                        />
+                                            Weight (t)
+                                            <span className="trf-pf__req">
+                                                *
+                                            </span>
+                                        </label>
                                     </div>
+                                    <input
+                                        id={`mp_pickup_${pIdx}_weight`}
+                                        type="text"
+                                        inputMode="decimal"
+                                        placeholder="0"
+                                        required
+                                        value={pickup.weight}
+                                        onChange={(e) =>
+                                            updatePickup(pIdx, {
+                                                weight: normalizeEditableDecimal(
+                                                    e.target.value,
+                                                    3,
+                                                ),
+                                            })
+                                        }
+                                        className="trf-input"
+                                    />
+                                    <InputError
+                                        message={
+                                            errors[
+                                                `multi_point_pickups.${pIdx}.weight`
+                                            ]
+                                        }
+                                    />
+                                </div>
 
-                                    <div className="space-y-1">
-                                        <Label
+                                {/* 5. Date */}
+                                <div className="trf-lf">
+                                    <div className="trf-field-head">
+                                        <label
                                             htmlFor={`mp_pickup_${pIdx}_date`}
-                                            className="text-xs"
-                                            required
+                                            className="trf-lf__lbl"
                                         >
-                                            Pickup Date
-                                        </Label>
-                                        <Input
-                                            id={`mp_pickup_${pIdx}_date`}
-                                            name={`multi_point_pickups[${pIdx}][pickup_date]`}
-                                            type="date"
-                                            min={
-                                                pIdx > 0
-                                                    ? pickups[pIdx - 1]
-                                                          .pickup_date ||
-                                                      undefined
-                                                    : undefined
-                                            }
-                                            required
-                                            className="h-9"
-                                            value={pickup.pickup_date}
-                                            onChange={(e) =>
-                                                updatePickup(pIdx, {
-                                                    pickup_date: e.target.value,
-                                                })
-                                            }
-                                        />
-                                        <InputError
-                                            message={
-                                                errors[
-                                                    `multi_point_pickups.${pIdx}.pickup_date`
-                                                ]
-                                            }
-                                        />
+                                            Date
+                                        </label>
                                     </div>
+                                    <input
+                                        id={`mp_pickup_${pIdx}_date`}
+                                        name={`multi_point_pickups[${pIdx}][pickup_date]`}
+                                        type="date"
+                                        value={pickup.pickup_date}
+                                        required
+                                        onChange={(e) =>
+                                            updatePickup(pIdx, {
+                                                pickup_date: e.target.value,
+                                            })
+                                        }
+                                        className="trf-input"
+                                    />
                                 </div>
                             </div>
-                        );
-                    })}
-                </div>
-            </LrfInnerPanel>
+                        </div>
+                    );
+                })}
 
-            {/* Deliveries & Freight Allocations Panel */}
-            <LrfInnerPanel
-                title={`Deliveries & Freight Allocations (${drops.length})`}
-                action={
-                    <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={addDrop}
-                        data-testid="mp-add-drop"
-                    >
-                        <Plus className="mr-1 size-3.5" aria-hidden />
-                        Add Delivery
-                    </Button>
-                }
-            >
-                <div className="space-y-3">
-                    {drops.map((drop, dIdx) => {
-                        const dTotal = balance.dropTotals[dIdx];
-                        return (
-                            <div
-                                key={drop._key}
-                                data-testid={`mp-drop-${dIdx}`}
-                                className="space-y-3 rounded-lg border border-emerald-200/80 bg-white p-3"
-                            >
-                                <input
-                                    type="hidden"
-                                    name={`multi_point_drops[${dIdx}][drop_code]`}
-                                    value={drop.drop_code}
-                                />
+                {/* DROPS */}
+                <h3 className="tmp-section-title mt-2">DROPS</h3>
+                {drops.map((drop, dIdx) => {
+                    const dropTotal = balance.dropTotals[dIdx] ?? {
+                        weightMt: 0,
+                        freight: 0,
+                    };
 
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Badge className="bg-emerald-700 text-[11px] text-white">
-                                            {drop.drop_code}
-                                        </Badge>
-                                        <span className="text-xs font-medium text-slate-700">
-                                            {stationName(drop.station_id)}
-                                        </span>
-                                        {dTotal ? (
-                                            <span className="text-xs text-muted-foreground tabular-nums">
-                                                Drop Total:{' '}
-                                                <strong>
-                                                    {formatFixed(
-                                                        dTotal.weightMt,
-                                                        3,
-                                                    )}{' '}
-                                                    MT
-                                                </strong>
-                                                {mayViewFreight
-                                                    ? ` · Freight ${formatAmount(dTotal.freight)}`
-                                                    : ''}
-                                            </span>
-                                        ) : null}
-                                    </div>
+                    return (
+                        <div
+                            key={drop._key}
+                            className="tmp-card tmp-drop-card"
+                            data-testid={`mp-drop-${dIdx}`}
+                        >
+                            <input
+                                type="hidden"
+                                name={`multi_point_drops[${dIdx}][drop_code]`}
+                                value={drop.drop_code}
+                            />
 
-                                    <div className="flex items-center gap-2">
-                                        {drop.allocations.length <
-                                        pickups.length ? (
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="outline"
-                                                className="h-7 gap-1 text-xs"
-                                                onClick={() =>
-                                                    addAllocation(dIdx)
-                                                }
-                                                data-testid={`mp-drop-${dIdx}-add-alloc`}
-                                            >
-                                                <Plus
-                                                    className="size-3"
-                                                    aria-hidden
-                                                />
-                                                Allocate from Pickup
-                                            </Button>
-                                        ) : null}
-                                        {drops.length > 1 ? (
-                                            <Button
-                                                type="button"
-                                                size="sm"
-                                                variant="destructive"
-                                                className="h-7 gap-1 px-2 text-xs"
-                                                onClick={() => removeDrop(dIdx)}
-                                            >
-                                                <Trash2
-                                                    className="size-3"
-                                                    aria-hidden
-                                                />
-                                                Remove
-                                            </Button>
-                                        ) : null}
-                                    </div>
+                            <div className="tmp-pickup__header">
+                                <div className="tmp-pickup__title">
+                                    <span className="tmp-pickup__code tmp-pickup__code--drop">
+                                        {drop.drop_code}
+                                    </span>
+                                    <span className="tmp-pickup__meta">
+                                        Total{' '}
+                                        {Number(dropTotal.weightMt.toFixed(3))}{' '}
+                                        ton · Freight{' '}
+                                        {mayViewFreight
+                                            ? formatAmount(dropTotal.freight)
+                                            : 'Restricted'}
+                                    </span>
                                 </div>
+                                <button
+                                    type="button"
+                                    disabled={drops.length <= 1}
+                                    onClick={() => removeDrop(dIdx)}
+                                    className="trf-leg__station-clear"
+                                    title={`Remove ${drop.drop_code}`}
+                                >
+                                    <X className="size-3.5" aria-hidden />
+                                </button>
+                            </div>
 
-                                <div className="grid gap-3 sm:grid-cols-2">
-                                    <div className="space-y-1">
-                                        <div className="flex items-center justify-between gap-1">
-                                            <Label
-                                                htmlFor={`mp_drop_${dIdx}_station`}
-                                                className="text-xs"
-                                                required
-                                            >
-                                                Delivery Station
-                                            </Label>
-                                            {canQuickCreateStations &&
-                                            onQuickCreateStation ? (
-                                                <button
-                                                    type="button"
-                                                    className="text-[11px] font-medium text-[#2D8CFF] hover:underline"
-                                                    onClick={() =>
-                                                        onQuickCreateStation(
-                                                            (stationId) =>
-                                                                updateDrop(
-                                                                    dIdx,
-                                                                    {
-                                                                        station_id:
-                                                                            stationId,
-                                                                    },
-                                                                ),
-                                                        )
-                                                    }
-                                                >
-                                                    + Add
-                                                </button>
-                                            ) : null}
-                                        </div>
-                                        <select
-                                            id={`mp_drop_${dIdx}_station`}
-                                            name={`multi_point_drops[${dIdx}][station_id]`}
-                                            className={fieldClass}
-                                            value={drop.station_id}
-                                            onChange={(e) =>
-                                                updateDrop(dIdx, {
-                                                    station_id: e.target.value,
-                                                })
-                                            }
-                                            required
+                            <div className="tmp-fields tmp-fields--drop">
+                                {/* Station* */}
+                                <div className="trf-lf">
+                                    <div className="trf-field-head">
+                                        <label
+                                            htmlFor={`mp_drop_${dIdx}_station`}
+                                            className="trf-lf__lbl"
                                         >
-                                            <option value="">Select</option>
-                                            {stations.map((s) => (
-                                                <option key={s.id} value={s.id}>
-                                                    {s.name}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <InputError
-                                            message={
-                                                errors[
-                                                    `multi_point_drops.${dIdx}.station_id`
-                                                ]
-                                            }
-                                        />
+                                            Station
+                                            <span className="trf-pf__req">
+                                                *
+                                            </span>
+                                        </label>
+                                        {canQuickCreateStations &&
+                                        onQuickCreateStation ? (
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    onQuickCreateStation((id) =>
+                                                        updateDrop(dIdx, {
+                                                            station_id: id,
+                                                        }),
+                                                    )
+                                                }
+                                                className="trf-mini-icon-btn"
+                                                title="Add Station"
+                                            >
+                                                +
+                                            </button>
+                                        ) : null}
                                     </div>
-
-                                    <div className="space-y-1">
-                                        <SearchablePartySelect
-                                            id={`mp_drop_${dIdx}_consignee`}
-                                            name={`multi_point_drops[${dIdx}][consignee_party_id]`}
-                                            label="Consignee (optional)"
-                                            options={consignees}
-                                            searchUrl={partiesOptionsUrl}
-                                            role="consignee"
-                                            createStoreUrl={partiesStoreUrl}
-                                            createHref={partiesCreateUrl}
-                                            createLabel="Add"
-                                            createRole="consignee"
-                                            value={drop.consignee_party_id}
-                                            onValueChange={(val) =>
-                                                updateDrop(dIdx, {
-                                                    consignee_party_id: val,
-                                                })
-                                            }
-                                            emptyMessage="Search consignee…"
-                                        />
-                                    </div>
+                                    <select
+                                        id={`mp_drop_${dIdx}_station`}
+                                        name={`multi_point_drops[${dIdx}][station_id]`}
+                                        value={drop.station_id}
+                                        required
+                                        onChange={(e) =>
+                                            updateDrop(dIdx, {
+                                                station_id: e.target.value,
+                                            })
+                                        }
+                                        className="trf-input"
+                                    >
+                                        <option value="">Select station</option>
+                                        {stations.map((s) => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <InputError
+                                        message={
+                                            errors[
+                                                `multi_point_drops.${dIdx}.station_id`
+                                            ]
+                                        }
+                                    />
                                 </div>
 
-                                {/* Allocations Table / Cards */}
-                                <div className="space-y-2">
-                                    {drop.allocations.map((alloc, aIdx) => {
-                                        const resolvedPickupIdx =
-                                            pickupIndexMap.get(
-                                                alloc.pickup_key,
-                                            ) ?? 0;
-                                        const resolvedPickup =
-                                            pickups[resolvedPickupIdx];
-                                        const pickupChoices =
-                                            availablePickupOptionsForAllocation(
-                                                drop,
-                                                alloc,
-                                            );
-                                        const freightPreview =
-                                            computeFreightPreview(alloc);
+                                {/* Consignee */}
+                                <div className="trf-lf">
+                                    <SearchablePartySelect
+                                        id={`mp_drop_${dIdx}_consignee`}
+                                        name={`multi_point_drops[${dIdx}][consignee_party_id]`}
+                                        label="Consignee"
+                                        options={consignees}
+                                        searchUrl={partiesOptionsUrl}
+                                        role="consignee"
+                                        createStoreUrl={partiesStoreUrl}
+                                        createHref={partiesCreateUrl}
+                                        createLabel="Add"
+                                        createRole="consignee"
+                                        value={drop.consignee_party_id}
+                                        onValueChange={(nextId) =>
+                                            updateDrop(dIdx, {
+                                                consignee_party_id: nextId,
+                                            })
+                                        }
+                                        emptyMessage="Select consignee"
+                                    />
+                                </div>
+                            </div>
 
-                                        return (
-                                            <div
-                                                key={alloc._key}
-                                                data-testid={`mp-alloc-${dIdx}-${aIdx}`}
-                                                className="space-y-2.5 rounded-md border border-slate-200 bg-slate-50/60 p-2.5"
-                                            >
-                                                <input
-                                                    type="hidden"
-                                                    name={`multi_point_drops[${dIdx}][allocations][${aIdx}][pickup_index]`}
-                                                    value={String(
-                                                        resolvedPickupIdx,
-                                                    )}
-                                                />
-                                                <input
-                                                    type="hidden"
-                                                    name={`multi_point_drops[${dIdx}][allocations][${aIdx}][pickup_code]`}
-                                                    value={
-                                                        resolvedPickup?.pickup_code ??
-                                                        ''
-                                                    }
-                                                />
-                                                <input
-                                                    type="hidden"
-                                                    name={`multi_point_drops[${dIdx}][allocations][${aIdx}][goods_type_id]`}
-                                                    value={
-                                                        alloc.goods_type_id ||
-                                                        resolvedPickup?.goods_type_id ||
-                                                        ''
-                                                    }
-                                                />
+                            {/* From pickups* allocations */}
+                            <div className="tmp-allocations">
+                                <div className="tmp-allocations__head">
+                                    <span className="tmp-allocations__title">
+                                        From pickups
+                                        <span className="trf-pf__req">*</span>
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={() => addAllocation(dIdx)}
+                                        disabled={
+                                            drop.allocations.length >=
+                                            pickups.length
+                                        }
+                                        data-testid={`mp-drop-${dIdx}-add-alloc`}
+                                        className="trf-head-btn trf-head-btn--ghost h-7 min-h-7 px-2.5 text-xs"
+                                    >
+                                        <Plus className="size-3" aria-hidden />
+                                        <span>Add pickup source</span>
+                                    </button>
+                                </div>
 
-                                                <div className="flex flex-wrap items-center justify-between gap-2">
-                                                    <span className="text-xs font-semibold text-slate-700">
-                                                        Allocation #{aIdx + 1}
-                                                        {alloc.lr_number
-                                                            ? ` · Bilty ${alloc.lr_number}`
-                                                            : ''}
-                                                    </span>
-                                                    {drop.allocations.length >
-                                                    1 ? (
-                                                        <Button
-                                                            type="button"
-                                                            size="sm"
-                                                            variant="ghost"
-                                                            className="h-6 gap-1 px-2 text-xs text-red-700 hover:bg-red-50"
-                                                            onClick={() =>
-                                                                removeAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                )
-                                                            }
-                                                        >
-                                                            <Trash2 className="size-3" />
-                                                            Remove
-                                                        </Button>
-                                                    ) : null}
+                                {drop.allocations.map((alloc, aIdx) => {
+                                    const pIndex =
+                                        pickupIndexMap.get(alloc.pickup_key) ??
+                                        0;
+                                    const targetPickup = pickups[pIndex];
+                                    const pickupOpts = pickupOptionsForAlloc(
+                                        drop,
+                                        alloc,
+                                    );
+                                    const useRate =
+                                        alloc.freight_rate_type !==
+                                        'fixed_amount';
+                                    const previewFreight =
+                                        computeFreightPreview(alloc) ?? 0;
+
+                                    return (
+                                        <div
+                                            key={alloc._key}
+                                            className="tmp-allocation"
+                                            data-testid={`mp-drop-${dIdx}-alloc-${aIdx}`}
+                                        >
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][pickup_index]`}
+                                                value={String(pIndex)}
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][pickup_code]`}
+                                                value={
+                                                    targetPickup?.pickup_code ??
+                                                    'P001'
+                                                }
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][goods_type_id]`}
+                                                value={
+                                                    alloc.goods_type_id ||
+                                                    targetPickup?.goods_type_id ||
+                                                    ''
+                                                }
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][goods_description]`}
+                                                value={
+                                                    alloc.goods_description ||
+                                                    targetPickup?.goods_description ||
+                                                    ''
+                                                }
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][actual_weight]`}
+                                                value={mtToKg(
+                                                    alloc.actual_weight,
+                                                )}
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][charged_weight]`}
+                                                value={mtToKg(
+                                                    alloc.actual_weight,
+                                                )}
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][freight_rate_type]`}
+                                                value={alloc.freight_rate_type}
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][rate_semantics]`}
+                                                value={
+                                                    alloc.rate_semantics ||
+                                                    'weight_mt'
+                                                }
+                                            />
+                                            <input
+                                                type="hidden"
+                                                name={`multi_point_drops[${dIdx}][allocations][${aIdx}][freight_rate]`}
+                                                value={alloc.freight_rate}
+                                            />
+
+                                            {/* Line 1: Pickup* | Weight (t)* | Rate (₹/t) | Freight (₹) | × */}
+                                            <div className="tmp-allocation__line tmp-allocation__line--primary">
+                                                <div className="trf-lf">
+                                                    <label
+                                                        htmlFor={`mp_alloc_${dIdx}_${aIdx}_pickup`}
+                                                        className="trf-lf__lbl"
+                                                    >
+                                                        Pickup
+                                                        <span className="trf-pf__req">
+                                                            *
+                                                        </span>
+                                                    </label>
+                                                    <select
+                                                        id={`mp_alloc_${dIdx}_${aIdx}_pickup`}
+                                                        value={alloc.pickup_key}
+                                                        required
+                                                        onChange={(e) =>
+                                                            updateAllocation(
+                                                                dIdx,
+                                                                aIdx,
+                                                                {
+                                                                    pickup_key:
+                                                                        e.target
+                                                                            .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        className="trf-input"
+                                                    >
+                                                        {pickupOpts.map(
+                                                            (opt) => (
+                                                                <option
+                                                                    key={
+                                                                        opt.key
+                                                                    }
+                                                                    value={
+                                                                        opt.key
+                                                                    }
+                                                                >
+                                                                    {opt.label}
+                                                                </option>
+                                                            ),
+                                                        )}
+                                                    </select>
                                                 </div>
 
-                                                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
-                                                    <div className="space-y-1 lg:col-span-2">
-                                                        <Label
-                                                            htmlFor={`mp_alloc_${dIdx}_${aIdx}_pickup`}
-                                                            className="text-xs"
-                                                            required
-                                                        >
-                                                            From Pickup
-                                                        </Label>
-                                                        <AllocationPickupSelect
-                                                            id={`mp_alloc_${dIdx}_${aIdx}_pickup`}
+                                                <div className="trf-lf">
+                                                    <label
+                                                        htmlFor={`mp_alloc_${dIdx}_${aIdx}_actual_wt`}
+                                                        className="trf-lf__lbl"
+                                                    >
+                                                        Weight (t)
+                                                        <span className="trf-pf__req">
+                                                            *
+                                                        </span>
+                                                    </label>
+                                                    <input
+                                                        id={`mp_alloc_${dIdx}_${aIdx}_actual_wt`}
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        placeholder="0"
+                                                        required
+                                                        value={
+                                                            alloc.actual_weight
+                                                        }
+                                                        onChange={(e) => {
+                                                            const wt =
+                                                                normalizeEditableDecimal(
+                                                                    e.target
+                                                                        .value,
+                                                                    3,
+                                                                );
+                                                            updateAllocation(
+                                                                dIdx,
+                                                                aIdx,
+                                                                {
+                                                                    actual_weight:
+                                                                        wt,
+                                                                    charged_weight:
+                                                                        wt,
+                                                                },
+                                                                'match_actual',
+                                                            );
+                                                        }}
+                                                        className="trf-input"
+                                                    />
+                                                </div>
+
+                                                <div className="trf-lf">
+                                                    <label
+                                                        htmlFor={`mp_alloc_${dIdx}_${aIdx}_rate`}
+                                                        className="trf-lf__lbl"
+                                                    >
+                                                        Rate (₹/t)
+                                                    </label>
+                                                    <input
+                                                        id={`mp_alloc_${dIdx}_${aIdx}_rate`}
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        placeholder="0.00"
+                                                        disabled={
+                                                            !mayViewFreight
+                                                        }
+                                                        value={
+                                                            useRate &&
+                                                            mayViewFreight
+                                                                ? alloc.freight_rate ===
+                                                                  '0'
+                                                                    ? ''
+                                                                    : alloc.freight_rate
+                                                                : ''
+                                                        }
+                                                        onChange={(e) => {
+                                                            const r =
+                                                                normalizeEditableDecimal(
+                                                                    e.target
+                                                                        .value,
+                                                                    2,
+                                                                );
+                                                            updateAllocation(
+                                                                dIdx,
+                                                                aIdx,
+                                                                {
+                                                                    freight_rate_type:
+                                                                        'per_charged_weight',
+                                                                    freight_rate:
+                                                                        r ||
+                                                                        '0',
+                                                                },
+                                                                'other',
+                                                            );
+                                                        }}
+                                                        className="trf-input"
+                                                    />
+                                                </div>
+
+                                                <div className="trf-lf trf-lf--freight">
+                                                    <label
+                                                        htmlFor={`mp_alloc_${dIdx}_${aIdx}_freight`}
+                                                        className="trf-lf__lbl"
+                                                    >
+                                                        Freight (₹)
+                                                    </label>
+                                                    <div className="trf-num-field trf-num-field--prefix">
+                                                        <span className="trf-num-field__prefix">
+                                                            ₹
+                                                        </span>
+                                                        <input
+                                                            id={`mp_alloc_${dIdx}_${aIdx}_freight`}
+                                                            type="text"
+                                                            inputMode="decimal"
+                                                            placeholder="0"
+                                                            disabled={
+                                                                !mayViewFreight
+                                                            }
                                                             value={
-                                                                pickupIndexMap.has(
-                                                                    alloc.pickup_key,
-                                                                )
-                                                                    ? String(
-                                                                          pickupIndexMap.get(
-                                                                              alloc.pickup_key,
-                                                                          ),
-                                                                      )
-                                                                    : ''
+                                                                !mayViewFreight
+                                                                    ? 'Restricted'
+                                                                    : useRate
+                                                                      ? previewFreight >
+                                                                        0
+                                                                          ? String(
+                                                                                Math.round(
+                                                                                    previewFreight *
+                                                                                        100,
+                                                                                ) /
+                                                                                    100,
+                                                                            )
+                                                                          : ''
+                                                                      : alloc.freight_rate ===
+                                                                          '0'
+                                                                        ? ''
+                                                                        : alloc.freight_rate
                                                             }
-                                                            choices={
-                                                                pickupChoices
-                                                            }
-                                                            onValueChange={(
-                                                                pickupIndex,
-                                                            ) => {
-                                                                const pickup =
-                                                                    pickups[
-                                                                        Number(
-                                                                            pickupIndex,
-                                                                        )
-                                                                    ];
-                                                                if (!pickup) {
-                                                                    return;
-                                                                }
+                                                            onChange={(e) => {
+                                                                const f =
+                                                                    normalizeEditableDecimal(
+                                                                        e.target
+                                                                            .value,
+                                                                        2,
+                                                                    );
                                                                 updateAllocation(
                                                                     dIdx,
                                                                     aIdx,
                                                                     {
-                                                                        pickup_key:
-                                                                            pickup._key,
+                                                                        freight_rate_type:
+                                                                            'fixed_amount',
+                                                                        freight_rate:
+                                                                            f ||
+                                                                            '0',
                                                                     },
                                                                 );
                                                             }}
-                                                        />
-                                                    </div>
-
-                                                    <div className="space-y-1">
-                                                        <div className="flex items-center justify-between gap-1">
-                                                            <Label className="text-xs">
-                                                                Package Type
-                                                            </Label>
-                                                            {canQuickCreateCatalogues &&
-                                                            onQuickCreateCatalogue ? (
-                                                                <button
-                                                                    type="button"
-                                                                    className="text-[11px] font-medium text-[#2D8CFF] hover:underline"
-                                                                    onClick={() =>
-                                                                        onQuickCreateCatalogue(
-                                                                            'package',
-                                                                            (
-                                                                                itemId,
-                                                                            ) =>
-                                                                                updateAllocation(
-                                                                                    dIdx,
-                                                                                    aIdx,
-                                                                                    {
-                                                                                        package_type_id:
-                                                                                            itemId,
-                                                                                    },
-                                                                                ),
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    + Add
-                                                                </button>
-                                                            ) : null}
-                                                        </div>
-                                                        <select
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][package_type_id]`}
-                                                            className={`${fieldClass} bg-white`}
-                                                            value={
-                                                                alloc.package_type_id
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        package_type_id:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                )
-                                                            }
-                                                        >
-                                                            <option value="">
-                                                                Select
-                                                            </option>
-                                                            {packageTypes.map(
-                                                                (pkg) => (
-                                                                    <option
-                                                                        key={
-                                                                            pkg.id
-                                                                        }
-                                                                        value={
-                                                                            pkg.id
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            pkg.name
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                    </div>
-
-                                                    <div className="space-y-1">
-                                                        <Label
-                                                            className="text-xs"
-                                                            required={isUnitsRequired(
-                                                                alloc,
-                                                            )}
-                                                        >
-                                                            No. of Units
-                                                        </Label>
-                                                        <Input
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][package_count]`}
-                                                            type="number"
-                                                            min="1"
-                                                            step="1"
-                                                            required={isUnitsRequired(
-                                                                alloc,
-                                                            )}
-                                                            className="h-9 bg-white"
-                                                            value={
-                                                                alloc.package_count
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        package_count:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                    'package_count',
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
-
-                                                    <div className="space-y-1">
-                                                        <Label
-                                                            htmlFor={`mp_alloc_${dIdx}_${aIdx}_actual_wt`}
-                                                            className="text-xs"
-                                                            required
-                                                        >
-                                                            Actual Wt (MT)
-                                                        </Label>
-                                                        <input
-                                                            type="hidden"
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][actual_weight]`}
-                                                            value={mtToKg(
-                                                                alloc.actual_weight,
-                                                            )}
-                                                        />
-                                                        <Input
-                                                            id={`mp_alloc_${dIdx}_${aIdx}_actual_wt`}
-                                                            type="number"
-                                                            min="0.001"
-                                                            step="0.001"
-                                                            required
-                                                            className="h-9 bg-white"
-                                                            value={
-                                                                alloc.actual_weight
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        actual_weight:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                    'actual_weight',
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
-
-                                                    <div className="space-y-1">
-                                                        <div className="flex items-center justify-between gap-1">
-                                                            <Label
-                                                                htmlFor={`mp_alloc_${dIdx}_${aIdx}_charged_wt`}
-                                                                className="text-xs"
-                                                                required
-                                                            >
-                                                                Charged Wt (MT)
-                                                            </Label>
-                                                            {alloc.charged_weight !==
-                                                                alloc.actual_weight &&
-                                                            alloc.actual_weight !==
-                                                                '' ? (
-                                                                <button
-                                                                    type="button"
-                                                                    className="text-[11px] font-medium text-[#2A6FDB] underline"
-                                                                    onClick={() =>
-                                                                        updateAllocation(
-                                                                            dIdx,
-                                                                            aIdx,
-                                                                            {},
-                                                                            'match_actual',
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    Match
-                                                                </button>
-                                                            ) : null}
-                                                        </div>
-                                                        <input
-                                                            type="hidden"
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][charged_weight]`}
-                                                            value={mtToKg(
-                                                                alloc.charged_weight,
-                                                            )}
-                                                        />
-                                                        <Input
-                                                            id={`mp_alloc_${dIdx}_${aIdx}_charged_wt`}
-                                                            type="number"
-                                                            min="0.001"
-                                                            step="0.001"
-                                                            required
-                                                            className="h-9 bg-white"
-                                                            value={
-                                                                alloc.charged_weight
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        charged_weight:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                    'charged_weight',
-                                                                )
-                                                            }
+                                                            className="trf-input"
                                                         />
                                                     </div>
                                                 </div>
 
-                                                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-6">
-                                                    {mayViewFreight ? (
-                                                        <>
-                                                            <div className="space-y-1">
-                                                                <Label
-                                                                    className="text-xs"
-                                                                    required
-                                                                >
-                                                                    Rate Type
-                                                                </Label>
-                                                                <input
-                                                                    type="hidden"
-                                                                    name={`multi_point_drops[${dIdx}][allocations][${aIdx}][rate_semantics]`}
-                                                                    value={
-                                                                        alloc.rate_semantics
-                                                                    }
-                                                                />
-                                                                <select
-                                                                    name={`multi_point_drops[${dIdx}][allocations][${aIdx}][freight_rate_type]`}
-                                                                    className={`${fieldClass} bg-white`}
-                                                                    value={
-                                                                        alloc.freight_rate_type
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        updateAllocation(
-                                                                            dIdx,
-                                                                            aIdx,
-                                                                            {
-                                                                                freight_rate_type:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                        )
-                                                                    }
-                                                                    required
-                                                                >
-                                                                    {activeRateOptions.map(
-                                                                        (
-                                                                            opt,
-                                                                        ) => (
-                                                                            <option
-                                                                                key={
-                                                                                    opt.value
-                                                                                }
-                                                                                value={
-                                                                                    opt.value
-                                                                                }
-                                                                            >
-                                                                                {
-                                                                                    opt.label
-                                                                                }
-                                                                            </option>
+                                                <button
+                                                    type="button"
+                                                    disabled={
+                                                        drop.allocations
+                                                            .length <= 1
+                                                    }
+                                                    onClick={() =>
+                                                        removeAllocation(
+                                                            dIdx,
+                                                            aIdx,
+                                                        )
+                                                    }
+                                                    className="trf-leg__station-clear mb-1"
+                                                    title="Remove pickup source"
+                                                >
+                                                    <X
+                                                        className="size-3.5"
+                                                        aria-hidden
+                                                    />
+                                                </button>
+                                            </div>
+
+                                            {/* Line 2: Distance | Packages | E-way bill | E-way expiry | Goods/declared value */}
+                                            <div className="tmp-allocation__line tmp-allocation__line--cargo">
+                                                <div className="trf-lf">
+                                                    <label className="trf-lf__lbl">
+                                                        Distance (km)
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        inputMode="decimal"
+                                                        placeholder="0"
+                                                        name={`multi_point_drops[${dIdx}][allocations][${aIdx}][distance]`}
+                                                        value={alloc.distance}
+                                                        onChange={(e) =>
+                                                            updateAllocation(
+                                                                dIdx,
+                                                                aIdx,
+                                                                {
+                                                                    distance:
+                                                                        normalizeEditableDecimal(
+                                                                            e
+                                                                                .target
+                                                                                .value,
+                                                                            1,
                                                                         ),
-                                                                    )}
-                                                                </select>
-                                                            </div>
-
-                                                            <div className="space-y-1">
-                                                                <Label
-                                                                    htmlFor={`mp_alloc_${dIdx}_${aIdx}_rate`}
-                                                                    className="text-xs"
-                                                                    required
-                                                                >
-                                                                    Rate
-                                                                </Label>
-                                                                <Input
-                                                                    id={`mp_alloc_${dIdx}_${aIdx}_rate`}
-                                                                    name={`multi_point_drops[${dIdx}][allocations][${aIdx}][freight_rate]`}
-                                                                    type="number"
-                                                                    min="0.01"
-                                                                    step="0.01"
-                                                                    required
-                                                                    className="h-9 bg-white"
-                                                                    value={
-                                                                        alloc.freight_rate
-                                                                    }
-                                                                    onChange={(
-                                                                        e,
-                                                                    ) =>
-                                                                        updateAllocation(
-                                                                            dIdx,
-                                                                            aIdx,
-                                                                            {
-                                                                                freight_rate:
-                                                                                    e
-                                                                                        .target
-                                                                                        .value,
-                                                                            },
-                                                                        )
-                                                                    }
-                                                                />
-                                                            </div>
-
-                                                            <div className="space-y-1">
-                                                                <Label className="text-xs">
-                                                                    Bilty
-                                                                    Freight
-                                                                </Label>
-                                                                <span className="flex h-9 items-center font-semibold text-slate-900 tabular-nums">
-                                                                    {formatAmount(
-                                                                        freightPreview,
-                                                                    )}
-                                                                </span>
-                                                            </div>
-                                                        </>
-                                                    ) : null}
-
-                                                    <div className="space-y-1">
-                                                        <Label className="text-xs">
-                                                            Distance (KM)
-                                                        </Label>
-                                                        <Input
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][distance]`}
-                                                            type="number"
-                                                            min="0"
-                                                            step="0.1"
-                                                            className="h-9 bg-white"
-                                                            placeholder="0.0"
-                                                            value={
-                                                                alloc.distance
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        distance:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
-
-                                                    <div className="space-y-1">
-                                                        <Label className="text-xs">
-                                                            EWB No.
-                                                        </Label>
-                                                        <Input
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][ewb_number]`}
-                                                            className="h-9 bg-white"
-                                                            value={
-                                                                alloc.ewb_number
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        ewb_number:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
-
-                                                    <div className="space-y-1">
-                                                        <Label
-                                                            className="text-xs"
-                                                            required={
-                                                                alloc.ewb_number.trim() !==
-                                                                ''
-                                                            }
-                                                        >
-                                                            EWB Valid Until
-                                                        </Label>
-                                                        <Input
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][ewb_expiry]`}
-                                                            type="date"
-                                                            required={
-                                                                alloc.ewb_number.trim() !==
-                                                                ''
-                                                            }
-                                                            className="h-9 bg-white"
-                                                            value={
-                                                                alloc.ewb_expiry
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        ewb_expiry:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                )
-                                                            }
-                                                        />
-                                                    </div>
+                                                                },
+                                                            )
+                                                        }
+                                                        className="trf-input"
+                                                    />
                                                 </div>
 
-                                                <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                                                    <div className="space-y-1">
-                                                        <Label className="text-xs">
-                                                            Goods Value (₹)
-                                                        </Label>
-                                                        <Input
+                                                <div className="trf-lf">
+                                                    <label className="trf-lf__lbl">
+                                                        Packages
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        inputMode="numeric"
+                                                        placeholder="0"
+                                                        name={`multi_point_drops[${dIdx}][allocations][${aIdx}][package_count]`}
+                                                        value={
+                                                            alloc.package_count
+                                                        }
+                                                        onChange={(e) =>
+                                                            updateAllocation(
+                                                                dIdx,
+                                                                aIdx,
+                                                                {
+                                                                    package_count:
+                                                                        e.target.value.replace(
+                                                                            /\D/g,
+                                                                            '',
+                                                                        ),
+                                                                },
+                                                            )
+                                                        }
+                                                        className="trf-input"
+                                                    />
+                                                </div>
+
+                                                <div className="trf-lf">
+                                                    <label className="trf-lf__lbl">
+                                                        E-way bill
+                                                    </label>
+                                                    <input
+                                                        type="text"
+                                                        placeholder="E-way bill no."
+                                                        name={`multi_point_drops[${dIdx}][allocations][${aIdx}][ewb_number]`}
+                                                        value={alloc.ewb_number}
+                                                        onChange={(e) =>
+                                                            updateAllocation(
+                                                                dIdx,
+                                                                aIdx,
+                                                                {
+                                                                    ewb_number:
+                                                                        e.target
+                                                                            .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        className="trf-input"
+                                                    />
+                                                </div>
+
+                                                <div className="trf-lf">
+                                                    <label className="trf-lf__lbl">
+                                                        E-way expiry
+                                                    </label>
+                                                    <input
+                                                        type="date"
+                                                        name={`multi_point_drops[${dIdx}][allocations][${aIdx}][ewb_expiry]`}
+                                                        value={alloc.ewb_expiry}
+                                                        onChange={(e) =>
+                                                            updateAllocation(
+                                                                dIdx,
+                                                                aIdx,
+                                                                {
+                                                                    ewb_expiry:
+                                                                        e.target
+                                                                            .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        className="trf-input"
+                                                    />
+                                                </div>
+
+                                                <div className="trf-lf">
+                                                    <label className="trf-lf__lbl">
+                                                        Goods / declared value
+                                                        (₹)
+                                                    </label>
+                                                    <div className="trf-num-field trf-num-field--prefix">
+                                                        <span className="trf-num-field__prefix">
+                                                            ₹
+                                                        </span>
+                                                        <input
+                                                            type="text"
+                                                            inputMode="decimal"
+                                                            placeholder="0.00"
                                                             name={`multi_point_drops[${dIdx}][allocations][${aIdx}][goods_value]`}
-                                                            type="number"
-                                                            min="0"
-                                                            step="0.01"
-                                                            className="h-9 bg-white"
                                                             value={
                                                                 alloc.goods_value
                                                             }
@@ -1560,298 +1265,28 @@ export function OwnFleetMultiPointSection({
                                                                     aIdx,
                                                                     {
                                                                         goods_value:
-                                                                            e
-                                                                                .target
-                                                                                .value,
+                                                                            normalizeEditableDecimal(
+                                                                                e
+                                                                                    .target
+                                                                                    .value,
+                                                                                2,
+                                                                            ),
                                                                     },
                                                                 )
                                                             }
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1 sm:col-span-2">
-                                                        <Label className="text-xs">
-                                                            Allocation Cargo
-                                                            Description
-                                                        </Label>
-                                                        <Input
-                                                            name={`multi_point_drops[${dIdx}][allocations][${aIdx}][goods_description]`}
-                                                            className="h-9 bg-white"
-                                                            placeholder={
-                                                                resolvedPickup?.goods_description ||
-                                                                'Optional override'
-                                                            }
-                                                            value={
-                                                                alloc.goods_description
-                                                            }
-                                                            onChange={(e) =>
-                                                                updateAllocation(
-                                                                    dIdx,
-                                                                    aIdx,
-                                                                    {
-                                                                        goods_description:
-                                                                            e
-                                                                                .target
-                                                                                .value,
-                                                                    },
-                                                                )
-                                                            }
+                                                            className="trf-input"
                                                         />
                                                     </div>
                                                 </div>
                                             </div>
-                                        );
-                                    })}
-                                </div>
+                                        </div>
+                                    );
+                                })}
                             </div>
-                        );
-                    })}
-                </div>
-            </LrfInnerPanel>
-
-            {/* Generated Bilties Preview Table */}
-            <div
-                className="rounded-lg border border-blue-200 bg-blue-50/30 p-3"
-                data-testid="mp-generated-bilties-preview"
-            >
-                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-800 uppercase">
-                        <FileText
-                            className="size-3.5 text-[#0d6efd]"
-                            aria-hidden
-                        />
-                        Generated Bilties on Same Trip (
-                        {balance.generatedBilties.length})
-                    </h3>
-                    <span className="text-[11px] text-muted-foreground">
-                        All Bilties persist atomically in one transaction on
-                        save.
-                    </span>
-                </div>
-
-                {balance.generatedBilties.length === 0 ? (
-                    <p className="text-xs text-muted-foreground">
-                        Link each delivery allocation to a pickup point to
-                        preview generated Bilties.
-                    </p>
-                ) : (
-                    <div className="overflow-x-auto rounded border border-border bg-white">
-                        <table className="w-full min-w-[600px] text-left text-xs">
-                            <thead className="bg-slate-50 text-muted-foreground">
-                                <tr className="border-b border-border">
-                                    <th className="px-2.5 py-2 font-medium">
-                                        Bilty #
-                                    </th>
-                                    <th className="px-2.5 py-2 font-medium">
-                                        Leg
-                                    </th>
-                                    <th className="px-2.5 py-2 font-medium">
-                                        Route
-                                    </th>
-                                    <th className="px-2.5 py-2 font-medium">
-                                        Consignor → Consignee
-                                    </th>
-                                    <th className="px-2.5 py-2 text-right font-medium">
-                                        Actual / Charged
-                                    </th>
-                                    {mayViewFreight ? (
-                                        <th className="px-2.5 py-2 text-right font-medium">
-                                            Rate &amp; Freight
-                                        </th>
-                                    ) : null}
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {balance.generatedBilties.map((b) => (
-                                    <tr
-                                        key={`${b.seq}-${b.pickupCode}-${b.dropCode}`}
-                                        className="border-b border-border/60"
-                                    >
-                                        <td className="px-2.5 py-2 font-semibold text-slate-800">
-                                            {b.existingLrNumber ??
-                                                `Bilty #${b.seq}`}
-                                        </td>
-                                        <td className="px-2.5 py-2">
-                                            <Badge
-                                                variant="outline"
-                                                className="text-[10px]"
-                                            >
-                                                {b.pickupCode} → {b.dropCode}
-                                            </Badge>
-                                        </td>
-                                        <td className="px-2.5 py-2">
-                                            {b.fromStationName} →{' '}
-                                            {b.toStationName}
-                                        </td>
-                                        <td className="px-2.5 py-2 text-muted-foreground">
-                                            {b.consignorName} →{' '}
-                                            {b.consigneeName}
-                                        </td>
-                                        <td className="px-2.5 py-2 text-right tabular-nums">
-                                            {formatWeightMt(b.actualWeightMt)} /{' '}
-                                            {formatWeightMt(b.chargedWeightMt)}
-                                        </td>
-                                        {mayViewFreight ? (
-                                            <td className="px-2.5 py-2 text-right font-medium tabular-nums">
-                                                {freightRateTypeLabel(
-                                                    b.rateType,
-                                                )}{' '}
-                                                @ {b.rate} ={' '}
-                                                {formatAmount(b.freightAmount)}
-                                            </td>
-                                        ) : null}
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
+                        </div>
+                    );
+                })}
             </div>
-
-            {/* Lead Additional Charges */}
-            <LrfInnerPanel
-                title="Additional charges (applied to lead Bilty)"
-                action={
-                    <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() =>
-                            onChangeCharges([
-                                ...charges,
-                                { description: '', amount: '' },
-                            ])
-                        }
-                    >
-                        Add charge
-                    </Button>
-                }
-            >
-                {charges.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">
-                        No additional charges added yet.
-                    </p>
-                ) : (
-                    <div className="overflow-x-auto">
-                        <table className="w-full min-w-[420px] text-left text-sm">
-                            <thead className="text-muted-foreground">
-                                <tr className="border-b border-border">
-                                    <th className="px-2 py-2 font-medium">
-                                        Description *
-                                    </th>
-                                    <th className="px-2 py-2 font-medium">
-                                        Amount *
-                                    </th>
-                                    <th className="px-2 py-2 font-medium">
-                                        Remove
-                                    </th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {charges.map((row, idx) => (
-                                    <tr
-                                        key={idx}
-                                        className="border-b border-border/70"
-                                    >
-                                        <td className="px-2 py-2">
-                                            <Input
-                                                name={`additional_charges[${idx}][description]`}
-                                                className="h-9"
-                                                value={row.description}
-                                                onChange={(e) =>
-                                                    onChangeCharges(
-                                                        charges.map((c, i) =>
-                                                            i === idx
-                                                                ? {
-                                                                      ...c,
-                                                                      description:
-                                                                          e
-                                                                              .target
-                                                                              .value,
-                                                                  }
-                                                                : c,
-                                                        ),
-                                                    )
-                                                }
-                                                required
-                                            />
-                                        </td>
-                                        <td className="px-2 py-2">
-                                            <Input
-                                                name={`additional_charges[${idx}][amount]`}
-                                                type="number"
-                                                min="0.01"
-                                                step="0.01"
-                                                className="h-9"
-                                                value={row.amount}
-                                                onChange={(e) =>
-                                                    onChangeCharges(
-                                                        charges.map((c, i) =>
-                                                            i === idx
-                                                                ? {
-                                                                      ...c,
-                                                                      amount: e
-                                                                          .target
-                                                                          .value,
-                                                                  }
-                                                                : c,
-                                                        ),
-                                                    )
-                                                }
-                                                required
-                                            />
-                                        </td>
-                                        <td className="px-2 py-2">
-                                            <Button
-                                                type="button"
-                                                variant="destructive"
-                                                size="sm"
-                                                onClick={() =>
-                                                    onChangeCharges(
-                                                        charges.filter(
-                                                            (_, i) => i !== idx,
-                                                        ),
-                                                    )
-                                                }
-                                            >
-                                                <Trash2 className="size-3.5" />
-                                            </Button>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </LrfInnerPanel>
-
-            <LrfSummaryMetrics
-                className={
-                    mayViewFreight ? 'lrf-summary-metrics--4' : undefined
-                }
-                items={[
-                    {
-                        name: 'Pickup Weight',
-                        value: formatWeightMt(balance.totalPickupMt),
-                    },
-                    {
-                        name: 'Allocated / Charged',
-                        value: formatWeightMt(balance.totalChargedMt),
-                    },
-                    {
-                        name: 'Generated Bilties',
-                        value: String(balance.generatedBilties.length),
-                    },
-                    ...(mayViewFreight
-                        ? [
-                              {
-                                  name: 'Total Customer Freight',
-                                  value: formatAmount(balance.totalFreight),
-                                  hero: true,
-                              },
-                          ]
-                        : []),
-                ]}
-            />
-        </div>
+        </section>
     );
 }
