@@ -19,6 +19,7 @@ Shared types / active matching / accordion expansion:
 - `resources/js/navigation/active.ts` (single most-specific active item; query-aware for Memo / POD and Accounting voucher types)
 - `resources/js/navigation/use-nav-expansion.ts` (accordion: collapsed by default; one main + one nested open; active route restores open category; workspace/scope switch resets)
 - Collapsible UI: `resources/js/components/nav-main.tsx`
+- Hierarchy styles: `resources/js/navigation/nav-styles.ts` (parent 14px/600 + 18px icons; indented children 13px with guide line; nested third level 12px; active child uses TruckBill green accent + inset indicator; parent of active item is emphasized without duplicated fill)
 
 ## Business rules enforced
 

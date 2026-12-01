@@ -7,13 +7,9 @@ import {
 } from '@/components/ui/collapsible';
 import {
     SidebarGroup,
-    SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-    SidebarMenuSub,
-    SidebarMenuSubButton,
-    SidebarMenuSubItem,
     useSidebar,
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
@@ -23,6 +19,7 @@ import {
     resolveActiveHref,
     subcategoryContainsActive,
 } from '@/navigation/active';
+import { navStyles } from '@/navigation/nav-styles';
 import type { NavCategory, NavLink, NavWorkspace } from '@/navigation/types';
 import { useNavExpansion } from '@/navigation/use-nav-expansion';
 
@@ -32,41 +29,46 @@ type NavMainProps = {
     scopeId?: string | null;
 };
 
+type NavDepth = 'primary' | 'child' | 'nested';
+
 function NavLinkButton({
     link,
     active,
-    nested = false,
+    depth,
+    showIcon,
 }: {
     link: NavLink;
     active: boolean;
-    nested?: boolean;
+    depth: NavDepth;
+    showIcon: boolean;
 }) {
-    if (nested) {
-        return (
-            <SidebarMenuSubItem>
-                <SidebarMenuSubButton asChild isActive={active}>
-                    <Link href={link.href} prefetch>
-                        <span>{link.title}</span>
-                    </Link>
-                </SidebarMenuSubButton>
-            </SidebarMenuSubItem>
-        );
-    }
+    const Icon = link.icon;
+    const className =
+        depth === 'primary'
+            ? navStyles.primaryLink
+            : depth === 'child'
+              ? navStyles.childLink
+              : navStyles.nestedLink;
+    const iconClass =
+        depth === 'primary'
+            ? navStyles.primaryIcon
+            : depth === 'child'
+              ? navStyles.childIcon
+              : 'size-3.5 shrink-0 opacity-75';
 
     return (
-        <SidebarMenuItem>
-            <SidebarMenuButton
-                asChild
-                isActive={active}
-                tooltip={{ children: link.title }}
-                className="h-8"
+        <li className="min-w-0 list-none">
+            <Link
+                href={link.href}
+                prefetch
+                data-active={active ? 'true' : 'false'}
+                className={className}
+                title={link.title}
             >
-                <Link href={link.href} prefetch>
-                    {link.icon ? <link.icon /> : null}
-                    <span>{link.title}</span>
-                </Link>
-            </SidebarMenuButton>
-        </SidebarMenuItem>
+                {showIcon && Icon ? <Icon className={iconClass} /> : null}
+                <span className="truncate">{link.title}</span>
+            </Link>
+        </li>
     );
 }
 
@@ -93,12 +95,14 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
             {categories.map((category) => {
                 if (category.pinned) {
                     return (
-                        <SidebarGroup key={category.id} className="px-2 py-0">
-                            <SidebarMenu>
+                        <SidebarGroup key={category.id} className="px-2 py-1">
+                            <ul className="flex flex-col gap-0.5">
                                 {(category.items ?? []).map((link) => (
                                     <NavLinkButton
                                         key={`${category.id}-${link.title}`}
                                         link={link}
+                                        depth="primary"
+                                        showIcon
                                         active={isLinkActive(
                                             link,
                                             pathname,
@@ -106,7 +110,7 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
                                         )}
                                     />
                                 ))}
-                            </SidebarMenu>
+                            </ul>
                         </SidebarGroup>
                     );
                 }
@@ -130,18 +134,22 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
                     }
 
                     return (
-                        <SidebarGroup key={category.id} className="px-2 py-0">
+                        <SidebarGroup key={category.id} className="px-2 py-0.5">
                             <SidebarMenu>
                                 <SidebarMenuItem>
                                     <SidebarMenuButton
                                         asChild
                                         isActive={hasActive}
                                         tooltip={{ children: category.label }}
-                                        className="h-8"
+                                        className="h-9"
                                     >
                                         <Link href={firstLink.href} prefetch>
                                             {CategoryIcon ? (
-                                                <CategoryIcon />
+                                                <CategoryIcon
+                                                    className={
+                                                        navStyles.categoryIcon
+                                                    }
+                                                />
                                             ) : null}
                                             <span>{category.label}</span>
                                         </Link>
@@ -153,40 +161,47 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
                 }
 
                 return (
-                    <SidebarGroup key={category.id} className="px-2 py-0">
+                    <SidebarGroup key={category.id} className="px-2 py-0.5">
                         <Collapsible
                             open={open}
                             onOpenChange={(next) =>
                                 setExpanded(category.id, next)
                             }
                         >
-                            <SidebarGroupLabel asChild>
-                                <CollapsibleTrigger
-                                    className={cn(
-                                        'flex h-8 w-full items-center gap-2 rounded-md px-2 text-xs font-semibold tracking-wide text-sidebar-foreground/70 outline-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-                                        hasActive && 'text-sidebar-foreground',
-                                    )}
-                                >
-                                    {CategoryIcon ? (
-                                        <CategoryIcon className="size-4 shrink-0" />
-                                    ) : null}
-                                    <span className="flex-1 truncate text-left">
-                                        {category.label}
-                                    </span>
-                                    {open ? (
-                                        <ChevronDown className="size-3.5 shrink-0 opacity-60" />
-                                    ) : (
-                                        <ChevronRight className="size-3.5 shrink-0 opacity-60" />
-                                    )}
-                                </CollapsibleTrigger>
-                            </SidebarGroupLabel>
+                            <CollapsibleTrigger
+                                className={cn(
+                                    navStyles.categoryTrigger,
+                                    hasActive &&
+                                        navStyles.categoryTriggerActive,
+                                )}
+                            >
+                                {CategoryIcon ? (
+                                    <CategoryIcon
+                                        className={navStyles.categoryIcon}
+                                    />
+                                ) : null}
+                                <span className="min-w-0 flex-1 truncate text-left">
+                                    {category.label}
+                                </span>
+                                {open ? (
+                                    <ChevronDown
+                                        className={navStyles.categoryChevron}
+                                    />
+                                ) : (
+                                    <ChevronRight
+                                        className={navStyles.categoryChevron}
+                                    />
+                                )}
+                            </CollapsibleTrigger>
 
                             <CollapsibleContent>
-                                <SidebarMenu>
+                                <ul className={navStyles.childList}>
                                     {(category.items ?? []).map((link) => (
                                         <NavLinkButton
                                             key={`${category.id}-${link.title}`}
                                             link={link}
+                                            depth="child"
+                                            showIcon={Boolean(link.icon)}
                                             active={isLinkActive(
                                                 link,
                                                 pathname,
@@ -205,34 +220,49 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
                                             );
 
                                         return (
-                                            <Collapsible
+                                            <li
                                                 key={child.id}
-                                                open={subOpen}
-                                                onOpenChange={(next) =>
-                                                    setSubExpanded(
-                                                        child.id,
-                                                        next,
-                                                    )
-                                                }
+                                                className="min-w-0 list-none"
                                             >
-                                                <SidebarMenuItem>
-                                                    <CollapsibleTrigger asChild>
-                                                        <SidebarMenuButton
-                                                            className="h-8"
-                                                            isActive={subActive}
-                                                        >
-                                                            <span className="flex-1 truncate text-left text-[13px]">
-                                                                {child.label}
-                                                            </span>
-                                                            {subOpen ? (
-                                                                <ChevronDown className="size-3.5 opacity-60" />
-                                                            ) : (
-                                                                <ChevronRight className="size-3.5 opacity-60" />
-                                                            )}
-                                                        </SidebarMenuButton>
+                                                <Collapsible
+                                                    open={subOpen}
+                                                    onOpenChange={(next) =>
+                                                        setSubExpanded(
+                                                            child.id,
+                                                            next,
+                                                        )
+                                                    }
+                                                >
+                                                    <CollapsibleTrigger
+                                                        className={cn(
+                                                            navStyles.nestedTrigger,
+                                                            subActive &&
+                                                                navStyles.nestedTriggerActive,
+                                                        )}
+                                                    >
+                                                        <span className="min-w-0 flex-1 truncate text-left">
+                                                            {child.label}
+                                                        </span>
+                                                        {subOpen ? (
+                                                            <ChevronDown
+                                                                className={
+                                                                    navStyles.nestedChevron
+                                                                }
+                                                            />
+                                                        ) : (
+                                                            <ChevronRight
+                                                                className={
+                                                                    navStyles.nestedChevron
+                                                                }
+                                                            />
+                                                        )}
                                                     </CollapsibleTrigger>
                                                     <CollapsibleContent>
-                                                        <SidebarMenuSub>
+                                                        <ul
+                                                            className={
+                                                                navStyles.nestedList
+                                                            }
+                                                        >
                                                             {child.items.map(
                                                                 (link) => (
                                                                     <NavLinkButton
@@ -240,7 +270,10 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
                                                                         link={
                                                                             link
                                                                         }
-                                                                        nested
+                                                                        depth="nested"
+                                                                        showIcon={
+                                                                            false
+                                                                        }
                                                                         active={isLinkActive(
                                                                             link,
                                                                             pathname,
@@ -249,13 +282,13 @@ export function NavMain({ categories, workspace, scopeId }: NavMainProps) {
                                                                     />
                                                                 ),
                                                             )}
-                                                        </SidebarMenuSub>
+                                                        </ul>
                                                     </CollapsibleContent>
-                                                </SidebarMenuItem>
-                                            </Collapsible>
+                                                </Collapsible>
+                                            </li>
                                         );
                                     })}
-                                </SidebarMenu>
+                                </ul>
                             </CollapsibleContent>
                         </Collapsible>
                     </SidebarGroup>
