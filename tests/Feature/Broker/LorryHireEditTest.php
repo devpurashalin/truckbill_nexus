@@ -87,7 +87,6 @@ function editHireLr(array $ctx): LorryReceipt
 function editHireCreate(array $ctx, LorryReceipt $lr, array $line = []): LorryHire
 {
     return app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => [array_merge([
             'lr_goods_row_id' => $lr->goodsRows()->firstOrFail()->id,
             'rate_type' => FreightRateType::PerChargedWeight->value,
@@ -106,7 +105,6 @@ function editHirePayload(LorryHire $hire, array $line = [], array $extra = []): 
     $existing = $hire->goodsLines->firstOrFail();
 
     return array_merge([
-        'hire_date' => $hire->hire_date?->toDateString(),
         'remarks' => $hire->remarks,
         'edit_remark' => 'Transporter rate renegotiated',
         'goods_lines' => [array_merge([
@@ -165,7 +163,6 @@ test('create ignores custom amount payload (legacy edit-only)', function () {
     $lr = editHireLr($ctx);
 
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows()->firstOrFail()->id,
             'rate_type' => FreightRateType::PerChargedWeight->value,

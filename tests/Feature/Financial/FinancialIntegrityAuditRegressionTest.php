@@ -82,7 +82,6 @@ test('linked bilty negative balance adjustment reverses cleanly when freight inc
     ]]);
 
     $hireOne = app(LorryHireService::class)->createFromLorryReceipt($lrOne, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lrOne->goodsRows()->firstOrFail()->id,
             'rate_type' => FreightRateType::FixedAmount->value,
@@ -92,7 +91,6 @@ test('linked bilty negative balance adjustment reverses cleanly when freight inc
         ]],
     ]);
     $hireTwo = app(LorryHireService::class)->createFromLorryReceipt($lrTwo, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lrTwo->goodsRows()->firstOrFail()->id,
             'rate_type' => FreightRateType::FixedAmount->value,
@@ -130,7 +128,6 @@ test('linked bilty negative balance adjustment reverses cleanly when freight inc
     $hireTwo->refresh()->loadMissing('goodsLines');
     $lineTwo = $hireTwo->goodsLines->firstOrFail();
     app(LorryHireRevisionService::class)->revise($hireTwo, $ctx['member'], [
-        'hire_date' => $hireTwo->hire_date?->toDateString(),
         'edit_remark' => 'Rate increased after unloading',
         'goods_lines' => [[
             'lr_goods_row_id' => $lineTwo->lr_goods_row_id,

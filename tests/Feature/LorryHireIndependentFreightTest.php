@@ -104,7 +104,7 @@ test('create form presents inherited bilty summary, payee and catalog rate types
             ->has('goodsRows.0.rate_semantics')
             ->where('rateTypeOptions', FreightRateTypeCatalog::inertiaOptions())
             ->where('defaults.rate_type', 'per_charged_weight')
-            ->has('defaults.hire_date')
+            ->missing('defaults.hire_date')
             ->missing('transporterOptions')
             ->missing('payeeRequired'));
 });
@@ -194,7 +194,6 @@ test('create form blocks hire when the bilty has no resolvable payee', function 
 
     $this->withoutMiddleware(PreventRequestForgery::class)
         ->post(route('branch.broker.lorry-hires.store-from-lr', [$lr]), [
-            'hire_date' => now()->toDateString(),
             'goods_lines' => brokerGoodsPayloadFromLr($lr),
         ])
         ->assertSessionHasErrors('payee');
@@ -221,7 +220,6 @@ test('store derives loading weight and payee from the bilty and ignores client v
 
     $this->withoutMiddleware(PreventRequestForgery::class)
         ->post(route('branch.broker.lorry-hires.store-from-lr', [$lr]), [
-            'hire_date' => '2026-11-20',
             // Forged values: only the Bilty payee and Bilty weights are authoritative.
             'transporter_party_id' => $lr->consignor_party_id,
             'goods_lines' => [[
@@ -238,13 +236,12 @@ test('store derives loading weight and payee from the bilty and ignores client v
     $line = $hire->goodsLines->first();
 
     expect($hire->transporter_party_id)->toBe($lr->intended_payee_party_id)
-        ->and($hire->hire_date->toDateString())->toBe('2026-11-20')
         // Per Actual Weight → actual weight basis (2000 KG = 2 MT × ₹1000).
         ->and($line->loading_weight)->toBe('2000.000')
         ->and($line->freight_amount)->toBe('2000.00');
 });
 
-test('store rejects rate types outside the catalog and requires hire date', function () {
+test('store rejects rate types outside the catalog', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $lr = brokerCreateBrokerLr($ctx);
@@ -260,7 +257,8 @@ test('store rejects rate types outside the catalog and requires hire date', func
                 'rate' => '100',
             ]],
         ])
-        ->assertSessionHasErrors(['hire_date', 'goods_lines.0.rate_type']);
+        ->assertSessionHasErrors(['goods_lines.0.rate_type'])
+        ->assertSessionDoesntHaveErrors(['hire_date']);
 
     expect(LorryHire::query()->where('lorry_receipt_id', $lr->id)->exists())->toBeFalse();
 });
@@ -273,7 +271,6 @@ test('repeat submission for a bilty with an active hire redirects to the existin
     rbacHttpAs($ctx['member'], $ctx);
 
     $payload = [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows->first()->id,
             'rate_type' => FreightRateType::FixedAmount->value,
@@ -318,7 +315,6 @@ test('store endpoint persists independent transporter rate with bilty-derived lo
 
     $this->withoutMiddleware(PreventRequestForgery::class)
         ->post(route('branch.broker.lorry-hires.store-from-lr', [$lr]), [
-            'hire_date' => now()->toDateString(),
             'goods_lines' => [[
                 'lr_goods_row_id' => $rowId,
                 // PO-LGC-018: Per Charged Weight × MT (2500 KG = 2.5 MT × ₹5000 = ₹12500).

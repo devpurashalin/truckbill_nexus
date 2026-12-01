@@ -292,11 +292,9 @@ test('downstream Lorry Hire, TDS, Book Balance and Voucher work identically for 
 
     $hireService = app(LorryHireService::class);
     $hireOwner = $hireService->createFromLorryReceipt($lrOwner, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => brokerGoodsPayloadFromLr($lrOwner, [['rate' => 4000]]),
     ]);
     $hireAgency = $hireService->createFromLorryReceipt($lrAgency, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => brokerGoodsPayloadFromLr($lrAgency, [['rate' => 4000]]),
     ]);
 

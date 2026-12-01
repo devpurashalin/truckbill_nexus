@@ -101,7 +101,6 @@ final class LorryHireService
         $direction = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
 
         match ($sortBy) {
-            'hire_date' => $builder->orderBy('hire_date', $direction)->orderBy('created_at', $direction),
             'lr_date' => $builder->orderBy(
                 LorryReceipt::query()
                     ->select('lr_date')
@@ -433,7 +432,6 @@ final class LorryHireService
 
     /**
      * @param  array{
-     *     hire_date?: string|null,
      *     remarks?: string|null,
      *     tds_override_rate?: string|null,
      *     tds_override_remark?: string|null,
@@ -498,10 +496,6 @@ final class LorryHireService
             collect(),
         );
 
-        $hireDate = filled($payload['hire_date'] ?? null)
-            ? CarbonImmutable::parse((string) $payload['hire_date'])->startOfDay()
-            : CarbonImmutable::now($this->companyTimezone($company))->startOfDay();
-
         try {
             return $this->auditedTransaction->run(function () use (
                 $lorryReceipt,
@@ -516,7 +510,6 @@ final class LorryHireService
                 $tdsAmount,
                 $outstanding,
                 $tdsResult,
-                $hireDate,
                 $payload,
                 $customRows,
             ): LorryHire {
@@ -533,7 +526,6 @@ final class LorryHireService
                     $tdsAmount,
                     $outstanding,
                     $tdsResult,
-                    $hireDate,
                     $payload,
                     $customRows,
                 ): LorryHire {
@@ -562,7 +554,6 @@ final class LorryHireService
                         'branch_id' => $branch->id,
                         'lorry_receipt_id' => $lorryReceipt->id,
                         'hire_number' => $allocation['number'],
-                        'hire_date' => $hireDate,
                         'vehicle_id' => $vehicle->id,
                         'transporter_party_id' => $transporter->id,
                         'status' => LorryHireStatus::Pending,
@@ -760,11 +751,6 @@ final class LorryHireService
             'applicable_percent' => number_format((float) $result->applicableRate, 3, '.', ''),
             'explanation' => (string) $result->explanation,
         ];
-    }
-
-    public function defaultHireDate(Company $company): string
-    {
-        return CarbonImmutable::now($this->companyTimezone($company))->format('Y-m-d');
     }
 
     private function transporterRoleFor(Party $party): ?PartyRole

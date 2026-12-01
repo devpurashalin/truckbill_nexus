@@ -283,10 +283,15 @@ final class BrokerOperationalReportService
             ->where('status', '!=', LorryHireStatus::Cancelled->value)
             ->whereNull('deleted_at')
             ->with(['lorryReceipt', 'vehicle', 'transporter', 'adjustments', 'vouchers', 'bookBalanceEntries', 'customAmounts'])
-            ->orderByDesc('hire_date')
+            ->orderByDesc(
+                LorryReceipt::query()
+                    ->select('lr_date')
+                    ->whereColumn('lorry_receipts.id', 'lorry_hires.lorry_receipt_id')
+                    ->limit(1),
+            )
             ->orderByDesc('created_at');
 
-        $this->applyDateRange($query, 'hire_date', $filters);
+        $this->applyHireLrDateRange($query, $filters);
         $this->applyHirePartyAndSearch($query, $filters);
 
         $hires = $query->limit(500)->get();
@@ -307,7 +312,7 @@ final class BrokerOperationalReportService
             $rows[] = [
                 'id' => $hire->id,
                 'hire_number' => $hire->hire_number,
-                'hire_date' => $hire->hire_date?->format('d-m-Y') ?? '—',
+                'lr_date' => $hire->lorryReceipt?->lr_date?->format('d-m-Y') ?? '—',
                 'lr_number' => $hire->lorryReceipt->lr_number ?? '—',
                 'vehicle_registration' => $hire->vehicle->registration_number ?? '—',
                 'transporter_name' => $hire->transporter->name ?? '—',
@@ -340,7 +345,7 @@ final class BrokerOperationalReportService
             ],
             'columns' => [
                 ['key' => 'hire_number', 'label' => 'Hire No', 'format' => 'text', 'align' => 'left', 'link_key' => 'hire_number'],
-                ['key' => 'hire_date', 'label' => 'Hire Date', 'format' => 'text', 'align' => 'left'],
+                ['key' => 'lr_date', 'label' => 'LR Date', 'format' => 'text', 'align' => 'left'],
                 ['key' => 'lr_number', 'label' => 'LR No', 'format' => 'text', 'align' => 'left', 'link_key' => 'lr_number'],
                 ['key' => 'vehicle_registration', 'label' => 'Truck No', 'format' => 'text', 'align' => 'left'],
                 ['key' => 'transporter_name', 'label' => 'Payee (Owner / Agency)', 'format' => 'text', 'align' => 'left'],
@@ -699,10 +704,15 @@ final class BrokerOperationalReportService
             ->where('status', '!=', LorryHireStatus::Cancelled->value)
             ->whereNull('deleted_at')
             ->with(['lorryReceipt', 'vehicle', 'transporter.roles', 'tdsSnapshot', 'adjustments', 'vouchers', 'bookBalanceEntries', 'customAmounts'])
-            ->orderByDesc('hire_date')
+            ->orderByDesc(
+                LorryReceipt::query()
+                    ->select('lr_date')
+                    ->whereColumn('lorry_receipts.id', 'lorry_hires.lorry_receipt_id')
+                    ->limit(1),
+            )
             ->orderByDesc('created_at');
 
-        $this->applyDateRange($query, 'hire_date', $filters);
+        $this->applyHireLrDateRange($query, $filters);
         $this->applyHirePartyAndSearch($query, $filters);
 
         $hires = $query->limit(500)->get();
@@ -723,7 +733,7 @@ final class BrokerOperationalReportService
             $rows[] = [
                 'id' => $hire->id,
                 'hire_number' => $hire->hire_number,
-                'hire_date' => $hire->hire_date?->format('d-m-Y') ?? '—',
+                'lr_date' => $hire->lorryReceipt?->lr_date?->format('d-m-Y') ?? '—',
                 'lr_number' => $hire->lorryReceipt->lr_number ?? '—',
                 'transporter_name' => $hire->transporter->name ?? '—',
                 'pan' => $hire->transporter?->pan ?: '—',
@@ -752,7 +762,7 @@ final class BrokerOperationalReportService
             ],
             'columns' => [
                 ['key' => 'hire_number', 'label' => 'Hire No', 'format' => 'text', 'align' => 'left', 'link_key' => 'hire_number'],
-                ['key' => 'hire_date', 'label' => 'Hire Date', 'format' => 'text', 'align' => 'left'],
+                ['key' => 'lr_date', 'label' => 'LR Date', 'format' => 'text', 'align' => 'left'],
                 ['key' => 'lr_number', 'label' => 'LR No', 'format' => 'text', 'align' => 'left', 'link_key' => 'lr_number'],
                 ['key' => 'transporter_name', 'label' => 'Payee (Owner / Agency)', 'format' => 'text', 'align' => 'left'],
                 ['key' => 'pan', 'label' => 'PAN', 'format' => 'text', 'align' => 'left'],
@@ -779,10 +789,15 @@ final class BrokerOperationalReportService
             ->whereNull('deleted_at')
             ->whereHas('adjustments', fn (Builder $adj): Builder => $adj->whereNull('deleted_at'))
             ->with(['lorryReceipt', 'vehicle', 'transporter', 'goodsLines', 'adjustments' => fn ($adj) => $adj->whereNull('deleted_at')])
-            ->orderByDesc('hire_date')
+            ->orderByDesc(
+                LorryReceipt::query()
+                    ->select('lr_date')
+                    ->whereColumn('lorry_receipts.id', 'lorry_hires.lorry_receipt_id')
+                    ->limit(1),
+            )
             ->orderByDesc('created_at');
 
-        $this->applyDateRange($query, 'hire_date', $filters);
+        $this->applyHireLrDateRange($query, $filters);
         $this->applyHirePartyAndSearch($query, $filters);
 
         $hires = $query->limit(500)->get();
@@ -825,7 +840,7 @@ final class BrokerOperationalReportService
             $rows[] = [
                 'id' => $hire->id,
                 'hire_number' => $hire->hire_number,
-                'hire_date' => $hire->hire_date?->format('d-m-Y') ?? '—',
+                'lr_date' => $hire->lorryReceipt?->lr_date?->format('d-m-Y') ?? '—',
                 'lr_number' => $hire->lorryReceipt->lr_number ?? '—',
                 'vehicle_registration' => $hire->vehicle->registration_number ?? '—',
                 'transporter_name' => $hire->transporter->name ?? '—',
@@ -857,7 +872,7 @@ final class BrokerOperationalReportService
             ],
             'columns' => [
                 ['key' => 'hire_number', 'label' => 'Hire No', 'format' => 'text', 'align' => 'left', 'link_key' => 'hire_number'],
-                ['key' => 'hire_date', 'label' => 'Hire Date', 'format' => 'text', 'align' => 'left'],
+                ['key' => 'lr_date', 'label' => 'LR Date', 'format' => 'text', 'align' => 'left'],
                 ['key' => 'lr_number', 'label' => 'LR No', 'format' => 'text', 'align' => 'left', 'link_key' => 'lr_number'],
                 ['key' => 'vehicle_registration', 'label' => 'Truck No', 'format' => 'text', 'align' => 'left'],
                 ['key' => 'transporter_name', 'label' => 'Payee', 'format' => 'text', 'align' => 'left'],
@@ -887,6 +902,21 @@ final class BrokerOperationalReportService
         if (filled($filters['to_date'] ?? null)) {
             $query->whereDate($column, '<=', (string) $filters['to_date']);
         }
+    }
+
+    /**
+     * @param  Builder<LorryHire>  $query
+     * @param  array<string, string|null>  $filters
+     */
+    private function applyHireLrDateRange(Builder $query, array $filters): void
+    {
+        if (! filled($filters['from_date'] ?? null) && ! filled($filters['to_date'] ?? null)) {
+            return;
+        }
+
+        $query->whereHas('lorryReceipt', function (Builder $lr) use ($filters): void {
+            $this->applyDateRange($lr, 'lr_date', $filters);
+        });
     }
 
     /**

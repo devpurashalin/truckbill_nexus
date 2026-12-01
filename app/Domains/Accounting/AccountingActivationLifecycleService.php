@@ -511,8 +511,10 @@ final class AccountingActivationLifecycleService
         LorryHire::query()
             ->where('company_id', $company->id)
             ->where('status', '!=', LorryHireStatus::Cancelled->value)
-            ->whereDate('hire_date', '>=', $from)
-            ->whereDate('hire_date', '<=', $to)
+            ->whereHas('lorryReceipt', function ($lr) use ($from, $to): void {
+                $lr->whereDate('lr_date', '>=', $from)
+                    ->whereDate('lr_date', '<=', $to);
+            })
             ->whereNull('deleted_at')
             ->pluck('id')
             ->each(function (string $id) use ($postedKeys, &$counts): void {
@@ -777,10 +779,17 @@ final class AccountingActivationLifecycleService
             LorryHire::query()
                 ->where('company_id', $company->id)
                 ->where('status', '!=', LorryHireStatus::Cancelled->value)
-                ->whereDate('hire_date', '>=', $from)
-                ->whereDate('hire_date', '<=', $to)
+                ->whereHas('lorryReceipt', function ($lr) use ($from, $to): void {
+                    $lr->whereDate('lr_date', '>=', $from)
+                        ->whereDate('lr_date', '<=', $to);
+                })
                 ->whereNull('deleted_at')
-                ->orderBy('hire_date')
+                ->orderBy(
+                    LorryReceipt::query()
+                        ->select('lr_date')
+                        ->whereColumn('lorry_receipts.id', 'lorry_hires.lorry_receipt_id')
+                        ->limit(1),
+                )
                 ->each(fn (LorryHire $hire) => $this->poster->postLorryHireRecognized($hire, $actor));
 
             BrokerAdjustment::query()

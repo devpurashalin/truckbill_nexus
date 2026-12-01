@@ -271,7 +271,6 @@ function tallyCreateLrAndHire(array $ctx, array $opts = []): LorryHire
     ]);
 
     $payload = brokerHirePayloadFromLr($lr, [
-        'hire_date' => $opts['hire_date'] ?? now('Asia/Kolkata')->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows()->firstOrFail()->id,
             'rate_type' => 'fixed_amount',
@@ -932,8 +931,8 @@ test('LEG-BRO-00049 credit note and debit note post balanced vouchers through ac
 test('LEG-BRO-00050 and LEG-BRO-00055 debtors aging categorizes buckets triggers msme alert and renders http view', function () {
     $ctx = tallyAccountingCtx();
     $asOf = '2026-09-19';
-    $hire1 = tallyCreateLrAndHire($ctx, ['customer_freight' => 25000, 'customer_name' => 'Fresh Supplies', 'customer_mobile' => '9800055921', 'lr_date' => '2026-09-04', 'hire_date' => '2026-09-04']);
-    $hire2 = tallyCreateLrAndHire($ctx, ['customer_freight' => 75000, 'customer_name' => 'Overdue MSME Co', 'customer_mobile' => '9800055922', 'lr_date' => '2026-07-21', 'hire_date' => '2026-07-21']);
+    $hire1 = tallyCreateLrAndHire($ctx, ['customer_freight' => 25000, 'customer_name' => 'Fresh Supplies', 'customer_mobile' => '9800055921', 'lr_date' => '2026-09-04']);
+    $hire2 = tallyCreateLrAndHire($ctx, ['customer_freight' => 75000, 'customer_name' => 'Overdue MSME Co', 'customer_mobile' => '9800055922', 'lr_date' => '2026-07-21']);
     $lr1 = $hire1->lorryReceipt()->firstOrFail();
     $lr2 = $hire2->lorryReceipt()->firstOrFail();
     brokerDeliverLr($lr1, $ctx, 'MEMO-AGE-1');

@@ -57,7 +57,6 @@ final class LorryHireRegisterPresenter
             'row_tone' => $rowTone,
             'hire_number' => $hire->hire_number,
             'status' => $hire->status->value,
-            'hire_date' => $hire->hire_date?->format('d-m-Y'),
             'lr_date' => $receipt?->lr_date?->format('d-m-Y'),
             'lr_number' => $receipt?->lr_number,
             'billing_customer_name' => $receipt?->billingCustomer?->name,

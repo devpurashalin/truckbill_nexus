@@ -536,7 +536,6 @@ test('[LEG-BRO-00090] creating lorry hire with existing transporter party snapsh
 
     $lr = transportParityBrokerLrForPayee($ctx, $transporter);
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => brokerGoodsPayloadFromLr($lr, [['rate' => 10000]]),
     ]);
 
@@ -562,7 +561,6 @@ test('[LEG-BRO-00091] transporter update does not mutate tds on settled lorry hi
 
     $lr = transportParityBrokerLrForPayee($ctx, $transporter);
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => brokerGoodsPayloadFromLr($lr, [['rate' => 1000]]),
     ]);
 
@@ -997,7 +995,6 @@ test('[LEG-BRO-00102] transporter refresh tds syncs eligible open lorry hire and
 
     $lr = transportParityBrokerLrForPayee($ctx, $transporter);
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => brokerGoodsPayloadFromLr($lr, [['rate' => 1000]]),
         'tds_override_rate' => '1',
         'tds_override_remark' => 'Legacy 1%',

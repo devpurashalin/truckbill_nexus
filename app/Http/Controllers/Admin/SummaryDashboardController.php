@@ -96,7 +96,7 @@ class SummaryDashboardController extends Controller
                 ->whereIn('company_id', $companyIds)
                 ->whereNull('deleted_at')
                 ->where('status', '!=', LorryHireStatus::Cancelled->value)
-                ->whereBetween('hire_date', [$fromDate, $toDate])
+                ->whereHas('lorryReceipt', fn ($lr) => $lr->whereBetween('lr_date', [$fromDate, $toDate]))
                 ->groupBy('company_id')
                 ->get()
                 ->keyBy('company_id');

@@ -88,7 +88,6 @@ type Props = {
         id: string;
         hire_number: string;
         status: string;
-        hire_date: string | null;
         lr_number: string | null;
         lr_date?: string | null;
         from_station_name: string | null;
@@ -500,10 +499,7 @@ export default function LorryHireShow({
                                         label="GR Date"
                                         value={
                                             <DisplayDate
-                                                value={
-                                                    lorryHire.lr_date ??
-                                                    lorryHire.hire_date
-                                                }
+                                                value={lorryHire.lr_date}
                                             />
                                         }
                                     />
@@ -1438,15 +1434,6 @@ export default function LorryHireShow({
                                         value={
                                             <span className="whitespace-nowrap">
                                                 {lorryHire.created_at ?? '—'}
-                                            </span>
-                                        }
-                                    />
-                                    <FbInfoItem
-                                        label="Hire date"
-                                        span2
-                                        value={
-                                            <span className="whitespace-nowrap">
-                                                {lorryHire.hire_date ?? '—'}
                                             </span>
                                         }
                                     />

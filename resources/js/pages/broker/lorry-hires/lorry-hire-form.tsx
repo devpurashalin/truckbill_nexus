@@ -19,7 +19,6 @@ import {
     formatRate,
     formatWeightMt,
 } from '@/lib/display-format';
-import { formatDisplayDate } from '@/lib/dates';
 import { toneWhenNonZero } from '@/lib/financial-tone';
 import type { FinancialTone } from '@/lib/financial-tone';
 import { freightRateTypeLabel } from '@/lib/freight-rate-type-options';
@@ -65,7 +64,6 @@ type CustomAmountDraft = {
 };
 
 type HireFormData = {
-    hire_date: string;
     remarks: string;
     edit_remark: string;
     goods_lines: LineDraft[];
@@ -87,7 +85,6 @@ type RevisionCustomAmount = {
 };
 
 type RevisionSide = {
-    hire_date: string | null;
     remarks: string | null;
     lines: RevisionLine[];
     custom_amounts: RevisionCustomAmount[];
@@ -110,7 +107,6 @@ type RevisionPlan = {
 export type EditableHire = {
     id: string;
     hire_number: string;
-    hire_date: string | null;
     remarks: string | null;
     goods_lines: Array<{
         lr_goods_row_id: string;
@@ -154,7 +150,7 @@ export type LorryHireFormProps = {
     tdsPreview: { applicable_percent: string; explanation: string } | null;
     goodsRows: GoodsRow[];
     rateTypeOptions: RateOption[];
-    defaults: { hire_date: string; rate_type: string };
+    defaults: { rate_type: string };
     permissions: {
         can_create_voucher: boolean;
         can_view_customer_freight?: boolean;
@@ -324,12 +320,6 @@ function revisionChanges(
     };
 
     push(
-        'Hire Date',
-        formatDisplayDate(plan.before.hire_date),
-        formatDisplayDate(plan.after.hire_date),
-        'Hire details',
-    );
-    push(
         'Remarks',
         dash(plan.before.remarks),
         dash(plan.after.remarks),
@@ -415,7 +405,6 @@ export default function LorryHireForm({
 }: LorryHireFormProps & { mode: 'create' | 'edit' }) {
     const isEdit = mode === 'edit' && hire !== undefined;
     const form = useForm<HireFormData>({
-        hire_date: hire?.hire_date ?? defaults.hire_date,
         remarks: hire?.remarks ?? '',
         edit_remark: '',
         goods_lines: initialLines(goodsRows, defaults.rate_type, hire),
@@ -560,7 +549,6 @@ export default function LorryHireForm({
     const deliverBaselineRef = useRef(
         isEdit && hire !== undefined
             ? JSON.stringify({
-                  hire_date: hire.hire_date ?? defaults.hire_date,
                   remarks: hire.remarks ?? '',
                   goods_lines: initialLines(
                       goodsRows,
@@ -574,7 +562,6 @@ export default function LorryHireForm({
     );
 
     const payload = (data: HireFormData) => ({
-        hire_date: data.hire_date,
         remarks: data.remarks,
         goods_lines: data.goods_lines.map((line) => ({
             lr_goods_row_id: line.lr_goods_row_id,
@@ -623,7 +610,6 @@ export default function LorryHireForm({
     const createReview = (): LorryHireConfirmationReview => ({
         mode: 'create',
         context: reviewContext,
-        hireDate: form.data.hire_date,
         remarks: form.data.remarks.trim(),
         showCustomerFreight: visibleCustomerFreight !== null,
         goods: goodsRows.map((row, index) => {
@@ -798,7 +784,6 @@ export default function LorryHireForm({
     const deliverSnapshot = useMemo(
         () =>
             JSON.stringify({
-                hire_date: form.data.hire_date,
                 remarks: form.data.remarks,
                 goods_lines: form.data.goods_lines,
                 custom_amounts: form.data.custom_amounts,
@@ -921,48 +906,18 @@ export default function LorryHireForm({
                                 title="Hire Charges"
                                 tone="goods"
                             >
-                                <div className="lrf-grid lrf-grid--4">
-                                    <div className="lrf-pf">
-                                        <Label
-                                            htmlFor="hire_date"
-                                            className="lrf-pf__lbl"
-                                            required
-                                        >
-                                            Hire Date
-                                        </Label>
-                                        <Input
-                                            id="hire_date"
-                                            type="date"
-                                            className="h-9"
-                                            value={form.data.hire_date}
-                                            onChange={(event) =>
-                                                form.setData(
-                                                    'hire_date',
-                                                    event.target.value,
-                                                )
-                                            }
-                                            required
-                                        />
-                                        <InputError
-                                            message={form.errors.hire_date}
-                                        />
-                                    </div>
-                                </div>
-
-                                <div className="mt-3">
-                                    <HireChargesTable
-                                        goodsRows={goodsRows}
-                                        lines={form.data.goods_lines}
-                                        lineFreights={lineFreights}
-                                        rateTypeOptions={rateTypeOptions}
-                                        customerFreight={visibleCustomerFreight}
-                                        transporterFreightTotal={
-                                            financials.transporterFreight
-                                        }
-                                        lineError={lineError}
-                                        onChange={updateLine}
-                                    />
-                                </div>
+                                <HireChargesTable
+                                    goodsRows={goodsRows}
+                                    lines={form.data.goods_lines}
+                                    lineFreights={lineFreights}
+                                    rateTypeOptions={rateTypeOptions}
+                                    customerFreight={visibleCustomerFreight}
+                                    transporterFreightTotal={
+                                        financials.transporterFreight
+                                    }
+                                    lineError={lineError}
+                                    onChange={updateLine}
+                                />
                                 <InputError
                                     message={form.errors.goods_lines}
                                     className="mt-2"

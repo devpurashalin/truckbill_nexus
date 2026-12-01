@@ -229,6 +229,7 @@ final class OperationalAccountingPoster
         }
 
         $branch = Branch::query()->findOrFail($hire->branch_id);
+        $hire->loadMissing('lorryReceipt');
         $this->prepare($company);
 
         $expense = $this->ledgers->requireByName($company, 'Transporter Freight Expense');
@@ -261,7 +262,7 @@ final class OperationalAccountingPoster
             actor: $actor,
             header: [
                 'voucher_type' => AccountingVoucherType::Purchase,
-                'voucher_date' => $hire->hire_date?->toDateString() ?? now()->toDateString(),
+                'voucher_date' => $hire->lorryReceipt?->lr_date?->toDateString() ?? now()->toDateString(),
                 'narration' => 'Lorry Hire '.$hire->hire_number,
                 'branch_id' => $branch->id,
                 'source_type' => LorryHire::class,
@@ -330,6 +331,7 @@ final class OperationalAccountingPoster
         $payableDelta = bcsub($freightDelta, $tdsDelta, 2);
 
         $branch = Branch::query()->findOrFail($hire->branch_id);
+        $hire->loadMissing('lorryReceipt');
         $this->prepare($company);
 
         $expense = $this->ledgers->requireByName($company, 'Transporter Freight Expense');
@@ -414,6 +416,7 @@ final class OperationalAccountingPoster
         }
 
         $branch = Branch::query()->findOrFail($hire->branch_id);
+        $hire->loadMissing('lorryReceipt');
         $this->prepare($company);
 
         $expense = $this->ledgers->requireByName($company, 'Transporter Freight Expense');
@@ -436,7 +439,7 @@ final class OperationalAccountingPoster
             actor: $actor,
             header: [
                 'voucher_type' => AccountingVoucherType::Journal,
-                'voucher_date' => $hire->hire_date?->toDateString() ?? now()->toDateString(),
+                'voucher_date' => $hire->lorryReceipt?->lr_date?->toDateString() ?? now()->toDateString(),
                 'narration' => 'Lorry Hire Custom Amount '.$hire->hire_number,
                 'branch_id' => $branch->id,
                 'source_type' => $sourceType ?? LorryHire::class,
@@ -503,6 +506,7 @@ final class OperationalAccountingPoster
         }
 
         $branch = Branch::query()->findOrFail($hire->branch_id);
+        $hire->loadMissing('lorryReceipt');
         $this->prepare($company);
 
         $expense = $this->ledgers->requireByName($company, 'Transporter Freight Expense');

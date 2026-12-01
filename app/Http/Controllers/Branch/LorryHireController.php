@@ -87,7 +87,7 @@ class LorryHireController extends Controller
             'pending_memo' => ['nullable', 'boolean'],
             'payable_only' => ['nullable', 'boolean'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
-            'sort_by' => ['nullable', Rule::in(['created_at', 'hire_date', 'lr_date', 'hire_number', 'freight_total', 'outstanding_amount'])],
+            'sort_by' => ['nullable', Rule::in(['created_at', 'lr_date', 'hire_number', 'freight_total', 'outstanding_amount'])],
             'sort_dir' => ['nullable', Rule::in(['asc', 'desc'])],
         ]);
 
@@ -284,7 +284,6 @@ class LorryHireController extends Controller
             'payeeBlockedReason' => $payeeBlockedReason,
             'tdsPreview' => $payee !== null ? $this->lorryHires->tdsPreviewForPayee($payee) : null,
             'defaults' => [
-                'hire_date' => $this->lorryHires->defaultHireDate($company),
                 'rate_type' => FreightRateTypeCatalog::default()->value,
             ],
             'permissions' => [
@@ -699,7 +698,6 @@ class LorryHireController extends Controller
             'id' => $hire->id,
             'hire_number' => $hire->hire_number,
             'status' => $hire->status->value,
-            'hire_date' => $hire->hire_date?->format('d-m-Y'),
             'lr_number' => $lr?->lr_number,
             'lr_date' => $lr?->lr_date?->format('d-m-Y'),
             'from_station_name' => $lr !== null ? $this->loadingStationLabel($lr) : null,

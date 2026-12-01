@@ -82,7 +82,6 @@ class LorryHireEditController extends Controller
                 'explanation' => (string) ($lorryHire->tdsSnapshot->explanation ?? ''),
             ],
             'defaults' => [
-                'hire_date' => $lorryHire->hire_date?->toDateString() ?? '',
                 'rate_type' => FreightRateTypeCatalog::default()->value,
             ],
             'permissions' => [
@@ -93,7 +92,6 @@ class LorryHireEditController extends Controller
             'hire' => [
                 'id' => $lorryHire->id,
                 'hire_number' => $lorryHire->hire_number,
-                'hire_date' => $lorryHire->hire_date?->toDateString(),
                 'remarks' => $lorryHire->remarks,
                 'goods_lines' => $lorryHire->goodsLines->map(fn (LorryHireGoodsLine $line): array => [
                     'lr_goods_row_id' => $line->lr_goods_row_id,

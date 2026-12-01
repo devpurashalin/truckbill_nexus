@@ -419,7 +419,6 @@ test('[LEG-BRO-00277] blocks transporter change when tds is submitted', function
         'lr_number' => 'LR-TDS-LOCK',
     ]));
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => '2026-01-15',
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows->first()->id,
             'rate_type' => FreightRateType::PerActualWeight->value,
@@ -455,7 +454,6 @@ test('[LEG-BRO-00278] lorry hire edit recalculates freight and balance when unlo
         'lr_number' => 'LR-SYNC-WT',
     ]));
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows->first()->id,
             'rate_type' => FreightRateType::PerActualWeight->value,
@@ -470,7 +468,6 @@ test('[LEG-BRO-00278] lorry hire edit recalculates freight and balance when unlo
 
     lrParityActAs($ctx, 'member');
     $this->put(route('branch.broker.lorry-hires.update', [$hire]), [
-        'hire_date' => $hire->hire_date->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows->first()->id,
             'rate_type' => FreightRateType::PerActualWeight->value,
@@ -510,7 +507,6 @@ test('[LEG-BRO-00279] lorry hire edit keeps tds locked and computes negative adj
         ]],
     ]));
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => '2026-01-15',
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows->first()->id,
             'rate_type' => FreightRateType::PerActualWeight->value,
@@ -529,7 +525,6 @@ test('[LEG-BRO-00279] lorry hire edit keeps tds locked and computes negative adj
 
     lrParityActAs($ctx, 'member');
     $this->put(route('branch.broker.lorry-hires.update', [$hire]), [
-        'hire_date' => $hire->hire_date->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows->first()->id,
             'rate_type' => FreightRateType::PerActualWeight->value,

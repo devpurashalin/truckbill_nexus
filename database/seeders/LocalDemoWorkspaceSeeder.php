@@ -3438,7 +3438,6 @@ class LocalDemoWorkspaceSeeder extends Seeder
         if ($hire === null) {
             $row = $lr->goodsRows()->firstOrFail();
             $hire = $lorryHires->createFromLorryReceipt($lr, $owner, [
-                'hire_date' => CarbonImmutable::now()->toDateString(),
                 'remarks' => 'Demo Custom Amount hire',
                 'goods_lines' => [[
                     'lr_goods_row_id' => (string) $row->id,
@@ -3455,7 +3454,6 @@ class LocalDemoWorkspaceSeeder extends Seeder
         if ($hire->revisions()->doesntExist()) {
             $line = $hire->goodsLines()->firstOrFail();
             $revisions->revise($hire, $owner, [
-                'hire_date' => $hire->hire_date?->toDateString(),
                 'remarks' => $hire->remarks,
                 'edit_remark' => 'Demo: transporter agreed a revised lump sum',
                 'goods_lines' => [[
@@ -3531,7 +3529,6 @@ class LocalDemoWorkspaceSeeder extends Seeder
             ]);
 
             $hire = $lorryHires->createFromLorryReceipt($lr, $owner, [
-                'hire_date' => CarbonImmutable::now()->subDays(2)->toDateString(),
                 'remarks' => 'Demo delivery state hire ('.$state.')',
                 'goods_lines' => $this->brokerGoodsLinesFromLorryReceipt($lr),
             ]);
@@ -3807,7 +3804,6 @@ class LocalDemoWorkspaceSeeder extends Seeder
                     'goods' => $goods,
                 ]);
                 $lorryHires->createFromLorryReceipt($lr, $owner, [
-                    'hire_date' => CarbonImmutable::now()->subDays(3)->toDateString(),
                     'remarks' => 'Demo FTL invoice hire',
                     'goods_lines' => $this->brokerGoodsLinesFromLorryReceipt($lr),
                 ]);

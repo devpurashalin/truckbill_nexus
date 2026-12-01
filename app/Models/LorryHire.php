@@ -14,7 +14,6 @@ use Illuminate\Support\Str;
 
 /**
  * @property LorryHireStatus $status
- * @property Carbon|null $hire_date
  * @property Carbon|null $cancelled_at
  * @property string $freight_total
  * @property string $tds_percent
@@ -42,7 +41,7 @@ class LorryHire extends Model
     protected $keyType = 'string';
 
     protected $fillable = [
-        'id', 'company_id', 'branch_id', 'lorry_receipt_id', 'hire_number', 'hire_date',
+        'id', 'company_id', 'branch_id', 'lorry_receipt_id', 'hire_number',
         'vehicle_id', 'transporter_party_id', 'status',
         'freight_total', 'tds_percent', 'tds_amount', 'paid_amount', 'outstanding_amount',
         'remarks', 'cancelled_at', 'cancellation_remark', 'settle_outstanding', 'created_by_user_id',
@@ -52,7 +51,6 @@ class LorryHire extends Model
     {
         return [
             'status' => LorryHireStatus::class,
-            'hire_date' => 'date',
             'freight_total' => 'decimal:2',
             'tds_percent' => 'decimal:3',
             'tds_amount' => 'decimal:2',

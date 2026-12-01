@@ -132,7 +132,6 @@ trait PresentsLorryHireForm
     protected function lorryHireFormRules(): array
     {
         return [
-            'hire_date' => ['required', 'date'],
             'remarks' => ['nullable', 'string', 'max:2000'],
             'goods_lines' => ['required', 'array', 'min:1'],
             'goods_lines.*.lr_goods_row_id' => ['required', 'uuid'],

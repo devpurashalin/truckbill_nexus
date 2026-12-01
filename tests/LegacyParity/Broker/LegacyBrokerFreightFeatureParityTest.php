@@ -171,7 +171,6 @@ function freightParityHire(array $ctx, ?LorryReceipt $lr = null, string|int|floa
     $lr ??= freightParityLr($ctx);
 
     return app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows()->firstOrFail()->id,
             'rate_type' => FreightRateType::PerChargedWeight->value,
@@ -192,7 +191,6 @@ function freightParityRevisePayload(LorryHire $hire, array $extra = []): array
     $line = $hire->goodsLines->firstOrFail();
 
     return array_merge([
-        'hire_date' => $hire->hire_date?->toDateString(),
         'edit_remark' => 'Legacy freight booking update',
         'goods_lines' => [[
             'lr_goods_row_id' => $line->lr_goods_row_id,

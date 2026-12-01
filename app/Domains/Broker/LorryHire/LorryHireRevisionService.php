@@ -44,7 +44,6 @@ use Illuminate\Validation\ValidationException;
  *     amount: numeric-string
  * }
  * @phpstan-type RevisionSide array{
- *     hire_date: string|null,
  *     remarks: string|null,
  *     lines: list<RevisionLine>,
  *     custom_amounts: list<RevisionCustomAmount>,
@@ -101,7 +100,7 @@ final class LorryHireRevisionService
     }
 
     /**
-     * @param  array<string, mixed>  $payload  hire_date, remarks, goods_lines, edit_remark
+     * @param  array<string, mixed>  $payload  remarks, goods_lines, edit_remark
      */
     public function revise(LorryHire $hire, User $actor, array $payload): LorryHireRevision
     {
@@ -170,7 +169,6 @@ final class LorryHireRevisionService
             $after['custom_amounts'] = $this->customAmountRows($locked);
 
             $locked->forceFill([
-                'hire_date' => $after['hire_date'],
                 'remarks' => $after['remarks'],
                 'freight_total' => $after['freight_total'],
                 'tds_amount' => $after['tds_amount'],
@@ -318,7 +316,6 @@ final class LorryHireRevisionService
             }
 
             $before = [
-                'hire_date' => $locked->hire_date?->toDateString(),
                 'remarks' => $locked->remarks,
                 'lines' => array_map(fn (LorryHireGoodsLine $line): array => [
                     'lr_goods_row_id' => (string) $line->lr_goods_row_id,
@@ -516,7 +513,6 @@ final class LorryHireRevisionService
         }
 
         $before = [
-            'hire_date' => $hire->hire_date?->toDateString(),
             'remarks' => $hire->remarks,
             'lines' => array_map(fn (LorryHireGoodsLine $line): array => [
                 'lr_goods_row_id' => (string) $line->lr_goods_row_id,
@@ -532,13 +528,9 @@ final class LorryHireRevisionService
             'outstanding_amount' => $summary['outstanding_amount'],
         ];
 
-        $hireDate = filled($payload['hire_date'] ?? null)
-            ? CarbonImmutable::parse((string) $payload['hire_date'])->toDateString()
-            : $before['hire_date'];
         $remarks = filled($payload['remarks'] ?? null) ? trim((string) $payload['remarks']) : null;
 
         $after = [
-            'hire_date' => $hireDate,
             'remarks' => $remarks,
             'lines' => $afterLines,
             'custom_amounts' => $this->previewCustomAmountRows($hire, $payload),
@@ -568,8 +560,7 @@ final class LorryHireRevisionService
      */
     private function hasChanges(array $before, array $after): bool
     {
-        if ($before['hire_date'] !== $after['hire_date']
-            || ($before['remarks'] ?? '') !== ($after['remarks'] ?? '')
+        if (($before['remarks'] ?? '') !== ($after['remarks'] ?? '')
             || bccomp($before['freight_total'], $after['freight_total'], 2) !== 0
             || bccomp($before['tds_amount'], $after['tds_amount'], 2) !== 0) {
             return true;

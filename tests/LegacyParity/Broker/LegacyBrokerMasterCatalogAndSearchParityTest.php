@@ -574,7 +574,6 @@ test('[LEG-BRO-00224] dependency guard blocks removing transporter role when lin
     $ctx = brokerWorkspace();
     $lr = brokerCreateBrokerLr($ctx);
     $hire = app(LorryHireService::class)->createFromLorryReceipt($lr, $ctx['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => brokerGoodsPayloadFromLr($lr, [['rate' => 5000]]),
     ]);
     $transporter = Party::query()->findOrFail($hire->transporter_party_id);
@@ -695,7 +694,6 @@ test('[LEG-BRO-00232] owner filter scopes summary dashboard to owned companies',
 
     $lrA = brokerCreateBrokerLr($ctxA);
     app(LorryHireService::class)->createFromLorryReceipt($lrA, $ctxA['member'], [
-        'hire_date' => now()->toDateString(),
         'goods_lines' => brokerGoodsPayloadFromLr($lrA, [['rate' => 4000]]),
     ]);
 

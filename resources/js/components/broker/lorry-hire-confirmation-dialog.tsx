@@ -53,7 +53,6 @@ export type LorryHireReviewGoods = {
 export type LorryHireCreateReview = {
     mode: 'create';
     context: LorryHireReviewContext;
-    hireDate: string;
     remarks: string;
     goods: LorryHireReviewGoods[];
     showCustomerFreight: boolean;
@@ -234,10 +233,6 @@ function LorryHireCreateContent({ review }: { review: LorryHireCreateReview }) {
                             {
                                 label: 'Bilty Date',
                                 value: formatDisplayDate(context.biltyDate),
-                            },
-                            {
-                                label: 'Hire Date',
-                                value: formatDisplayDate(review.hireDate),
                             },
                             {
                                 label: 'E-way Bill',

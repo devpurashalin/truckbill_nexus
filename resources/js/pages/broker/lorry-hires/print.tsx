@@ -5,7 +5,6 @@ type Props = {
     branch: { name: string };
     lorryHire: {
         hire_number: string;
-        hire_date: string | null;
         lr_number: string | null;
         lr_date: string | null;
         billing_customer_name: string | null;
@@ -53,10 +52,7 @@ export default function LorryHirePrint({
                         <p className="broker-op-print__title">
                             Good Hire {lorryHire.hire_number}
                         </p>
-                        <p>
-                            GR / Hire Date:{' '}
-                            {lorryHire.lr_date ?? lorryHire.hire_date ?? '—'}
-                        </p>
+                        <p>GR Date: {lorryHire.lr_date ?? '—'}</p>
                     </div>
                 </header>
 

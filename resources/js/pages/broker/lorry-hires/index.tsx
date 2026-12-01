@@ -28,7 +28,6 @@ type HireRow = {
     id: string;
     hire_number: string;
     status: string;
-    hire_date: string | null;
     lr_date: string | null;
     lr_number: string | null;
     billing_customer_name: string | null;
@@ -631,7 +630,6 @@ export default function LorryHiresIndex({
                                                 <DisplayDate
                                                     value={
                                                         row.lr_date ??
-                                                        row.hire_date ??
                                                         row.created_at
                                                     }
                                                 />

@@ -425,7 +425,6 @@ test('broker purchase activates immediately without invoice approval and restore
     expect($lr->workflow_context)->toBe(LrWorkflowContext::Broker);
 
     $this->post(route('branch.broker.lorry-hires.store-from-lr', ['lorryReceipt' => $lr]), [
-        'hire_date' => now()->toDateString(),
         'transporter_party_id' => $transporter->id,
         'goods_lines' => [[
             'lr_goods_row_id' => $lr->goodsRows->firstOrFail()->id,
