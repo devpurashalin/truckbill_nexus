@@ -20,7 +20,10 @@ export type VehicleSelectOption = {
     primary_driver_party_id?: string | null;
     primary_driver_name?: string | null;
     primary_driver_type?: string | null;
+    primary_driver_license_expiry?: string | null;
     capacity_mt?: string | null;
+    default_mileage_km_per_liter?: string | null;
+    fuel_tank_capacity_ltr?: string | null;
     last_odometer_km?: string | null;
     has_active_trip?: boolean;
     selectable?: boolean;

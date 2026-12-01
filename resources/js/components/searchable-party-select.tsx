@@ -27,6 +27,8 @@ export type PartyOption = {
     default_handling_charge_type?: string | null;
     /** Present on driver-role options. */
     driver_type?: string | null;
+    license_number?: string | null;
+    license_expiry?: string | null;
 };
 
 type Props = {
