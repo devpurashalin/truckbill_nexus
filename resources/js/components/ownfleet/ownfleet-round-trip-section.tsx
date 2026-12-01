@@ -159,6 +159,23 @@ export function OwnFleetRoundTripSection({
     };
 
     const addIntermediateStop = () => {
+        if (tripType === 'one_way') {
+            const previous = legs[legs.length - 1];
+            onChangeLegs([
+                ...(legs.length > 0
+                    ? legs
+                    : [emptyRoundTripLeg(defaultPickupDate)]),
+                emptyRoundTripLeg(defaultPickupDate, {
+                    from_station_id: previous?.to_station_id ?? '',
+                    to_station_id: '',
+                    pickup_date: previous?.pickup_date || defaultPickupDate,
+                    is_return_leg: false,
+                    is_empty_leg: false,
+                }),
+            ]);
+            return;
+        }
+
         if (legs.length < 2) {
             const origin = legs[0]?.from_station_id ?? '';
             const firstDest = legs[0]?.to_station_id ?? '';
@@ -238,7 +255,8 @@ export function OwnFleetRoundTripSection({
     };
 
     const removeLeg = (index: number) => {
-        if (legs.length <= 2 || index === 0) {
+        const minimumLegs = tripType === 'one_way' ? 1 : 2;
+        if (legs.length <= minimumLegs || index === 0) {
             return;
         }
         const filtered = legs.filter((_, i) => i !== index);
@@ -246,7 +264,8 @@ export function OwnFleetRoundTripSection({
             ...leg,
             from_station_id:
                 idx > 0 ? filtered[idx - 1].to_station_id : leg.from_station_id,
-            is_return_leg: idx === filtered.length - 1,
+            is_return_leg:
+                tripType === 'round_trip' && idx === filtered.length - 1,
         }));
         onChangeLegs(rechained);
     };
@@ -313,7 +332,24 @@ export function OwnFleetRoundTripSection({
                             </span>
                         ))}
                     </div>
-                    {summary.isClosedLoop ? (
+                    {tripType === 'one_way' ? (
+                        summary.isClosedLoop && firstFrom ? (
+                            <Badge
+                                variant="outline"
+                                className="gap-1 border-amber-400 bg-amber-50 text-[11px] text-amber-900"
+                            >
+                                <AlertTriangle className="size-3" aria-hidden />
+                                One Way must not return to Origin
+                            </Badge>
+                        ) : (
+                            <Badge
+                                variant="outline"
+                                className="border-sky-300 bg-sky-50 text-[11px] text-sky-900"
+                            >
+                                Open route
+                            </Badge>
+                        )
+                    ) : summary.isClosedLoop ? (
                         <Badge className="gap-1 bg-emerald-700 text-[11px] text-white">
                             <CheckCircle2 className="size-3" aria-hidden />
                             Closed Round Trip
@@ -331,7 +367,9 @@ export function OwnFleetRoundTripSection({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
-                    {!summary.isClosedLoop && firstFrom ? (
+                    {tripType === 'round_trip' &&
+                    !summary.isClosedLoop &&
+                    firstFrom ? (
                         <Button
                             type="button"
                             size="sm"
@@ -428,7 +466,7 @@ export function OwnFleetRoundTripSection({
                             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 pb-2">
                                 <div className="flex flex-wrap items-center gap-2">
                                     <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-                                        {isLast ? (
+                                        {tripType === 'round_trip' && isLast ? (
                                             <CornerDownLeft
                                                 className="size-3.5 text-emerald-700"
                                                 aria-hidden
@@ -454,7 +492,7 @@ export function OwnFleetRoundTripSection({
                                 </div>
 
                                 <div className="flex flex-wrap items-center gap-3">
-                                    {!isFirst ? (
+                                    {tripType === 'round_trip' && !isFirst ? (
                                         <label className="flex cursor-pointer items-center gap-1.5 text-xs font-medium text-slate-700">
                                             <input
                                                 type="checkbox"
@@ -471,7 +509,9 @@ export function OwnFleetRoundTripSection({
                                         </label>
                                     ) : null}
 
-                                    {legs.length > 2 && !isFirst ? (
+                                    {(tripType === 'one_way'
+                                        ? legs.length > 1
+                                        : legs.length > 2) && !isFirst ? (
                                         <Button
                                             type="button"
                                             size="sm"

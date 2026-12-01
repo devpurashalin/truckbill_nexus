@@ -56,6 +56,7 @@ import { Label } from '@/components/ui/label';
 import {
     formatFixed,
     formatPackageCount,
+    kgToMt,
     mtToKg,
     normalizeEditableDecimal,
     parseNumeric,
@@ -106,6 +107,7 @@ import {
 import { formatDisplayDate } from '@/lib/dates';
 import {
     formatAmount,
+    formatKgAsMt,
     formatQuantity,
     formatRate,
     formatWeightMt,
@@ -227,13 +229,14 @@ type TripPlanningDetail = {
     sibling_bilties?: Array<{
         id: string;
         lr_number: string;
-        sequence_no: number | null;
-        trip_pickup_code: string | null;
-        trip_drop_code: string | null;
-        route: string;
-        actual_weight_mt: string;
-        charged_weight_mt: string;
-        freight_amount: string | null;
+        trip_sequence_no?: number | null;
+        trip_pickup_code?: string | null;
+        trip_drop_code?: string | null;
+        from_station_name?: string | null;
+        to_station_name?: string | null;
+        actual_weight?: string | null;
+        charged_weight?: string | null;
+        freight_total?: string | null;
     }>;
 };
 
@@ -764,52 +767,35 @@ export default function LrForm({
             );
         },
     );
+    const [initialMultiPoint] = useState(() => {
+        const serverPickups =
+            lorryReceipt?.trip_planning?.multi_point_pickups ?? [];
+        const serverDrops =
+            lorryReceipt?.trip_planning?.multi_point_drops ?? [];
+        const fallbackDate = lorryReceipt?.lr_date ?? todayIsoLocal();
+        if (serverPickups.length === 0 && serverDrops.length === 0) {
+            return createInitialMultiPointDraft(fallbackDate);
+        }
+
+        // Hydrate once so allocation pickup keys match the pickup rows.
+        return hydrateMultiPointFromServer(
+            serverPickups.map((pickup) => ({
+                ...pickup,
+                pickup_code: pickup.pickup_code ?? undefined,
+            })),
+            serverDrops.map((drop) => ({
+                ...drop,
+                drop_code: drop.drop_code ?? undefined,
+            })),
+            fallbackDate,
+        );
+    });
     const [multiPointPickups, setMultiPointPickups] = useState<
         MultiPointPickupDraft[]
-    >(() => {
-        const serverPickups =
-            lorryReceipt?.trip_planning?.multi_point_pickups ?? [];
-        const serverDrops =
-            lorryReceipt?.trip_planning?.multi_point_drops ?? [];
-        const fallbackDate = lorryReceipt?.lr_date ?? todayIsoLocal();
-        if (serverPickups.length === 0 && serverDrops.length === 0) {
-            return createInitialMultiPointDraft(fallbackDate).pickups;
-        }
-        return hydrateMultiPointFromServer(
-            serverPickups.map((p) => ({
-                ...p,
-                pickup_code: p.pickup_code ?? undefined,
-            })),
-            serverDrops.map((d) => ({
-                ...d,
-                drop_code: d.drop_code ?? undefined,
-            })),
-            fallbackDate,
-        ).pickups;
-    });
+    >(initialMultiPoint.pickups);
     const [multiPointDrops, setMultiPointDrops] = useState<
         MultiPointDropDraft[]
-    >(() => {
-        const serverPickups =
-            lorryReceipt?.trip_planning?.multi_point_pickups ?? [];
-        const serverDrops =
-            lorryReceipt?.trip_planning?.multi_point_drops ?? [];
-        const fallbackDate = lorryReceipt?.lr_date ?? todayIsoLocal();
-        if (serverPickups.length === 0 && serverDrops.length === 0) {
-            return createInitialMultiPointDraft(fallbackDate).drops;
-        }
-        return hydrateMultiPointFromServer(
-            serverPickups.map((p) => ({
-                ...p,
-                pickup_code: p.pickup_code ?? undefined,
-            })),
-            serverDrops.map((d) => ({
-                ...d,
-                drop_code: d.drop_code ?? undefined,
-            })),
-            fallbackDate,
-        ).drops;
-    });
+    >(initialMultiPoint.drops);
     const initialPayeeKey =
         mode === 'edit' &&
         (intendedPayeeType === 'owner' || intendedPayeeType === 'agency') &&
@@ -1029,7 +1015,7 @@ export default function LrForm({
                 const todayDate = todayIsoLocal();
                 const freshMp = createInitialMultiPointDraft(todayDate);
                 setOwnFleetPlanning(emptyOwnFleetPlanningState(todayDate));
-                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setRoundTripLegs(createInitialOneWayLegs(todayDate));
                 setMultiPointPickups(freshMp.pickups);
                 setMultiPointDrops(freshMp.drops);
                 return;
@@ -1044,7 +1030,7 @@ export default function LrForm({
                 const todayDate = todayIsoLocal();
                 const freshMp = createInitialMultiPointDraft(todayDate);
                 setOwnFleetPlanning(emptyOwnFleetPlanningState(todayDate));
-                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setRoundTripLegs(createInitialOneWayLegs(todayDate));
                 setMultiPointPickups(freshMp.pickups);
                 setMultiPointDrops(freshMp.drops);
                 setIntendedPayeePartyId('');
@@ -1112,7 +1098,7 @@ export default function LrForm({
                 }
                 const freshMp = createInitialMultiPointDraft(todayDate);
                 setOwnFleetPlanning(freshPlanning);
-                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setRoundTripLegs(createInitialOneWayLegs(todayDate));
                 setMultiPointPickups(freshMp.pickups);
                 setMultiPointDrops(freshMp.drops);
             }
@@ -1573,7 +1559,18 @@ export default function LrForm({
                                 row.freight_rate !== '0') ||
                             row.goods_description.trim() !== '',
                     ) ||
-                    ewbs.length > 0
+                    ewbs.length > 0 ||
+                    roundTripLegs.length > 1 ||
+                    roundTripLegs.some(
+                        (leg) =>
+                            leg.from_station_id !== '' ||
+                            leg.to_station_id !== '' ||
+                            leg.actual_weight !== '' ||
+                            leg.goods_description.trim() !== '' ||
+                            leg.distance_km !== '' ||
+                            (leg.freight_rate !== '' &&
+                                leg.freight_rate !== '0'),
+                    )
                 );
             }
             if (fromType === 'round_trip') {
@@ -1633,28 +1630,41 @@ export default function LrForm({
             const todayDate = lrDate || todayIsoLocal();
 
             if (nextType === 'one_way') {
-                if (currentType === 'round_trip' && roundTripLegs[0]) {
-                    const firstLeg = roundTripLegs[0];
-                    setFromStationId(firstLeg.from_station_id);
-                    setToStationId(firstLeg.to_station_id);
-                    setConsignorPartyId(firstLeg.consignor_party_id);
-                    setConsigneePartyId(firstLeg.consignee_party_id);
-                    setGoods([
-                        {
-                            goods_type_id: firstLeg.goods_type_id,
-                            package_type_id: firstLeg.package_type_id,
-                            goods_description: firstLeg.goods_description,
-                            package_count: firstLeg.package_count,
-                            weight_per_unit: firstLeg.weight_per_unit,
-                            actual_weight: firstLeg.actual_weight,
-                            charged_weight: firstLeg.charged_weight,
-                            freight_rate_type: firstLeg.freight_rate_type,
-                            rate_semantics:
-                                firstLeg.rate_semantics ?? 'weight_mt',
-                            freight_rate: firstLeg.freight_rate,
-                            goods_value: firstLeg.goods_value,
-                        },
-                    ]);
+                const sourceLeg =
+                    currentType === 'round_trip'
+                        ? (roundTripLegs.find((leg) => !leg.is_empty_leg) ??
+                          roundTripLegs[0])
+                        : null;
+                if (sourceLeg) {
+                    const goodsRow = {
+                        goods_type_id: sourceLeg.goods_type_id,
+                        package_type_id: sourceLeg.package_type_id,
+                        goods_description: sourceLeg.goods_description,
+                        package_count: sourceLeg.package_count,
+                        weight_per_unit: sourceLeg.weight_per_unit,
+                        actual_weight: sourceLeg.actual_weight,
+                        charged_weight: sourceLeg.charged_weight,
+                        freight_rate_type: sourceLeg.freight_rate_type,
+                        rate_semantics: sourceLeg.rate_semantics ?? 'weight_mt',
+                        freight_rate: sourceLeg.freight_rate,
+                        goods_value: sourceLeg.goods_value,
+                    };
+                    setFromStationId(sourceLeg.from_station_id);
+                    setToStationId(sourceLeg.to_station_id);
+                    setConsignorPartyId(sourceLeg.consignor_party_id);
+                    setConsigneePartyId(sourceLeg.consignee_party_id);
+                    setGoods([goodsRow]);
+                    setRoundTripLegs(
+                        createInitialOneWayLegs(todayDate, {
+                            fromStationId: sourceLeg.from_station_id,
+                            toStationId: sourceLeg.to_station_id,
+                            consignorId: sourceLeg.consignor_party_id,
+                            consigneeId: sourceLeg.consignee_party_id,
+                            goodsRow,
+                            ewbNo: sourceLeg.ewaybill_no,
+                            ewbExpiry: sourceLeg.ewaybill_expiry,
+                        }),
+                    );
                 } else {
                     setFromStationId('');
                     setToStationId('');
@@ -1663,44 +1673,82 @@ export default function LrForm({
                     setConsignorParty(null);
                     setConsigneeParty(null);
                     setGoods([emptyGoods()]);
+                    setRoundTripLegs(createInitialOneWayLegs(todayDate));
                 }
                 const freshMp = createInitialMultiPointDraft(todayDate);
                 setEwbs([]);
-                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
                 setMultiPointPickups(freshMp.pickups);
                 setMultiPointDrops(freshMp.drops);
             } else if (nextType === 'round_trip') {
                 const seeded = createInitialRoundTripLegs(todayDate);
-                if (
-                    currentType === 'one_way' &&
-                    (fromStationId || toStationId)
-                ) {
-                    const g0 = goods[0] ?? emptyGoods();
+                const oneWayLeg =
+                    currentType === 'one_way'
+                        ? (roundTripLegs[0] ?? null)
+                        : null;
+                const fromId = oneWayLeg?.from_station_id || fromStationId;
+                const toId = oneWayLeg?.to_station_id || toStationId;
+                const legacyGoods = goods[0] ?? emptyGoods();
+                const hasOneWayRoute = Boolean(
+                    fromId ||
+                    toId ||
+                    oneWayLeg?.actual_weight ||
+                    oneWayLeg?.goods_description?.trim() ||
+                    legacyGoods.actual_weight ||
+                    legacyGoods.goods_description.trim(),
+                );
+                if (currentType === 'one_way' && hasOneWayRoute) {
                     seeded[0] = {
                         ...seeded[0],
-                        from_station_id: fromStationId,
-                        to_station_id: toStationId,
-                        consignor_party_id: consignorPartyId,
-                        consignee_party_id: consigneePartyId,
-                        goods_type_id: g0.goods_type_id,
-                        package_type_id: g0.package_type_id,
-                        goods_description: g0.goods_description,
-                        package_count: g0.package_count,
-                        weight_per_unit: g0.weight_per_unit,
-                        actual_weight: g0.actual_weight,
-                        charged_weight: g0.charged_weight,
-                        freight_rate_type: g0.freight_rate_type,
-                        rate_semantics: g0.rate_semantics ?? 'weight_mt',
-                        freight_rate: g0.freight_rate,
-                        goods_value: g0.goods_value,
-                        ewaybill_no: ewbs[0]?.ewb_number ?? '',
-                        ewaybill_expiry: ewbs[0]?.valid_until ?? '',
+                        from_station_id: fromId,
+                        to_station_id: toId,
+                        consignor_party_id:
+                            oneWayLeg?.consignor_party_id || consignorPartyId,
+                        consignee_party_id:
+                            oneWayLeg?.consignee_party_id || consigneePartyId,
+                        goods_type_id:
+                            oneWayLeg?.goods_type_id ||
+                            legacyGoods.goods_type_id,
+                        package_type_id:
+                            oneWayLeg?.package_type_id ||
+                            legacyGoods.package_type_id,
+                        goods_description:
+                            oneWayLeg?.goods_description ||
+                            legacyGoods.goods_description,
+                        package_count:
+                            oneWayLeg?.package_count ||
+                            legacyGoods.package_count,
+                        weight_per_unit:
+                            oneWayLeg?.weight_per_unit ||
+                            legacyGoods.weight_per_unit,
+                        actual_weight:
+                            oneWayLeg?.actual_weight ||
+                            legacyGoods.actual_weight,
+                        charged_weight:
+                            oneWayLeg?.charged_weight ||
+                            legacyGoods.charged_weight,
+                        freight_rate_type:
+                            oneWayLeg?.freight_rate_type ||
+                            legacyGoods.freight_rate_type,
+                        rate_semantics:
+                            oneWayLeg?.rate_semantics ||
+                            legacyGoods.rate_semantics ||
+                            'weight_mt',
+                        freight_rate:
+                            oneWayLeg?.freight_rate || legacyGoods.freight_rate,
+                        goods_value:
+                            oneWayLeg?.goods_value || legacyGoods.goods_value,
+                        ewaybill_no:
+                            oneWayLeg?.ewaybill_no || ewbs[0]?.ewb_number || '',
+                        ewaybill_expiry:
+                            oneWayLeg?.ewaybill_expiry ||
+                            ewbs[0]?.valid_until ||
+                            '',
                     };
-                    if (toStationId && fromStationId) {
+                    if (toId && fromId) {
                         seeded[1] = {
                             ...seeded[1],
-                            from_station_id: toStationId,
-                            to_station_id: fromStationId,
+                            from_station_id: toId,
+                            to_station_id: fromId,
                         };
                     }
                 }
@@ -1728,7 +1776,7 @@ export default function LrForm({
                 setConsigneeParty(null);
                 setGoods([emptyGoods()]);
                 setEwbs([]);
-                setRoundTripLegs(createInitialRoundTripLegs(todayDate));
+                setRoundTripLegs(createInitialOneWayLegs(todayDate));
             }
 
             setOwnFleetPlanning((current) => ({
@@ -1886,6 +1934,22 @@ export default function LrForm({
             formText('to_text') !== '—'
                 ? formText('to_text')
                 : selectedOptionLabel('to_station_id');
+        const oneWayOrigin =
+            ownFleetPlanning.trip_type === 'one_way'
+                ? (stations.find(
+                      (station) =>
+                          station.id === roundTripLegs[0]?.from_station_id,
+                  )?.name ?? '—')
+                : loadingStation;
+        const oneWayDestination =
+            ownFleetPlanning.trip_type === 'one_way'
+                ? (stations.find(
+                      (station) =>
+                          station.id ===
+                          roundTripLegs[roundTripLegs.length - 1]
+                              ?.to_station_id,
+                  )?.name ?? '—')
+                : unloadingStation;
 
         const buildRoundTripLegReviews = (): OwnFleetRoundTripLegReview[] =>
             roundTripLegs.map((leg, idx) => {
@@ -1906,7 +1970,9 @@ export default function LrForm({
                 const goodsName =
                     goodsTypes.find((g) => g.id === leg.goods_type_id)?.name ??
                     leg.goods_description.trim();
-                const isReturnLeg = idx === roundTripLegs.length - 1;
+                const isReturnLeg =
+                    ownFleetPlanning.trip_type === 'round_trip' &&
+                    idx === roundTripLegs.length - 1;
                 const legCustomerId = roundTripLegBillingCustomerId(
                     leg,
                     isReturnLeg,
@@ -2038,7 +2104,9 @@ export default function LrForm({
                         lorryReceipt.from_station_id,
                         stations,
                     ),
-                    loadingStation,
+                    ownFleetPlanning.trip_type === 'one_way'
+                        ? oneWayOrigin
+                        : loadingStation,
                     'Route Information',
                 );
                 pushScalarChange(
@@ -2049,7 +2117,9 @@ export default function LrForm({
                         lorryReceipt.to_station_id,
                         stations,
                     ),
-                    unloadingStation,
+                    ownFleetPlanning.trip_type === 'one_way'
+                        ? oneWayDestination
+                        : unloadingStation,
                     'Route Information',
                 );
             }
@@ -2121,6 +2191,13 @@ export default function LrForm({
                         'Trip Planning',
                     );
                 }
+                pushScalarChange(
+                    changes,
+                    'Planning Notes',
+                    origTrip.planning_notes?.trim() || '—',
+                    ownFleetPlanning.planning_notes.trim() || '—',
+                    'Trip Planning',
+                );
             }
 
             const originalGoods = mapGoodsFromReceipt(lorryReceipt.goods);
@@ -2148,6 +2225,51 @@ export default function LrForm({
                 origLegReviews.length > 0
                     ? summarizeRoundTripLegs(origLegReviews)
                     : null;
+            const siblingBilties =
+                lorryReceipt.trip_planning?.sibling_bilties ?? [];
+            const originalMultiPointTotals =
+                workflow === 'own_fleet' &&
+                ownFleetPlanning.trip_type === 'multi_point' &&
+                siblingBilties.length > 0
+                    ? (() => {
+                          const totalActual = siblingBilties.reduce(
+                              (sum, bilty) =>
+                                  sum +
+                                  (parseNumeric(kgToMt(bilty.actual_weight)) ??
+                                      0),
+                              0,
+                          );
+                          const totalCharged = siblingBilties.reduce(
+                              (sum, bilty) =>
+                                  sum +
+                                  (parseNumeric(kgToMt(bilty.charged_weight)) ??
+                                      0),
+                              0,
+                          );
+                          const totalFreight = siblingBilties.reduce(
+                              (sum, bilty) =>
+                                  sum +
+                                  (parseNumeric(bilty.freight_total) ?? 0),
+                              0,
+                          );
+                          const totalAdditional =
+                              parseNumeric(
+                                  originalLeadSummary.totalAdditional,
+                              ) ?? 0;
+
+                          return {
+                              totalActual: formatFixed(totalActual, 3),
+                              totalCharged: formatFixed(totalCharged, 3),
+                              totalFreight: formatFixed(totalFreight, 2),
+                              totalAdditional:
+                                  originalLeadSummary.totalAdditional,
+                              totalAmount: formatFixed(
+                                  totalFreight + totalAdditional,
+                                  2,
+                              ),
+                          };
+                      })()
+                    : null;
             const originalSummary = originalRoundTripTotals
                 ? {
                       totalActual: originalRoundTripTotals.totalActualMt,
@@ -2159,7 +2281,7 @@ export default function LrForm({
                           (parseNumeric(originalLeadSummary.totalAdditional) ??
                               0),
                   }
-                : originalLeadSummary;
+                : (originalMultiPointTotals ?? originalLeadSummary);
 
             if (
                 workflow === 'own_fleet' &&
@@ -2174,7 +2296,7 @@ export default function LrForm({
                     const prev = origLegReviews[i];
                     const next = nextLegs[i];
                     const prevText = prev
-                        ? `${stations.find((s) => s.id === prev.from_station_id)?.name ?? '—'} → ${stations.find((s) => s.id === prev.to_station_id)?.name ?? '—'} (${prev.is_empty_leg ? 'Empty' : `${formatWeightMt(prev.charged_weight)} MT`})`
+                        ? `${stations.find((s) => s.id === prev.from_station_id)?.name ?? '—'} → ${stations.find((s) => s.id === prev.to_station_id)?.name ?? '—'} (${prev.is_empty_leg ? 'Empty' : formatWeightMt(prev.charged_weight)})`
                         : '—';
                     const nextText = next
                         ? `${next.fromStation} → ${next.toStation} (${next.isEmptyLeg ? 'Empty' : `${formatWeightMt(next.chargedWeightMt)} MT`}${mayViewFreight && !next.isEmptyLeg ? `, ${formatAmount(next.freight)}` : ''})`
@@ -2238,7 +2360,32 @@ export default function LrForm({
                     changes,
                     'Route Summary',
                     lorryReceipt.trip_planning?.sibling_bilties
-                        ?.map((b) => `${b.lr_number} (${b.route})`)
+                        ?.map((bilty) => {
+                            const codes = [
+                                bilty.trip_pickup_code,
+                                bilty.trip_drop_code,
+                            ]
+                                .filter((code) => Boolean(code))
+                                .join('→');
+                            const stations = [
+                                bilty.from_station_name,
+                                bilty.to_station_name,
+                            ]
+                                .filter((name) => Boolean(name))
+                                .join(' → ');
+                            const route = [codes, stations]
+                                .filter((part) => part !== '')
+                                .join(': ');
+                            const weight = formatKgAsMt(bilty.charged_weight);
+
+                            if (route === '') {
+                                return bilty.lr_number;
+                            }
+
+                            return weight === '—'
+                                ? route
+                                : `${route} (${weight})`;
+                        })
                         .join('; ') || '—',
                     multiPointBalance.generatedBilties
                         .map(
@@ -2433,7 +2580,7 @@ export default function LrForm({
                               .join(' → ')
                         : ownFleetPlanning.trip_type === 'multi_point'
                           ? `${multiPointPickups.length} Pickups → ${multiPointDrops.length} Drops`
-                          : `${loadingStation} → ${unloadingStation}`;
+                          : `${oneWayOrigin} → ${oneWayDestination}`;
                 setOwnFleetConfirmReview({
                     mode: 'edit',
                     tripType: ownFleetPlanning.trip_type,
@@ -2548,11 +2695,36 @@ export default function LrForm({
                       )
                     : '',
                 driver: effectiveDriverName,
-                from: loadingStation,
-                to: unloadingStation,
+                from:
+                    ownFleetPlanning.trip_type === 'one_way'
+                        ? oneWayOrigin
+                        : loadingStation,
+                to:
+                    ownFleetPlanning.trip_type === 'one_way'
+                        ? oneWayDestination
+                        : unloadingStation,
                 consignor: consignorName,
                 consignee: consigneeName,
-                goods: goodsReview,
+                goods:
+                    ownFleetPlanning.trip_type === 'one_way'
+                        ? roundTripLegReviews
+                              .filter((leg) => !leg.isEmptyLeg)
+                              .map((leg) => ({
+                                  goodsType: leg.goodsLabel || 'Goods',
+                                  description:
+                                      roundTripLegs[
+                                          leg.seq - 1
+                                      ]?.goods_description.trim() ?? '',
+                                  units:
+                                      roundTripLegs[leg.seq - 1]
+                                          ?.package_count ?? '',
+                                  actualWeightMt: leg.actualWeightMt,
+                                  chargedWeightMt: leg.chargedWeightMt,
+                                  rateType: leg.rateType,
+                                  rate: leg.rate,
+                                  freight: leg.freight,
+                              }))
+                        : goodsReview,
                 roundTripLegs: roundTripLegReviews,
                 roundTripClosedLoop: roundTripSummary.isClosedLoop,
                 multiPointPickupsSummary: multiPointPickups.map((p, idx) => ({

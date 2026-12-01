@@ -818,10 +818,31 @@ export default function LorryReceiptShow({
                                                     ? `${sib.trip_pickup_code} → ${sib.trip_drop_code}`
                                                     : linkedTrip.trip_type ===
                                                         'round_trip'
-                                                      ? sib.trip_sequence_no ===
-                                                        2
-                                                          ? 'Return leg'
-                                                          : 'Outward'
+                                                      ? (() => {
+                                                            const leg =
+                                                                linkedTrip.route_legs?.find(
+                                                                    (
+                                                                        routeLeg,
+                                                                    ) =>
+                                                                        routeLeg.lorry_receipt_id ===
+                                                                        sib.id,
+                                                                );
+                                                            if (
+                                                                leg?.is_empty_leg
+                                                            ) {
+                                                                return 'Empty return';
+                                                            }
+                                                            if (
+                                                                leg?.is_return_leg
+                                                            ) {
+                                                                return 'Return leg';
+                                                            }
+
+                                                            return (sib.trip_sequence_no ??
+                                                                1) > 1
+                                                                ? 'Intermediate'
+                                                                : 'Outward';
+                                                        })()
                                                       : '—'}
                                             </td>
                                             <td className="px-2.5 py-2">

@@ -5,6 +5,7 @@ import {
     Plus,
     Trash2,
 } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
 import InputError from '@/components/input-error';
 import {
     SearchablePartySelect,
@@ -66,9 +67,8 @@ type Props = {
     siblingBilties?: Array<{
         id: string;
         lr_number: string;
-        trip_pickup_code: string | null;
-        trip_drop_code: string | null;
-        route: string;
+        trip_pickup_code?: string | null;
+        trip_drop_code?: string | null;
     }>;
     mayViewFreight: boolean;
     canQuickCreateStations?: boolean;
@@ -86,6 +86,57 @@ type Props = {
 
 const fieldClass =
     'flex h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm';
+
+function AllocationPickupSelect({
+    id,
+    value,
+    onValueChange,
+    choices,
+}: {
+    id: string;
+    value: string;
+    onValueChange: (pickupIndex: string) => void;
+    choices: Array<{ key: string; index: number; label: string }>;
+}) {
+    const ref = useRef<HTMLSelectElement>(null);
+    const hasSelection = choices.some(
+        (choice) => String(choice.index) === value,
+    );
+    const selected = hasSelection ? value : '';
+
+    useLayoutEffect(() => {
+        const el = ref.current;
+        if (!el || selected === '' || el.value === selected) {
+            return;
+        }
+
+        // Option values are pickup indexes, which stay stable across the
+        // create and edit pages. The browser still restores a stale value
+        // onto this select id after React commits, which clears a required
+        // field even though the allocation is already bound.
+        el.value = selected;
+    }, [choices, selected]);
+
+    return (
+        <select
+            ref={ref}
+            id={id}
+            className={`${fieldClass} bg-white`}
+            value={selected}
+            data-expected-pickup={selected}
+            autoComplete="off"
+            onChange={(event) => onValueChange(event.target.value)}
+            required
+        >
+            {selected === '' ? <option value="">Select Pickup</option> : null}
+            {choices.map((choice) => (
+                <option key={choice.key} value={String(choice.index)}>
+                    {choice.label}
+                </option>
+            ))}
+        </select>
+    );
+}
 
 export function OwnFleetMultiPointSection({
     pickups,
@@ -118,6 +169,7 @@ export function OwnFleetMultiPointSection({
     const activeRateOptions =
         allowedRateTypes.length > 0 ? allowedRateTypes : rateTypeOptions;
 
+    const sectionRef = useRef<HTMLDivElement>(null);
     const balance = computeMultiPointBalance(
         pickups,
         drops,
@@ -126,8 +178,70 @@ export function OwnFleetMultiPointSection({
         consignees,
     );
 
+    useLayoutEffect(() => {
+        const form = sectionRef.current?.closest('form');
+        if (!form) {
+            return;
+        }
+
+        const syncPickupSelects = (event: Event): void => {
+            const target = event.target;
+            form.querySelectorAll<HTMLSelectElement>(
+                'select[data-expected-pickup]',
+            ).forEach((el) => {
+                if (target instanceof Node && el.contains(target)) {
+                    return;
+                }
+                const expected = el.dataset.expectedPickup ?? '';
+                if (expected !== '' && el.value !== expected) {
+                    el.value = expected;
+                }
+            });
+        };
+
+        form.addEventListener('pointerdown', syncPickupSelects, true);
+
+        return () => {
+            form.removeEventListener('pointerdown', syncPickupSelects, true);
+        };
+    }, []);
+
     const pickupIndexMap = new Map<string, number>();
     pickups.forEach((p, idx) => pickupIndexMap.set(p._key, idx));
+
+    useLayoutEffect(() => {
+        const pickupKeys = new Set(pickups.map((pickup) => pickup._key));
+        let changed = false;
+        const nextDrops = drops.map((drop) => {
+            const taken = new Set(
+                drop.allocations
+                    .map((alloc) => alloc.pickup_key)
+                    .filter((key) => pickupKeys.has(key)),
+            );
+            let dropChanged = false;
+            const allocations = drop.allocations.map((alloc) => {
+                if (pickupKeys.has(alloc.pickup_key)) {
+                    return alloc;
+                }
+                const fallback =
+                    pickups.find((pickup) => !taken.has(pickup._key)) ??
+                    pickups[0];
+                if (!fallback) {
+                    return alloc;
+                }
+                taken.add(fallback._key);
+                dropChanged = true;
+                changed = true;
+
+                return { ...alloc, pickup_key: fallback._key };
+            });
+
+            return dropChanged ? { ...drop, allocations } : drop;
+        });
+        if (changed) {
+            onChangePickupsAndDrops(pickups, nextDrops);
+        }
+    }, [drops, onChangePickupsAndDrops, pickups]);
 
     const firstPickupStationId = pickups[0]?.station_id ?? '';
     const firstDropStationId = drops[0]?.station_id ?? '';
@@ -301,6 +415,7 @@ export function OwnFleetMultiPointSection({
                 const rem = pBal ? pBal.remainingMt : 0;
                 return {
                     key: p._key,
+                    index: pickupIndexMap.get(p._key) ?? 0,
                     code: p.pickup_code,
                     label: `${p.pickup_code} · ${stationName(p.station_id)} · ${formatFixed(parseNumeric(p.weight) ?? 0, 3)} MT (Rem ${formatFixed(rem, 3)} MT)`,
                 };
@@ -308,7 +423,11 @@ export function OwnFleetMultiPointSection({
     };
 
     return (
-        <div className="space-y-3" data-testid="ownfleet-multi-point-section">
+        <div
+            ref={sectionRef}
+            className="space-y-3"
+            data-testid="ownfleet-multi-point-section"
+        >
             <input type="hidden" name="multi_point_mode" value="builder" />
             <input
                 type="hidden"
@@ -967,46 +1086,44 @@ export function OwnFleetMultiPointSection({
                                                         >
                                                             From Pickup
                                                         </Label>
-                                                        <select
+                                                        <AllocationPickupSelect
                                                             id={`mp_alloc_${dIdx}_${aIdx}_pickup`}
-                                                            className={`${fieldClass} bg-white`}
                                                             value={
-                                                                alloc.pickup_key
+                                                                pickupIndexMap.has(
+                                                                    alloc.pickup_key,
+                                                                )
+                                                                    ? String(
+                                                                          pickupIndexMap.get(
+                                                                              alloc.pickup_key,
+                                                                          ),
+                                                                      )
+                                                                    : ''
                                                             }
-                                                            onChange={(e) =>
+                                                            choices={
+                                                                pickupChoices
+                                                            }
+                                                            onValueChange={(
+                                                                pickupIndex,
+                                                            ) => {
+                                                                const pickup =
+                                                                    pickups[
+                                                                        Number(
+                                                                            pickupIndex,
+                                                                        )
+                                                                    ];
+                                                                if (!pickup) {
+                                                                    return;
+                                                                }
                                                                 updateAllocation(
                                                                     dIdx,
                                                                     aIdx,
                                                                     {
                                                                         pickup_key:
-                                                                            e
-                                                                                .target
-                                                                                .value,
+                                                                            pickup._key,
                                                                     },
-                                                                )
-                                                            }
-                                                            required
-                                                        >
-                                                            <option value="">
-                                                                Select Pickup
-                                                            </option>
-                                                            {pickupChoices.map(
-                                                                (choice) => (
-                                                                    <option
-                                                                        key={
-                                                                            choice.key
-                                                                        }
-                                                                        value={
-                                                                            choice.key
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            choice.label
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
+                                                                );
+                                                            }}
+                                                        />
                                                     </div>
 
                                                     <div className="space-y-1">

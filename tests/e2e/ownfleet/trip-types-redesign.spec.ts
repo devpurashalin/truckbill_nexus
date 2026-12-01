@@ -147,6 +147,13 @@ async function fillScheduleAndDieselPlanning(page: Page): Promise<void> {
         .fill('E2E planned schedule and diesel estimates');
 }
 
+const CONFIRM_VIEWPORTS = [
+    { width: 1280, height: 800, tag: '1280' },
+    { width: 1366, height: 768, tag: '1366' },
+    { width: 1440, height: 900, tag: '1440' },
+    { width: 1920, height: 1080, tag: '1920' },
+] as const;
+
 async function assertDialogFitsViewport(page: Page): Promise<void> {
     const dialog = page.getByTestId('confirmation-dialog');
     await expect(dialog).toBeVisible({ timeout: 10_000 });
@@ -171,6 +178,55 @@ async function assertDialogFitsViewport(page: Page): Promise<void> {
     });
     expect(metrics.boxHeight).toBeLessThanOrEqual(metrics.viewportHeight);
     expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 48);
+}
+
+async function assertDialogAcrossViewports(
+    page: Page,
+    shotPrefix: string,
+): Promise<void> {
+    for (const viewport of CONFIRM_VIEWPORTS) {
+        await page.setViewportSize({
+            width: viewport.width,
+            height: viewport.height,
+        });
+        await assertDialogFitsViewport(page);
+        await page.screenshot({
+            path: shotPath(`${shotPrefix}-${viewport.tag}.png`),
+        });
+    }
+}
+
+async function fillLoadedLeg(
+    page: Page,
+    index: number,
+    values: {
+        toStationIndex?: number;
+        weight: string;
+        rate: string;
+        description: string;
+        distance: string;
+        rateType?: string;
+    },
+): Promise<void> {
+    if (values.toStationIndex !== undefined) {
+        await selectStationByIndex(
+            page,
+            `#leg_${index}_to_station`,
+            values.toStationIndex,
+        );
+    }
+    await page.locator(`#leg_${index}_actual_weight`).fill(values.weight);
+    await page.locator(`#leg_${index}_charged_weight`).fill(values.weight);
+    await page
+        .locator(`#leg_${index}_rate_type`)
+        .selectOption(values.rateType ?? 'fixed_amount');
+    await page.locator(`#leg_${index}_freight_rate`).fill(values.rate);
+    await page
+        .locator(`input[name="route_legs[${index}][goods_description]"]`)
+        .fill(values.description);
+    await page
+        .locator(`input[name="route_legs[${index}][distance_km]"]`)
+        .fill(values.distance);
 }
 
 test.describe('OwnFleet Bilty Trip Types Redesign', () => {
@@ -212,8 +268,37 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
         await expect(page.getByTestId('driver-substitute-badge')).toBeVisible();
 
         await expect(
-            page.getByTestId('ownfleet-round-trip-section'),
+            page.getByTestId('ownfleet-one-way-section'),
         ).toBeVisible();
+        await expect(page.getByText('Open route')).toBeVisible();
+        await expect(page.getByText('Final leg must return')).toHaveCount(0);
+        await expect(page.getByTestId('round-trip-leg-1')).toHaveCount(0);
+        await expect(page.locator('input[type="time"]')).toHaveCount(0);
+        await expect(page.getByText('Start Time', { exact: true })).toHaveCount(
+            0,
+        );
+        await expect(
+            page.getByText('Expected End Time', { exact: true }),
+        ).toHaveCount(0);
+        await expect(page.getByText('No separate start time.')).toBeVisible();
+        await expect(page.getByTestId('trip-start-date-from-bilty')).toHaveText(
+            todayIsoDate(),
+        );
+        const laterDate = addDaysIsoDate(2);
+        await page.locator('#lr_date').fill(laterDate);
+        await expect(page.getByTestId('trip-start-date-from-bilty')).toHaveText(
+            laterDate,
+        );
+        await page.locator('#trip_expected_end_at').fill(todayIsoDate());
+        await expect(
+            page.getByText('Expected end date cannot precede the Bilty Date.'),
+        ).toBeVisible();
+        await page.locator('#lr_date').fill(todayIsoDate());
+        await page.locator('#trip_expected_end_at').fill('');
+        await expect(
+            page.getByText('Expected end date cannot precede the Bilty Date.'),
+        ).toHaveCount(0);
+
         await selectStationByIndex(page, '#leg_0_from_station', 0);
         await selectStationByIndex(page, '#leg_0_to_station', 1);
         await selectOptionAt(
@@ -247,17 +332,13 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
             fullPage: true,
         });
 
-        await page.setViewportSize({ width: 1280, height: 800 });
         await page.getByRole('button', { name: 'Save Bilty' }).click();
-        await assertDialogFitsViewport(page);
         await expect(
             page
                 .getByTestId('confirmation-dialog')
                 .getByText('Confirm OwnFleet One Way Bilty'),
         ).toBeVisible();
-        await page.screenshot({
-            path: shotPath('02-one-way-confirm-1280.png'),
-        });
+        await assertDialogAcrossViewports(page, '02-one-way-confirm');
 
         await page
             .getByRole('button', { name: 'Confirm & Create', exact: true })
@@ -303,15 +384,12 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
         await page.locator('#leg_0_charged_weight').fill('6');
         await page.getByRole('button', { name: 'Save Bilty' }).click();
 
-        await assertDialogFitsViewport(page);
         await expect(
             page
                 .getByTestId('confirmation-dialog')
                 .getByText('Confirm OwnFleet One Way Update'),
         ).toBeVisible();
-        await page.screenshot({
-            path: shotPath('03-one-way-edit-confirm-1280.png'),
-        });
+        await assertDialogAcrossViewports(page, '03-one-way-edit-confirm');
 
         await page
             .getByRole('button', { name: 'Confirm & Update', exact: true })
@@ -394,17 +472,13 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
             fullPage: true,
         });
 
-        await page.setViewportSize({ width: 1280, height: 800 });
         await page.getByRole('button', { name: 'Save Bilty' }).click();
-        await assertDialogFitsViewport(page);
         await expect(
             page
                 .getByTestId('confirmation-dialog')
                 .getByText('Confirm OwnFleet Round Trip Bilty'),
         ).toBeVisible();
-        await page.screenshot({
-            path: shotPath('05-round-trip-confirm-1280.png'),
-        });
+        await assertDialogAcrossViewports(page, '05-round-trip-confirm');
 
         await page
             .getByRole('button', { name: 'Confirm & Create', exact: true })
@@ -440,11 +514,20 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
         await page.locator('#leg_1_freight_rate').fill('5000');
 
         await page.getByRole('button', { name: 'Save Bilty' }).click();
+        await expect(
+            page
+                .getByTestId('confirmation-dialog')
+                .getByText('Confirm OwnFleet Round Trip Update'),
+        ).toBeVisible();
+        await assertDialogAcrossViewports(page, '05b-round-trip-edit-confirm');
         await page
             .getByRole('button', { name: 'Confirm & Update', exact: true })
             .click();
         await expect(page).toHaveURL(showUrl, { timeout: 30_000 });
-        await expect(page.getByText('24,000.00').first()).toBeVisible();
+        await expect(page.getByText('12,000.00').first()).toBeVisible();
+        await expect(page.getByText('5,000.00').first()).toBeVisible();
+        await expect(page.getByText('7,000.00').first()).toBeVisible();
+        await expect(page.getByText('Return leg').first()).toBeVisible();
     });
 
     test('Multi-Point N->N allocations, weight balance, Save & Manage Expenses, operational completion & invoice', async ({
@@ -529,17 +612,13 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
             fullPage: true,
         });
 
-        await page.setViewportSize({ width: 1280, height: 800 });
         await page.getByRole('button', { name: 'Save Bilty' }).click();
-        await assertDialogFitsViewport(page);
         await expect(
             page
                 .getByTestId('confirmation-dialog')
                 .getByText('Confirm OwnFleet Multi-Point Bilty'),
         ).toBeVisible();
-        await page.screenshot({
-            path: shotPath('08-multi-point-confirm-1280.png'),
-        });
+        await assertDialogAcrossViewports(page, '08-multi-point-confirm');
 
         // Secondary action: Save & Manage Expenses -> lands directly on Trip Expenses
         await page
@@ -561,6 +640,36 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
             path: shotPath('09-multi-point-trip-expenses-1440.png'),
             fullPage: true,
         });
+
+        const expensesUrl = page.url();
+        await page
+            .getByRole('link', { name: `${lrNumber}-1` })
+            .first()
+            .click();
+        await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/);
+        await page.goto(`${page.url()}/edit`);
+        await expect(page.getByTestId('trip-type-multi_point')).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        await page
+            .locator('#planning_notes')
+            .fill('E2E multi-point edit confirmation');
+        await page.getByRole('button', { name: 'Save Bilty' }).click();
+        await expect(
+            page
+                .getByTestId('confirmation-dialog')
+                .getByText('Confirm OwnFleet Multi-Point Update'),
+        ).toBeVisible();
+        await assertDialogAcrossViewports(page, '08b-multi-point-edit-confirm');
+        await page
+            .getByRole('button', { name: 'Confirm & Update', exact: true })
+            .click();
+        await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/, {
+            timeout: 30_000,
+        });
+        await page.goto(expensesUrl);
+        await expect(page).toHaveURL(expensesUrl);
 
         // Add diesel expense -> Dispatch & Complete Trip -> Invoice lead Bilty
         await addDieselExpense(page);
@@ -593,5 +702,225 @@ test.describe('OwnFleet Bilty Trip Types Redesign', () => {
             path: shotPath('11-multi-point-bilty-show-1440.png'),
             fullPage: true,
         });
+    });
+
+    test('One Way intermediate stops stay open, and Round Trip locks the return while billing another customer', async ({
+        page,
+    }) => {
+        test.setTimeout(300_000);
+        const runId = Date.now().toString(36);
+
+        await page.setViewportSize({ width: 1440, height: 900 });
+        await loginAndEnterBrokerBranch(page);
+        await page.goto('/lorry-receipts/create');
+
+        await page.locator('#lr_number').fill(`OW-STOP-${runId}`);
+        await page.locator('#lr_date').fill(todayIsoDate());
+        await selectOptionAt(page, '#billing_customer_party_id', 0);
+        await selectVehicleByReg(page, /MH12DEMO2413/);
+        await expect(
+            page.getByTestId('ownfleet-one-way-section'),
+        ).toBeVisible();
+
+        await selectStationByIndex(page, '#leg_0_from_station', 0);
+        await selectStationByIndex(page, '#leg_0_to_station', 1);
+        const origin = await page.locator('#leg_0_from_station').inputValue();
+        await page.locator('#leg_0_actual_weight').fill('2');
+
+        await page.getByTestId('trip-type-round_trip').click();
+        await expect(
+            page.getByRole('heading', { name: 'Switch Trip Type?' }),
+        ).toBeVisible();
+        await page
+            .getByRole('button', {
+                name: 'Keep Current Trip Type',
+                exact: true,
+            })
+            .click();
+        await expect(page.getByTestId('trip-type-one_way')).toHaveAttribute(
+            'aria-checked',
+            'true',
+        );
+        await expect(page.locator('#leg_0_from_station')).toHaveValue(origin);
+        await expect(
+            page.getByTestId('ownfleet-round-trip-section'),
+        ).toHaveCount(0);
+
+        await page.getByTestId('round-trip-add-stop').click();
+        await page.getByTestId('round-trip-add-stop').click();
+        await expect(page.getByTestId('round-trip-leg-2')).toBeVisible();
+        await fillLoadedLeg(page, 0, {
+            weight: '2',
+            rate: '1000',
+            description: `Stop coils ${runId}`,
+            distance: '80',
+        });
+        await fillLoadedLeg(page, 1, {
+            toStationIndex: 2,
+            weight: '1.5',
+            rate: '1200',
+            description: `Stop drums ${runId}`,
+            distance: '90',
+        });
+        await fillLoadedLeg(page, 2, {
+            toStationIndex: 1,
+            weight: '1',
+            rate: '900',
+            description: `Stop final ${runId}`,
+            distance: '70',
+        });
+        await expect(page.locator('#leg_2_to_station')).toBeEnabled();
+        await expect(page.getByText('Open route')).toBeVisible();
+        await expect(page.getByText('Final leg must return')).toHaveCount(0);
+        await expect(page.getByText('Closed Round Trip')).toHaveCount(0);
+
+        await fillScheduleAndDieselPlanning(page);
+        await page.screenshot({
+            path: shotPath('12-one-way-stops-form-1440.png'),
+            fullPage: true,
+        });
+        await page.getByRole('button', { name: 'Save Bilty' }).click();
+        await expect(
+            page
+                .getByTestId('confirmation-dialog')
+                .getByText('Confirm OwnFleet One Way Bilty'),
+        ).toBeVisible();
+        await expect(page.getByText('3 segments · 1 Bilty')).toBeVisible();
+        await assertDialogAcrossViewports(page, '13-one-way-stops-confirm');
+        await page
+            .getByRole('button', { name: 'Confirm & Create', exact: true })
+            .click();
+        await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/, {
+            timeout: 30_000,
+        });
+        const oneWayId = page.url().split('/').pop()!;
+        const oneWayDb = queryTinkerJson(
+            [
+                'use App\\Models\\LorryReceipt, App\\Models\\Trip, App\\Models\\TripRouteLeg;',
+                `$lr = LorryReceipt::findOrFail("${oneWayId}");`,
+                `$trip = Trip::findOrFail($lr->trip_id);`,
+                `$legs = TripRouteLeg::query()->where("trip_id", $trip->id)->orderBy("sequence_no")->get();`,
+                'echo json_encode([',
+                '  "trip_type" => $trip->trip_type,',
+                '  "legs" => $legs->count(),',
+                '  "open" => (string) $legs->first()->from_station_id !== (string) $legs->last()->to_station_id,',
+                '  "freight_total" => $lr->freight_total,',
+                '])."\\n";',
+            ].join(' '),
+        );
+        expect(oneWayDb.trip_type).toBe('one_way');
+        expect(oneWayDb.legs).toBe(3);
+        expect(oneWayDb.open).toBe(true);
+        expect(oneWayDb.freight_total).toBe('3100.00');
+
+        await page.goto('/lorry-receipts/create');
+        await page.locator('#lr_number').fill(`RT-STOP-${runId}`);
+        await page.locator('#lr_date').fill(todayIsoDate());
+        await selectOptionAt(page, '#billing_customer_party_id', 0);
+        await selectFirstOwnVehicle(page);
+        await page.getByTestId('trip-type-round_trip').click();
+        await expect(
+            page.getByTestId('ownfleet-round-trip-section'),
+        ).toBeVisible();
+        await selectStationByIndex(page, '#leg_0_from_station', 0);
+        await selectStationByIndex(page, '#leg_0_to_station', 1);
+        const roundOrigin = await page
+            .locator('#leg_0_from_station')
+            .inputValue();
+        await expect(page.locator('#leg_1_to_station')).toBeDisabled();
+        await expect(page.locator('#leg_1_to_station')).toHaveValue(
+            roundOrigin,
+        );
+        await expect(page.getByText('Closed Round Trip')).toBeVisible();
+        await page.screenshot({
+            path: shotPath('14-round-trip-locked-return-1440.png'),
+            fullPage: true,
+        });
+
+        await page.getByTestId('round-trip-add-stop').click();
+        await expect(page.getByTestId('round-trip-leg-2')).toBeVisible();
+        await selectStationByIndex(page, '#leg_1_to_station', 2);
+        await expect(page.locator('#leg_2_to_station')).toBeDisabled();
+        await expect(page.locator('#leg_2_to_station')).toHaveValue(
+            roundOrigin,
+        );
+        await fillLoadedLeg(page, 0, {
+            weight: '3',
+            rate: '4000',
+            description: `Outward ${runId}`,
+            distance: '120',
+        });
+        await fillLoadedLeg(page, 1, {
+            weight: '2',
+            rate: '2500',
+            description: `Mid customer ${runId}`,
+            distance: '80',
+        });
+        await selectPartyOption(
+            page,
+            'leg_1_billing_customer',
+            /Return Customer/i,
+        );
+        await expect(
+            page.getByTestId('round-trip-segment-1-billing-customer'),
+        ).not.toContainText('Same as Receipt Details');
+
+        await fillScheduleAndDieselPlanning(page);
+        await page.screenshot({
+            path: shotPath('15-round-trip-segment-customer-1440.png'),
+            fullPage: true,
+        });
+        await page.getByRole('button', { name: 'Save Bilty' }).click();
+        await expect(
+            page
+                .getByTestId('confirmation-dialog')
+                .getByText('Confirm OwnFleet Round Trip Bilty'),
+        ).toBeVisible();
+        await assertDialogAcrossViewports(
+            page,
+            '16-round-trip-segment-confirm',
+        );
+        await page
+            .getByRole('button', { name: 'Confirm & Create', exact: true })
+            .click();
+        await expect(page).toHaveURL(/\/lorry-receipts\/[0-9a-f-]+$/, {
+            timeout: 30_000,
+        });
+        const roundId = page.url().split('/').pop()!;
+        const roundDb = queryTinkerJson(
+            [
+                'use App\\Models\\LorryReceipt, App\\Models\\Trip, App\\Models\\TripRouteLeg;',
+                `$lr = LorryReceipt::findOrFail("${roundId}");`,
+                `$trip = Trip::findOrFail($lr->trip_id);`,
+                `$legs = TripRouteLeg::query()->where("trip_id", $trip->id)->orderBy("sequence_no")->get();`,
+                '$customers = App\\Models\\LorryReceipt::query()->where("trip_id", $trip->id)->whereNull("deleted_at")->pluck("billing_customer_party_id")->filter()->unique();',
+                '$different = $customers->count() > 1;',
+                'echo json_encode([',
+                '  "trip_type" => $trip->trip_type,',
+                '  "legs" => $legs->count(),',
+                '  "closed" => (string) $legs->first()->from_station_id === (string) $legs->last()->to_station_id,',
+                '  "different_customer" => $different,',
+                '])."\\n";',
+            ].join(' '),
+        );
+        expect(roundDb.trip_type).toBe('round_trip');
+        expect(roundDb.legs).toBe(3);
+        expect(roundDb.closed).toBe(true);
+        expect(roundDb.different_customer).toBe(true);
+
+        await page.goto(`${page.url()}/edit`);
+        await page
+            .locator('#planning_notes')
+            .fill('E2E round trip segment edit');
+        await page.getByRole('button', { name: 'Save Bilty' }).click();
+        await expect(
+            page
+                .getByTestId('confirmation-dialog')
+                .getByText('Confirm OwnFleet Round Trip Update'),
+        ).toBeVisible();
+        await assertDialogAcrossViewports(page, '17-round-trip-segment-edit');
+        await page
+            .getByRole('button', { name: 'Back to Edit', exact: true })
+            .click();
     });
 });

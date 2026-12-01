@@ -187,20 +187,29 @@ export async function createOwnFleetLrViaUi(
 
     await selectFirstOwnVehicle(page);
     await selectOptionAt(page, '#billing_customer_party_id', 0);
-    await selectOptionAt(page, '#from_station_id', 0);
-    await selectOptionAt(page, '#to_station_id', 1);
     await page.locator('#lr_date').fill(todayIsoDate());
+    await expect(page.getByTestId('ownfleet-one-way-section')).toBeVisible();
+    await selectOptionAt(page, '#leg_0_from_station', 0);
+    await selectOptionAt(page, '#leg_0_to_station', 1);
 
-    await selectOptionAt(page, 'select[name="goods[0][goods_type_id]"]', 0);
-    await selectOptionAt(page, 'select[name="goods[0][package_type_id]"]', 0);
+    await selectOptionAt(
+        page,
+        'select[name="route_legs[0][goods_type_id]"]',
+        0,
+    );
+    await selectOptionAt(
+        page,
+        'select[name="route_legs[0][package_type_id]"]',
+        0,
+    );
     await page
-        .locator('input[name="goods[0][goods_description]"]')
+        .locator('input[name="route_legs[0][goods_description]"]')
         .fill(goodsDescription);
-    await page.locator('input[name="goods[0][package_count]"]').fill('1');
+    await page.locator('#leg_0_units').fill('1');
     // Operational entry is MT; 1.000 MT → 1000 KG canonical storage.
-    await page.getByLabel('Actual weight MT row 1').fill('1');
-    await page.getByLabel('Charged weight MT row 1').fill('1');
-    await page.locator('input[name="goods[0][freight_rate]"]').fill('15000');
+    await page.locator('#leg_0_actual_weight').fill('1');
+    await page.locator('#leg_0_charged_weight').fill('1');
+    await page.locator('#leg_0_freight_rate').fill('15000');
 
     await page.getByRole('button', { name: 'Save Bilty' }).click();
     await confirmFormDialog(page);
@@ -481,7 +490,15 @@ export async function createTripInvoiceForLr(
         await select.selectOption(lrId);
     }
     await page.locator('input[name="invoice_date"]').fill(todayIsoDate());
-    await page.getByRole('button', { name: 'Create invoice' }).click();
+    await page.getByRole('button', { name: /Review invoice/i }).click();
+    const dialog = page.getByTestId('confirmation-dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId('trip-invoice-confirmation')).toBeVisible({
+        timeout: 15_000,
+    });
+    await dialog
+        .getByRole('button', { name: 'Confirm & Create Invoice' })
+        .click();
     await expect(page).toHaveURL(/\/trip-invoices\/[0-9a-f-]+$/, {
         timeout: 30_000,
     });
@@ -496,6 +513,21 @@ async function openPaymentForm(page: Page): Promise<void> {
     }
 }
 
+async function submitTripInvoicePayment(page: Page): Promise<void> {
+    const review = page.getByRole('button', { name: 'Review payment' });
+    if (await review.isVisible()) {
+        await review.click();
+        const dialog = page.getByTestId('confirmation-dialog');
+        await expect(dialog).toBeVisible();
+        await dialog.getByRole('button', { name: 'Confirm Payment' }).click();
+        await expect(dialog).toBeHidden({ timeout: 30_000 });
+
+        return;
+    }
+
+    await page.getByRole('button', { name: 'Save payment' }).click();
+}
+
 export async function recordTripInvoicePayments(
     page: Page,
     partialAmount: string,
@@ -504,7 +536,7 @@ export async function recordTripInvoicePayments(
     await openPaymentForm(page);
     await page.locator('#amount_received').fill(partialAmount);
     await page.locator('#tds_amount').fill('0');
-    await page.getByRole('button', { name: 'Save payment' }).click();
+    await submitTripInvoicePayment(page);
     const formattedAmount = Number(partialAmount).toLocaleString('en-IN', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
@@ -517,7 +549,7 @@ export async function recordTripInvoicePayments(
 
     await openPaymentForm(page);
     await page.locator('input[name="fill_net"]').check();
-    await page.getByRole('button', { name: 'Save payment' }).click();
+    await submitTripInvoicePayment(page);
 
     await expect(page.getByText('partial', { exact: false })).toBeHidden({
         timeout: 30_000,
