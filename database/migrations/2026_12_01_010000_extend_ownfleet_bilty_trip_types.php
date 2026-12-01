@@ -24,7 +24,12 @@ return new class extends Migration
 
         Schema::table('lorry_receipts', function (Blueprint $table): void {
             if (! Schema::hasColumn('lorry_receipts', 'trip_id')) {
-                $table->uuid('trip_id')->nullable()->after('vehicle_id');
+                // Prefer placing after vehicle_id when present; some MySQL schemas may lag.
+                $after = Schema::hasColumn('lorry_receipts', 'vehicle_id')
+                    ? 'vehicle_id'
+                    : 'branch_id';
+
+                $table->uuid('trip_id')->nullable()->after($after);
                 $table->unsignedSmallInteger('trip_sequence_no')->nullable()->after('trip_id');
                 $table->string('trip_pickup_code', 16)->nullable()->after('trip_sequence_no');
                 $table->string('trip_drop_code', 16)->nullable()->after('trip_pickup_code');
@@ -38,16 +43,30 @@ return new class extends Migration
         });
 
         // Backfill existing 1:1 trips onto lorry_receipts.trip_id cleanly.
-        DB::statement('
-            UPDATE lorry_receipts AS lr
-            SET trip_id = t.id,
-                trip_sequence_no = COALESCE(lr.trip_sequence_no, 1)
-            FROM trips AS t
-            WHERE t.lorry_receipt_id = lr.id
-              AND t.company_id = lr.company_id
-              AND t.deleted_at IS NULL
-              AND lr.trip_id IS NULL
-        ');
+        // PostgreSQL uses UPDATE … FROM; MySQL uses UPDATE … JOIN.
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('
+                UPDATE lorry_receipts AS lr
+                SET trip_id = t.id,
+                    trip_sequence_no = COALESCE(lr.trip_sequence_no, 1)
+                FROM trips AS t
+                WHERE t.lorry_receipt_id = lr.id
+                  AND t.company_id = lr.company_id
+                  AND t.deleted_at IS NULL
+                  AND lr.trip_id IS NULL
+            ');
+        } else {
+            DB::statement('
+                UPDATE lorry_receipts AS lr
+                INNER JOIN trips AS t
+                    ON t.lorry_receipt_id = lr.id
+                    AND t.company_id = lr.company_id
+                    AND t.deleted_at IS NULL
+                SET lr.trip_id = t.id,
+                    lr.trip_sequence_no = COALESCE(lr.trip_sequence_no, 1)
+                WHERE lr.trip_id IS NULL
+            ');
+        }
 
         if (! Schema::hasTable('trip_route_legs')) {
             Schema::create('trip_route_legs', function (Blueprint $table): void {

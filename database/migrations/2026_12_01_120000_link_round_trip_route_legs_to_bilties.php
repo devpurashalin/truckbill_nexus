@@ -26,16 +26,30 @@ return new class extends Migration
             $table->index(['company_id', 'lorry_receipt_id'], 'trip_route_legs_company_lr_idx');
         });
 
-        DB::statement('
-            UPDATE trip_route_legs AS leg
-            SET lorry_receipt_id = t.lorry_receipt_id
-            FROM trips AS t
-            WHERE t.id = leg.trip_id
-              AND t.company_id = leg.company_id
-              AND t.lorry_receipt_id IS NOT NULL
-              AND leg.is_empty_leg = false
-              AND leg.lorry_receipt_id IS NULL
-        ');
+        // PostgreSQL uses UPDATE … FROM; MySQL uses UPDATE … JOIN.
+        if (DB::connection()->getDriverName() === 'pgsql') {
+            DB::statement('
+                UPDATE trip_route_legs AS leg
+                SET lorry_receipt_id = t.lorry_receipt_id
+                FROM trips AS t
+                WHERE t.id = leg.trip_id
+                  AND t.company_id = leg.company_id
+                  AND t.lorry_receipt_id IS NOT NULL
+                  AND leg.is_empty_leg = false
+                  AND leg.lorry_receipt_id IS NULL
+            ');
+        } else {
+            DB::statement('
+                UPDATE trip_route_legs AS leg
+                INNER JOIN trips AS t
+                    ON t.id = leg.trip_id
+                    AND t.company_id = leg.company_id
+                SET leg.lorry_receipt_id = t.lorry_receipt_id
+                WHERE t.lorry_receipt_id IS NOT NULL
+                  AND leg.is_empty_leg = 0
+                  AND leg.lorry_receipt_id IS NULL
+            ');
+        }
     }
 
     public function down(): void
