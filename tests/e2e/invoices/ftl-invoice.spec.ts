@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
 import { loginAndEnterBrokerBranch } from '../fixtures/broker-workflow';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 
 /**
  * Unified FTL customer invoice (Broker + OwnFleet): customer-first retrieval, Memo / POD
@@ -12,12 +13,6 @@ const CUSTOMER = 'Alpha Retail Customer';
 const MEMO_ONE = 'DEMO-FTL-MEMO-01';
 const MEMO_MULTI_RATE = 'DEMO-FTL-MEMO-02';
 const SCREENSHOTS = 'storage/visual-certification/ftl-invoice';
-const VIEWPORTS = [
-    { width: 1280, height: 800 },
-    { width: 1366, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-] as const;
 
 test.describe.configure({ mode: 'serial' });
 
@@ -58,51 +53,15 @@ async function firstOwnFleetRow(page: Page): Promise<Locator> {
     return row;
 }
 
-/**
- * Screenshots the confirmation at the four certified resolutions. Standard reviews must not
- * scroll; only paginated bulk reviews in the fullscreen shell are exempt unless `mustFit` is set
- * (the wide edit review is a standard confirmation and must fit).
- */
-async function certifyFtlConfirmation(
+function certifyFtlConfirmation(
     page: Page,
     name: string,
     options: { mustFit?: boolean } = {},
 ): Promise<void> {
-    const dialog = page.getByTestId('confirmation-dialog');
-    await expect(dialog).toBeVisible({ timeout: 10_000 });
-    const original = page.viewportSize();
-    const mustFit =
-        options.mustFit ??
-        (await dialog.getAttribute('data-confirmation-size')) !== 'fullscreen';
-
-    for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await expect(dialog).toBeVisible();
-        if (mustFit) {
-            await expect
-                .poll(
-                    () =>
-                        dialog
-                            .locator('[data-confirmation-body]')
-                            .evaluate(
-                                (element) =>
-                                    element.scrollHeight - element.clientHeight,
-                            ),
-                    {
-                        message: `${name} scrolls at ${viewport.width}x${viewport.height}`,
-                    },
-                )
-                .toBeLessThanOrEqual(1);
-        }
-        await page.screenshot({
-            path: `${SCREENSHOTS}/${name}-${viewport.width}x${viewport.height}.png`,
-            animations: 'disabled',
-        });
-    }
-
-    if (original) {
-        await page.setViewportSize(original);
-    }
+    return certifyConfirmation(page, 'ftl-invoice', name, {
+        directory: SCREENSHOTS,
+        mustFit: options.mustFit,
+    }).then(() => undefined);
 }
 
 test.describe('Unified FTL customer invoice', () => {

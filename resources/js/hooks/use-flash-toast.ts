@@ -103,6 +103,16 @@ export function useFlashToast(): void {
                 | undefined;
 
             if (errors && Object.keys(errors).length > 0) {
+                // The confirmation already lists these errors. A toast here covers
+                // Confirm / Back to Edit at short viewports (Rules §49).
+                if (
+                    document.querySelector(
+                        '[data-testid="confirmation-dialog"][data-state="open"]',
+                    )
+                ) {
+                    return;
+                }
+
                 toast.error(
                     'The form was not saved. Review the highlighted fields.',
                     { id: 'form-validation-failed' },

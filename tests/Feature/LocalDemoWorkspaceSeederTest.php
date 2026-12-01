@@ -233,7 +233,8 @@ test('local demo seeder creates isolated companies roles masters and enquiries i
         ->and(User::query()->where('email', LocalDemoWorkspaceSeeder::OWNER_A_EMAIL)->count())->toBe($userACount)
         ->and(BankCashAccount::query()->where('company_id', $companyA->id)->where('name', 'Demo Operating Account')->count())->toBe(1)
         ->and(BankCashAccount::query()->where('company_id', $companyA->id)->where('name', 'Demo Broker Settlement Account')->count())->toBe(1)
-        ->and(BankCashAccount::query()->where('name', 'like', 'Demo Operating Account demo-bank:%')->exists())->toBeFalse();
+        ->and(BankCashAccount::query()->where('name', 'like', 'Demo Operating Account demo-bank:%')->exists())->toBeFalse()
+        ->and(BankCashAccount::query()->where('name', 'like', 'demo-bank:%')->exists())->toBeFalse();
 
     Http::assertNothingSent();
     Mail::assertNothingSent();

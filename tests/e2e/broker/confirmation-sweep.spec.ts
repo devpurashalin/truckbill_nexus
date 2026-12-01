@@ -375,4 +375,55 @@ test.describe('Admin and owner confirmation sweep', () => {
         ).toHaveCount(1);
         await dismiss(page);
     });
+
+    test('role create, state status and company create reviews', async ({
+        page,
+    }) => {
+        await loginAs(page, SUPER_ADMIN, password());
+        await page.goto('/admin/roles');
+        await page.locator('#role_name_internal').fill('Sweep Reviewer');
+        await page
+            .locator('#role_desc_internal')
+            .fill('Sweep review only; grants nothing yet');
+        await page.getByRole('button', { name: 'Create Role' }).first().click();
+        const role = await certifyConfirmation(page, AREA, 'role-create');
+        await expect(
+            role.getByTestId('confirmation-consequences'),
+        ).toContainText('no permissions');
+        await dismiss(page);
+
+        await page.goto('/admin/states');
+        await page.getByRole('button', { name: 'Deactivate' }).first().click();
+        const state = await certifyConfirmation(page, AREA, 'state-deactivate');
+        await expect(
+            state.getByTestId('confirmation-status-change'),
+        ).toBeVisible();
+        await dismiss(page);
+
+        await loginAs(page, DEMO_OWNER_EMAIL, password());
+        await page.goto('/management/companies/create');
+        await page.locator('#name').fill('Sweep Review Company');
+        await page.locator('#pan').fill('ABCDE1234F');
+        await page
+            .locator('#registered_address')
+            .fill('Sweep review address, Bhiwandi');
+        await page.locator('#state_id-trigger').click();
+        await page.locator(PANEL).getByRole('option').first().click();
+        await page.locator('#city_id-trigger').click();
+        await page.locator(PANEL).getByRole('option').first().click();
+        await page.locator('#pin').fill('421302');
+        await page
+            .locator('#gst_registration_type')
+            .selectOption('unregistered');
+        await page.locator('#mobile').fill('9876543210');
+        await page.getByRole('button', { name: 'Create company' }).click();
+        const company = await certifyConfirmation(
+            page,
+            AREA,
+            'owner-company-create',
+        );
+        await expect(company).toContainText('Sweep Review Company');
+        await expect(company).toContainText('Not created now');
+        await dismiss(page);
+    });
 });

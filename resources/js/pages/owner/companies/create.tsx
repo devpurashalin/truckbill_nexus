@@ -1,8 +1,17 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { Save } from 'lucide-react';
 import { FormSection } from '@/components/form-section';
+import {
+    formText,
+    useFormConfirmation,
+} from '@/components/form-confirmation/use-form-confirmation';
 import { StateCityFields } from '@/components/geography/state-city-fields';
+import {
+    OwnerCompanyConfirmationDialog,
+    type OwnerCompanyReview,
+} from '@/components/owner/owner-company-confirmation-dialog';
 import { PageShell } from '@/components/page-shell';
+import { maskAccountNumber } from '@/lib/account-number-mask';
 import { useState } from 'react';
 import OwnerCompaniesController from '@/actions/App/Http/Controllers/Owner/OwnerCompaniesController';
 import InputError from '@/components/input-error';
@@ -40,6 +49,12 @@ type CreateCompanyProps = {
     links: { store: string; workspace: string };
 };
 
+const COMPANY_FORM_ID = 'owner-company-create-form';
+
+function optionLabel(options: Option[], value: string): string {
+    return options.find((option) => option.value === value)?.label ?? '—';
+}
+
 export default function OwnerCompanyCreate({
     defaults,
     gstRates,
@@ -65,6 +80,105 @@ export default function OwnerCompanyCreate({
         bankName.trim() !== '' ||
         accountNumber.trim() !== '' ||
         ifsc.trim() !== '';
+    const [review, setReview] = useState<OwnerCompanyReview>({
+        identity: [],
+        tax: [],
+        contact: [],
+        setup: [],
+        bank: null,
+    });
+    const confirmation = useFormConfirmation(COMPANY_FORM_ID, (data) => {
+        const registration = formText(data, 'gst_registration_type');
+        const rateId = formText(data, 'gst_rate_id');
+        const enteredBank = formText(data, 'bank_name');
+        const enteredAccount = formText(data, 'account_number');
+        const enteredIfsc = formText(data, 'ifsc');
+        const branchRequested = data.get('create_initial_branch') === '1';
+
+        setReview({
+            identity: [
+                { label: 'Company', value: formText(data, 'name') || '—' },
+                { label: 'PAN', value: formText(data, 'pan') || '—' },
+                {
+                    label: 'Address',
+                    value: formText(data, 'registered_address') || '—',
+                    span: 'full',
+                },
+                { label: 'State', value: stateName || '—' },
+                { label: 'City', value: cityName || '—' },
+                { label: 'PIN', value: formText(data, 'pin') || '—' },
+            ],
+            tax: [
+                {
+                    label: 'Registration',
+                    value: optionLabel(
+                        options.gst_registration_types,
+                        registration,
+                    ),
+                },
+                {
+                    label: 'Tax liability',
+                    value: optionLabel(
+                        options.tax_liabilities,
+                        formText(data, 'tax_liability'),
+                    ),
+                },
+                ...(registration !== 'unregistered'
+                    ? [
+                          {
+                              label: 'GSTIN',
+                              value: formText(data, 'gstin') || '—',
+                          },
+                          {
+                              label: 'GST rate',
+                              value:
+                                  gstRates.find((rate) => rate.id === rateId)
+                                      ?.label ?? '—',
+                          },
+                      ]
+                    : []),
+            ],
+            contact: [
+                {
+                    label: 'Contact',
+                    value: formText(data, 'contact_person') || '—',
+                },
+                { label: 'Mobile', value: formText(data, 'mobile') || '—' },
+                { label: 'Email', value: formText(data, 'email') || '—' },
+            ],
+            setup: [
+                {
+                    label: 'Data visibility',
+                    value: optionLabel(
+                        options.data_visibilities,
+                        formText(data, 'data_visibility'),
+                    ),
+                },
+                {
+                    label: 'Initial branch',
+                    value: branchRequested
+                        ? formText(data, 'initial_branch_name') || 'Head Office'
+                        : 'Not created now',
+                },
+            ],
+            bank:
+                enteredBank !== '' ||
+                enteredAccount !== '' ||
+                enteredIfsc !== ''
+                    ? [
+                          { label: 'Bank', value: enteredBank || '—' },
+                          {
+                              label: 'Account',
+                              value:
+                                  enteredAccount === ''
+                                      ? '—'
+                                      : maskAccountNumber(enteredAccount),
+                          },
+                          { label: 'IFSC', value: enteredIfsc || '—' },
+                      ]
+                    : null,
+        });
+    });
 
     return (
         <>
@@ -76,6 +190,7 @@ export default function OwnerCompanyCreate({
             >
                 <Form
                     {...OwnerCompaniesController.store.form()}
+                    {...confirmation.formProps}
                     className="space-y-6"
                 >
                     {({ processing, errors }) => (
@@ -384,6 +499,15 @@ export default function OwnerCompanyCreate({
                                     </section>
                                 </aside>
                             </div>
+
+                            <OwnerCompanyConfirmationDialog
+                                open={confirmation.open}
+                                onOpenChange={confirmation.setOpen}
+                                review={review}
+                                processing={processing}
+                                errors={confirmation.errors}
+                                onConfirm={confirmation.confirm}
+                            />
 
                             <div className="sticky bottom-0 z-10 -mx-1 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-background/95 px-1 py-4 backdrop-blur supports-backdrop-filter:bg-background/80">
                                 <p className="text-xs text-muted-foreground">

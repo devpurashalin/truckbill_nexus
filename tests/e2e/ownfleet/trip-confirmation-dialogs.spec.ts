@@ -1,6 +1,5 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { expect, type Locator, type Page, test } from '@playwright/test';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 import {
     confirmOwnFleetDialog,
     createOwnFleetLrViaUi,
@@ -10,70 +9,10 @@ import {
     submitTripCreateFromLr,
 } from '../fixtures/ownfleet-workflow';
 
-const SCREENSHOT_DIR = path.resolve(
-    process.cwd(),
-    'storage/visual-certification/confirmations/ownfleet',
-);
-
-const CERTIFICATION_VIEWPORTS = [
-    { width: 1280, height: 800 },
-    { width: 1366, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-] as const;
-
 const DISMISS = /^(Go Back|Back to Edit)$/;
 
 function confirmationDialog(page: Page): Locator {
     return page.getByTestId('confirmation-dialog');
-}
-
-/**
- * Screenshot the open confirmation at every certification viewport and assert the
- * standard dialog shows its full content without scrolling (Design §3).
- */
-async function certifyConfirmation(page: Page, name: string): Promise<void> {
-    fs.mkdirSync(SCREENSHOT_DIR, { recursive: true });
-    const dialog = confirmationDialog(page);
-    await expect(dialog).toBeVisible({ timeout: 10_000 });
-
-    for (const viewport of CERTIFICATION_VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await page.waitForFunction(() => {
-            const el = document.querySelector(
-                '[data-testid="confirmation-dialog"]',
-            );
-            return el !== null && getComputedStyle(el).opacity === '1';
-        });
-        const metrics = await dialog.evaluate((el) => {
-            const body =
-                el.querySelector<HTMLElement>('[data-confirmation-body]') ??
-                (el as HTMLElement);
-            return {
-                bodyClient: body.clientHeight,
-                bodyScroll: body.scrollHeight,
-                boxHeight: el.getBoundingClientRect().height,
-                viewportHeight: window.innerHeight,
-            };
-        });
-        await page.screenshot({
-            path: path.join(
-                SCREENSHOT_DIR,
-                `${name}-${viewport.width}x${viewport.height}.png`,
-            ),
-        });
-        expect
-            .soft(
-                metrics.bodyScroll,
-                `${name} scrolls at ${viewport.width}×${viewport.height}`,
-            )
-            .toBeLessThanOrEqual(metrics.bodyClient + 1);
-        expect
-            .soft(metrics.boxHeight)
-            .toBeLessThanOrEqual(metrics.viewportHeight);
-    }
-
-    await page.setViewportSize({ width: 1440, height: 900 });
 }
 
 async function dismissConfirmation(page: Page): Promise<void> {
@@ -145,7 +84,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-expense-summary'),
         ).toContainText('3,820.00');
-        await certifyConfirmation(page, '01-expense-diesel');
+        await certifyConfirmation(page, 'ownfleet', '01-expense-diesel');
         await dismissConfirmation(page);
         await expect(expenseForm.locator('#diesel_litres')).toHaveValue('40');
         await expenseForm.getByRole('button', { name: 'Save expense' }).click();
@@ -163,7 +102,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-expense-confirmation-fastag'),
         ).toBeVisible();
-        await certifyConfirmation(page, '02-expense-fastag');
+        await certifyConfirmation(page, 'ownfleet', '02-expense-fastag');
         await confirmOwnFleetDialog(page, 'Record FASTag / Toll Expense');
 
         // General expense accrued on credit to a vendor.
@@ -187,7 +126,11 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-expense-confirmation-general'),
         ).toBeVisible();
-        await certifyConfirmation(page, '03-expense-general-credit');
+        await certifyConfirmation(
+            page,
+            'ownfleet',
+            '03-expense-general-credit',
+        );
         await confirmOwnFleetDialog(page, 'Record Trip Expense');
 
         // Vendor payment against the credit balance.
@@ -201,7 +144,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-vendor-payment-confirmation'),
         ).toBeVisible();
-        await certifyConfirmation(page, '04-vendor-payment');
+        await certifyConfirmation(page, 'ownfleet', '04-vendor-payment');
         await dismissConfirmation(page);
 
         // Driver advance, settlement and recovery.
@@ -213,7 +156,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-driver-entry-confirmation-advance'),
         ).toBeVisible();
-        await certifyConfirmation(page, '05-driver-advance');
+        await certifyConfirmation(page, 'ownfleet', '05-driver-advance');
 
         // Server validation stays inside the open dialog; Back to Edit keeps values.
         await confirmationDialog(page)
@@ -246,7 +189,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-driver-final-position'),
         ).toContainText('Receivable from Driver');
-        await certifyConfirmation(page, '06-driver-settlement');
+        await certifyConfirmation(page, 'ownfleet', '06-driver-settlement');
         await dismissConfirmation(page);
 
         await driverForm.locator('#adv_entry_type').selectOption('recovery');
@@ -257,7 +200,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-driver-entry-confirmation-recovery'),
         ).toBeVisible();
-        await certifyConfirmation(page, '07-driver-recovery');
+        await certifyConfirmation(page, 'ownfleet', '07-driver-recovery');
         await dismissConfirmation(page);
 
         // Remove expense (no confirmation existed before).
@@ -268,7 +211,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-expense-remove-consequences'),
         ).toBeVisible();
-        await certifyConfirmation(page, '08-expense-remove');
+        await certifyConfirmation(page, 'ownfleet', '08-expense-remove');
         await dismissConfirmation(page);
 
         // Bilty status change — Mark In Progress.
@@ -279,7 +222,11 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('confirmation-status-change'),
         ).toBeVisible();
-        await certifyConfirmation(page, '09-bilty-mark-in-progress');
+        await certifyConfirmation(
+            page,
+            'ownfleet',
+            '09-bilty-mark-in-progress',
+        );
         await dismissConfirmation(page);
 
         // Trip workspace — multi-point pickup, drop and allocation.
@@ -297,13 +244,13 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-pickup-confirmation'),
         ).toBeVisible();
-        await certifyConfirmation(page, '10-pickup-add');
+        await certifyConfirmation(page, 'ownfleet', '10-pickup-add');
         await confirmOwnFleetDialog(page, 'Add Pickup');
 
         const dropForm = page.locator('form[action$="/drops"]');
         await selectOptionIndex(dropForm.locator('#drop_station_id'), 1);
         await dropForm.getByRole('button', { name: 'Add drop' }).click();
-        await certifyConfirmation(page, '11-drop-add');
+        await certifyConfirmation(page, 'ownfleet', '11-drop-add');
         await confirmOwnFleetDialog(page, 'Add Drop');
 
         const allocationForm = page.locator('form[action$="/allocations"]');
@@ -331,12 +278,12 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-allocation-confirmation'),
         ).toBeVisible();
-        await certifyConfirmation(page, '12-allocation-add');
+        await certifyConfirmation(page, 'ownfleet', '12-allocation-add');
         await confirmOwnFleetDialog(page, 'Save Allocation');
 
         await fillAllocation('10', '10000');
         await expect(page.getByTestId('change-comparison-table')).toBeVisible();
-        await certifyConfirmation(page, '13-allocation-update');
+        await certifyConfirmation(page, 'ownfleet', '13-allocation-update');
         await confirmOwnFleetDialog(page, 'Update Allocation');
 
         // Point removals replace window.confirm.
@@ -351,26 +298,26 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-removed-allocations'),
         ).toBeVisible();
-        await certifyConfirmation(page, '14-pickup-remove');
+        await certifyConfirmation(page, 'ownfleet', '14-pickup-remove');
         await dismissConfirmation(page);
 
         await removeButtons.nth(1).click();
         await expect(
             page.getByTestId('ownfleet-remove-drop-confirmation'),
         ).toBeVisible();
-        await certifyConfirmation(page, '15-drop-remove');
+        await certifyConfirmation(page, 'ownfleet', '15-drop-remove');
         await dismissConfirmation(page);
 
         await removeButtons.nth(2).click();
         await expect(
             page.getByTestId('ownfleet-remove-allocation-confirmation'),
         ).toBeVisible();
-        await certifyConfirmation(page, '16-allocation-remove');
+        await certifyConfirmation(page, 'ownfleet', '16-allocation-remove');
         await dismissConfirmation(page);
 
         // Pending trip delete.
         await page.getByRole('button', { name: 'Delete pending trip' }).click();
-        await certifyConfirmation(page, '17-trip-delete');
+        await certifyConfirmation(page, 'ownfleet', '17-trip-delete');
         await dismissConfirmation(page);
 
         // Dispatch from the Trip workspace.
@@ -379,7 +326,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-trip-movement-consequences'),
         ).toBeVisible();
-        await certifyConfirmation(page, '18-trip-dispatch');
+        await certifyConfirmation(page, 'ownfleet', '18-trip-dispatch');
         await confirmOwnFleetDialog(page, 'Confirm Dispatch');
 
         // Delivery completion — server errors stay inside the dialog.
@@ -398,7 +345,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-trip-complete-confirmation'),
         ).toBeVisible();
-        await certifyConfirmation(page, '19-trip-complete');
+        await certifyConfirmation(page, 'ownfleet', '19-trip-complete');
         await dismissConfirmation(page);
 
         // Cancellation requires a reason and records it.
@@ -406,7 +353,7 @@ test.describe('OwnFleet trip confirmation dialogs', () => {
         await expect(
             page.getByTestId('ownfleet-trip-cancel-impact'),
         ).toBeVisible();
-        await certifyConfirmation(page, '20-trip-cancel');
+        await certifyConfirmation(page, 'ownfleet', '20-trip-cancel');
         await confirmationDialog(page)
             .getByRole('button', { name: 'Cancel Trip' })
             .click();

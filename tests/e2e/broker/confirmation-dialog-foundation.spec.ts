@@ -3,17 +3,12 @@ import {
     loginAndEnterBrokerBranch,
     selectOptionAt,
 } from '../fixtures/broker-workflow';
+import { certifyConfirmation } from '../fixtures/confirmation-certification';
 
 /** Demo truck registrations derive from the company id, so trucks are matched by label. */
 const MARKET_TRUCK = /Demo Broker Owner Transporter/;
 const OWN_TRUCK = /MH12DEMO2413/;
-const SCREENSHOT_DIR = 'storage/visual-certification/confirmations';
-const VIEWPORTS = [
-    { width: 1280, height: 800 },
-    { width: 1366, height: 768 },
-    { width: 1440, height: 900 },
-    { width: 1920, height: 1080 },
-] as const;
+const FOUNDATION_SHOTS = 'storage/visual-certification/confirmations';
 
 async function pickTruck(page: Page, label: RegExp): Promise<void> {
     await page.locator('#vehicle_id-trigger').click();
@@ -53,30 +48,6 @@ async function openConfirmation(page: Page): Promise<Locator> {
     await expect(dialog).toBeVisible({ timeout: 10_000 });
 
     return dialog;
-}
-
-/** Rules §49: standard confirmations fit the viewport without body scrolling. */
-async function certifyViewports(
-    page: Page,
-    dialog: Locator,
-    name: string,
-): Promise<void> {
-    for (const viewport of VIEWPORTS) {
-        await page.setViewportSize(viewport);
-        await expect(dialog).toBeVisible();
-        const body = dialog.locator('[data-confirmation-body]');
-        const overflow = await body.evaluate(
-            (element) => element.scrollHeight - element.clientHeight,
-        );
-        expect(
-            overflow,
-            `${name} body scrolls at ${viewport.width}x${viewport.height}`,
-        ).toBeLessThanOrEqual(1);
-        await page.screenshot({
-            path: `${SCREENSHOT_DIR}/${name}-${viewport.width}x${viewport.height}.png`,
-            animations: 'disabled',
-        });
-    }
 }
 
 async function expectNoDropdownAboveDialog(page: Page): Promise<void> {
@@ -149,7 +120,9 @@ test.describe('Confirmation dialog foundation — Bilty reference', () => {
             dialog.getByRole('button', { name: 'Back to Edit' }),
         ).toBeVisible();
         await expectNoDropdownAboveDialog(page);
-        await certifyViewports(page, dialog, 'broker-bilty-create');
+        await certifyConfirmation(page, 'foundation', 'broker-bilty-create', {
+            directory: FOUNDATION_SHOTS,
+        });
 
         await page.setViewportSize({ width: 1440, height: 900 });
         await dialog.getByRole('button', { name: 'Back to Edit' }).click();
@@ -205,7 +178,9 @@ test.describe('Confirmation dialog foundation — Bilty reference', () => {
             'Confirmation foundation goods revised',
         );
         await expect(table).not.toContainText('MH12');
-        await certifyViewports(page, dialog, 'broker-bilty-edit');
+        await certifyConfirmation(page, 'foundation', 'broker-bilty-edit', {
+            directory: FOUNDATION_SHOTS,
+        });
 
         await page.setViewportSize({ width: 1440, height: 900 });
         await dialog.getByRole('button', { name: 'Confirm & Update' }).click();
@@ -236,7 +211,9 @@ test.describe('Confirmation dialog foundation — Bilty reference', () => {
         await expect(dialog.getByText('Trip Planning')).toBeVisible();
         await expect(dialog.getByTestId('planned-badge')).toBeVisible();
         await expectNoDropdownAboveDialog(page);
-        await certifyViewports(page, dialog, 'ownfleet-bilty-create');
+        await certifyConfirmation(page, 'foundation', 'ownfleet-bilty-create', {
+            directory: FOUNDATION_SHOTS,
+        });
 
         await dialog.getByRole('button', { name: 'Back to Edit' }).click();
         await expect(dialog).toBeHidden();

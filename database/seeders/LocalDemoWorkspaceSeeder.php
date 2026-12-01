@@ -1728,11 +1728,15 @@ class LocalDemoWorkspaceSeeder extends Seeder
         string $fixtureKey,
         string $name = 'Demo Operating Account',
     ): BankCashAccount {
-        $legacyName = 'Demo Operating Account '.$fixtureKey;
+        $legacyNames = array_values(array_unique([
+            $fixtureKey,
+            'Demo Operating Account '.$fixtureKey,
+        ]));
 
         $existing = BankCashAccount::query()
             ->where('company_id', $company->id)
-            ->whereIn('name', [$name, $legacyName])
+            ->whereIn('name', array_merge([$name], $legacyNames))
+            ->orderByRaw('CASE WHEN name = ? THEN 0 ELSE 1 END', [$name])
             ->first();
 
         if ($existing !== null) {
@@ -1740,7 +1744,9 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 $existing->update(['name' => $name]);
             }
 
-            return $existing;
+            $this->retireLegacyBankNames($company, $existing, $legacyNames, $name);
+
+            return $existing->fresh() ?? $existing;
         }
 
         return BankCashAccount::query()->create([
@@ -1755,6 +1761,37 @@ class LocalDemoWorkspaceSeeder extends Seeder
             'account_holder_name' => 'Demo Account Holder',
             'is_active' => true,
         ]);
+    }
+
+    /**
+     * A duplicate row still stored under the fixture key cannot share the display name.
+     *
+     * @param  list<string>  $legacyNames
+     */
+    private function retireLegacyBankNames(Company $company, BankCashAccount $kept, array $legacyNames, string $name): void
+    {
+        $leftovers = BankCashAccount::query()
+            ->where('company_id', $company->id)
+            ->where('account_kind', 'bank')
+            ->whereIn('name', $legacyNames)
+            ->where('id', '!=', $kept->id)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($leftovers as $index => $leftover) {
+            $suffix = $index === 0 ? 'earlier' : 'earlier '.($index + 1);
+            $replacement = $name.' ('.$suffix.')';
+            $taken = BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->where('account_kind', 'bank')
+                ->where('name', $replacement)
+                ->where('id', '!=', $leftover->id)
+                ->exists();
+            if ($taken) {
+                $replacement .= ' '.substr((string) $leftover->id, 0, 4);
+            }
+            $leftover->update(['name' => $replacement]);
+        }
     }
 
     /**

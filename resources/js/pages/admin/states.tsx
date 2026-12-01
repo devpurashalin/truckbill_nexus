@@ -1,5 +1,9 @@
+import {
+    GeographyStatusDialog,
+    type GeographyStatusTarget,
+} from '@/components/geography/geography-status-dialog';
 import { QuickCreateStateSheet } from '@/components/geography/quick-create-state-sheet';
-import { Form, Head, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -75,6 +79,8 @@ export default function AdminStates({
     }>().props;
 
     const [createOpen, setCreateOpen] = useState(false);
+    const [statusTarget, setStatusTarget] =
+        useState<GeographyStatusTarget | null>(null);
 
     const { rows, meta } = useMemo(
         () => resolveStates(states, pagination),
@@ -247,32 +253,47 @@ export default function AdminStates({
                                     </Button>
                                 ) : null}
                                 {row.toggle_url ? (
-                                    <Form
-                                        action={row.toggle_url}
-                                        method="post"
-                                        className="flex flex-wrap items-center justify-end gap-2"
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant={
+                                            row.is_active
+                                                ? 'destructive'
+                                                : 'default'
+                                        }
+                                        onClick={() =>
+                                            setStatusTarget({
+                                                kind: 'State',
+                                                name: row.name,
+                                                isActive: row.is_active,
+                                                url: row.toggle_url ?? '',
+                                                details: [
+                                                    {
+                                                        label: 'State',
+                                                        value: row.name,
+                                                    },
+                                                    {
+                                                        label: 'Code',
+                                                        value: row.code,
+                                                    },
+                                                    {
+                                                        label: 'GST code',
+                                                        value: row.gst_code,
+                                                    },
+                                                    {
+                                                        label: 'Cities',
+                                                        value: String(
+                                                            row.cities_count,
+                                                        ),
+                                                    },
+                                                ],
+                                            })
+                                        }
                                     >
-                                        <Input
-                                            name="remark"
-                                            required
-                                            placeholder="Toggle remark"
-                                            aria-label={`Remark for ${row.name}`}
-                                            className="h-8 max-w-[10rem] text-xs"
-                                        />
-                                        <Button
-                                            type="submit"
-                                            size="sm"
-                                            variant={
-                                                row.is_active
-                                                    ? 'destructive'
-                                                    : 'default'
-                                            }
-                                        >
-                                            {row.is_active
-                                                ? 'Deactivate'
-                                                : 'Reactivate'}
-                                        </Button>
-                                    </Form>
+                                        {row.is_active
+                                            ? 'Deactivate'
+                                            : 'Reactivate'}
+                                    </Button>
                                 ) : (
                                     <span className="text-muted-foreground">
                                         —
@@ -320,6 +341,15 @@ export default function AdminStates({
                         </p>
                     ) : null}
                 </div>
+                <GeographyStatusDialog
+                    open={statusTarget !== null}
+                    onOpenChange={(next) => {
+                        if (!next) {
+                            setStatusTarget(null);
+                        }
+                    }}
+                    target={statusTarget}
+                />
             </PageShell>
         </>
     );

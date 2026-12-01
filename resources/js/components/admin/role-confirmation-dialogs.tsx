@@ -239,3 +239,70 @@ export function RoleStatusDialog({
         </ConfirmationDialog>
     );
 }
+
+export type RoleCreateReview = {
+    domain: 'internal' | 'customer';
+    name: string;
+    description: string;
+};
+
+/** Custom role create: the role grants nothing until its permission matrix is saved. */
+export function RoleCreateConfirmationDialog({
+    open,
+    onOpenChange,
+    role,
+    processing,
+    errors,
+    onConfirm,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    role: RoleCreateReview;
+    processing: boolean;
+    errors: string[];
+    onConfirm: () => void;
+}) {
+    const domainLabel = role.domain === 'internal' ? 'Internal' : 'Customer';
+
+    return (
+        <ConfirmationDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            tone="create"
+            size="compact"
+            title={`Confirm New ${domainLabel} Role`}
+            description="Creates a custom role. It grants no permissions until they are saved on the role page."
+            processing={processing}
+            error={
+                errors.length > 0 ? (
+                    <ConfirmationErrorSummary
+                        subject="The role"
+                        errors={errors}
+                    />
+                ) : undefined
+            }
+            onConfirm={onConfirm}
+        >
+            <RoleSection
+                role={[
+                    { label: 'Domain', value: domainLabel },
+                    { label: 'Role Name', value: role.name || '—' },
+                    {
+                        label: 'Description',
+                        value: role.description || '—',
+                        span: 'full',
+                    },
+                ]}
+            />
+            <ConfirmationNotice
+                tone="info"
+                title="What happens next"
+                items={[
+                    'The role appears in assignment lists with no permissions.',
+                    'Permission changes are reviewed separately before they take effect.',
+                ]}
+                testId="confirmation-consequences"
+            />
+        </ConfirmationDialog>
+    );
+}

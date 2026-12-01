@@ -37,13 +37,16 @@ function Toaster({ ...props }: ToasterProps) {
         <Sonner
             theme={appearance}
             className="toaster group"
-            // Bottom-right toasts would cover a dialog's Confirm / Back to Edit footer.
+            // Sonner's stylesheet uses z-index 999999999, which paints over a dialog
+            // footer at 1366×768. While a dialog is open, sit under the dialog (z-50)
+            // and away from the footer.
             position={dialogOpen ? 'top-center' : 'bottom-right'}
             style={
                 {
                     '--normal-bg': 'var(--popover)',
                     '--normal-text': 'var(--popover-foreground)',
                     '--normal-border': 'var(--border)',
+                    zIndex: dialogOpen ? 40 : undefined,
                 } as React.CSSProperties
             }
             {...props}

@@ -1,5 +1,7 @@
 import { Link, useForm } from '@inertiajs/react';
 import { Shield, Users } from 'lucide-react';
+import { useState } from 'react';
+import { RoleCreateConfirmationDialog } from '@/components/admin/role-confirmation-dialogs';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -43,12 +45,23 @@ export function RoleMatrixPanel({
         name: '',
         description: '',
     });
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const createErrors = Object.values(createForm.errors).filter(
+        (message): message is string => Boolean(message),
+    );
 
-    const submitCreate = (e: React.FormEvent) => {
-        e.preventDefault();
+    const submitCreate = (event: React.FormEvent) => {
+        event.preventDefault();
+        setConfirmOpen(true);
+    };
+
+    const confirmCreate = () => {
         createForm.post(storeUrl, {
             preserveScroll: true,
-            onSuccess: () => createForm.reset('name', 'description'),
+            onSuccess: () => {
+                createForm.reset('name', 'description');
+                setConfirmOpen(false);
+            },
         });
     };
 
@@ -122,6 +135,19 @@ export function RoleMatrixPanel({
                     </div>
                 </form>
             ) : null}
+
+            <RoleCreateConfirmationDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                role={{
+                    domain,
+                    name: createForm.data.name.trim(),
+                    description: createForm.data.description.trim(),
+                }}
+                processing={createForm.processing}
+                errors={createErrors}
+                onConfirm={confirmCreate}
+            />
 
             <div className="overflow-x-auto">
                 <table className="min-w-full text-left text-sm">

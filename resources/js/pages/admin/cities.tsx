@@ -1,5 +1,9 @@
+import {
+    GeographyStatusDialog,
+    type GeographyStatusTarget,
+} from '@/components/geography/geography-status-dialog';
 import { QuickCreateCitySheet } from '@/components/geography/quick-create-city-sheet';
-import { Form, Head, router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
 import { Plus } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import {
@@ -80,6 +84,8 @@ export default function AdminCities({
     }>().props;
 
     const [createOpen, setCreateOpen] = useState(false);
+    const [statusTarget, setStatusTarget] =
+        useState<GeographyStatusTarget | null>(null);
 
     const { rows, meta } = useMemo(
         () => resolveCities(cities, pagination),
@@ -250,32 +256,30 @@ export default function AdminCities({
                         emptyTitle="No cities match these filters"
                         emptyDescription="Adjust filters or add a new city."
                         actions={(city) => (
-                            <Form
-                                action={city.toggle_url}
-                                method="post"
-                                className="flex flex-wrap items-center justify-end gap-2"
+                            <Button
+                                type="button"
+                                size="sm"
+                                variant={
+                                    city.is_active ? 'destructive' : 'default'
+                                }
+                                onClick={() =>
+                                    setStatusTarget({
+                                        kind: 'City',
+                                        name: city.name,
+                                        isActive: city.is_active,
+                                        url: city.toggle_url,
+                                        details: [
+                                            { label: 'City', value: city.name },
+                                            {
+                                                label: 'State',
+                                                value: city.state_name,
+                                            },
+                                        ],
+                                    })
+                                }
                             >
-                                <Input
-                                    name="remark"
-                                    required
-                                    placeholder="Toggle remark"
-                                    aria-label={`Remark for ${city.name}`}
-                                    className="h-8 max-w-[10rem] text-xs"
-                                />
-                                <Button
-                                    type="submit"
-                                    size="sm"
-                                    variant={
-                                        city.is_active
-                                            ? 'destructive'
-                                            : 'default'
-                                    }
-                                >
-                                    {city.is_active
-                                        ? 'Deactivate'
-                                        : 'Reactivate'}
-                                </Button>
-                            </Form>
+                                {city.is_active ? 'Deactivate' : 'Reactivate'}
+                            </Button>
                         )}
                     />
                     {meta && meta.last_page > 1 ? (
@@ -317,6 +321,15 @@ export default function AdminCities({
                         </p>
                     ) : null}
                 </div>
+                <GeographyStatusDialog
+                    open={statusTarget !== null}
+                    onOpenChange={(next) => {
+                        if (!next) {
+                            setStatusTarget(null);
+                        }
+                    }}
+                    target={statusTarget}
+                />
             </PageShell>
         </>
     );
