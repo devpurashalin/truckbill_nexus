@@ -84,8 +84,9 @@ test.describe('Bilty Receipt Details layout', () => {
         ).toBeVisible();
         await expect(page.getByText('Pay To', { exact: true })).toHaveCount(0);
         await expect(page.getByTestId('payee-tds-badge')).toHaveCount(0);
+        await expect(page.getByTestId('trip-type-segmented')).toBeVisible();
         await expect(
-            page.getByRole('heading', { name: 'Trip Planning', exact: true }),
+            page.getByRole('heading', { name: 'Route & Stops', exact: true }),
         ).toBeVisible();
         await expect(page.locator('#lr_number')).toHaveValue('LAYOUT-001');
     });

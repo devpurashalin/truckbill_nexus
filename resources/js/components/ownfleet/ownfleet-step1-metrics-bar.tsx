@@ -145,7 +145,7 @@ export function OwnFleetStep1MetricsBar({
 
     return (
         <div
-            className="ownfleet-legacy-root mt-3 border-t border-slate-200/80 pt-3"
+            className="ownfleet-legacy-root mt-2.5 border-t border-slate-200/80 pt-2.5"
             data-testid="ownfleet-step1-metrics"
         >
             {/* Synchronized backend Trip planning hidden inputs */}

@@ -1,4 +1,123 @@
 /* Legacy TruckBill OwnFleet UI reconstruction — exact layout, compactness & tokens */
+.lrf-page--ownfleet {
+    padding: 12px 16px 26px;
+}
+
+.lrf-page--ownfleet .lrf-page__toolbar {
+    margin-bottom: 10px;
+}
+
+.lrf-page--ownfleet .lrf-page__toolbar-title {
+    font-size: 16px;
+}
+
+.lrf-page--ownfleet .lrf-page__toolbar-sub {
+    margin-top: 1px;
+    font-size: 0.72rem;
+}
+
+.lrf-page--ownfleet .lrf-section {
+    margin-bottom: 10px;
+    border-radius: 10px;
+}
+
+.lrf-page--ownfleet .lrf-section__head {
+    min-height: 44px;
+    padding: 7px 14px;
+    border-radius: 10px 10px 0 0;
+}
+
+.lrf-page--ownfleet .lrf-section__head-left {
+    gap: 10px;
+}
+
+.lrf-page--ownfleet .lrf-step-num {
+    width: 26px;
+    height: 26px;
+    font-size: 0.72rem;
+}
+
+.lrf-page--ownfleet .lrf-section__title {
+    font-size: 0.85rem;
+}
+
+.lrf-page--ownfleet .lrf-section__desc {
+    font-size: 0.68rem;
+}
+
+.lrf-page--ownfleet .lrf-section__body {
+    padding: 10px 14px 12px;
+}
+
+.lrf-page--ownfleet .lrf-receipt-grid {
+    gap: 10px;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card {
+    gap: 7px;
+    padding: 9px 11px 10px;
+    border-radius: 10px;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card__title {
+    font-size: 0.66rem;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card .grid {
+    gap: 8px 10px;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card .space-y-1\.5 {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.lrf-page--ownfleet
+    .lrf-receipt-card
+    [class*='space-y-']:has(> [data-searchable-combobox-label-row]) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card [data-searchable-combobox-label-row] {
+    min-height: 18px;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card label {
+    font-size: 0.72rem;
+    line-height: 1.2;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card input.h-9,
+.lrf-page--ownfleet .lrf-receipt-card button[role='combobox'] {
+    height: 32px;
+    min-height: 32px;
+    font-size: 0.78rem;
+    padding-top: 0;
+    padding-bottom: 0;
+}
+
+.lrf-page--ownfleet
+    .lrf-receipt-card
+    [data-searchable-combobox-label-row]
+    button,
+.lrf-page--ownfleet .lrf-receipt-card [data-searchable-combobox-label-row] a {
+    font-size: 0.72rem;
+    line-height: 1.2;
+}
+
+.lrf-page--ownfleet .lrf-receipt-card button[aria-label^='Clear '] {
+    width: 32px;
+    height: 32px;
+}
+
+.lrf-page--ownfleet .lrf-actions {
+    margin-top: 10px;
+    padding-top: 0;
+}
+
 .ownfleet-legacy-root {
     --radius: 12px;
     --border: var(--brand-border, #e2e8f0);
@@ -34,8 +153,8 @@
 }
 
 .trf-vehicle-info--metrics {
-    --metrics-label-h: 2.4rem;
-    --metrics-value-h: 32px;
+    --metrics-label-h: 1.15rem;
+    --metrics-value-h: 28px;
     --metrics-meta-h: auto;
     align-items: stretch;
 }
@@ -62,16 +181,20 @@
 
 .trf-vehicle-info--metrics .trf-vehicle-info__item {
     display: grid;
-    grid-template-columns: 28px minmax(0, 1fr);
-    column-gap: 8px;
+    grid-template-columns: 24px minmax(0, 1fr);
+    column-gap: 7px;
     align-items: start;
-    padding: 8px 10px;
+    padding: 6px 8px;
+    border-radius: 7px;
 }
 
 .trf-vehicle-info--metrics .trf-vehicle-info__icon {
     grid-column: 1;
     grid-row: 1;
     margin-top: 0;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
 }
 
 .trf-vehicle-info--metrics .trf-vehicle-info__field {
@@ -80,16 +203,16 @@
     grid-template-rows: minmax(var(--metrics-label-h), auto) var(
             --metrics-value-h
         ) var(--metrics-meta-h);
-    row-gap: 4px;
+    row-gap: 3px;
     align-content: start;
     align-items: start;
     min-width: 0;
 }
 
 .trf-vehicle-info__icon {
-    width: 28px;
-    height: 28px;
-    border-radius: 7px;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -100,7 +223,7 @@
 
 .trf-vehicle-info__name {
     display: block;
-    font-size: 0.68rem;
+    font-size: 0.61rem;
     font-weight: 700;
     color: #64748b;
     line-height: 1.2;
@@ -290,11 +413,11 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
-    min-height: 32px;
-    padding: 5px 12px;
-    border-radius: 8px;
-    font-size: 0.78rem;
+    gap: 5px;
+    min-height: 28px;
+    padding: 4px 10px;
+    border-radius: 7px;
+    font-size: 0.74rem;
     font-weight: 600;
     line-height: 1.2;
     font-family: inherit;
@@ -386,20 +509,20 @@
 .trf-route-board {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 8px;
 }
 
 .trf-route-group {
     display: grid;
-    grid-template-columns: minmax(225px, 248px) minmax(0, 1fr);
-    column-gap: 14px;
+    grid-template-columns: minmax(215px, 236px) minmax(0, 1fr);
+    column-gap: 12px;
     align-items: stretch;
 }
 
 .trf-route-group__left {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 8px;
     min-width: 0;
     height: 100%;
     align-self: stretch;
@@ -512,12 +635,12 @@
     display: flex;
     align-items: center;
     width: 100%;
-    height: 46px;
-    padding: 6px 10px;
+    height: 36px;
+    padding: 4px 8px;
     border: 1.5px solid #e2e8f0;
-    border-radius: 8px;
+    border-radius: 7px;
     background: #fff;
-    font-size: 0.8rem;
+    font-size: 0.76rem;
     font-weight: 600;
     color: #0f172a;
 }
@@ -538,13 +661,13 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 6px;
+    width: 18px;
+    height: 18px;
+    border-radius: 5px;
     border: 1px solid #bbf7d0;
     background: #f0fdf4;
     color: #15803d;
-    font-size: 0.72rem;
+    font-size: 0.68rem;
     font-weight: 700;
     cursor: pointer;
     flex-shrink: 0;
@@ -579,7 +702,7 @@
     flex-direction: column;
     width: 100%;
     border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    border-radius: 10px;
     background: #fff;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     overflow: hidden;
@@ -590,8 +713,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding: 8px 12px;
+    gap: 8px;
+    padding: 6px 10px;
     border: none;
     border-bottom: 1px solid #eef2f7;
     background: #f8fafc;
@@ -647,14 +770,14 @@
 }
 
 .trf-leg__fields {
-    --leg-control-h: 34px;
-    --leg-head-h: 20px;
+    --leg-control-h: 30px;
+    --leg-head-h: 18px;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    column-gap: 12px;
-    row-gap: 8px;
+    column-gap: 10px;
+    row-gap: 6px;
     align-items: end;
-    padding: 10px 12px 8px;
+    padding: 8px 10px 6px;
     min-width: 0;
 }
 
@@ -685,7 +808,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 4px;
-    min-height: var(--leg-head-h, 20px);
+    min-height: var(--leg-head-h, 18px);
 }
 
 .trf-lf__lbl {
@@ -762,13 +885,13 @@
 .trf-same-cust {
     display: flex;
     align-items: center;
-    height: 34px;
-    padding: 0 10px;
-    font-size: 0.74rem;
+    height: 30px;
+    padding: 0 8px;
+    font-size: 0.72rem;
     font-weight: 500;
     color: #475569;
     border: 1.5px dashed #cbd5e1;
-    border-radius: 7px;
+    border-radius: 6px;
     background: #f9fafb;
     overflow: hidden;
     white-space: nowrap;
@@ -831,12 +954,12 @@
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px 14px;
+    gap: 6px 12px;
     margin-top: auto;
-    padding: 7px 12px;
+    padding: 5px 10px;
     border-top: 1px solid #eef2f7;
     background: #f8fafc;
-    font-size: 0.7rem;
+    font-size: 0.68rem;
     font-weight: 600;
     color: #475569;
 }
@@ -845,22 +968,22 @@
     display: inline-flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 14px;
+    gap: 6px 12px;
 }
 
 .trf-leg__meta-inline {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
 }
 
 .trf-meta-input {
-    height: 28px;
-    padding: 2px 8px;
+    height: 26px;
+    padding: 2px 7px;
     border: 1.5px solid #e2e8f0;
     border-radius: 6px;
     background: #fff;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     font-weight: 600;
     color: #0f172a;
 }
@@ -876,13 +999,13 @@
     justify-content: center;
     gap: 6px;
     width: 100%;
-    min-height: 36px;
-    border: 2px dashed #d1d5db;
-    border-radius: 10px;
-    padding: 6px 14px;
+    min-height: 32px;
+    border: 1.5px dashed #d1d5db;
+    border-radius: 9px;
+    padding: 4px 12px;
     cursor: pointer;
     background: transparent;
-    font-size: 0.78rem;
+    font-size: 0.74rem;
     font-weight: 600;
     color: #198754;
     transition: all 0.15s;
@@ -897,19 +1020,19 @@
 .trf-summary-compact {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 7px;
 }
 
 .trf-summary-metrics {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 8px;
+    gap: 7px;
 }
 
 .trf-summary-metrics__item {
     min-width: 0;
-    padding: 7px 9px;
-    gap: 7px;
+    padding: 5px 8px;
+    gap: 6px;
 }
 
 .trf-summary-metrics__item .trf-vehicle-info__icon {
@@ -1159,16 +1282,56 @@
     color: #0f5132;
 }
 
+/* ── SearchableCombobox alignment inside Step 2 cards (Route & Multi-Point) ── */
+.ownfleet-legacy-root
+    [class*='space-y-']:has(> [data-searchable-combobox-label-row]) {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.ownfleet-legacy-root [data-searchable-combobox-label-row] {
+    min-height: 18px;
+    gap: 4px;
+}
+
+.ownfleet-legacy-root [data-searchable-combobox-label-row] label {
+    font-size: 0.64rem;
+    font-weight: 700;
+    color: #64748b;
+    line-height: 1.2;
+}
+
+.ownfleet-legacy-root [data-searchable-combobox-label-row] button,
+.ownfleet-legacy-root [data-searchable-combobox-label-row] a {
+    font-size: 0.66rem;
+    font-weight: 700;
+    height: auto;
+    line-height: 1.2;
+    padding: 0;
+}
+
+.ownfleet-legacy-root button[aria-label^='Clear '] {
+    width: 30px;
+    height: 30px;
+}
+
 /* ── Multi-Point Pickups & Drops (Legacy TripMultiPointRouteBuilder) ── */
 .tmp-builder {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 7px;
+}
+
+.tmp-builder .trf-alert {
+    padding: 5px 10px;
+    font-size: 0.72rem;
+    border-radius: 7px;
 }
 
 .tmp-section-title {
-    margin: 2px 0 4px;
-    font-size: 0.74rem;
+    margin: 1px 0 2px;
+    font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -1177,7 +1340,7 @@
 
 .tmp-card {
     border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    border-radius: 9px;
     background: #fff;
     box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
     overflow: hidden;
@@ -1192,7 +1355,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    padding: 6px 12px;
+    padding: 5px 10px;
     border-bottom: 1px solid #e2e8f0;
 }
 
@@ -1204,7 +1367,7 @@
 }
 
 .tmp-pickup__code {
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 700;
     color: #0f172a;
 }
@@ -1214,14 +1377,14 @@
 }
 
 .tmp-pickup__meta {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     color: #64748b;
 }
 
 .tmp-fields {
     display: grid;
-    gap: 8px 10px;
-    padding: 9px 12px;
+    gap: 6px 8px;
+    padding: 6px 10px;
     align-items: end;
 }
 
@@ -1238,7 +1401,7 @@
 
 .tmp-allocations {
     border-top: 1px solid #e2e8f0;
-    padding: 8px 12px 10px;
+    padding: 6px 10px 8px;
     background: #f8fafc;
 }
 
@@ -1247,20 +1410,20 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 4px;
 }
 
 .tmp-allocations__title {
-    font-size: 0.72rem;
+    font-size: 0.7rem;
     font-weight: 700;
     color: #334155;
 }
 
 .tmp-allocation {
-    margin-bottom: 8px;
-    padding: 8px 10px;
+    margin-bottom: 5px;
+    padding: 6px 8px;
     border: 1px solid #e2e8f0;
-    border-radius: 8px;
+    border-radius: 7px;
     background: #fff;
 }
 
@@ -1270,7 +1433,7 @@
 
 .tmp-allocation__line {
     display: grid;
-    gap: 6px 8px;
+    gap: 5px 8px;
     align-items: end;
 }
 
@@ -1282,7 +1445,7 @@
 }
 
 .tmp-allocation__line--cargo {
-    margin-top: 6px;
+    margin-top: 5px;
     grid-template-columns: minmax(5.5rem, 0.55fr) minmax(5rem, 0.5fr) minmax(
             0,
             1.1fr
@@ -1291,15 +1454,26 @@
 
 .tmp-builder .trf-input,
 .tmp-builder select.trf-input {
-    height: 34px;
-    min-height: 34px;
-    font-size: 0.76rem;
+    height: 30px;
+    min-height: 30px;
+    font-size: 0.74rem;
+    padding: 3px 8px;
+}
+
+.tmp-builder .trf-num-field--prefix .trf-input {
+    padding-left: 22px;
 }
 
 .tmp-builder button[role='combobox'] {
-    height: 34px !important;
-    min-height: 34px !important;
-    font-size: 0.76rem !important;
+    height: 30px !important;
+    min-height: 30px !important;
+    font-size: 0.74rem !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+.tmp-builder .trf-field-head {
+    min-height: 18px;
 }
 
 /* ── Confirmation Modal (Legacy TripSaveConfirmModal) ── */
