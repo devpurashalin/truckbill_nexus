@@ -101,6 +101,12 @@ final class LorryReceiptService
         ?string $consigneePartyId = null,
         ?array $workflowContexts = null,
         ?string $freightPaymentTerm = null,
+        ?string $lrNumber = null,
+        ?string $customerPartyId = null,
+        ?string $transporterPartyId = null,
+        ?string $vehicleId = null,
+        string $sortBy = 'lr_date',
+        string $sortDir = 'desc',
     ): LengthAwarePaginator {
         $this->ensureTenantMatches($company, $branch);
 
@@ -124,13 +130,16 @@ final class LorryReceiptService
                 'tripInvoiceLines.invoice',
                 'lorryHire',
                 'linkedBiltyMembership.group',
-            ])
-            ->orderByDesc('lr_date')
-            ->orderByDesc('created_at');
+            ]);
 
         $q = trim((string) $query);
         if ($q !== '') {
             CaseInsensitiveLike::whereAnyContains($builder, ['lr_number', 'from_text', 'to_text'], $q);
+        }
+
+        $lrNumberFilter = trim((string) $lrNumber);
+        if ($lrNumberFilter !== '') {
+            CaseInsensitiveLike::whereAnyContains($builder, ['lr_number'], $lrNumberFilter);
         }
 
         if ($fromDate !== null && trim($fromDate) !== '') {
@@ -139,6 +148,24 @@ final class LorryReceiptService
 
         if ($toDate !== null && trim($toDate) !== '') {
             $builder->whereDate('lr_date', '<=', trim($toDate));
+        }
+
+        if ($customerPartyId !== null && trim($customerPartyId) !== '') {
+            $builder->where('billing_customer_party_id', trim($customerPartyId));
+        }
+
+        if ($transporterPartyId !== null && trim($transporterPartyId) !== '') {
+            $transporterId = trim($transporterPartyId);
+            $builder->where(function ($sub) use ($transporterId): void {
+                $sub->where('intended_payee_party_id', $transporterId)
+                    ->orWhereHas('lorryHire', fn ($hire) => $hire
+                        ->where('transporter_party_id', $transporterId)
+                        ->whereNull('deleted_at'));
+            });
+        }
+
+        if ($vehicleId !== null && trim($vehicleId) !== '') {
+            $builder->where('vehicle_id', trim($vehicleId));
         }
 
         if ($consignorPartyId !== null && trim($consignorPartyId) !== '') {
@@ -197,7 +224,149 @@ final class LorryReceiptService
                 });
         }
 
+        $direction = strtolower($sortDir) === 'asc' ? 'asc' : 'desc';
+
+        match ($sortBy) {
+            'lr_number' => $builder->orderBy('lr_number', $direction)
+                ->orderByDesc('lr_date')
+                ->orderByDesc('created_at'),
+            'customer_name' => $builder->orderBy(
+                Party::query()
+                    ->select('name')
+                    ->whereColumn('parties.id', 'lorry_receipts.billing_customer_party_id')
+                    ->limit(1),
+                $direction,
+            )->orderByDesc('lr_date')->orderByDesc('created_at'),
+            'consignor_name' => $builder->orderBy(
+                Party::query()
+                    ->select('name')
+                    ->whereColumn('parties.id', 'lorry_receipts.consignor_party_id')
+                    ->limit(1),
+                $direction,
+            )->orderByDesc('lr_date')->orderByDesc('created_at'),
+            'consignee_name' => $builder->orderBy(
+                Party::query()
+                    ->select('name')
+                    ->whereColumn('parties.id', 'lorry_receipts.consignee_party_id')
+                    ->limit(1),
+                $direction,
+            )->orderByDesc('lr_date')->orderByDesc('created_at'),
+            'vehicle_registration' => $builder->orderBy(
+                Vehicle::query()
+                    ->select('registration_number')
+                    ->whereColumn('vehicles.id', 'lorry_receipts.vehicle_id')
+                    ->limit(1),
+                $direction,
+            )->orderByDesc('lr_date')->orderByDesc('created_at'),
+            'charged_weight_total' => $builder->orderBy(
+                LrGoodsRow::query()
+                    ->selectRaw('COALESCE(SUM(charged_weight), 0)')
+                    ->whereColumn('lr_goods_rows.lorry_receipt_id', 'lorry_receipts.id')
+                    ->whereNull('lr_goods_rows.deleted_at'),
+                $direction,
+            )->orderByDesc('lr_date')->orderByDesc('created_at'),
+            'freight_rate' => $builder->orderBy(
+                LrGoodsRow::query()
+                    ->select('freight_rate')
+                    ->whereColumn('lr_goods_rows.lorry_receipt_id', 'lorry_receipts.id')
+                    ->whereNull('lr_goods_rows.deleted_at')
+                    ->orderBy('position')
+                    ->limit(1),
+                $direction,
+            )->orderByDesc('lr_date')->orderByDesc('created_at'),
+            'freight_total' => $builder->orderBy('freight_total', $direction)
+                ->orderByDesc('lr_date')
+                ->orderByDesc('created_at'),
+            default => $builder->orderBy('lr_date', $direction)
+                ->orderByDesc('created_at'),
+        };
+
         return $builder->paginate(min(100, max(1, $perPage)));
+    }
+
+    /**
+     * @param  list<string>|null  $workflowContexts
+     * @return array{
+     *     customers: list<array{value: string, label: string}>,
+     *     transporters: list<array{value: string, label: string}>,
+     *     vehicles: list<array{value: string, label: string}>
+     * }
+     */
+    public function registerFilterOptions(Company $company, Branch $branch, ?array $workflowContexts = null): array
+    {
+        $this->ensureTenantMatches($company, $branch);
+
+        $base = LorryReceipt::query()
+            ->where('company_id', $company->id)
+            ->where('branch_id', $branch->id)
+            ->whereNull('deleted_at');
+
+        if ($workflowContexts !== null && $workflowContexts !== []) {
+            $base->whereIn('workflow_context', $workflowContexts);
+        }
+
+        $customerIds = (clone $base)
+            ->whereNotNull('billing_customer_party_id')
+            ->distinct()
+            ->pluck('billing_customer_party_id');
+
+        $payeeIds = (clone $base)
+            ->whereNotNull('intended_payee_party_id')
+            ->distinct()
+            ->pluck('intended_payee_party_id');
+
+        $hireTransporterIds = LorryHire::query()
+            ->whereIn('lorry_receipt_id', (clone $base)->select('id'))
+            ->whereNotNull('transporter_party_id')
+            ->whereNull('deleted_at')
+            ->distinct()
+            ->pluck('transporter_party_id');
+
+        $transporterIds = $payeeIds->merge($hireTransporterIds)->unique()->values();
+
+        $vehicleIds = (clone $base)
+            ->whereNotNull('vehicle_id')
+            ->distinct()
+            ->pluck('vehicle_id');
+
+        $customers = Party::query()
+            ->whereIn('id', $customerIds)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Party $party): array => [
+                'value' => $party->id,
+                'label' => (string) $party->name,
+            ])
+            ->values()
+            ->all();
+
+        $transporters = Party::query()
+            ->whereIn('id', $transporterIds)
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (Party $party): array => [
+                'value' => $party->id,
+                'label' => (string) $party->name,
+            ])
+            ->values()
+            ->all();
+
+        $vehicles = Vehicle::query()
+            ->whereIn('id', $vehicleIds)
+            ->orderBy('registration_number')
+            ->get(['id', 'registration_number'])
+            ->map(fn (Vehicle $vehicle): array => [
+                'value' => $vehicle->id,
+                'label' => (string) $vehicle->registration_number,
+            ])
+            ->values()
+            ->all();
+
+        return [
+            'customers' => $customers,
+            'transporters' => $transporters,
+            'vehicles' => $vehicles,
+        ];
     }
 
     /**

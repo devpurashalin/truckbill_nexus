@@ -19,8 +19,6 @@ use App\Domains\Consignment\LrVehicleClassificationService;
 use App\Domains\Consignment\LrWorkflowContextResolver;
 use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
 use App\Domains\Document\DocumentAttachmentService;
-use App\Domains\Master\Party\Enums\PartyRoleType;
-use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
@@ -92,10 +90,33 @@ class LorryReceiptController extends Controller
             return redirect()->route('branch.partload.bilties.index');
         }
 
+        $lrNumber = $request->string('lr_number')->toString() ?: null;
+        $customerPartyId = $request->string('customer_party_id')->toString() ?: null;
+        $transporterPartyId = $request->string('transporter_party_id')->toString() ?: null;
+        $vehicleId = $request->string('vehicle_id')->toString() ?: null;
         $fromDate = $request->string('from_date')->toString() ?: null;
         $toDate = $request->string('to_date')->toString() ?: null;
         $consignorPartyId = $request->string('consignor_party_id')->toString() ?: null;
         $consigneePartyId = $request->string('consignee_party_id')->toString() ?: null;
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $allowedSortFields = [
+            'lr_date',
+            'lr_number',
+            'customer_name',
+            'consignor_name',
+            'consignee_name',
+            'vehicle_registration',
+            'charged_weight_total',
+            'freight_rate',
+            'freight_total',
+        ];
+        $requestedSortBy = $request->string('sort_by')->toString();
+        $sortBy = in_array($requestedSortBy, $allowedSortFields, true) ? $requestedSortBy : 'lr_date';
+        if (! $maySeeFreight && in_array($sortBy, ['freight_rate', 'freight_total'], true)) {
+            $sortBy = 'lr_date';
+        }
+        $sortDir = strtolower($request->string('sort_dir')->toString()) === 'asc' ? 'asc' : 'desc';
 
         $page = $this->lorryReceipts->search(
             company: $company,
@@ -110,15 +131,23 @@ class LorryReceiptController extends Controller
             consignorPartyId: $consignorPartyId,
             consigneePartyId: $consigneePartyId,
             workflowContexts: [LrWorkflowContext::Broker->value, LrWorkflowContext::OwnFleet->value],
+            lrNumber: $lrNumber,
+            customerPartyId: $customerPartyId,
+            transporterPartyId: $transporterPartyId,
+            vehicleId: $vehicleId,
+            sortBy: $sortBy,
+            sortDir: $sortDir,
         );
 
-        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $permissions = $this->lrPermissions($actor, $company, $branch, $maySeeFreight);
-        $partyOptions = app(PartyOptionQuery::class);
 
         return Inertia::render('branch/lorry-receipts/index', [
             'filters' => [
                 'q' => $request->string('q')->toString(),
+                'lr_number' => $lrNumber ?? '',
+                'customer_party_id' => $customerPartyId ?? '',
+                'transporter_party_id' => $transporterPartyId ?? '',
+                'vehicle_id' => $vehicleId ?? '',
                 'status' => $request->string('status')->toString(),
                 'workflow_context' => $request->string('workflow_context')->toString(),
                 'ownership' => $ownership ?? '',
@@ -126,15 +155,18 @@ class LorryReceiptController extends Controller
                 'to_date' => $toDate ?? '',
                 'consignor_party_id' => $consignorPartyId ?? '',
                 'consignee_party_id' => $consigneePartyId ?? '',
+                'sort_by' => $sortBy,
+                'sort_dir' => $sortDir,
             ],
             'defaultDateRange' => [
                 'from_date' => now()->startOfMonth()->toDateString(),
                 'to_date' => now()->toDateString(),
             ],
-            'filterOptions' => [
-                'consignors' => $partyOptions->forRoles($company, $branch, PartyRoleType::Consignor, 300),
-                'consignees' => $partyOptions->forRoles($company, $branch, PartyRoleType::Consignee, 300),
-            ],
+            'filterOptions' => $this->lorryReceipts->registerFilterOptions(
+                $company,
+                $branch,
+                [LrWorkflowContext::Broker->value, LrWorkflowContext::OwnFleet->value],
+            ),
             'permissions' => $permissions,
             'statusOptions' => collect(LrStatus::cases())
                 ->reject(fn (LrStatus $status): bool => $status === LrStatus::Cancelled)
@@ -1005,6 +1037,8 @@ class LorryReceiptController extends Controller
             $chargedWeight = bcadd($chargedWeight, $weight, 3);
         }
 
+        $primaryGoodsRow = $lr->goodsRows->first();
+
         $linkedTrip = $lr->linkedTrip ?? $lr->trip;
         $tripType = $linkedTrip?->trip_type;
         $tripTypeLabel = match ($tripType) {
@@ -1038,6 +1072,9 @@ class LorryReceiptController extends Controller
                 : ($ownership === VehicleOwnership::Market ? 'Market' : null),
             'billing_customer_name' => $lr->billingCustomer?->name,
             'charged_weight_total' => $chargedWeight,
+            'freight_rate' => $primaryGoodsRow !== null
+                ? $this->freightPresentation->presentRate($primaryGoodsRow->freight_rate, $maySeeFreight)
+                : null,
             'freight_total' => $this->freightPresentation->presentAmount($lr->freight_total, $maySeeFreight),
             'additional_charges_total' => $this->freightPresentation->presentAmount($lr->additional_charges_total, $maySeeFreight),
             'consignor_name' => $lr->consignor?->name,

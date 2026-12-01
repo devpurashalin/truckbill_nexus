@@ -1,6 +1,9 @@
 import { Head, Link, router, usePage } from '@inertiajs/react';
 import {
+    ArrowDown,
     ArrowRightLeft,
+    ArrowUp,
+    ArrowUpDown,
     Ban,
     Eye,
     Link2,
@@ -13,14 +16,14 @@ import {
     Truck,
     Wallet,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
 } from '@/components/app-index-page';
-import { formatAmount, formatKgAsMt } from '@/lib/display-format';
+import { formatAmount, formatKgAsMt, formatRate } from '@/lib/display-format';
 import { formatDisplayDate } from '@/lib/dates';
 import { workflowContextLabel } from '@/lib/workflow-context-label';
 import { TablePagination } from '@/components/table-pagination';
@@ -67,7 +70,8 @@ type LrRow = {
     trip_drop_code?: string | null;
     billing_customer_name: string | null;
     charged_weight_total: string;
-    freight_total: string;
+    freight_rate?: string | null;
+    freight_total: string | null;
     primary_operation?: PrimaryOperation | null;
     show_url: string;
     edit_url?: string | null;
@@ -85,6 +89,19 @@ type LrRow = {
 
 type Option = { value: string; label: string };
 
+type SortField =
+    | 'lr_date'
+    | 'lr_number'
+    | 'customer_name'
+    | 'consignor_name'
+    | 'consignee_name'
+    | 'vehicle_registration'
+    | 'charged_weight_total'
+    | 'freight_rate'
+    | 'freight_total';
+
+type SortDirection = 'asc' | 'desc';
+
 type CreateAction =
     | {
           mode: 'direct';
@@ -99,18 +116,25 @@ type CreateAction =
 
 type Props = {
     filters: {
-        q: string;
+        q?: string;
+        lr_number?: string;
+        customer_party_id?: string;
+        transporter_party_id?: string;
+        vehicle_id?: string;
         status: string;
-        workflow_context: string;
+        workflow_context?: string;
         ownership?: string;
         from_date?: string;
         to_date?: string;
         consignor_party_id?: string;
         consignee_party_id?: string;
+        sort_by?: string;
+        sort_dir?: string;
     };
     filterOptions?: {
-        consignors: Array<{ id: string; name: string }>;
-        consignees: Array<{ id: string; name: string }>;
+        customers: Option[];
+        transporters: Option[];
+        vehicles: Option[];
     };
     permissions: {
         can_create: boolean;
@@ -134,14 +158,73 @@ type Props = {
     urls: { index: string; create: string };
 };
 
-const selectClass =
-    'block h-9 w-full min-w-[8.5rem] rounded-md border border-input bg-background px-2.5 text-sm';
+const filterControlClass =
+    'block h-8 w-full min-w-[8rem] rounded-md border border-input bg-background px-2 text-xs';
 
-function routeLabel(row: LrRow): string {
-    const from = row.loading_station ?? row.from_text ?? '—';
-    const to = row.unloading_station ?? row.to_text ?? '—';
+const DESC_DEFAULT_SORT_FIELDS = new Set<SortField>([
+    'lr_date',
+    'charged_weight_total',
+    'freight_rate',
+    'freight_total',
+]);
 
-    return `${from} → ${to}`;
+function SortableHeader({
+    label,
+    sortKey,
+    activeSortBy,
+    activeSortDir,
+    onSort,
+    align = 'left',
+}: {
+    label: ReactNode;
+    sortKey: SortField;
+    activeSortBy: string;
+    activeSortDir: SortDirection;
+    onSort: (key: SortField) => void;
+    align?: 'left' | 'right' | 'center';
+}) {
+    const isActive = activeSortBy === sortKey;
+    const ariaSort = isActive
+        ? activeSortDir === 'asc'
+            ? 'ascending'
+            : 'descending'
+        : 'none';
+    const alignClass =
+        align === 'right'
+            ? 'justify-end text-right'
+            : align === 'center'
+              ? 'justify-center text-center'
+              : 'justify-start text-left';
+
+    return (
+        <th aria-sort={ariaSort} className="align-middle">
+            <button
+                type="button"
+                onClick={() => onSort(sortKey)}
+                className={`group inline-flex w-full cursor-pointer items-center gap-1 font-bold text-slate-700 transition-colors hover:text-[#23965c] ${alignClass}`}
+            >
+                <span className="leading-tight">{label}</span>
+                {isActive ? (
+                    activeSortDir === 'asc' ? (
+                        <ArrowUp
+                            className="size-3.5 shrink-0 text-[#23965c]"
+                            aria-hidden
+                        />
+                    ) : (
+                        <ArrowDown
+                            className="size-3.5 shrink-0 text-[#23965c]"
+                            aria-hidden
+                        />
+                    )
+                ) : (
+                    <ArrowUpDown
+                        className="size-3 shrink-0 opacity-40 transition-opacity group-hover:opacity-90"
+                        aria-hidden
+                    />
+                )}
+            </button>
+        </th>
+    );
 }
 
 function CreateBiltyAction({ action }: { action: CreateAction }) {
@@ -189,49 +272,83 @@ export default function LorryReceiptsIndex({
     const { flash } = usePage().props as {
         flash?: { success?: string; info?: string };
     };
-    const [q, setQ] = useState(filters.q);
+    const [lrNumber, setLrNumber] = useState(filters.lr_number ?? '');
+    const [customerPartyId, setCustomerPartyId] = useState(
+        filters.customer_party_id ?? '',
+    );
+    const [transporterPartyId, setTransporterPartyId] = useState(
+        filters.transporter_party_id ?? '',
+    );
+    const [vehicleId, setVehicleId] = useState(filters.vehicle_id ?? '');
     const [status, setStatus] = useState(filters.status);
-    const [ownership, setOwnership] = useState(filters.ownership ?? '');
     const [fromDate, setFromDate] = useState(filters.from_date ?? '');
     const [toDate, setToDate] = useState(filters.to_date ?? '');
-    const [consignorPartyId, setConsignorPartyId] = useState(
-        filters.consignor_party_id ?? '',
-    );
-    const [consigneePartyId, setConsigneePartyId] = useState(
-        filters.consignee_party_id ?? '',
-    );
     const [deleteTarget, setDeleteTarget] = useState<LrRow | null>(null);
     const [cancelTarget, setCancelTarget] = useState<LrRow | null>(null);
     const [statusTarget, setStatusTarget] = useState<LrRow | null>(null);
+
+    const activeSortBy = filters.sort_by || 'lr_date';
+    const activeSortDir: SortDirection =
+        filters.sort_dir === 'asc' ? 'asc' : 'desc';
     const mayViewFreight = permissions.can_view_freight !== false;
     const mayEdit = permissions.can_edit !== false;
-    const columnCount = mayViewFreight ? 11 : 10;
+    const columnCount = mayViewFreight ? 10 : 8;
+
+    const currentQuery = (
+        overrides: Partial<Record<string, string | undefined>> = {},
+    ) => ({
+        lr_number: lrNumber || undefined,
+        customer_party_id: customerPartyId || undefined,
+        transporter_party_id: transporterPartyId || undefined,
+        vehicle_id: vehicleId || undefined,
+        status: status || undefined,
+        from_date: fromDate || undefined,
+        to_date: toDate || undefined,
+        sort_by: activeSortBy,
+        sort_dir: activeSortDir,
+        ...overrides,
+    });
 
     const applyFilters = (event: React.FormEvent) => {
         event.preventDefault();
+        router.get(urls.index, currentQuery(), { preserveState: true });
+    };
+
+    const handleSort = (field: SortField) => {
+        const nextDir: SortDirection =
+            activeSortBy === field
+                ? activeSortDir === 'asc'
+                    ? 'desc'
+                    : 'asc'
+                : DESC_DEFAULT_SORT_FIELDS.has(field)
+                  ? 'desc'
+                  : 'asc';
+
         router.get(
             urls.index,
             {
-                q: q || undefined,
-                status: status || undefined,
-                ownership: ownership || undefined,
-                from_date: fromDate || undefined,
-                to_date: toDate || undefined,
-                consignor_party_id: consignorPartyId || undefined,
-                consignee_party_id: consigneePartyId || undefined,
+                lr_number: filters.lr_number || undefined,
+                customer_party_id: filters.customer_party_id || undefined,
+                transporter_party_id: filters.transporter_party_id || undefined,
+                vehicle_id: filters.vehicle_id || undefined,
+                status: filters.status || undefined,
+                from_date: filters.from_date || undefined,
+                to_date: filters.to_date || undefined,
+                sort_by: field,
+                sort_dir: nextDir,
             },
-            { preserveState: true },
+            { preserveState: true, preserveScroll: true },
         );
     };
 
     const resetFilters = () => {
-        setQ('');
+        setLrNumber('');
+        setCustomerPartyId('');
+        setTransporterPartyId('');
+        setVehicleId('');
         setStatus('');
-        setOwnership('');
         setFromDate('');
         setToDate('');
-        setConsignorPartyId('');
-        setConsigneePartyId('');
         router.get(urls.index, {}, { preserveState: true });
     };
 
@@ -284,21 +401,100 @@ export default function LorryReceiptsIndex({
                     ) : null}
 
                     <AppIndexFilters onSubmit={applyFilters}>
-                        <div className="flex min-w-[11rem] flex-1 flex-col gap-1">
-                            <Label htmlFor="lr-q">Search</Label>
+                        <div className="flex min-w-[8.5rem] flex-col gap-1">
+                            <Label
+                                htmlFor="lr-number-filter"
+                                className="text-[11px] font-semibold text-slate-600"
+                            >
+                                Bilty Number
+                            </Label>
                             <Input
-                                id="lr-q"
-                                value={q}
-                                onChange={(e) => setQ(e.target.value)}
-                                placeholder="Bilty No, route, customer…"
-                                className="h-9"
+                                id="lr-number-filter"
+                                value={lrNumber}
+                                onChange={(e) => setLrNumber(e.target.value)}
+                                placeholder="Bilty No…"
+                                className="h-8 text-xs"
                             />
                         </div>
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="lr-status">Status</Label>
+                        <div className="flex min-w-[9.5rem] flex-col gap-1">
+                            <Label
+                                htmlFor="lr-customer-filter"
+                                className="text-[11px] font-semibold text-slate-600"
+                            >
+                                Customer
+                            </Label>
+                            <select
+                                id="lr-customer-filter"
+                                className={filterControlClass}
+                                value={customerPartyId}
+                                onChange={(e) =>
+                                    setCustomerPartyId(e.target.value)
+                                }
+                            >
+                                <option value="">All Customers</option>
+                                {(filterOptions?.customers ?? []).map((c) => (
+                                    <option key={c.value} value={c.value}>
+                                        {c.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="flex min-w-[9.5rem] flex-col gap-1">
+                            <Label
+                                htmlFor="lr-transporter-filter"
+                                className="text-[11px] font-semibold text-slate-600"
+                            >
+                                Transporter
+                            </Label>
+                            <select
+                                id="lr-transporter-filter"
+                                className={filterControlClass}
+                                value={transporterPartyId}
+                                onChange={(e) =>
+                                    setTransporterPartyId(e.target.value)
+                                }
+                            >
+                                <option value="">All Transporters</option>
+                                {(filterOptions?.transporters ?? []).map(
+                                    (t) => (
+                                        <option key={t.value} value={t.value}>
+                                            {t.label}
+                                        </option>
+                                    ),
+                                )}
+                            </select>
+                        </div>
+                        <div className="flex min-w-[8.5rem] flex-col gap-1">
+                            <Label
+                                htmlFor="lr-truck-filter"
+                                className="text-[11px] font-semibold text-slate-600"
+                            >
+                                Truck
+                            </Label>
+                            <select
+                                id="lr-truck-filter"
+                                className={filterControlClass}
+                                value={vehicleId}
+                                onChange={(e) => setVehicleId(e.target.value)}
+                            >
+                                <option value="">All Trucks</option>
+                                {(filterOptions?.vehicles ?? []).map((v) => (
+                                    <option key={v.value} value={v.value}>
+                                        {v.label}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                        <div className="flex min-w-[7.5rem] flex-col gap-1">
+                            <Label
+                                htmlFor="lr-status"
+                                className="text-[11px] font-semibold text-slate-600"
+                            >
+                                Status
+                            </Label>
                             <select
                                 id="lr-status"
-                                className={selectClass}
+                                className={filterControlClass}
                                 value={status}
                                 onChange={(e) => setStatus(e.target.value)}
                             >
@@ -314,82 +510,40 @@ export default function LorryReceiptsIndex({
                             </select>
                         </div>
                         <div className="flex flex-col gap-1">
-                            <Label htmlFor="lr-ownership">Ownership</Label>
-                            <select
-                                id="lr-ownership"
-                                className={selectClass}
-                                value={ownership}
-                                onChange={(e) => setOwnership(e.target.value)}
+                            <Label
+                                htmlFor="lr-from-date"
+                                className="text-[11px] font-semibold text-slate-600"
                             >
-                                <option value="">All</option>
-                                <option value="own">Own Vehicle</option>
-                                <option value="market">Market Vehicle</option>
-                            </select>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="lr-from-date">From Date</Label>
+                                From
+                            </Label>
                             <Input
                                 id="lr-from-date"
                                 type="date"
                                 value={fromDate}
                                 onChange={(e) => setFromDate(e.target.value)}
-                                className="h-9"
+                                className="h-8 text-xs"
                             />
                         </div>
                         <div className="flex flex-col gap-1">
-                            <Label htmlFor="lr-to-date">To Date</Label>
+                            <Label
+                                htmlFor="lr-to-date"
+                                className="text-[11px] font-semibold text-slate-600"
+                            >
+                                To
+                            </Label>
                             <Input
                                 id="lr-to-date"
                                 type="date"
                                 value={toDate}
                                 onChange={(e) => setToDate(e.target.value)}
-                                className="h-9"
+                                className="h-8 text-xs"
                             />
                         </div>
-                        {filterOptions?.consignors ? (
-                            <div className="flex flex-col gap-1">
-                                <Label htmlFor="lr-consignor">Consignor</Label>
-                                <select
-                                    id="lr-consignor"
-                                    className={selectClass}
-                                    value={consignorPartyId}
-                                    onChange={(e) =>
-                                        setConsignorPartyId(e.target.value)
-                                    }
-                                >
-                                    <option value="">All</option>
-                                    {filterOptions.consignors.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        ) : null}
-                        {filterOptions?.consignees ? (
-                            <div className="flex flex-col gap-1">
-                                <Label htmlFor="lr-consignee">Consignee</Label>
-                                <select
-                                    id="lr-consignee"
-                                    className={selectClass}
-                                    value={consigneePartyId}
-                                    onChange={(e) =>
-                                        setConsigneePartyId(e.target.value)
-                                    }
-                                >
-                                    <option value="">All</option>
-                                    {filterOptions.consignees.map((c) => (
-                                        <option key={c.id} value={c.id}>
-                                            {c.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        ) : null}
-                        <div className="flex flex-wrap items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
                             <Button
                                 type="submit"
-                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
+                                size="sm"
+                                className="h-8 bg-[#2FB36F] px-3 text-xs text-white hover:bg-[#279960]"
                             >
                                 Apply
                             </Button>
@@ -397,7 +551,7 @@ export default function LorryReceiptsIndex({
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                className="gap-1.5"
+                                className="h-8 gap-1 px-2.5 text-xs"
                                 onClick={resetFilters}
                             >
                                 <RotateCcw className="size-3.5" aria-hidden />
@@ -407,20 +561,96 @@ export default function LorryReceiptsIndex({
                     </AppIndexFilters>
 
                     <div className="overflow-x-auto">
-                        <table className="app-index-table w-full text-[12px] [&_td]:px-1.5! [&_th]:px-1.5!">
+                        <table className="app-index-table w-full text-[12px] [&_td]:px-2! [&_th]:px-2!">
                             <thead>
                                 <tr>
-                                    <th>GR Date</th>
-                                    <th>Bilty No</th>
-                                    <th>Customer</th>
-                                    <th>Consignor</th>
-                                    <th>Consignee</th>
-                                    <th>Truck No</th>
-                                    <th>Route</th>
-                                    <th>Weight</th>
-                                    {mayViewFreight ? <th>Freight</th> : null}
-                                    <th>Status</th>
-                                    <th className="text-center">Actions</th>
+                                    <SortableHeader
+                                        label="GR Date"
+                                        sortKey="lr_date"
+                                        activeSortBy={activeSortBy}
+                                        activeSortDir={activeSortDir}
+                                        onSort={handleSort}
+                                    />
+                                    <SortableHeader
+                                        label="Bilty Number"
+                                        sortKey="lr_number"
+                                        activeSortBy={activeSortBy}
+                                        activeSortDir={activeSortDir}
+                                        onSort={handleSort}
+                                    />
+                                    <SortableHeader
+                                        label="Customer"
+                                        sortKey="customer_name"
+                                        activeSortBy={activeSortBy}
+                                        activeSortDir={activeSortDir}
+                                        onSort={handleSort}
+                                    />
+                                    <SortableHeader
+                                        label={
+                                            <>
+                                                Consignor
+                                                <br />
+                                                <span className="text-[10px] font-normal text-slate-500">
+                                                    From
+                                                </span>
+                                            </>
+                                        }
+                                        sortKey="consignor_name"
+                                        activeSortBy={activeSortBy}
+                                        activeSortDir={activeSortDir}
+                                        onSort={handleSort}
+                                    />
+                                    <SortableHeader
+                                        label={
+                                            <>
+                                                Consignee
+                                                <br />
+                                                <span className="text-[10px] font-normal text-slate-500">
+                                                    To
+                                                </span>
+                                            </>
+                                        }
+                                        sortKey="consignee_name"
+                                        activeSortBy={activeSortBy}
+                                        activeSortDir={activeSortDir}
+                                        onSort={handleSort}
+                                    />
+                                    <SortableHeader
+                                        label="Truck"
+                                        sortKey="vehicle_registration"
+                                        activeSortBy={activeSortBy}
+                                        activeSortDir={activeSortDir}
+                                        onSort={handleSort}
+                                    />
+                                    <SortableHeader
+                                        label="Weight"
+                                        sortKey="charged_weight_total"
+                                        activeSortBy={activeSortBy}
+                                        activeSortDir={activeSortDir}
+                                        onSort={handleSort}
+                                        align="right"
+                                    />
+                                    {mayViewFreight ? (
+                                        <SortableHeader
+                                            label="Rate"
+                                            sortKey="freight_rate"
+                                            activeSortBy={activeSortBy}
+                                            activeSortDir={activeSortDir}
+                                            onSort={handleSort}
+                                            align="right"
+                                        />
+                                    ) : null}
+                                    {mayViewFreight ? (
+                                        <SortableHeader
+                                            label="Amount"
+                                            sortKey="freight_total"
+                                            activeSortBy={activeSortBy}
+                                            activeSortDir={activeSortDir}
+                                            onSort={handleSort}
+                                            align="right"
+                                        />
+                                    ) : null}
+                                    <th className="text-center">Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -450,6 +680,14 @@ export default function LorryReceiptsIndex({
                                                 .replace(/\b\w/g, (c) =>
                                                     c.toUpperCase(),
                                                 );
+                                        const fromStation =
+                                            row.loading_station ??
+                                            row.from_text ??
+                                            '—';
+                                        const toStation =
+                                            row.unloading_station ??
+                                            row.to_text ??
+                                            '—';
 
                                         return (
                                             <tr key={row.id}>
@@ -459,11 +697,14 @@ export default function LorryReceiptsIndex({
                                                     )}
                                                 </td>
                                                 <td className="whitespace-nowrap">
-                                                    <div className="flex max-w-[5.25rem] flex-col items-start gap-0.5">
-                                                        <div className="font-medium">
+                                                    <div className="flex flex-col items-start gap-0.5">
+                                                        <div className="font-medium text-slate-900">
                                                             {row.lr_number}
                                                         </div>
                                                         <div className="flex flex-wrap items-center gap-0.5">
+                                                            <span className="rounded border border-slate-200 bg-white px-1 py-0 text-[10px] font-medium text-slate-700">
+                                                                {statusText}
+                                                            </span>
                                                             {row.vehicle_ownership_label ? (
                                                                 <span className="rounded border border-slate-200 bg-slate-50 px-1 py-0 text-[10px] font-medium text-slate-700">
                                                                     {
@@ -540,64 +781,62 @@ export default function LorryReceiptsIndex({
                                                         undefined
                                                     }
                                                 >
-                                                    <div className="max-w-[4.75rem] truncate">
+                                                    <div className="max-w-[7.5rem] truncate">
                                                         {row.billing_customer_name ??
                                                             '—'}
                                                     </div>
                                                 </td>
                                                 <td
-                                                    title={
-                                                        row.consignor_name ??
-                                                        undefined
-                                                    }
+                                                    title={`${row.consignor_name ?? '—'} — ${fromStation}`}
                                                 >
-                                                    <div className="max-w-[4.25rem] truncate">
-                                                        {row.consignor_name ??
-                                                            '—'}
+                                                    <div className="max-w-[8rem] leading-tight">
+                                                        <div className="truncate font-medium text-slate-900">
+                                                            {row.consignor_name ??
+                                                                '—'}
+                                                        </div>
+                                                        <div className="truncate text-[11px] text-slate-500">
+                                                            {fromStation}
+                                                        </div>
                                                     </div>
                                                 </td>
                                                 <td
-                                                    title={
-                                                        row.consignee_name ??
-                                                        undefined
-                                                    }
+                                                    title={`${row.consignee_name ?? '—'} — ${toStation}`}
                                                 >
-                                                    <div className="max-w-[4.25rem] truncate">
-                                                        {row.consignee_name ??
-                                                            '—'}
+                                                    <div className="max-w-[8rem] leading-tight">
+                                                        <div className="truncate font-medium text-slate-900">
+                                                            {row.consignee_name ??
+                                                                '—'}
+                                                        </div>
+                                                        <div className="truncate text-[11px] text-slate-500">
+                                                            {toStation}
+                                                        </div>
                                                     </div>
                                                 </td>
                                                 <td className="whitespace-nowrap">
-                                                    <div className="max-w-[6.25rem] truncate">
+                                                    <div className="max-w-[6.75rem] truncate">
                                                         {row.vehicle_registration ??
                                                             '—'}
                                                     </div>
                                                 </td>
-                                                <td
-                                                    className="text-[12px] text-slate-600"
-                                                    title={routeLabel(row)}
-                                                >
-                                                    <div className="max-w-[4.75rem] truncate">
-                                                        {routeLabel(row)}
-                                                    </div>
-                                                </td>
-                                                <td className="tabular-nums">
+                                                <td className="text-right whitespace-nowrap tabular-nums">
                                                     {formatKgAsMt(
                                                         row.charged_weight_total,
                                                     )}
                                                 </td>
                                                 {mayViewFreight ? (
-                                                    <td className="tabular-nums">
+                                                    <td className="text-right whitespace-nowrap tabular-nums">
+                                                        {formatRate(
+                                                            row.freight_rate,
+                                                        )}
+                                                    </td>
+                                                ) : null}
+                                                {mayViewFreight ? (
+                                                    <td className="text-right whitespace-nowrap tabular-nums">
                                                         {formatAmount(
                                                             row.freight_total,
                                                         )}
                                                     </td>
                                                 ) : null}
-                                                <td>
-                                                    <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px] font-medium text-slate-700">
-                                                        {statusText}
-                                                    </span>
-                                                </td>
                                                 <td className="whitespace-nowrap">
                                                     <div className="flex flex-nowrap items-center justify-center gap-0.5 [&_a]:size-7 [&_button]:size-7">
                                                         <AppIconAction
@@ -742,9 +981,17 @@ export default function LorryReceiptsIndex({
                             baseUrl={urls.index}
                             meta={lorryReceipts.meta}
                             query={{
-                                q: filters.q || undefined,
+                                lr_number: filters.lr_number || undefined,
+                                customer_party_id:
+                                    filters.customer_party_id || undefined,
+                                transporter_party_id:
+                                    filters.transporter_party_id || undefined,
+                                vehicle_id: filters.vehicle_id || undefined,
                                 status: filters.status || undefined,
-                                ownership: filters.ownership || undefined,
+                                from_date: filters.from_date || undefined,
+                                to_date: filters.to_date || undefined,
+                                sort_by: activeSortBy,
+                                sort_dir: activeSortDir,
                             }}
                         />
                     </div>
