@@ -210,7 +210,7 @@ test.describe('Book Balance, Broker Driver Master, and Voucher Blank Amount Defa
             page.getByRole('link', { name: 'Driver Master', exact: true }),
         ).toBeVisible({ timeout: 15_000 });
         await expect(
-            page.getByRole('link', { name: 'Vehicle Drivers', exact: true }),
+            page.getByRole('link', { name: 'Driver Assignment', exact: true }),
         ).toHaveCount(0);
         await expect(
             page.getByRole('link', { name: 'Accounting', exact: true }),

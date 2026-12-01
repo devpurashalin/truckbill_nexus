@@ -12,9 +12,16 @@ Light-first professional logistics SaaS. TruckBill gradient #2FB36F→#2D8CFF; s
 ## 2. Application shell and navigation
 
 Owner Panel (Company Owner only): company switcher, company/branch/user management, company settings, subscription, billing, invoices, credits, capacity, usage, storage and company audit. **Company deactivation (DEC-002)** is distinct from Owner identity deactivation: Branch Panel remains blocked for that company; Owner Panel remains accessible for an active Owner for company-level administrative and billing information; exhaustive permitted actions remain Pending. Do not implement product Owner/Branch screens before the Design Deliverables Gate.  
-Branch Panel: dashboard, Enquiry, Operations (Consignment/LR, Broker, OwnFleet, Partload), Accounting, Assets (Vehicle Documents, Tyres, Batteries, Maintenance, Spare Parts/Store, Workshop/Job Cards), Masters, Notifications, Settings.  
-Owner can return to Owner Panel without new login. Navigation hides inaccessible items but server-side authorization remains authoritative.  
-**Pending:** detailed information architecture maps and navigation inventory (see Phase 0 design deliverables register).
+Owner can return to Owner Panel without new login. Navigation hides inaccessible items but server-side authorization remains authoritative.
+
+**Authoritative sidebar IA (Global Sidebar Navigation Reconstruction):** configs live under `resources/js/navigation/` (`branch-nav`, `owner-nav`, `admin-nav`) and render through collapsible categories in `NavMain` (max two expandable levels; Dashboard pinned; empty categories omitted; expansion preferences persisted per workspace scope; active item auto-expands its category). Sidebar visibility is entitlement- and permission-filtered from `workspace.navigation` / internal permissions and never replaces server-side authorization.
+
+- **Branch Panel categories:** Dashboard; Operations — FTL (Enquiry, unified Bilty, Lorry Hire, Voucher Payments, Memo / POD — no separate Broker/OwnFleet Bilty or Trip Create/Register/Active Trips); Operations — Partload (independent sequence: Bilty → Pending Loading → Challan → Main Challan → In Transit → Inward → Pending Delivery → Delivery Receipt); Billing & Payments (Customer Invoice / Receipts, Transporter Book Balance, Daily Payments, Partload Invoice when entitled); Fleet Management (implemented items only, e.g. Driver Assignment); Accounting (add-on only); Masters (Party / Vehicle / Operational / Financial / Supporting subcategories; unified Party Master); Reports (existing tabbed workspaces — no duplicate routes); Settings (Branch Profile — no Owner-exclusive admin).
+- **Owner Panel categories:** Overview; Organization; Subscription & Billing; Configuration (when company context active); Administration (Audit Logs). Preserve Owner↔Branch workspace entry/exit.
+- **Internal Admin categories:** Overview; CRM; Customer Management; Billing & Finance; System Configuration; Administration — implemented and authorized items only.
+
+Unfinished Fleet/report placeholders are not shown. Manage Expenses for trips remains reachable from Bilty (sidebar highlights Bilty).  
+**Pending:** Phase 0 design deliverables register inventory formalization where still outstanding.
 
 ## 3. Shared page/table patterns
 

@@ -459,11 +459,21 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         // 1. Broker-only company
         await enterCompanyBranch(page, COMPANIES.brokerOnly);
         const sidebar = page.locator('[data-sidebar="sidebar"]').first();
-        await expect(sidebar.getByText('Lorry Hires')).toBeVisible();
-        await expect(sidebar.getByText('Transporter Balances')).toBeVisible();
-        await expect(sidebar.getByText('Vehicle Drivers')).toHaveCount(0);
-        await expect(sidebar.getByText('Partload Challans')).toHaveCount(0);
-        await expect(sidebar.getByText('Tyre Layouts')).toHaveCount(0);
+        await expect(
+            sidebar.getByText('Lorry Hire', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Transporter Book Balance', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Driver Assignment', { exact: true }),
+        ).toHaveCount(0);
+        await expect(sidebar.getByText('Challan', { exact: true })).toHaveCount(
+            0,
+        );
+        await expect(
+            sidebar.getByText('Tyre Layout', { exact: true }),
+        ).toHaveCount(0);
 
         // Vehicle Create locked to Market: only Truck Number mandatory + Quick Add
         await page.goto('/vehicles/create', { waitUntil: 'networkidle' });
@@ -516,16 +526,30 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
 
         // 2. Partload-only company
         await enterCompanyBranch(page, COMPANIES.partloadOnly);
-        await expect(sidebar.getByText('Partload Challans')).toBeVisible();
-        await expect(sidebar.getByText('Pending Loading')).toBeVisible();
-        await expect(sidebar.getByText('Lorry Hires')).toHaveCount(0);
-        await expect(sidebar.getByText('Vehicle Drivers')).toHaveCount(0);
+        await expect(
+            sidebar.getByText('Challan', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Pending Loading', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Lorry Hire', { exact: true }),
+        ).toHaveCount(0);
+        await expect(
+            sidebar.getByText('Driver Assignment', { exact: true }),
+        ).toHaveCount(0);
 
         // 3. Broker + OwnFleet company -> dynamic conditional mandatory indicators on Vehicle form
         await enterCompanyBranch(page, COMPANIES.brokerOwnFleet);
-        await expect(sidebar.getByText('Lorry Hires')).toBeVisible();
-        await expect(sidebar.getByText('Vehicle Drivers')).toBeVisible();
-        await expect(sidebar.getByText('Partload Challans')).toHaveCount(0);
+        await expect(
+            sidebar.getByText('Lorry Hire', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Driver Assignment', { exact: true }),
+        ).toBeVisible();
+        await expect(sidebar.getByText('Challan', { exact: true })).toHaveCount(
+            0,
+        );
 
         await page.goto('/vehicles/create', { waitUntil: 'networkidle' });
         await page.locator('select#ownership').selectOption('own');
@@ -542,9 +566,15 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
 
         // 4. All Modules company
         await enterCompanyBranch(page, COMPANIES.allModules);
-        await expect(sidebar.getByText('Lorry Hires')).toBeVisible();
-        await expect(sidebar.getByText('Vehicle Drivers')).toBeVisible();
-        await expect(sidebar.getByText('Partload Challans')).toBeVisible();
+        await expect(
+            sidebar.getByText('Lorry Hire', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Driver Assignment', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Challan', { exact: true }),
+        ).toBeVisible();
 
         // 5. Non-Owner user does not see Owner-only subscription upgrade link
         await page.context().clearCookies();
@@ -569,10 +599,18 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         await enterCompanyBranch(page, COMPANIES.ownFleetOnly);
 
         const sidebar = page.locator('[data-sidebar="sidebar"]').first();
-        await expect(sidebar.getByText('Vehicle Drivers')).toBeVisible();
-        await expect(sidebar.getByText('Tyre Layouts')).toBeVisible();
-        await expect(sidebar.getByText('Lorry Hires')).toHaveCount(0);
-        await expect(sidebar.getByText('Partload Challans')).toHaveCount(0);
+        await expect(
+            sidebar.getByText('Driver Assignment', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Tyre Layout', { exact: true }),
+        ).toBeVisible();
+        await expect(
+            sidebar.getByText('Lorry Hire', { exact: true }),
+        ).toHaveCount(0);
+        await expect(sidebar.getByText('Challan', { exact: true })).toHaveCount(
+            0,
+        );
 
         // Conditional Party Master mandatory indicators (Driver toggle)
         await page.goto('/parties/create', { waitUntil: 'networkidle' });
@@ -805,7 +843,7 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         await loginAs(page, E2E_TRIAL_OWNER_EMAIL, E2E_PASSWORD);
         await enterCompanyBranch(page, COMPANIES.activeTrial);
         const sidebar = page.locator('[data-sidebar="sidebar"]').first();
-        await expect(sidebar.getByText('Bilty Register')).toBeVisible();
+        await expect(sidebar.getByText('Bilty')).toBeVisible();
 
         // 2. Expired & Grace companies preserve historical read access and block new transactions
         await page.context().clearCookies();
@@ -847,10 +885,10 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
 
         // 3. Immediate activation of OwnFleet on Broker-only company updates nav & vehicle ownership immediately
         await enterCompanyBranch(page, COMPANIES.brokerOnly);
-        await expect(sidebar.getByText('Vehicle Drivers')).toHaveCount(0);
+        await expect(sidebar.getByText('Driver Assignment')).toHaveCount(0);
         activateOwnFleetOnBrokerOnly();
         await page.reload({ waitUntil: 'networkidle' });
-        await expect(sidebar.getByText('Vehicle Drivers')).toBeVisible();
+        await expect(sidebar.getByText('Driver Assignment')).toBeVisible();
         await page.goto('/vehicles/create', { waitUntil: 'networkidle' });
         await expect(
             page.locator('select#ownership option[value="own"]'),

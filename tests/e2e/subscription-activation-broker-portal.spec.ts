@@ -429,24 +429,23 @@ test.describe
 
         const sidebar = page.locator('[data-sidebar="sidebar"]').first();
         for (const label of [
-            'Bilty Register',
-            'Lorry Hires',
-            'Transporter Voucher Payments',
+            'Bilty',
+            'Lorry Hire',
+            'Voucher Payments',
             'Daily Payments',
-            'Invoices',
-            'Customer Invoice Receipts',
-            'Delivery / Memo / POD',
-            'Linked Bilties',
-            'Transporter Balances',
-            'Enquiries',
-            'Broker Registers',
+            'Customer Invoice',
+            'Customer Receipts',
+            'Memo / POD',
+            'Transporter Book Balance',
+            'Enquiry',
+            'FTL Reports',
             'Party Master',
-            'Vehicle Master',
-            'Bank/Cash Accounts',
+            'Truck Master',
+            'Bank / Cash Account',
             'Station Master',
-            'Goods Types',
-            'Document Types',
-            'Package Types',
+            'Goods Type',
+            'Document Type',
+            'Package Type',
         ]) {
             await expect(
                 sidebar.getByText(label, { exact: true }),
@@ -454,11 +453,11 @@ test.describe
         }
 
         for (const hiddenLabel of [
-            'Vehicle Drivers',
-            'Partload Challans',
+            'Driver Assignment',
+            'Challan',
             'Accounting',
             'Truck Types',
-            'Tyre Layouts',
+            'Tyre Layout',
             'Expense Categories',
         ]) {
             await expect(
@@ -467,7 +466,7 @@ test.describe
         }
 
         // 3. Create Broker Bilty via UI
-        await sidebar.getByRole('link', { name: 'Bilty Register' }).click();
+        await sidebar.getByRole('link', { name: 'Bilty' }).click();
         await expect(page).toHaveURL(/\/lorry-receipts\/?$/);
 
         await page.goto('/lorry-receipts/create', { waitUntil: 'networkidle' });
@@ -615,14 +614,12 @@ test.describe
 
         // OwnFleet
         await enterCompanyBranch(page, COMPANIES.ownFleet);
+        await expect(sidebar.getByText('Bilty', { exact: true })).toBeVisible();
         await expect(
-            sidebar.getByText('Bilty Register', { exact: true }),
+            sidebar.getByText('Driver Assignment', { exact: true }),
         ).toBeVisible();
-        await expect(
-            sidebar.getByText('Vehicle Drivers', { exact: true }),
-        ).toBeVisible();
-        await expect(sidebar.getByText('Lorry Hires')).toHaveCount(0);
-        await expect(sidebar.getByText('Partload Challans')).toHaveCount(0);
+        await expect(sidebar.getByText('Lorry Hire')).toHaveCount(0);
+        await expect(sidebar.getByText('Challan')).toHaveCount(0);
         await expect(sidebar.getByText('Accounting')).toHaveCount(0);
         await page.goto('/vehicle-drivers', { waitUntil: 'networkidle' });
         await expect(
@@ -631,21 +628,19 @@ test.describe
 
         // Partload
         await enterCompanyBranch(page, COMPANIES.partload);
+        await expect(sidebar.getByText('Bilty', { exact: true })).toBeVisible();
         await expect(
-            sidebar.getByText('Bilty Register', { exact: true }),
-        ).toBeVisible();
-        await expect(
-            sidebar.getByText('Partload Challans', { exact: true }),
+            sidebar.getByText('Challan', { exact: true }),
         ).toBeVisible();
         await expect(
             sidebar.getByText('Pending Loading', { exact: true }),
         ).toBeVisible();
-        await expect(sidebar.getByText('Lorry Hires')).toHaveCount(0);
-        await expect(sidebar.getByText('Vehicle Drivers')).toHaveCount(0);
+        await expect(sidebar.getByText('Lorry Hire')).toHaveCount(0);
+        await expect(sidebar.getByText('Driver Assignment')).toHaveCount(0);
         await expect(sidebar.getByText('Accounting')).toHaveCount(0);
         await page.goto('/partload/challans', { waitUntil: 'networkidle' });
         await expect(
-            page.getByRole('heading', { name: /Partload Challans/i }),
+            page.getByRole('heading', { name: /Challan/i }),
         ).toBeVisible();
 
         // Accounting add-on + Broker
@@ -654,7 +649,7 @@ test.describe
             sidebar.getByText('Accounting', { exact: true }),
         ).toBeVisible();
         await expect(
-            sidebar.getByText('Lorry Hires', { exact: true }),
+            sidebar.getByText('Lorry Hire', { exact: true }),
         ).toBeVisible();
         await page.goto('/accounting/vouchers', { waitUntil: 'networkidle' });
         await expect(
@@ -678,10 +673,8 @@ test.describe
         const restrictedSidebar = restrictedPage
             .locator('[data-sidebar="sidebar"]')
             .first();
-        await expect(restrictedSidebar.getByText('Lorry Hires')).toHaveCount(0);
-        await expect(restrictedSidebar.getByText('Bilty Register')).toHaveCount(
-            0,
-        );
+        await expect(restrictedSidebar.getByText('Lorry Hire')).toHaveCount(0);
+        await expect(restrictedSidebar.getByText('Bilty')).toHaveCount(0);
         const deniedResp = await restrictedPage.goto('/broker/lorry-hires');
         expect(deniedResp?.status()).toBe(403);
         await restrictedCtx.close();
@@ -698,14 +691,16 @@ test.describe
             .locator('[data-sidebar="sidebar"]')
             .first();
         await expect(
-            opSidebar.getByText('Bilty Register', { exact: true }),
+            opSidebar.getByText('Bilty', { exact: true }),
         ).toBeVisible();
         await expect(
-            opSidebar.getByText('Lorry Hires', { exact: true }),
+            opSidebar.getByText('Lorry Hire', { exact: true }),
         ).toBeVisible();
-        await expect(opSidebar.getByText('Partload Challans')).toHaveCount(0);
+        await expect(opSidebar.getByText('Challan')).toHaveCount(0);
         await expect(opSidebar.getByText('Accounting')).toHaveCount(0);
-        await expect(opSidebar.getByText('Invoices')).toHaveCount(0);
+        await expect(
+            opSidebar.getByText('Customer Invoice', { exact: true }),
+        ).toHaveCount(0);
 
         await operatorPage.goto('/broker/lorry-hires', {
             waitUntil: 'networkidle',

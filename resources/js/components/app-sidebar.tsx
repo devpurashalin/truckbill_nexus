@@ -1,26 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
-import {
-    ArrowLeftFromLine,
-    Building2,
-    Calculator,
-    ClipboardList,
-    CreditCard,
-    FileSearch,
-    GitBranch,
-    Landmark,
-    LayoutDashboard,
-    LifeBuoy,
-    MapPin,
-    Package,
-    Percent,
-    Receipt,
-    Settings,
-    Tag,
-    Ticket,
-    Truck,
-    UserCog,
-    Users,
-} from 'lucide-react';
+import { ArrowLeftFromLine } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -33,16 +12,12 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { buildAdminNavigation } from '@/navigation/admin-nav';
+import { buildBranchNavigation } from '@/navigation/branch-nav';
+import { buildOwnerNavigation } from '@/navigation/owner-nav';
+import type { NavCategory, NavWorkspace } from '@/navigation/types';
 import { dashboard } from '@/routes';
-import admin, {
-    gstRates,
-    subscriptionCalculator,
-    subscriptionCatalogue,
-    subscriptionInvoices,
-    tdsRules,
-} from '@/routes/admin';
 import { leaveBranch as leaveBranchContext } from '@/routes/workspace/context';
-import type { NavItem } from '@/types';
 import type { WorkspaceShare } from '@/types/workspace';
 
 type PageProps = {
@@ -56,22 +31,22 @@ type PageProps = {
     workspace: WorkspaceShare;
 };
 
-export function AppSidebar() {
-    const page = usePage<PageProps>();
-    const { auth, workspace } = page.props;
-    const pathname = (page.url || '').split('?')[0];
-    const isCustomer = auth.user?.identity_type === 'customer';
-    const isSuperAdmin = auth.user?.is_super_admin === true;
-    const internalPerms = auth.internal_permissions ?? [];
-    const hasInternal = (...codes: string[]) =>
-        isSuperAdmin || codes.some((code) => internalPerms.includes(code));
-    const activeCompanyId = workspace?.active_company_id ?? null;
-    const activeBranchId = workspace?.active_branch_id ?? null;
-    const ownsAnyCompany =
-        workspace?.companies.some((company) => company.is_owner) === true;
+function resolveWorkspace(options: {
+    isCustomer: boolean;
+    pathname: string;
+    activeCompanyId: string | null;
+    activeBranchId: string | null;
+    ownsAnyCompany: boolean;
+}): {
+    kind: NavWorkspace | 'member-workspace';
+    inBranchPanel: boolean;
+    inOwnerPanel: boolean;
+} {
     const inOwnerPanel =
-        isCustomer &&
-        (pathname.startsWith('/management') || pathname.startsWith('/owner'));
+        options.isCustomer &&
+        (options.pathname.startsWith('/management') ||
+            options.pathname.startsWith('/owner'));
+
     const opsRoots = [
         '/operations',
         '/enquiries',
@@ -98,599 +73,105 @@ export function AppSidebar() {
         '/partload',
         '/accounting',
     ];
+
     const inOpsPath =
         opsRoots.some(
-            (root) => pathname === root || pathname.startsWith(`${root}/`),
-        ) || pathname.startsWith('/branch');
+            (root) =>
+                options.pathname === root ||
+                options.pathname.startsWith(`${root}/`),
+        ) || options.pathname.startsWith('/branch');
+
     const inBranchPanel =
-        (Boolean(activeCompanyId && activeBranchId) && !inOwnerPanel) ||
+        (Boolean(options.activeCompanyId && options.activeBranchId) &&
+            !inOwnerPanel) ||
         inOpsPath;
+
+    if (!options.isCustomer) {
+        return { kind: 'admin', inBranchPanel: false, inOwnerPanel: false };
+    }
+
+    if (inBranchPanel) {
+        return { kind: 'branch', inBranchPanel: true, inOwnerPanel: false };
+    }
+
+    if (options.ownsAnyCompany || inOwnerPanel) {
+        return { kind: 'owner', inBranchPanel: false, inOwnerPanel: true };
+    }
+
+    return {
+        kind: 'member-workspace',
+        inBranchPanel: false,
+        inOwnerPanel: false,
+    };
+}
+
+export function AppSidebar() {
+    const page = usePage<PageProps>();
+    const { auth, workspace } = page.props;
+    const pathname = (page.url || '').split('?')[0];
+    const isCustomer = auth.user?.identity_type === 'customer';
+    const isSuperAdmin = auth.user?.is_super_admin === true;
+    const internalPerms = auth.internal_permissions ?? [];
+    const activeCompanyId = workspace?.active_company_id ?? null;
+    const activeBranchId = workspace?.active_branch_id ?? null;
+    const ownsAnyCompany =
+        workspace?.companies.some((company) => company.is_owner) === true;
+    const activeCompany =
+        workspace?.companies.find((c) => c.id === activeCompanyId) ?? null;
     const inOwnerCompanyDetail =
         isCustomer &&
         ownsAnyCompany &&
         pathname.startsWith('/management/company');
-    const activeCompany =
-        workspace?.companies.find((c) => c.id === activeCompanyId) ?? null;
 
-    const ownerOverview: NavItem[] = ownsAnyCompany
-        ? [
-              {
-                  title: 'Dashboard',
-                  href: '/management',
-                  icon: LayoutDashboard,
-              },
-          ]
-        : [];
+    const resolved = resolveWorkspace({
+        isCustomer,
+        pathname,
+        activeCompanyId,
+        activeBranchId,
+        ownsAnyCompany,
+    });
 
-    const ownerManagement: NavItem[] = ownsAnyCompany
-        ? [
-              {
-                  title: 'Companies',
-                  href: '/management/companies',
-                  icon: Building2,
-              },
-              {
-                  title: 'Branches',
-                  href: '/management/branches',
-                  icon: GitBranch,
-              },
-              {
-                  title: 'Users',
-                  href: '/management/users',
-                  icon: Users,
-              },
-              {
-                  title: 'Subscriptions',
-                  href: '/management/subscriptions',
-                  icon: CreditCard,
-              },
-              {
-                  title: 'Payment History',
-                  href: '/management/subscription/payments',
-                  icon: Receipt,
-              },
-              {
-                  title: 'Audit',
-                  href: '/management/audit',
-                  icon: FileSearch,
-              },
-          ]
-        : [];
+    let categories: NavCategory[] = [];
+    let navWorkspace: NavWorkspace = 'branch';
+    let scopeId: string | null = null;
 
-    const branchOverview: NavItem[] = [
-        {
-            title: 'Dashboard',
-            href: '/operations',
-            icon: LayoutDashboard,
-        },
-    ];
-
-    const nav = workspace?.navigation ?? null;
-
-    const branchOperations: NavItem[] = [
-        ...(nav?.bilty_register
-            ? [
-                  {
-                      title: 'Bilty Register',
-                      href: '/lorry-receipts',
-                      icon: Receipt,
-                  },
-              ]
-            : []),
-        ...(nav?.ownfleet_vehicle_drivers
-            ? [
-                  {
-                      title: 'Vehicle Drivers',
-                      href: '/vehicle-drivers',
-                      icon: Users,
-                  },
-              ]
-            : []),
-        ...(nav?.broker_lorry_hires
-            ? [
-                  {
-                      title: 'Lorry Hires',
-                      href: '/broker/lorry-hires',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.broker_vouchers
-            ? [
-                  {
-                      title: 'Transporter Voucher Payments',
-                      href: '/broker/vouchers',
-                      icon: CreditCard,
-                  },
-              ]
-            : []),
-        ...(nav?.broker_daily_payments
-            ? [
-                  {
-                      title: 'Daily Payments',
-                      href: '/broker/daily-payments',
-                      icon: CreditCard,
-                  },
-              ]
-            : []),
-        ...(nav?.customer_invoices
-            ? [
-                  {
-                      title: 'Invoices',
-                      href: '/invoices',
-                      icon: Receipt,
-                  },
-              ]
-            : []),
-        ...(nav?.customer_payments
-            ? [
-                  {
-                      title: 'Customer Invoice Receipts',
-                      href: '/payments',
-                      icon: CreditCard,
-                  },
-              ]
-            : []),
-        ...(nav?.broker_linked_bilties
-            ? [
-                  {
-                      title: 'Linked Bilties',
-                      href: '/broker/linked-bilties',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.broker_transporter_balances
-            ? [
-                  {
-                      title: 'Transporter Balances',
-                      href: '/broker/transporter-balances',
-                      icon: Landmark,
-                  },
-              ]
-            : []),
-        ...(nav?.broker_reports
-            ? [
-                  {
-                      title: 'Broker Reports',
-                      href: '/broker/reports',
-                      icon: FileSearch,
-                  },
-              ]
-            : []),
-        ...(nav?.enquiries
-            ? [
-                  {
-                      title: 'Enquiries',
-                      href: '/enquiries',
-                      icon: Ticket,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_bilties
-            ? [
-                  {
-                      title: 'Partload Bilties',
-                      href: '/partload/bilties',
-                      icon: Receipt,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_pending_loading
-            ? [
-                  {
-                      title: 'Pending Loading',
-                      href: '/partload/pending-loading',
-                      icon: ClipboardList,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_loading_reports
-            ? [
-                  {
-                      title: 'Loading Report',
-                      href: '/partload/loading-reports/create',
-                      icon: FileSearch,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_challans
-            ? [
-                  {
-                      title: 'Partload Challans',
-                      href: '/partload/challans',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_main_challans
-            ? [
-                  {
-                      title: 'Main Challans',
-                      href: '/partload/main-challans',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_in_transit
-            ? [
-                  {
-                      title: 'In Transit',
-                      href: '/partload/in-transit',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_inwards
-            ? [
-                  {
-                      title: 'Inward Register',
-                      href: '/partload/inwards',
-                      icon: ClipboardList,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_pending_delivery
-            ? [
-                  {
-                      title: 'Pending Delivery',
-                      href: '/partload/pending-delivery',
-                      icon: ClipboardList,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_delivery_receipts
-            ? [
-                  {
-                      title: 'Delivery Receipts',
-                      href: '/partload/delivery-receipts',
-                      icon: Receipt,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_invoices
-            ? [
-                  {
-                      title: 'Partload Invoices',
-                      href: '/partload/invoices',
-                      icon: Receipt,
-                  },
-              ]
-            : []),
-        ...(nav?.partload_reports
-            ? [
-                  {
-                      title: 'Partload Reports',
-                      href: '/partload/reports',
-                      icon: FileSearch,
-                  },
-              ]
-            : []),
-        ...(nav?.accounting
-            ? [
-                  {
-                      title: 'Accounting',
-                      href: '/accounting',
-                      icon: Landmark,
-                  },
-              ]
-            : []),
-    ];
-
-    const branchMasters: NavItem[] = [
-        ...(nav?.masters_parties
-            ? [
-                  {
-                      title: 'Party Master',
-                      href: '/parties',
-                      icon: Users,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_drivers
-            ? [
-                  {
-                      title: 'Driver Master',
-                      href: '/drivers',
-                      icon: UserCog,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_vehicles
-            ? [
-                  {
-                      title: 'Vehicle Master',
-                      href: '/vehicles',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_bank_cash
-            ? [
-                  {
-                      title: 'Bank/Cash Accounts',
-                      href: '/bank-cash',
-                      icon: Landmark,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_stations
-            ? [
-                  {
-                      title: 'Station Master',
-                      href: '/stations',
-                      icon: MapPin,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_goods_types
-            ? [
-                  {
-                      title: 'Goods Types',
-                      href: '/goods-types',
-                      icon: Package,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_truck_types
-            ? [
-                  {
-                      title: 'Truck Types',
-                      href: '/truck-types',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_tyre_layouts
-            ? [
-                  {
-                      title: 'Tyre Layouts',
-                      href: '/tyre-layouts',
-                      icon: Truck,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_document_types
-            ? [
-                  {
-                      title: 'Document Types',
-                      href: '/document-types',
-                      icon: FileSearch,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_expense_categories
-            ? [
-                  {
-                      title: 'Expense Categories',
-                      href: '/expense-categories',
-                      icon: Percent,
-                  },
-              ]
-            : []),
-        ...(nav?.masters_package_types
-            ? [
-                  {
-                      title: 'Package Types',
-                      href: '/package-types',
-                      icon: Package,
-                  },
-              ]
-            : []),
-    ];
-
-    const branchSettings: NavItem[] = [
-        {
-            title: 'Branch Settings',
-            href: '/settings/branch',
-            icon: Settings,
-        },
-    ];
-
-    const customerGroups =
-        inBranchPanel && activeCompanyId && activeBranchId
-            ? [
-                  { label: 'Overview', items: branchOverview },
-                  ...(branchOperations.length > 0
-                      ? [{ label: 'Operations', items: branchOperations }]
-                      : []),
-                  ...(branchMasters.length > 0
-                      ? [{ label: 'Masters', items: branchMasters }]
-                      : []),
-                  { label: 'Settings', items: branchSettings },
-              ]
-            : [
-                  { label: 'Overview', items: ownerOverview },
-                  { label: 'Management', items: ownerManagement },
-                  ...(!ownsAnyCompany
-                      ? [
-                            {
-                                label: 'Workspace',
-                                items: [
-                                    {
-                                        title: 'Workspace',
-                                        href: '/workspace',
-                                        icon: LayoutDashboard,
-                                    },
-                                ] as NavItem[],
-                            },
-                        ]
-                      : []),
-              ];
-
-    const internalGroups = [
-        {
-            label: 'Overview',
-            items: [
-                {
-                    title: 'Dashboard',
-                    href: dashboard(),
-                    icon: LayoutDashboard,
-                },
-            ] as NavItem[],
-        },
-        {
-            label: 'Tax',
-            items: [
-                {
-                    title: 'GST rates',
-                    href: gstRates.url(),
-                    icon: Percent,
-                },
-                {
-                    title: 'TDS rules',
-                    href: tdsRules.url(),
-                    icon: Receipt,
-                },
-                {
-                    title: 'State Master',
-                    href: '/admin/states',
-                    icon: MapPin,
-                },
-                {
-                    title: 'City Master',
-                    href: '/admin/cities',
-                    icon: MapPin,
-                },
-            ] as NavItem[],
-        },
-        ...(hasInternal(
-            'internal.onboarding.view',
-            'internal.onboarding.manage',
-            'internal.users.view',
-            'internal.users.manage',
-            'internal.crm.view',
-            'internal.crm.manage',
-            'internal.subscription_billing.view',
-            'internal.subscription_billing.manage',
-            'internal.settings.view',
-            'internal.settings.manage',
-        )
-            ? [
-                  {
-                      label: 'Administration',
-                      items: [
-                          ...(hasInternal(
-                              'internal.onboarding.view',
-                              'internal.onboarding.manage',
-                          )
-                              ? [
-                                    {
-                                        title: 'Operational Summary',
-                                        href: '/admin/summary-dashboard',
-                                        icon: LayoutDashboard,
-                                    },
-                                    {
-                                        title: 'Companies',
-                                        href: admin.companies.index.url(),
-                                        icon: Building2,
-                                    },
-                                ]
-                              : []),
-                          ...(hasInternal(
-                              'internal.users.view',
-                              'internal.users.manage',
-                          )
-                              ? [
-                                    {
-                                        title: 'Users',
-                                        href: admin.internalUsers.index.url(),
-                                        icon: UserCog,
-                                    },
-                                ]
-                              : []),
-                          ...(hasInternal(
-                              'internal.settings.view',
-                              'internal.settings.manage',
-                          )
-                              ? [
-                                    {
-                                        title: 'Roles & Permissions',
-                                        href: '/admin/roles',
-                                        icon: Settings,
-                                    },
-                                ]
-                              : []),
-                          ...(hasInternal(
-                              'internal.crm.view',
-                              'internal.crm.manage',
-                          )
-                              ? [
-                                    {
-                                        title: 'CRM Dashboard',
-                                        href: '/admin/crm',
-                                        icon: LifeBuoy,
-                                    },
-                                    {
-                                        title: 'CRM Leads',
-                                        href: '/admin/crm/leads',
-                                        icon: LifeBuoy,
-                                    },
-                                    {
-                                        title: 'Support tickets',
-                                        href: '/admin/crm/tickets',
-                                        icon: Ticket,
-                                    },
-                                ]
-                              : []),
-                          ...(hasInternal(
-                              'internal.subscription_billing.view',
-                              'internal.subscription_billing.manage',
-                          )
-                              ? [
-                                    {
-                                        title: 'Subscription invoices',
-                                        href: subscriptionInvoices.url(),
-                                        icon: CreditCard,
-                                    },
-                                    {
-                                        title: 'Billing Profiles',
-                                        href: '/admin/billing-profiles',
-                                        icon: Landmark,
-                                    },
-                                ]
-                              : []),
-                          ...(hasInternal(
-                              'internal.subscription_billing.view',
-                              'internal.subscription_billing.manage',
-                              'internal.crm.view',
-                          )
-                              ? [
-                                    {
-                                        title: 'Subscription Catalogue',
-                                        href: subscriptionCatalogue.url(),
-                                        icon: Package,
-                                    },
-                                    {
-                                        title: 'Subscription Calculator',
-                                        href: subscriptionCalculator.url(),
-                                        icon: Calculator,
-                                    },
-                                ]
-                              : []),
-                          ...(hasInternal(
-                              'internal.subscription_promos.view',
-                              'internal.subscription_promos.manage',
-                          )
-                              ? [
-                                    {
-                                        title: 'Promo Codes',
-                                        href: '/admin/subscription-promo-codes',
-                                        icon: Tag,
-                                    },
-                                ]
-                              : []),
-                      ] as NavItem[],
-                  },
-              ]
-            : []),
-    ];
+    if (resolved.kind === 'admin') {
+        navWorkspace = 'admin';
+        scopeId = 'internal';
+        categories = buildAdminNavigation({
+            isSuperAdmin,
+            internalPermissions: internalPerms,
+        });
+    } else if (resolved.kind === 'branch') {
+        navWorkspace = 'branch';
+        scopeId = activeCompanyId;
+        categories = buildBranchNavigation(workspace?.navigation ?? null);
+    } else if (resolved.kind === 'owner') {
+        navWorkspace = 'owner';
+        scopeId = activeCompanyId;
+        categories = buildOwnerNavigation({
+            ownsAnyCompany,
+            hasActiveCompany: Boolean(activeCompanyId),
+        });
+    } else {
+        navWorkspace = 'owner';
+        scopeId = null;
+        categories = buildOwnerNavigation({
+            ownsAnyCompany: false,
+            hasActiveCompany: false,
+        });
+    }
 
     const showReturnToOwnerPortal =
         isCustomer &&
-        inBranchPanel &&
+        resolved.inBranchPanel &&
         ownsAnyCompany &&
         Boolean(activeCompanyId && activeBranchId);
+
+    const branchIdentity =
+        resolved.inBranchPanel && activeCompany && activeBranchId
+            ? `${workspace?.active_company_name ?? activeCompany.name} · ${workspace?.active_branch_name ?? 'Branch'}`
+            : null;
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -701,7 +182,7 @@ export function AppSidebar() {
                             <Link
                                 href={
                                     isCustomer
-                                        ? inBranchPanel
+                                        ? resolved.inBranchPanel
                                             ? '/operations'
                                             : ownsAnyCompany
                                               ? '/management'
@@ -710,25 +191,34 @@ export function AppSidebar() {
                                 }
                                 // Never prefetch Owner routes from Branch Panel —
                                 // owner.* GETs previously cleared session branch.
-                                prefetch={!inBranchPanel || !ownsAnyCompany}
+                                prefetch={
+                                    !resolved.inBranchPanel || !ownsAnyCompany
+                                }
                             >
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 </SidebarMenu>
-                {inOwnerPanel ? (
+                {resolved.inOwnerPanel ? (
                     <div className="px-3 pt-2 text-xs font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">
                         {inOwnerCompanyDetail && activeCompany
                             ? activeCompany.name
                             : 'All owned companies'}
                     </div>
                 ) : null}
+                {branchIdentity ? (
+                    <div className="px-3 pt-2 text-xs font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">
+                        {branchIdentity}
+                    </div>
+                ) : null}
             </SidebarHeader>
 
             <SidebarContent>
                 <NavMain
-                    groups={isCustomer ? customerGroups : internalGroups}
+                    categories={categories}
+                    workspace={navWorkspace}
+                    scopeId={scopeId}
                 />
             </SidebarContent>
 
