@@ -9,6 +9,7 @@ export type WorkflowStep = {
 
 type WorkflowProgressProps = {
     steps: WorkflowStep[];
+    compact?: boolean;
     className?: string;
     'aria-label'?: string;
 };
@@ -18,6 +19,7 @@ type WorkflowProgressProps = {
  */
 export function WorkflowProgress({
     steps,
+    compact = false,
     className,
     'aria-label': ariaLabel = 'Workflow progress',
 }: WorkflowProgressProps) {
@@ -25,7 +27,9 @@ export function WorkflowProgress({
         <ol
             aria-label={ariaLabel}
             className={cn(
-                'grid gap-2 rounded-xl border border-border bg-card p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-4',
+                compact
+                    ? 'grid grid-cols-2 gap-1 rounded-xl border border-border bg-card p-1.5 shadow-xs sm:grid-cols-4 lg:grid-cols-7'
+                    : 'grid gap-2 rounded-xl border border-border bg-card p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-4',
                 className,
             )}
         >
@@ -38,7 +42,8 @@ export function WorkflowProgress({
                     <li
                         key={step.id}
                         className={cn(
-                            'flex items-center gap-3 rounded-lg px-3 py-2',
+                            'flex items-center rounded-lg',
+                            compact ? 'gap-2 px-2 py-1.5' : 'gap-3 px-3 py-2',
                             isCurrent
                                 ? 'bg-[color-mix(in_srgb,var(--brand-blue)_12%,white)]'
                                 : null,
@@ -47,7 +52,10 @@ export function WorkflowProgress({
                     >
                         <span
                             className={cn(
-                                'flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                                'flex shrink-0 items-center justify-center rounded-full font-semibold',
+                                compact
+                                    ? 'size-6 text-[11px]'
+                                    : 'size-8 text-xs',
                                 isComplete
                                     ? 'bg-[var(--brand-green)] text-white'
                                     : isCurrent
@@ -59,16 +67,33 @@ export function WorkflowProgress({
                             aria-hidden
                         >
                             {isComplete ? (
-                                <Check className="size-4" />
+                                <Check
+                                    className={compact ? 'size-3.5' : 'size-4'}
+                                />
                             ) : (
                                 index + 1
                             )}
                         </span>
                         <div className="min-w-0">
-                            <p className="truncate text-sm font-medium text-foreground">
+                            <p
+                                title={step.label}
+                                className={cn(
+                                    'truncate font-medium text-foreground',
+                                    compact
+                                        ? 'text-xs leading-tight'
+                                        : 'text-sm',
+                                )}
+                            >
                                 {step.label}
                             </p>
-                            <p className="text-xs text-muted-foreground capitalize">
+                            <p
+                                className={cn(
+                                    'text-muted-foreground capitalize',
+                                    compact
+                                        ? 'text-[10px] leading-tight'
+                                        : 'text-xs',
+                                )}
+                            >
                                 {step.status === 'upcoming'
                                     ? 'Upcoming'
                                     : step.status}

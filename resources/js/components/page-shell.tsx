@@ -14,6 +14,8 @@ type PageShellProps = {
     width?: 'full' | 'wide' | 'form';
     /** `compact` skips the gradient title card for dense operational toolbars. */
     chrome?: 'default' | 'compact';
+    /** Tighter spacing and header card padding for dense detail screens. */
+    compact?: boolean;
     /** Rendered beside the title when chrome is compact (e.g. back button). */
     titleAddon?: ReactNode;
 };
@@ -37,12 +39,15 @@ export function PageShell({
     className,
     width = 'full',
     chrome = 'default',
+    compact = false,
     titleAddon,
 }: PageShellProps) {
     return (
         <div
             className={cn(
-                'mx-auto flex w-full flex-1 flex-col gap-5 bg-[var(--brand-surface-muted)] p-4 md:gap-6 md:p-6',
+                compact
+                    ? 'mx-auto flex w-full flex-1 flex-col gap-3 bg-[var(--brand-surface-muted)] p-3 md:gap-3.5 md:p-4'
+                    : 'mx-auto flex w-full flex-1 flex-col gap-5 bg-[var(--brand-surface-muted)] p-4 md:gap-6 md:p-6',
                 widthClass[width],
                 className,
             )}
@@ -69,10 +74,18 @@ export function PageShell({
                     />
                 ) : (
                     <AppCardHeader
-                        className="rounded-xl border border-border bg-card p-4 shadow-xs md:p-5"
+                        className={cn(
+                            'rounded-xl border border-border bg-card shadow-xs',
+                            compact ? 'px-3.5 py-2.5 md:px-4' : 'p-4 md:p-5',
+                        )}
                         leading={
                             <div
-                                className="mb-2 h-1 w-16 rounded-full"
+                                className={cn(
+                                    'rounded-full',
+                                    compact
+                                        ? 'mb-1 h-0.5 w-12'
+                                        : 'mb-2 h-1 w-16',
+                                )}
                                 style={{
                                     backgroundImage: 'var(--brand-gradient)',
                                 }}
@@ -81,10 +94,16 @@ export function PageShell({
                         }
                         title={title}
                         titleAs="h1"
-                        titleClassName="text-xl font-semibold tracking-tight text-foreground md:text-2xl"
+                        titleClassName={
+                            compact
+                                ? 'text-lg font-semibold tracking-tight text-foreground md:text-xl'
+                                : 'text-xl font-semibold tracking-tight text-foreground md:text-2xl'
+                        }
                         badges={badges}
                         meta={description}
-                        metaClassName="max-w-3xl"
+                        metaClassName={
+                            compact ? 'max-w-3xl text-xs' : 'max-w-3xl'
+                        }
                         actions={actions}
                         actionsClassName="gap-2"
                     />

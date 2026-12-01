@@ -63,16 +63,36 @@ export function PortalErrorList({ errors, keys }: PortalErrorListProps) {
 type DetailItemProps = {
     label: string;
     value: ReactNode;
+    compact?: boolean;
     className?: string;
 };
 
-export function DetailItem({ label, value, className }: DetailItemProps) {
+export function DetailItem({
+    label,
+    value,
+    compact = false,
+    className,
+}: DetailItemProps) {
     return (
         <div className={className}>
-            <dt className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+            <dt
+                className={
+                    compact
+                        ? 'text-[11px] font-medium tracking-wide text-muted-foreground uppercase'
+                        : 'text-xs font-medium tracking-wide text-muted-foreground uppercase'
+                }
+            >
                 {label}
             </dt>
-            <dd className="mt-1 text-sm text-foreground">{value}</dd>
+            <dd
+                className={
+                    compact
+                        ? 'mt-0.5 text-[13px] leading-snug text-foreground'
+                        : 'mt-1 text-sm text-foreground'
+                }
+            >
+                {value}
+            </dd>
         </div>
     );
 }

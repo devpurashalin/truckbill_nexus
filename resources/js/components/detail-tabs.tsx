@@ -13,6 +13,7 @@ type DetailTabsProps = {
     activeId: string;
     onChange: (id: string) => void;
     children: ReactNode;
+    compact?: boolean;
     className?: string;
     'aria-label'?: string;
 };
@@ -25,15 +26,19 @@ export function DetailTabs({
     activeId,
     onChange,
     children,
+    compact = false,
     className,
     'aria-label': ariaLabel = 'Detail sections',
 }: DetailTabsProps) {
     return (
-        <div className={cn('space-y-4', className)}>
+        <div className={cn(compact ? 'space-y-3' : 'space-y-4', className)}>
             <div
                 role="tablist"
                 aria-label={ariaLabel}
-                className="flex flex-wrap gap-1 rounded-xl border border-border bg-card p-1.5 shadow-xs"
+                className={cn(
+                    'flex flex-wrap gap-1 rounded-xl border border-border bg-card shadow-xs',
+                    compact ? 'p-1' : 'p-1.5',
+                )}
             >
                 {tabs.map((tab) => {
                     const active = tab.id === activeId;
@@ -47,7 +52,10 @@ export function DetailTabs({
                             aria-controls={`detail-panel-${tab.id}`}
                             onClick={() => onChange(tab.id)}
                             className={cn(
-                                'inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors',
+                                'inline-flex items-center rounded-lg font-medium transition-colors',
+                                compact
+                                    ? 'gap-1.5 px-3 py-1.5 text-xs'
+                                    : 'gap-2 px-3.5 py-2 text-sm',
                                 active
                                     ? 'bg-[color-mix(in_srgb,var(--brand-green)_14%,white)] text-foreground shadow-xs ring-1 ring-[color-mix(in_srgb,var(--brand-green)_35%,transparent)]'
                                     : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
@@ -85,6 +93,7 @@ type DetailTabPanelProps = {
     id: string;
     activeId: string;
     children: ReactNode;
+    compact?: boolean;
     className?: string;
 };
 
@@ -92,6 +101,7 @@ export function DetailTabPanel({
     id,
     activeId,
     children,
+    compact = false,
     className,
 }: DetailTabPanelProps) {
     const active = id === activeId;
@@ -102,7 +112,10 @@ export function DetailTabPanel({
             id={`detail-panel-${id}`}
             aria-labelledby={`detail-tab-${id}`}
             hidden={!active}
-            className={cn(active ? 'space-y-4' : undefined, className)}
+            className={cn(
+                active ? (compact ? 'space-y-3' : 'space-y-4') : undefined,
+                className,
+            )}
         >
             {active ? children : null}
         </div>
