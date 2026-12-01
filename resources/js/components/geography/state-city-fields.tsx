@@ -31,6 +31,7 @@ type Props = {
     stateError?: string;
     cityError?: string;
     canQuickCreate?: boolean;
+    compact?: boolean;
     stateStoreUrl?: string;
     cityStoreUrl?: string;
     onChange?: (value: {
@@ -106,6 +107,7 @@ export function StateCityFields({
     stateError,
     cityError,
     canQuickCreate,
+    compact = false,
     stateStoreUrl,
     cityStoreUrl,
     onChange,
@@ -213,7 +215,13 @@ export function StateCityFields({
 
     return (
         <>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div
+                className={
+                    compact
+                        ? 'grid gap-2.5 sm:grid-cols-2'
+                        : 'grid gap-4 md:grid-cols-2'
+                }
+            >
                 <SearchableCombobox
                     id={stateFieldName}
                     name={

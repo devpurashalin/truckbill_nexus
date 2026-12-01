@@ -1,13 +1,7 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, MapPin, Package, Save } from 'lucide-react';
 import { type ReactNode, useMemo, useRef, useState } from 'react';
-import {
-    AppFormCard,
-    AppFormGrid,
-    AppFormPage,
-    AppFormSection,
-} from '@/components/app-form-page';
-import { StateCityFields } from '@/components/geography/state-city-fields';
+import { AppIconAction } from '@/components/app-icon-action';
 import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
 import {
     ConfirmationErrorSummary,
@@ -15,16 +9,19 @@ import {
     ConfirmationRoute,
     ConfirmationSection,
 } from '@/components/form-confirmation/confirmation-layout';
+import { FormSection } from '@/components/form-section';
+import { StateCityFields } from '@/components/geography/state-city-fields';
+import InputError from '@/components/input-error';
 import { QuickCreateCatalogueSheet } from '@/components/masters/quick-create-catalogue-sheet';
-import {
-    SearchablePartySelect,
-    type PartyOption,
-} from '@/components/searchable-party-select';
+import { PageShell } from '@/components/page-shell';
 import {
     SearchableCombobox,
     type ComboboxOption,
 } from '@/components/searchable-combobox';
-import { AppIconAction } from '@/components/app-icon-action';
+import {
+    SearchablePartySelect,
+    type PartyOption,
+} from '@/components/searchable-party-select';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -192,7 +189,8 @@ export default function BranchEnquiryCreate({
     return (
         <>
             <Head title={`Create enquiry · ${branch.name}`} />
-            <AppFormPage
+            <PageShell
+                compact
                 title="Create enquiry"
                 description={`${company.name} · ${branch.name}`}
                 actions={
@@ -208,230 +206,254 @@ export default function BranchEnquiryCreate({
                     id="enquiry-create-form"
                     action={urls.store}
                     method="post"
-                    className="space-y-6"
+                    className="space-y-3"
                     onBefore={handleBeforeSubmit}
                     onSuccess={() => setConfirmOpen(false)}
                 >
                     {({ processing, errors: formErrors }) => (
                         <>
-                            <AppFormCard>
-                                <AppFormSection
-                                    title="Enquiry information"
-                                    description="Goods, weight, vehicle, and pickup date."
-                                >
-                                    <AppFormGrid cols={3}>
-                                        <div className="space-y-2 md:col-span-2">
-                                            <SearchableCombobox
-                                                id="goods_type_id"
-                                                name="goods_type_id"
-                                                label="Goods type"
-                                                options={goodsComboboxOptions}
-                                                value={goodsTypeId}
-                                                required
-                                                error={errors?.goods_type_id}
-                                                addAction={
-                                                    urls.goods_types_store
-                                                        ? {
-                                                              label: '+ Add',
-                                                              onClick: () =>
-                                                                  setGoodsQuickCreateOpen(
-                                                                      true,
-                                                                  ),
-                                                          }
-                                                        : undefined
-                                                }
-                                                onValueChange={(id) =>
-                                                    setGoodsTypeId(id)
-                                                }
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
-                                            <Label htmlFor="weight_mt">
+                            <FormSection
+                                title="Enquiry information"
+                                description="Goods, weight, vehicle, and pickup date."
+                                compact
+                                columns={1}
+                            >
+                                <div className="grid items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+                                    <div className="lg:col-span-4">
+                                        <SearchableCombobox
+                                            id="goods_type_id"
+                                            name="goods_type_id"
+                                            label="Goods type"
+                                            options={goodsComboboxOptions}
+                                            value={goodsTypeId}
+                                            required
+                                            error={errors?.goods_type_id}
+                                            addAction={
+                                                urls.goods_types_store
+                                                    ? {
+                                                          label: '+ Add',
+                                                          onClick: () =>
+                                                              setGoodsQuickCreateOpen(
+                                                                  true,
+                                                              ),
+                                                      }
+                                                    : undefined
+                                            }
+                                            onValueChange={(id) =>
+                                                setGoodsTypeId(id)
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-2 lg:col-span-2">
+                                        <div className="flex min-h-5 items-center">
+                                            <Label htmlFor="weight_mt" required>
                                                 Weight (MT)
                                             </Label>
-                                            <Input
-                                                id="weight_mt"
-                                                name="weight_mt"
-                                                type="number"
-                                                min={0}
-                                                step="0.001"
-                                                required
-                                            />
                                         </div>
-                                        <div className="space-y-2 md:col-span-2">
-                                            <SearchableCombobox
-                                                id="vehicle_type_id"
-                                                name="vehicle_type_id"
-                                                label="Vehicle type"
-                                                options={vehicleComboboxOptions}
-                                                required
-                                                error={errors?.vehicle_type_id}
-                                                addAction={
-                                                    urls.truck_types_store
-                                                        ? {
-                                                              label: '+ Add',
-                                                              onClick: () =>
-                                                                  setVehicleQuickCreateOpen(
-                                                                      true,
-                                                                  ),
-                                                          }
-                                                        : undefined
-                                                }
-                                            />
-                                        </div>
-                                        <div className="space-y-2">
+                                        <Input
+                                            id="weight_mt"
+                                            name="weight_mt"
+                                            type="number"
+                                            min={0}
+                                            step="0.001"
+                                            required
+                                        />
+                                        <InputError
+                                            message={errors?.weight_mt}
+                                        />
+                                    </div>
+                                    <div className="lg:col-span-4">
+                                        <SearchableCombobox
+                                            id="vehicle_type_id"
+                                            name="vehicle_type_id"
+                                            label="Vehicle type"
+                                            options={vehicleComboboxOptions}
+                                            required
+                                            error={errors?.vehicle_type_id}
+                                            addAction={
+                                                urls.truck_types_store
+                                                    ? {
+                                                          label: '+ Add',
+                                                          onClick: () =>
+                                                              setVehicleQuickCreateOpen(
+                                                                  true,
+                                                              ),
+                                                      }
+                                                    : undefined
+                                            }
+                                        />
+                                    </div>
+                                    <div className="space-y-2 lg:col-span-2">
+                                        <div className="flex min-h-5 items-center">
                                             <Label htmlFor="expected_loading_date">
                                                 Pickup date
                                             </Label>
-                                            <Input
-                                                id="expected_loading_date"
-                                                name="expected_loading_date"
-                                                type="date"
-                                            />
                                         </div>
-                                    </AppFormGrid>
-                                </AppFormSection>
-                            </AppFormCard>
+                                        <Input
+                                            id="expected_loading_date"
+                                            name="expected_loading_date"
+                                            type="date"
+                                        />
+                                        <InputError
+                                            message={
+                                                errors?.expected_loading_date
+                                            }
+                                        />
+                                    </div>
+                                </div>
+                            </FormSection>
 
-                            <AppFormCard>
-                                <AppFormSection
-                                    title="Party and route information"
-                                    description="Party, consignor/consignee, and from/to geography."
-                                >
-                                    <AppFormGrid cols={2}>
-                                        <div className="space-y-2 md:col-span-2">
+                            <FormSection
+                                title="Party and route information"
+                                description="Party, consignor/consignee, and from/to geography."
+                                compact
+                                columns={1}
+                            >
+                                <div className="grid items-start gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                                    <div className="space-y-2">
+                                        <div className="flex min-h-5 items-center">
                                             <Label htmlFor="party_name">
                                                 Party name
                                             </Label>
-                                            <Input
-                                                id="party_name"
-                                                name="party_name"
-                                                placeholder="Free-text party when not selecting a customer master"
-                                            />
                                         </div>
-                                        <SearchablePartySelect
-                                            id="customer_party_id"
-                                            name="customer_party_id"
-                                            label="Customer (optional)"
-                                            options={customers}
-                                            searchUrl={urls.parties_options}
-                                            role="customer"
-                                            value={customerPartyId}
-                                            onValueChange={setCustomerPartyId}
-                                            createStoreUrl={urls.parties_store}
-                                            createHref={urls.parties_create}
-                                            createLabel="Add"
-                                            createRole="customer"
-                                            error={errors?.customer_party_id}
+                                        <Input
+                                            id="party_name"
+                                            name="party_name"
+                                            placeholder="Free-text party when not in master"
                                         />
-                                        <SearchablePartySelect
-                                            id="consignor_party_id"
-                                            name="consignor_party_id"
-                                            label="Consignor (optional)"
-                                            options={consignors}
-                                            searchUrl={urls.parties_options}
-                                            role="consignor"
-                                            value={consignorParty?.id ?? ''}
-                                            onPartyChange={selectConsignor}
-                                            createStoreUrl={urls.parties_store}
-                                            createHref={urls.parties_create}
-                                            createLabel="Add"
-                                            createRole="consignor"
-                                            error={errors?.consignor_party_id}
-                                        />
-                                        <SearchablePartySelect
-                                            id="consignee_party_id"
-                                            name="consignee_party_id"
-                                            label="Consignee (optional)"
-                                            options={consignees}
-                                            searchUrl={urls.parties_options}
-                                            role="consignee"
-                                            value={consigneeParty?.id ?? ''}
-                                            onPartyChange={selectConsignee}
-                                            createStoreUrl={urls.parties_store}
-                                            createHref={urls.parties_create}
-                                            createLabel="Add"
-                                            createRole="consignee"
-                                            error={errors?.consignee_party_id}
-                                        />
-                                    </AppFormGrid>
-
-                                    <div className="mt-4 space-y-4">
-                                        <RouteEndpoint
-                                            title="From"
-                                            source="consignor"
-                                            location={originLocation}
-                                        >
-                                            <StateCityFields
-                                                fieldPrefix="from_"
-                                                valueMode="ids"
-                                                required
-                                                stateId={fromRoute.state_id}
-                                                cityId={fromRoute.city_id}
-                                                stateName={fromRoute.state}
-                                                cityName={fromRoute.city}
-                                                canQuickCreate={
-                                                    canQuickCreateGeo
-                                                }
-                                                stateError={
-                                                    errors?.from_state_id
-                                                }
-                                                cityError={errors?.from_city_id}
-                                                onChange={setFromRoute}
-                                            />
-                                        </RouteEndpoint>
-                                        <RouteEndpoint
-                                            title="To"
-                                            source="consignee"
-                                            location={destinationLocation}
-                                        >
-                                            <StateCityFields
-                                                fieldPrefix="to_"
-                                                valueMode="ids"
-                                                required
-                                                stateId={toRoute.state_id}
-                                                cityId={toRoute.city_id}
-                                                stateName={toRoute.state}
-                                                cityName={toRoute.city}
-                                                canQuickCreate={
-                                                    canQuickCreateGeo
-                                                }
-                                                stateError={errors?.to_state_id}
-                                                cityError={errors?.to_city_id}
-                                                onChange={setToRoute}
-                                            />
-                                        </RouteEndpoint>
-                                    </div>
-                                </AppFormSection>
-                            </AppFormCard>
-
-                            <AppFormCard>
-                                <AppFormSection title="Notes">
-                                    <div className="space-y-2">
-                                        <Label htmlFor="instructions">
-                                            Notes
-                                        </Label>
-                                        <textarea
-                                            id="instructions"
-                                            name="instructions"
-                                            rows={4}
-                                            className="min-h-24 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                        <InputError
+                                            message={errors?.party_name}
                                         />
                                     </div>
-                                </AppFormSection>
-                            </AppFormCard>
+                                    <SearchablePartySelect
+                                        id="customer_party_id"
+                                        name="customer_party_id"
+                                        label="Customer (optional)"
+                                        options={customers}
+                                        searchUrl={urls.parties_options}
+                                        role="customer"
+                                        value={customerPartyId}
+                                        onValueChange={setCustomerPartyId}
+                                        createStoreUrl={urls.parties_store}
+                                        createHref={urls.parties_create}
+                                        createLabel="Add"
+                                        createRole="customer"
+                                        error={errors?.customer_party_id}
+                                    />
+                                    <SearchablePartySelect
+                                        id="consignor_party_id"
+                                        name="consignor_party_id"
+                                        label="Consignor (optional)"
+                                        options={consignors}
+                                        searchUrl={urls.parties_options}
+                                        role="consignor"
+                                        value={consignorParty?.id ?? ''}
+                                        onPartyChange={selectConsignor}
+                                        createStoreUrl={urls.parties_store}
+                                        createHref={urls.parties_create}
+                                        createLabel="Add"
+                                        createRole="consignor"
+                                        error={errors?.consignor_party_id}
+                                    />
+                                    <SearchablePartySelect
+                                        id="consignee_party_id"
+                                        name="consignee_party_id"
+                                        label="Consignee (optional)"
+                                        options={consignees}
+                                        searchUrl={urls.parties_options}
+                                        role="consignee"
+                                        value={consigneeParty?.id ?? ''}
+                                        onPartyChange={selectConsignee}
+                                        createStoreUrl={urls.parties_store}
+                                        createHref={urls.parties_create}
+                                        createLabel="Add"
+                                        createRole="consignee"
+                                        error={errors?.consignee_party_id}
+                                    />
+                                </div>
 
-                            <div className="flex flex-wrap gap-3">
+                                <div className="grid items-start gap-2.5 lg:grid-cols-2">
+                                    <RouteEndpoint
+                                        title="From"
+                                        source="consignor"
+                                        location={originLocation}
+                                    >
+                                        <StateCityFields
+                                            fieldPrefix="from_"
+                                            valueMode="ids"
+                                            required
+                                            compact
+                                            stateId={fromRoute.state_id}
+                                            cityId={fromRoute.city_id}
+                                            stateName={fromRoute.state}
+                                            cityName={fromRoute.city}
+                                            canQuickCreate={canQuickCreateGeo}
+                                            stateError={errors?.from_state_id}
+                                            cityError={errors?.from_city_id}
+                                            onChange={setFromRoute}
+                                        />
+                                    </RouteEndpoint>
+                                    <RouteEndpoint
+                                        title="To"
+                                        source="consignee"
+                                        location={destinationLocation}
+                                    >
+                                        <StateCityFields
+                                            fieldPrefix="to_"
+                                            valueMode="ids"
+                                            required
+                                            compact
+                                            stateId={toRoute.state_id}
+                                            cityId={toRoute.city_id}
+                                            stateName={toRoute.state}
+                                            cityName={toRoute.city}
+                                            canQuickCreate={canQuickCreateGeo}
+                                            stateError={errors?.to_state_id}
+                                            cityError={errors?.to_city_id}
+                                            onChange={setToRoute}
+                                        />
+                                    </RouteEndpoint>
+                                </div>
+                            </FormSection>
+
+                            <FormSection title="Notes" compact columns={1}>
+                                <div className="space-y-1.5">
+                                    <Label
+                                        htmlFor="instructions"
+                                        className="sr-only"
+                                    >
+                                        Notes
+                                    </Label>
+                                    <textarea
+                                        id="instructions"
+                                        name="instructions"
+                                        rows={2}
+                                        placeholder="Optional instructions or notes…"
+                                        className="min-h-14 w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                    />
+                                    <InputError
+                                        message={errors?.instructions}
+                                    />
+                                </div>
+                            </FormSection>
+
+                            <div className="flex flex-wrap gap-2.5 pt-0.5">
                                 <Button
                                     type="submit"
                                     variant="primary"
+                                    size="sm"
                                     disabled={processing}
-                                    className="gap-2"
+                                    className="h-9 gap-2 px-4"
                                 >
                                     <Save className="size-4" />
                                     {processing ? 'Saving…' : 'Save enquiry'}
                                 </Button>
-                                <Button asChild variant="outline">
+                                <Button
+                                    asChild
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-9 px-4"
+                                >
                                     <Link href={urls.index}>Cancel</Link>
                                 </Button>
                             </div>
@@ -449,7 +471,7 @@ export default function BranchEnquiryCreate({
                         </>
                     )}
                 </Form>
-            </AppFormPage>
+            </PageShell>
 
             {urls.goods_types_store ? (
                 <QuickCreateCatalogueSheet
@@ -610,12 +632,19 @@ function RouteEndpoint({
     children: ReactNode;
 }) {
     return (
-        <div className="space-y-2" data-testid={`enquiry-route-${source}`}>
-            <p className="text-sm font-medium text-foreground">{title}</p>
+        <div
+            className="space-y-1.5 rounded-lg border border-border/80 bg-muted/20 p-2.5"
+            data-testid={`enquiry-route-${source}`}
+        >
+            <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                {title}
+            </p>
             {location ? (
                 <p className="text-sm text-muted-foreground">
-                    <span className="text-foreground">{location}</span> · from{' '}
-                    {source}
+                    <span className="font-medium text-foreground">
+                        {location}
+                    </span>{' '}
+                    · from {source}
                 </p>
             ) : (
                 children
