@@ -1120,8 +1120,8 @@ export default function TripShow({
                                             No allocations yet.
                                         </p>
                                     ) : (
-                                        <div className="overflow-hidden rounded-md border border-border">
-                                            <table className="w-full text-left text-sm">
+                                        <div className="overflow-x-auto rounded-md border border-border">
+                                            <table className="w-full min-w-[34rem] text-left text-sm">
                                                 <thead className="bg-muted/40 text-muted-foreground">
                                                     <tr>
                                                         <th className="px-3 py-2">

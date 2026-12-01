@@ -58,9 +58,9 @@ export type ConfirmationInfoItem = {
 
 const INFO_GRID_COLUMNS: Record<1 | 2 | 3 | 4, string> = {
     1: 'grid-cols-1',
-    2: 'grid-cols-2',
-    3: 'grid-cols-2 sm:grid-cols-3',
-    4: 'grid-cols-2 sm:grid-cols-4',
+    2: 'grid-cols-1 min-[420px]:grid-cols-2',
+    3: 'grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3',
+    4: 'grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-4',
 };
 
 /** Compact multi-column label / value grid. Values wrap; critical text is never truncated. */

@@ -37,7 +37,7 @@
 
 .lrf-page__toolbar-title {
     margin: 0;
-    font-size: 18px;
+    font-size: 1.125rem;
     font-weight: 750;
     color: #0f172a;
     letter-spacing: -0.01em;
@@ -2351,7 +2351,7 @@
     }
 
     .lrf-page__toolbar-title {
-        font-size: 18px !important;
+        font-size: 1.125rem !important;
         line-height: 1.25;
     }
 
@@ -2661,7 +2661,7 @@
     }
 
     .lrf-page__toolbar-title {
-        font-size: 18px !important;
+        font-size: 1.125rem !important;
         line-height: 1.25;
     }
 
@@ -3047,6 +3047,7 @@
 
 .lrf-inner-panel__head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem;
@@ -3113,4 +3114,11 @@
 .lrf-pay-pills--compact .lrf-pay-pill {
     min-height: calc(2.25rem - 8px);
     padding-block: 0.15rem;
+}
+
+@media (max-width: 440px) {
+    .lrf-summary-metrics,
+    .lrf-party-meta {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }

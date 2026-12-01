@@ -135,63 +135,73 @@ export default function AccountingProfitAndLoss({
                     </AppIndexFilters>
 
                     <div className="grid gap-6 p-4 md:grid-cols-2">
-                        <section>
+                        <section className="min-w-0">
                             <h2 className="mb-2 text-sm font-semibold">
                                 Income
                             </h2>
-                            <table className="w-full text-left text-sm">
-                                <tbody>
-                                    {report.income.map((row) => (
-                                        <tr
-                                            key={row.ledger_id}
-                                            className="border-b"
-                                        >
-                                            <td className="py-1.5">
-                                                {row.ledger_name}
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                    <tbody>
+                                        {report.income.map((row) => (
+                                            <tr
+                                                key={row.ledger_id}
+                                                className="border-b"
+                                            >
+                                                <td className="py-1.5 pr-3">
+                                                    {row.ledger_name}
+                                                </td>
+                                                <td className="py-1.5 text-right whitespace-nowrap">
+                                                    {formatAmount(row.amount)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        <tr className="font-medium">
+                                            <td className="py-2 pr-3">
+                                                Total Income
                                             </td>
-                                            <td className="py-1.5 text-right">
-                                                {formatAmount(row.amount)}
+                                            <td className="py-2 text-right whitespace-nowrap">
+                                                {formatAmount(
+                                                    report.total_income,
+                                                )}
                                             </td>
                                         </tr>
-                                    ))}
-                                    <tr className="font-medium">
-                                        <td className="py-2">Total Income</td>
-                                        <td className="py-2 text-right">
-                                            {formatAmount(report.total_income)}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                                    </tbody>
+                                </table>
+                            </div>
                         </section>
-                        <section>
+                        <section className="min-w-0">
                             <h2 className="mb-2 text-sm font-semibold">
                                 Expenses
                             </h2>
-                            <table className="w-full text-left text-sm">
-                                <tbody>
-                                    {report.expenses.map((row) => (
-                                        <tr
-                                            key={row.ledger_id}
-                                            className="border-b"
-                                        >
-                                            <td className="py-1.5">
-                                                {row.ledger_name}
+                            <div className="overflow-x-auto">
+                                <table className="w-full text-left text-sm">
+                                    <tbody>
+                                        {report.expenses.map((row) => (
+                                            <tr
+                                                key={row.ledger_id}
+                                                className="border-b"
+                                            >
+                                                <td className="py-1.5 pr-3">
+                                                    {row.ledger_name}
+                                                </td>
+                                                <td className="py-1.5 text-right whitespace-nowrap">
+                                                    {formatAmount(row.amount)}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                        <tr className="font-medium">
+                                            <td className="py-2 pr-3">
+                                                Total Expenses
                                             </td>
-                                            <td className="py-1.5 text-right">
-                                                {formatAmount(row.amount)}
+                                            <td className="py-2 text-right whitespace-nowrap">
+                                                {formatAmount(
+                                                    report.total_expenses,
+                                                )}
                                             </td>
                                         </tr>
-                                    ))}
-                                    <tr className="font-medium">
-                                        <td className="py-2">Total Expenses</td>
-                                        <td className="py-2 text-right">
-                                            {formatAmount(
-                                                report.total_expenses,
-                                            )}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                                    </tbody>
+                                </table>
+                            </div>
                         </section>
                     </div>
                     <div className="border-t px-4 py-3 text-sm font-semibold">

@@ -646,39 +646,41 @@ export default function LorryHireShow({
                                         <p className="mb-2 text-xs font-medium text-slate-600">
                                             Custom Amounts
                                         </p>
-                                        <table className="min-w-full text-sm">
-                                            <thead>
-                                                <tr className="text-left text-xs text-slate-500">
-                                                    <th className="px-2 py-1">
-                                                        Particulars
-                                                    </th>
-                                                    <th className="px-2 py-1">
-                                                        Amount (+/−)
-                                                    </th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                {lorryHire.custom_amounts.map(
-                                                    (row) => (
-                                                        <tr
-                                                            key={row.id}
-                                                            className="border-t border-slate-100"
-                                                        >
-                                                            <td className="px-2 py-1">
-                                                                {
-                                                                    row.description
-                                                                }
-                                                            </td>
-                                                            <td className="px-2 py-1 tabular-nums">
-                                                                {formatAmount(
-                                                                    row.amount,
-                                                                )}
-                                                            </td>
-                                                        </tr>
-                                                    ),
-                                                )}
-                                            </tbody>
-                                        </table>
+                                        <div className="overflow-x-auto">
+                                            <table className="min-w-full text-sm">
+                                                <thead>
+                                                    <tr className="text-left text-xs text-slate-500">
+                                                        <th className="px-2 py-1">
+                                                            Particulars
+                                                        </th>
+                                                        <th className="px-2 py-1">
+                                                            Amount (+/−)
+                                                        </th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {lorryHire.custom_amounts.map(
+                                                        (row) => (
+                                                            <tr
+                                                                key={row.id}
+                                                                className="border-t border-slate-100"
+                                                            >
+                                                                <td className="px-2 py-1">
+                                                                    {
+                                                                        row.description
+                                                                    }
+                                                                </td>
+                                                                <td className="px-2 py-1 tabular-nums">
+                                                                    {formatAmount(
+                                                                        row.amount,
+                                                                    )}
+                                                                </td>
+                                                            </tr>
+                                                        ),
+                                                    )}
+                                                </tbody>
+                                            </table>
+                                        </div>
                                         {lorryHire.custom_amounts_total ? (
                                             <p className="mt-2 text-xs text-slate-600">
                                                 Custom Amounts total:{' '}

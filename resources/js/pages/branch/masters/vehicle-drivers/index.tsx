@@ -283,14 +283,14 @@ export default function VehicleDriversIndex({
                             applyFilters();
                         }}
                     >
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="vd-q">Search</Label>
                             <Input
                                 id="vd-q"
                                 value={q}
                                 onChange={(e) => setQ(e.target.value)}
                                 placeholder="Vehicle, driver, phone, licence…"
-                                className="min-w-[14rem]"
+                                className="w-full sm:w-auto sm:min-w-[14rem]"
                             />
                         </div>
                         <div className="space-y-1">

@@ -128,13 +128,13 @@ export default function CataloguesIndex({
                             );
                         }}
                     >
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="type">Catalogue</Label>
                             <select
                                 id="type"
                                 name="type"
                                 defaultValue={filters.type}
-                                className="h-9 min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm"
+                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto sm:min-w-[10rem]"
                             >
                                 {typeOptions.map((option) => (
                                     <option
@@ -146,13 +146,13 @@ export default function CataloguesIndex({
                                 ))}
                             </select>
                         </div>
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="q">Search</Label>
                             <Input
                                 id="q"
                                 name="q"
                                 defaultValue={filters.q}
-                                className="min-w-[12rem]"
+                                className="w-full sm:w-auto sm:min-w-[12rem]"
                             />
                         </div>
                         <Button

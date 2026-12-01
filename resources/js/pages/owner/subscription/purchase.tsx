@@ -833,7 +833,7 @@ export default function SubscriptionPurchase({
                     {/* Right Column (Desktop Side-by-Side / Mobile Below): Live Authoritative Pricing Summary */}
                     <aside className="lg:col-span-5 xl:col-span-4">
                         <div className="sticky top-4 space-y-4 rounded-xl border border-border bg-card p-4 shadow-sm">
-                            <div className="flex items-center justify-between border-b border-border pb-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                                 <h2 className="text-base font-semibold">
                                     Purchase Summary
                                 </h2>

@@ -82,7 +82,7 @@ export default function BrokerInvoicesIndex({
                             );
                         }}
                     >
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="payment_status">
                                 Payment status
                             </Label>
@@ -90,7 +90,7 @@ export default function BrokerInvoicesIndex({
                                 id="payment_status"
                                 name="payment_status"
                                 defaultValue={filters.payment_status}
-                                className="h-9 min-w-[10rem] rounded-md border border-input bg-background px-3 text-sm"
+                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto sm:min-w-[10rem]"
                             >
                                 {paymentStatusOptions.map((opt) => (
                                     <option key={opt.value} value={opt.value}>

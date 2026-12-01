@@ -40,7 +40,7 @@ export function AppIndexListCard({
             )}
         >
             <AppCardHeader
-                className="app-index-list-card__header items-center bg-[linear-gradient(135deg,#2fb36f_0%,#23965c_100%)] px-4 py-2.5 text-white"
+                className="app-index-list-card__header items-center bg-[linear-gradient(135deg,#2fb36f_0%,#23965c_100%)] px-3 py-2.5 text-white sm:px-4"
                 title={title}
                 titleClassName="text-[0.95rem] font-semibold tracking-normal text-white"
                 actions={toolbar}
@@ -65,7 +65,7 @@ export function AppIndexFilters({
     return (
         <form
             className={cn(
-                'app-index-filters flex flex-wrap items-end gap-2 border-b border-[#e5e7eb] bg-[#f8fafc] px-4 py-3',
+                'app-index-filters flex flex-wrap items-end gap-2 border-b border-[#e5e7eb] bg-[#f8fafc] px-3 py-2.5 sm:px-4 sm:py-3',
                 className,
             )}
             onSubmit={onSubmit}

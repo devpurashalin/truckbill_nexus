@@ -209,7 +209,7 @@ export function OwnFleetTripTypeBar({
                 role="radiogroup"
                 aria-label="Trip Type"
                 data-testid="trip-type-segmented"
-                className="grid grid-cols-3 gap-1 rounded-md border border-slate-200 bg-white p-0.5"
+                className="grid grid-cols-1 gap-1 rounded-md border border-slate-200 bg-white p-0.5 min-[400px]:grid-cols-3"
             >
                 {TRIP_TYPE_OPTIONS.map((opt) => {
                     const active = tripType === opt.value;

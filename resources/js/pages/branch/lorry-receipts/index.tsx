@@ -159,7 +159,7 @@ type Props = {
 };
 
 const filterControlClass =
-    'block h-8 w-full min-w-[8rem] rounded-md border border-input bg-background px-2 text-xs';
+    'block h-8 w-full min-w-0 rounded-md border border-input bg-background px-2 text-xs sm:min-w-[8rem]';
 
 const DESC_DEFAULT_SORT_FIELDS = new Set<SortField>([
     'lr_date',
@@ -367,7 +367,7 @@ export default function LorryReceiptsIndex({
     });
 
     const toolbar = (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex max-w-full min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
             {permissions.can_create && createAction ? (
                 <CreateBiltyAction action={createAction} />
             ) : null}
@@ -400,8 +400,11 @@ export default function LorryReceiptsIndex({
                         </p>
                     ) : null}
 
-                    <AppIndexFilters onSubmit={applyFilters}>
-                        <div className="flex min-w-[8.5rem] flex-col gap-1">
+                    <AppIndexFilters
+                        onSubmit={applyFilters}
+                        className="grid grid-cols-2 items-end gap-2 sm:flex sm:flex-wrap"
+                    >
+                        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:min-w-[8.5rem]">
                             <Label
                                 htmlFor="lr-number-filter"
                                 className="text-[11px] font-semibold text-slate-600"
@@ -416,7 +419,7 @@ export default function LorryReceiptsIndex({
                                 className="h-8 text-xs"
                             />
                         </div>
-                        <div className="flex min-w-[9.5rem] flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:min-w-[9.5rem]">
                             <Label
                                 htmlFor="lr-customer-filter"
                                 className="text-[11px] font-semibold text-slate-600"
@@ -439,7 +442,7 @@ export default function LorryReceiptsIndex({
                                 ))}
                             </select>
                         </div>
-                        <div className="flex min-w-[9.5rem] flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:min-w-[9.5rem]">
                             <Label
                                 htmlFor="lr-transporter-filter"
                                 className="text-[11px] font-semibold text-slate-600"
@@ -464,7 +467,7 @@ export default function LorryReceiptsIndex({
                                 )}
                             </select>
                         </div>
-                        <div className="flex min-w-[8.5rem] flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:min-w-[8.5rem]">
                             <Label
                                 htmlFor="lr-truck-filter"
                                 className="text-[11px] font-semibold text-slate-600"
@@ -485,7 +488,7 @@ export default function LorryReceiptsIndex({
                                 ))}
                             </select>
                         </div>
-                        <div className="flex min-w-[7.5rem] flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1 sm:w-auto sm:min-w-[7.5rem]">
                             <Label
                                 htmlFor="lr-status"
                                 className="text-[11px] font-semibold text-slate-600"
@@ -509,7 +512,7 @@ export default function LorryReceiptsIndex({
                                 ))}
                             </select>
                         </div>
-                        <div className="flex flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
                             <Label
                                 htmlFor="lr-from-date"
                                 className="text-[11px] font-semibold text-slate-600"
@@ -521,10 +524,10 @@ export default function LorryReceiptsIndex({
                                 type="date"
                                 value={fromDate}
                                 onChange={(e) => setFromDate(e.target.value)}
-                                className="h-8 text-xs"
+                                className="h-8 w-full min-w-0 text-xs"
                             />
                         </div>
-                        <div className="flex flex-col gap-1">
+                        <div className="flex min-w-0 flex-col gap-1 sm:w-auto">
                             <Label
                                 htmlFor="lr-to-date"
                                 className="text-[11px] font-semibold text-slate-600"
@@ -536,7 +539,7 @@ export default function LorryReceiptsIndex({
                                 type="date"
                                 value={toDate}
                                 onChange={(e) => setToDate(e.target.value)}
-                                className="h-8 text-xs"
+                                className="h-8 w-full min-w-0 text-xs"
                             />
                         </div>
                         <div className="flex flex-wrap items-center gap-1.5">

@@ -329,7 +329,7 @@ export default function CrmDashboard({ metrics, urls }: Props) {
                             <p className="mt-1 text-xs text-muted-foreground">
                                 Queue pressure from open and overdue work.
                             </p>
-                            <dl className="mt-4 grid grid-cols-2 gap-3">
+                            <dl className="mt-4 grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
                                 <div className="rounded-lg border border-border bg-background/80 px-3 py-2">
                                     <dt className="text-xs text-muted-foreground">
                                         Open

@@ -371,7 +371,7 @@ function PlanTable({
             aria-labelledby={`module-${module.value}`}
             className="overflow-hidden rounded-xl border border-border bg-card shadow-xs"
         >
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
                 <h2 id={`module-${module.value}`} className="font-semibold">
                     {module.label} Plans
                 </h2>

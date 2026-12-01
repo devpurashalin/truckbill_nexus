@@ -120,14 +120,14 @@ export function TablePagination({
 
     return (
         <nav
-            className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4"
+            className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3 sm:gap-4 sm:pt-4"
             aria-label="Table pagination"
         >
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground sm:text-sm">
                 {showingRange(meta)}
             </p>
 
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3">
                 <div className="flex items-center gap-2">
                     <Label
                         htmlFor="table-pagination-per-page"

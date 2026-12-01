@@ -108,14 +108,14 @@ export default function StationsIndex({
                             );
                         }}
                     >
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="q">Search</Label>
                             <Input
                                 id="q"
                                 name="q"
                                 defaultValue={filters.q}
                                 placeholder="Name, city, or state"
-                                className="min-w-[12rem]"
+                                className="w-full sm:w-auto sm:min-w-[12rem]"
                             />
                         </div>
                         <Button

@@ -89,22 +89,22 @@ export default function BankCashIndex({
                             );
                         }}
                     >
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="q">Search</Label>
                             <Input
                                 id="q"
                                 name="q"
                                 defaultValue={filters.q}
-                                className="min-w-[12rem]"
+                                className="w-full sm:w-auto sm:min-w-[12rem]"
                             />
                         </div>
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="kind">Kind</Label>
                             <select
                                 id="kind"
                                 name="kind"
                                 defaultValue={filters.kind}
-                                className="h-9 min-w-[8rem] rounded-md border border-input bg-background px-3 text-sm"
+                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto sm:min-w-[8rem]"
                             >
                                 <option value="">All</option>
                                 <option value="bank">Bank</option>

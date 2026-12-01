@@ -8,7 +8,7 @@
 }
 
 .lrf-page--ownfleet .lrf-page__toolbar-title {
-    font-size: 16px;
+    font-size: 1rem;
 }
 
 .lrf-page--ownfleet .lrf-page__toolbar-sub {
@@ -1660,6 +1660,7 @@
     .trf-vehicle-info--five,
     .trf-vehicle-info--metrics,
     .trf-summary-metrics,
+    .trf-leg__cargo-row,
     .tmp-fields--pickup,
     .tmp-fields--drop,
     .tmp-allocation__line--primary,
@@ -1667,5 +1668,32 @@
     .tscm__meta,
     .tscm__totals {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .trf-vehicle-info--five,
+    .trf-vehicle-info--metrics,
+    .trf-leg__fields,
+    .trf-leg__cargo-row,
+    .tmp-fields--pickup,
+    .tmp-fields--drop,
+    .tmp-allocation__line--primary,
+    .tmp-allocation__line--cargo,
+    .tscm__meta {
+        grid-template-columns: 1fr;
+    }
+
+    .tscm__meta-item {
+        border-right: 0;
+    }
+
+    .trf-summary-metrics {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .trf-route-station {
+        grid-template-columns: 28px minmax(0, 1fr);
+        column-gap: 8px;
     }
 }

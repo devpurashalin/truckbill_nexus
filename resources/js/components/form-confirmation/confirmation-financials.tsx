@@ -101,7 +101,7 @@ export function ConfirmationSummaryCards({
     return (
         <dl
             className={cn(
-                'grid grid-cols-2 gap-2',
+                'grid grid-cols-1 gap-2 min-[420px]:grid-cols-2',
                 CARD_COLUMNS[Math.min(items.length, 6)],
             )}
             data-testid={testId}

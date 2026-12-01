@@ -151,8 +151,13 @@ export function ResponsiveDataTable<T>({
                 className,
             )}
         >
-            <div className="overflow-x-auto">
-                <table className="w-full min-w-[56rem] table-auto text-left text-sm">
+            <div
+                className="overflow-x-auto"
+                tabIndex={0}
+                role="region"
+                aria-label={caption ?? 'Data table'}
+            >
+                <table className="w-full min-w-full table-auto text-left text-sm lg:min-w-[56rem]">
                     {caption ? (
                         <caption className="sr-only">{caption}</caption>
                     ) : null}

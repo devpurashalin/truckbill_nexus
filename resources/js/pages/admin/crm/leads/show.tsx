@@ -753,7 +753,7 @@ export default function CrmLeadShow({
                                                         method="post"
                                                         className="mt-2 flex flex-wrap items-end gap-2"
                                                     >
-                                                        <div className="min-w-[12rem] flex-1 space-y-1">
+                                                        <div className="w-full min-w-0 flex-1 space-y-1 sm:min-w-[12rem]">
                                                             <Label
                                                                 htmlFor={`complete-${followUp.id}`}
                                                                 className="text-xs"

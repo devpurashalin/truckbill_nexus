@@ -39,26 +39,30 @@ function Section({
     total: string;
 }) {
     return (
-        <section>
+        <section className="min-w-0">
             <h2 className="mb-2 text-sm font-semibold">{title}</h2>
-            <table className="w-full text-left text-sm">
-                <tbody>
-                    {rows.map((row) => (
-                        <tr key={row.ledger_id} className="border-b">
-                            <td className="py-1.5">{row.ledger_name}</td>
-                            <td className="py-1.5 text-right">
-                                {formatAmount(row.amount)}
+            <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                    <tbody>
+                        {rows.map((row) => (
+                            <tr key={row.ledger_id} className="border-b">
+                                <td className="py-1.5 pr-3">
+                                    {row.ledger_name}
+                                </td>
+                                <td className="py-1.5 text-right whitespace-nowrap">
+                                    {formatAmount(row.amount)}
+                                </td>
+                            </tr>
+                        ))}
+                        <tr className="font-medium">
+                            <td className="py-2 pr-3">{totalLabel}</td>
+                            <td className="py-2 text-right whitespace-nowrap">
+                                {formatAmount(total)}
                             </td>
                         </tr>
-                    ))}
-                    <tr className="font-medium">
-                        <td className="py-2">{totalLabel}</td>
-                        <td className="py-2 text-right">
-                            {formatAmount(total)}
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
+                    </tbody>
+                </table>
+            </div>
         </section>
     );
 }

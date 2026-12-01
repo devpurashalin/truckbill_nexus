@@ -402,7 +402,7 @@ export function FbCompactTable({
 }) {
     return (
         <div className="card fb-compact-card overflow-hidden rounded-xl border border-[#e2e8f0] bg-white shadow-xs">
-            <div className="card-header flex items-center justify-between border-b border-[#e2e8f0] px-4 py-3">
+            <div className="card-header flex flex-wrap items-center justify-between gap-2 border-b border-[#e2e8f0] px-3 py-2.5 sm:px-4 sm:py-3">
                 <strong className="text-[0.95rem] font-bold text-slate-800">
                     {title}
                 </strong>

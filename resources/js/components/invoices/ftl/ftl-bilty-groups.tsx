@@ -74,68 +74,76 @@ function GoodsBreakdown({
     canViewFreight: boolean;
 }) {
     return (
-        <table
-            className="w-full max-w-3xl text-xs"
-            aria-label={`Goods of Bilty ${bilty.lr_number}`}
-        >
-            <thead className="text-muted-foreground">
-                <tr>
-                    <th scope="col" className="px-2 py-1 text-left font-medium">
-                        Goods
-                    </th>
-                    <th
-                        scope="col"
-                        className="px-2 py-1 text-right font-medium"
-                    >
-                        Charged Weight
-                    </th>
-                    <th scope="col" className="px-2 py-1 text-left font-medium">
-                        Rate Type
-                    </th>
-                    {canViewFreight ? (
-                        <>
-                            <th
-                                scope="col"
-                                className="px-2 py-1 text-right font-medium"
-                            >
-                                Freight Rate
-                            </th>
-                            <th
-                                scope="col"
-                                className="px-2 py-1 text-right font-medium"
-                            >
-                                Amount
-                            </th>
-                        </>
-                    ) : null}
-                </tr>
-            </thead>
-            <tbody>
-                {bilty.goods.map((row, index) => (
-                    <tr key={`${row.name}-${index}`}>
-                        <td className="px-2 py-1">{row.name}</td>
-                        <td className="px-2 py-1 text-right tabular-nums">
-                            {formatKgAsMt(row.charged_weight_kg)}
-                        </td>
-                        <td className="px-2 py-1">
-                            {row.rate_type
-                                ? freightRateTypeLabel(row.rate_type)
-                                : '—'}
-                        </td>
+        <div className="overflow-x-auto">
+            <table
+                className="w-full max-w-3xl min-w-[28rem] text-xs"
+                aria-label={`Goods of Bilty ${bilty.lr_number}`}
+            >
+                <thead className="text-muted-foreground">
+                    <tr>
+                        <th
+                            scope="col"
+                            className="px-2 py-1 text-left font-medium"
+                        >
+                            Goods
+                        </th>
+                        <th
+                            scope="col"
+                            className="px-2 py-1 text-right font-medium"
+                        >
+                            Charged Weight
+                        </th>
+                        <th
+                            scope="col"
+                            className="px-2 py-1 text-left font-medium"
+                        >
+                            Rate Type
+                        </th>
                         {canViewFreight ? (
                             <>
-                                <td className="px-2 py-1 text-right tabular-nums">
-                                    {formatRate(row.rate)}
-                                </td>
-                                <td className="px-2 py-1 text-right tabular-nums">
-                                    {formatAmount(row.amount)}
-                                </td>
+                                <th
+                                    scope="col"
+                                    className="px-2 py-1 text-right font-medium"
+                                >
+                                    Freight Rate
+                                </th>
+                                <th
+                                    scope="col"
+                                    className="px-2 py-1 text-right font-medium"
+                                >
+                                    Amount
+                                </th>
                             </>
                         ) : null}
                     </tr>
-                ))}
-            </tbody>
-        </table>
+                </thead>
+                <tbody>
+                    {bilty.goods.map((row, index) => (
+                        <tr key={`${row.name}-${index}`}>
+                            <td className="px-2 py-1">{row.name}</td>
+                            <td className="px-2 py-1 text-right tabular-nums">
+                                {formatKgAsMt(row.charged_weight_kg)}
+                            </td>
+                            <td className="px-2 py-1">
+                                {row.rate_type
+                                    ? freightRateTypeLabel(row.rate_type)
+                                    : '—'}
+                            </td>
+                            {canViewFreight ? (
+                                <>
+                                    <td className="px-2 py-1 text-right tabular-nums">
+                                        {formatRate(row.rate)}
+                                    </td>
+                                    <td className="px-2 py-1 text-right tabular-nums">
+                                        {formatAmount(row.amount)}
+                                    </td>
+                                </>
+                            ) : null}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
     );
 }
 

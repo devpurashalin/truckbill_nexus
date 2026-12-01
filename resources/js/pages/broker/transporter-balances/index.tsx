@@ -262,7 +262,7 @@ export default function TransporterBalancesIndex({
                                 </div>
                             </>
                         ) : (
-                            <div className="space-y-1">
+                            <div className="w-full space-y-1 sm:w-auto">
                                 <Label htmlFor="summary_q">Search</Label>
                                 <Input
                                     id="summary_q"
@@ -271,7 +271,7 @@ export default function TransporterBalancesIndex({
                                     onChange={(event) =>
                                         setQuery(event.target.value)
                                     }
-                                    className="min-w-[14rem]"
+                                    className="w-full sm:w-auto sm:min-w-[14rem]"
                                 />
                             </div>
                         )}

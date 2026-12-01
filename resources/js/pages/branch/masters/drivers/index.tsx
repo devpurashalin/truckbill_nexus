@@ -68,7 +68,7 @@ type Props = {
 };
 
 const SELECT_CLASS =
-    'h-9 min-w-[9rem] rounded-md border border-input bg-background px-3 text-sm';
+    'h-9 w-full rounded-md border border-input bg-background px-3 text-sm sm:w-auto sm:min-w-[9rem]';
 
 function activeQuery(filters: Filters): Record<string, string | undefined> {
     return {
@@ -151,14 +151,14 @@ export default function DriversIndex({
                             );
                         }}
                     >
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="driver-q">Search</Label>
                             <Input
                                 id="driver-q"
                                 name="q"
                                 defaultValue={filters.q}
                                 placeholder="Driver name, short name, mobile"
-                                className="min-w-[14rem]"
+                                className="w-full sm:w-auto sm:min-w-[14rem]"
                             />
                         </div>
                         <div className="space-y-1">
@@ -180,14 +180,14 @@ export default function DriversIndex({
                                 ))}
                             </select>
                         </div>
-                        <div className="space-y-1">
+                        <div className="w-full space-y-1 sm:w-auto">
                             <Label htmlFor="driver-city">City</Label>
                             <Input
                                 id="driver-city"
                                 name="city"
                                 defaultValue={filters.city}
                                 placeholder="City"
-                                className="min-w-[9rem]"
+                                className="w-full sm:w-auto sm:min-w-[9rem]"
                             />
                         </div>
                         <div className="space-y-1">

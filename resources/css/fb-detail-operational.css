@@ -1452,3 +1452,16 @@
     color: #94a3b8;
     font-size: 0.95rem;
 }
+
+@media (max-width: 420px) {
+    .fb-pay-facts,
+    .fb-pay-fields,
+    .fb-pay-fields--4,
+    .fb-pay-facts--2,
+    .fb-pay-facts--3,
+    .fb-pay-facts--4,
+    .fb-pay-facts--5,
+    .fb-pay-facts--7 {
+        grid-template-columns: 1fr;
+    }
+}
