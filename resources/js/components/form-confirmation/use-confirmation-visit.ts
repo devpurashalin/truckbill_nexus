@@ -44,6 +44,8 @@ export function useConfirmationVisit() {
             method,
             data,
             preserveScroll: true,
+            // Without this, a validation redirect remounts the page and unmounts the open dialog.
+            preserveState: 'errors',
             forceFormData: options.forceFormData,
             onStart: () => {
                 setProcessing(true);

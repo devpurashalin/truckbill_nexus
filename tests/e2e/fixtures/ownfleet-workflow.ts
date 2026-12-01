@@ -1,8 +1,32 @@
+import { execSync } from 'node:child_process';
 import { expect, type Page } from '@playwright/test';
 import { demoCredentials, loginAs } from './auth';
 import { enterDemoAlphaBranch } from './demo-workspace';
 
 export const ownFleetDemoPassword = (): string => demoCredentials().password;
+
+/**
+ * Cancel leftover Pending/In Progress trips on FREE/DEMO plates so journeys are not
+ * blocked by interrupted prior runs. Preserves the PEND overlap fixture.
+ */
+export function releaseOwnFleetDemoVehicles(): void {
+    try {
+        execSync(
+            `php artisan tinker --execute '${[
+                'use App\\Models\\Trip;',
+                '$rows = Trip::query()->whereIn("status", ["pending","in_progress"])->whereNull("deleted_at")->with("vehicle")->get();',
+                'foreach ($rows as $trip) {',
+                '  $reg = (string) ($trip->vehicle?->registration_number ?? "");',
+                '  if (!str_contains($reg, "FREE") && !str_contains($reg, "DEMO")) { continue; }',
+                '  $trip->forceFill(["status" => "cancelled", "cancelled_at" => now(), "cancellation_remark" => "E2E fixture release"])->save();',
+                '}',
+            ].join(' ')}'`,
+            { cwd: process.cwd(), stdio: 'ignore', timeout: 60_000 },
+        );
+    } catch {
+        // Best-effort cleanup — journey assertions still enforce overlap rules.
+    }
+}
 
 /**
  * Shared FormConfirmationDialog — click Confirm create/save when present.
@@ -20,6 +44,19 @@ async function confirmFormDialog(page: Page): Promise<void> {
         return;
     }
     await confirm.click();
+}
+
+/**
+ * Purpose-built OwnFleet confirmation (Rules §49) — click its specific action and wait for it to close.
+ */
+export async function confirmOwnFleetDialog(
+    page: Page,
+    confirmLabel: string | RegExp,
+): Promise<void> {
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible({ timeout: 10_000 });
+    await dialog.getByRole('button', { name: confirmLabel }).click();
+    await expect(dialog).toBeHidden({ timeout: 30_000 });
 }
 
 export async function loginAndEnterOwnFleetBranch(page: Page): Promise<void> {
@@ -255,6 +292,7 @@ export async function reconcileTripMovement(
         .locator('form[action*="/pickups"]')
         .getByRole('button', { name: 'Add pickup' })
         .click();
+    await confirmOwnFleetDialog(page, 'Add Pickup');
     await expect(page.getByText('E2E pickup')).toBeVisible({ timeout: 15_000 });
 
     await selectOptionAt(page, '#drop_station_id', 1);
@@ -262,6 +300,7 @@ export async function reconcileTripMovement(
         .locator('form[action*="/drops"]')
         .getByRole('button', { name: 'Add drop' })
         .click();
+    await confirmOwnFleetDialog(page, 'Add Drop');
     await expect(page.locator('form[action*="/drops"]')).toBeVisible();
 
     await page
@@ -280,6 +319,7 @@ export async function reconcileTripMovement(
         .locator('form[action*="/allocations"]')
         .getByRole('button', { name: 'Save allocation' })
         .click();
+    await confirmOwnFleetDialog(page, /^(Save|Update) Allocation$/);
 }
 
 export async function dispatchAndCompleteTrip(
@@ -292,18 +332,21 @@ export async function dispatchAndCompleteTrip(
     if ((await activityTab.count()) > 0) {
         await activityTab.click();
     }
-    await page.locator('#starting_odometer').fill(startingOdometer);
     await page.getByRole('button', { name: 'Dispatch trip' }).click();
+    await page.locator('#trip-movement-odometer').fill(startingOdometer);
+    await confirmOwnFleetDialog(page, 'Confirm Dispatch');
     await expect(
         page.getByRole('button', { name: 'Complete trip' }),
     ).toBeVisible({ timeout: 20_000 });
 
-    await page.locator('#ending_odometer').fill(endingOdometer);
     await page.getByRole('button', { name: 'Complete trip' }).click();
+    await page.locator('#trip-movement-odometer').fill(endingOdometer);
+    await confirmOwnFleetDialog(page, 'Confirm Delivery');
     await expect(
         page
             .locator('[data-status="completed"]')
-            .or(page.getByText('Completed')),
+            .or(page.getByText('Completed'))
+            .first(),
     ).toBeVisible({ timeout: 20_000 });
 }
 
@@ -394,6 +437,7 @@ export async function addDieselExpense(page: Page): Promise<void> {
     await expenseForm
         .getByRole('button', { name: /Save expense|Add expense/i })
         .click();
+    await confirmOwnFleetDialog(page, 'Record Diesel Expense');
     await expect(page.getByText(/40(?:\.000)?|Diesel/i).first()).toBeVisible({
         timeout: 15_000,
     });

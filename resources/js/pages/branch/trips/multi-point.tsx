@@ -1,6 +1,19 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, Route, Wallet } from 'lucide-react';
+import { useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
+import {
+    OwnFleetTripPointEntryDialog,
+    OwnFleetTripPointRemovalDialog,
+    type TripPointEntry,
+    type TripPointRemoval,
+} from '@/components/ownfleet/ownfleet-trip-action-dialogs';
+import {
+    confirmOnSubmit,
+    tripStatusLabel,
+    tripTypeLabel,
+    type OwnFleetTripSubject,
+} from '@/components/ownfleet/ownfleet-trip-confirmation-shared';
 import {
     TripDetailCard,
     TripDetailPage,
@@ -20,7 +33,12 @@ import {
 type Trip = {
     id: string;
     status: string;
+    trip_type?: string;
     lr_number: string | null;
+    lr_freight_total: string | null;
+    bilties?: Array<{ id: string; lr_number: string }>;
+    departure_at: string | null;
+    starting_odometer: string | null;
     from_station_name: string | null;
     to_station_name: string | null;
     vehicle: { id: string; registration_number: string } | null;
@@ -51,8 +69,9 @@ type Movements = {
         trip_pickup_id: string;
         trip_drop_id: string;
         allocation_weight: string;
-        rate: string;
-        freight: string;
+        rate: string | null;
+        freight: string | null;
+        distance?: string | null;
     }>;
 };
 
@@ -67,7 +86,7 @@ type Props = {
             remaining: string;
             reconciled: boolean;
         }>;
-        total_freight: string;
+        total_freight: string | null;
         all_reconciled: boolean;
         freight_positive: boolean;
         completion_ready: boolean;
@@ -79,6 +98,7 @@ type Props = {
     };
     permissions: {
         can_edit: boolean;
+        can_view_freight: boolean;
     };
     urls: {
         show: string;
@@ -92,21 +112,6 @@ type Props = {
         remove_allocation: string;
     };
 };
-
-function statusLabel(status: string): string {
-    switch (status) {
-        case 'in_progress':
-            return 'In Progress';
-        case 'pending':
-            return 'Pending';
-        case 'completed':
-            return 'Completed';
-        case 'cancelled':
-            return 'Cancelled';
-        default:
-            return status;
-    }
-}
 
 export default function TripMultiPoint({
     trip,
@@ -126,6 +131,28 @@ export default function TripMultiPoint({
     const routeLabel = [trip.from_station_name, trip.to_station_name]
         .filter(Boolean)
         .join(' → ');
+    const [pointEntry, setPointEntry] = useState<TripPointEntry | null>(null);
+    const [pointRemoval, setPointRemoval] = useState<TripPointRemoval | null>(
+        null,
+    );
+    const canViewFreight = permissions.can_view_freight;
+    const tripSubject: OwnFleetTripSubject = {
+        biltyNumbers:
+            trip.bilties && trip.bilties.length > 0
+                ? trip.bilties.map((bilty) => bilty.lr_number)
+                : [trip.lr_number ?? '—'],
+        tripTypeLabel: tripTypeLabel(trip.trip_type),
+        statusLabel: tripStatusLabel(trip.status),
+        vehicle: trip.vehicle?.registration_number ?? null,
+        driver: trip.driver?.name ?? null,
+        from: trip.from_station_name,
+        to: trip.to_station_name,
+        departureAt: trip.departure_at,
+        startingOdometer: trip.starting_odometer,
+        freightTotal: canViewFreight ? trip.lr_freight_total : null,
+    };
+    const confirmPointEntry = (kind: TripPointEntry['kind']) =>
+        confirmOnSubmit((form) => setPointEntry({ kind, form }));
 
     return (
         <>
@@ -184,7 +211,7 @@ export default function TripMultiPoint({
                             title="Operation"
                             badges={
                                 <WorkspaceStatusBadge
-                                    status={statusLabel(trip.status)}
+                                    status={tripStatusLabel(trip.status)}
                                 />
                             }
                         >
@@ -282,24 +309,19 @@ export default function TripMultiPoint({
                                                         type="button"
                                                         size="sm"
                                                         variant="destructive"
-                                                        onClick={() => {
-                                                            if (
-                                                                !window.confirm(
-                                                                    'Remove this pickup and its allocations?',
-                                                                )
-                                                            ) {
-                                                                return;
-                                                            }
-                                                            router.delete(
-                                                                urls.remove_pickup!.replace(
+                                                        onClick={() =>
+                                                            setPointRemoval({
+                                                                kind: 'pickup',
+                                                                id: pickup.id,
+                                                                url: (
+                                                                    urls.remove_pickup ??
+                                                                    ''
+                                                                ).replace(
                                                                     'PICKUP_ID',
                                                                     pickup.id,
                                                                 ),
-                                                                {
-                                                                    preserveScroll: true,
-                                                                },
-                                                            );
-                                                        }}
+                                                            })
+                                                        }
                                                     >
                                                         Remove
                                                     </Button>
@@ -310,114 +332,100 @@ export default function TripMultiPoint({
                                 </ul>
                             )}
                             {mutable ? (
-                                <Form
+                                <form
                                     action={urls.add_pickup}
                                     method="post"
+                                    onSubmit={confirmPointEntry('pickup')}
                                     className="grid gap-2 rounded-md border border-dashed border-border p-3"
                                 >
-                                    {({ processing }) => (
-                                        <>
-                                            <div className="space-y-1">
-                                                <Label
-                                                    htmlFor="pickup_station_id"
-                                                    required
-                                                >
-                                                    Pickup station
-                                                </Label>
-                                                <select
-                                                    id="pickup_station_id"
-                                                    name="station_id"
-                                                    required
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                    defaultValue=""
-                                                >
-                                                    <option value="" disabled>
-                                                        Station
+                                    <div className="space-y-1">
+                                        <Label
+                                            htmlFor="pickup_station_id"
+                                            required
+                                        >
+                                            Pickup station
+                                        </Label>
+                                        <select
+                                            id="pickup_station_id"
+                                            name="station_id"
+                                            required
+                                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                            defaultValue=""
+                                        >
+                                            <option value="" disabled>
+                                                Station
+                                            </option>
+                                            {formOptions.stations.map(
+                                                (station) => (
+                                                    <option
+                                                        key={station.id}
+                                                        value={station.id}
+                                                    >
+                                                        {station.name}
                                                     </option>
-                                                    {formOptions.stations.map(
-                                                        (station) => (
-                                                            <option
-                                                                key={station.id}
-                                                                value={
-                                                                    station.id
-                                                                }
-                                                            >
-                                                                {station.name}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
-                                            </div>
-                                            <select
-                                                name="consignor_party_id"
-                                                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                defaultValue=""
+                                                ),
+                                            )}
+                                        </select>
+                                    </div>
+                                    <select
+                                        name="consignor_party_id"
+                                        className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                        defaultValue=""
+                                    >
+                                        <option value="">
+                                            Consignor (optional)
+                                        </option>
+                                        {formOptions.consignors.map((party) => (
+                                            <option
+                                                key={party.id}
+                                                value={party.id}
                                             >
-                                                <option value="">
-                                                    Consignor (optional)
-                                                </option>
-                                                {formOptions.consignors.map(
-                                                    (party) => (
-                                                        <option
-                                                            key={party.id}
-                                                            value={party.id}
-                                                        >
-                                                            {party.name}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </select>
-                                            <Input
-                                                name="goods_description"
-                                                placeholder="Goods"
-                                            />
-                                            <div className="space-y-1">
-                                                <Label
-                                                    htmlFor="pickup_weight"
-                                                    required
-                                                >
-                                                    Weight (MT)
-                                                </Label>
-                                                <Input
-                                                    id="pickup_weight"
-                                                    name="weight"
-                                                    type="number"
-                                                    step="0.001"
-                                                    min="0.001"
-                                                    required
-                                                    placeholder="Weight (MT)"
-                                                    aria-label="Pickup weight in MT"
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <Label
-                                                    htmlFor="pickup_date"
-                                                    required
-                                                >
-                                                    Pickup date
-                                                </Label>
-                                                <Input
-                                                    id="pickup_date"
-                                                    name="pickup_date"
-                                                    type="date"
-                                                    required
-                                                />
-                                            </div>
-                                            {errors?.weight ? (
-                                                <p className="text-sm text-destructive">
-                                                    {errors.weight}
-                                                </p>
-                                            ) : null}
-                                            <Button
-                                                type="submit"
-                                                disabled={processing}
-                                                className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
-                                            >
-                                                Add pickup
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
+                                                {party.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <Input
+                                        name="goods_description"
+                                        placeholder="Goods"
+                                    />
+                                    <div className="space-y-1">
+                                        <Label htmlFor="pickup_weight" required>
+                                            Weight (MT)
+                                        </Label>
+                                        <Input
+                                            id="pickup_weight"
+                                            name="weight"
+                                            type="number"
+                                            step="0.001"
+                                            min="0.001"
+                                            required
+                                            placeholder="Weight (MT)"
+                                            aria-label="Pickup weight in MT"
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="pickup_date" required>
+                                            Pickup date
+                                        </Label>
+                                        <Input
+                                            id="pickup_date"
+                                            name="pickup_date"
+                                            type="date"
+                                            required
+                                        />
+                                    </div>
+                                    {errors?.weight ? (
+                                        <p className="text-sm text-destructive">
+                                            {errors.weight}
+                                        </p>
+                                    ) : null}
+                                    <Button
+                                        type="submit"
+                                        className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
+                                    >
+                                        Add pickup
+                                    </Button>
+                                </form>
                             ) : null}
                         </div>
 
@@ -452,24 +460,19 @@ export default function TripMultiPoint({
                                                         type="button"
                                                         size="sm"
                                                         variant="destructive"
-                                                        onClick={() => {
-                                                            if (
-                                                                !window.confirm(
-                                                                    'Remove this drop and its allocations?',
-                                                                )
-                                                            ) {
-                                                                return;
-                                                            }
-                                                            router.delete(
-                                                                urls.remove_drop!.replace(
+                                                        onClick={() =>
+                                                            setPointRemoval({
+                                                                kind: 'drop',
+                                                                id: drop.id,
+                                                                url: (
+                                                                    urls.remove_drop ??
+                                                                    ''
+                                                                ).replace(
                                                                     'DROP_ID',
                                                                     drop.id,
                                                                 ),
-                                                                {
-                                                                    preserveScroll: true,
-                                                                },
-                                                            );
-                                                        }}
+                                                            })
+                                                        }
                                                     >
                                                         Remove
                                                     </Button>
@@ -480,69 +483,58 @@ export default function TripMultiPoint({
                                 </ul>
                             )}
                             {mutable ? (
-                                <Form
+                                <form
                                     action={urls.add_drop}
                                     method="post"
+                                    onSubmit={confirmPointEntry('drop')}
                                     className="grid gap-2 rounded-md border border-dashed border-border p-3"
                                 >
-                                    {({ processing }) => (
-                                        <>
-                                            <Label
-                                                htmlFor="drop_station_id"
-                                                required
+                                    <Label htmlFor="drop_station_id" required>
+                                        Drop station
+                                    </Label>
+                                    <select
+                                        id="drop_station_id"
+                                        name="station_id"
+                                        required
+                                        className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                        defaultValue=""
+                                    >
+                                        <option value="" disabled>
+                                            Station
+                                        </option>
+                                        {formOptions.stations.map((station) => (
+                                            <option
+                                                key={station.id}
+                                                value={station.id}
                                             >
-                                                Drop station
-                                            </Label>
-                                            <select
-                                                id="drop_station_id"
-                                                name="station_id"
-                                                required
-                                                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                defaultValue=""
+                                                {station.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <select
+                                        name="consignee_party_id"
+                                        className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                        defaultValue=""
+                                    >
+                                        <option value="">
+                                            Consignee (optional)
+                                        </option>
+                                        {formOptions.consignees.map((party) => (
+                                            <option
+                                                key={party.id}
+                                                value={party.id}
                                             >
-                                                <option value="" disabled>
-                                                    Station
-                                                </option>
-                                                {formOptions.stations.map(
-                                                    (station) => (
-                                                        <option
-                                                            key={station.id}
-                                                            value={station.id}
-                                                        >
-                                                            {station.name}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </select>
-                                            <select
-                                                name="consignee_party_id"
-                                                className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                defaultValue=""
-                                            >
-                                                <option value="">
-                                                    Consignee (optional)
-                                                </option>
-                                                {formOptions.consignees.map(
-                                                    (party) => (
-                                                        <option
-                                                            key={party.id}
-                                                            value={party.id}
-                                                        >
-                                                            {party.name}
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </select>
-                                            <Button
-                                                type="submit"
-                                                disabled={processing}
-                                                className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
-                                            >
-                                                Add drop
-                                            </Button>
-                                        </>
-                                    )}
-                                </Form>
+                                                {party.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <Button
+                                        type="submit"
+                                        className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
+                                    >
+                                        Add drop
+                                    </Button>
+                                </form>
                             ) : null}
                         </div>
                     </div>
@@ -655,27 +647,22 @@ export default function TripMultiPoint({
                                                         </td>
                                                         {mutable ? (
                                                             <td className="px-3 py-2 text-right">
-                                                                <Form
-                                                                    action={
-                                                                        removeUrl
+                                                                <Button
+                                                                    type="button"
+                                                                    variant="destructive"
+                                                                    size="sm"
+                                                                    onClick={() =>
+                                                                        setPointRemoval(
+                                                                            {
+                                                                                kind: 'allocation',
+                                                                                id: allocation.id,
+                                                                                url: removeUrl,
+                                                                            },
+                                                                        )
                                                                     }
-                                                                    method="delete"
                                                                 >
-                                                                    {({
-                                                                        processing,
-                                                                    }) => (
-                                                                        <Button
-                                                                            type="submit"
-                                                                            variant="destructive"
-                                                                            size="sm"
-                                                                            disabled={
-                                                                                processing
-                                                                            }
-                                                                        >
-                                                                            Remove
-                                                                        </Button>
-                                                                    )}
-                                                                </Form>
+                                                                    Remove
+                                                                </Button>
                                                             </td>
                                                         ) : null}
                                                     </tr>
@@ -690,137 +677,117 @@ export default function TripMultiPoint({
                         {mutable &&
                         movements.pickups.length > 0 &&
                         movements.drops.length > 0 ? (
-                            <Form
+                            <form
                                 action={urls.upsert_allocation}
                                 method="post"
+                                onSubmit={confirmPointEntry('allocation')}
                                 className="grid gap-2 rounded-md border border-dashed border-border p-3 md:grid-cols-2"
                             >
-                                {({ processing }) => (
-                                    <>
-                                        <div className="grid gap-1 md:col-span-2">
-                                            <Label>
-                                                Add / update allocation
-                                            </Label>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label
-                                                htmlFor="mp_trip_pickup_id"
-                                                required
+                                <div className="grid gap-1 md:col-span-2">
+                                    <Label>Add / update allocation</Label>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="mp_trip_pickup_id" required>
+                                        Pickup
+                                    </Label>
+                                    <select
+                                        id="mp_trip_pickup_id"
+                                        name="trip_pickup_id"
+                                        required
+                                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        defaultValue=""
+                                    >
+                                        <option value="" disabled>
+                                            Pickup
+                                        </option>
+                                        {movements.pickups.map((pickup) => (
+                                            <option
+                                                key={pickup.id}
+                                                value={pickup.id}
                                             >
-                                                Pickup
-                                            </Label>
-                                            <select
-                                                id="mp_trip_pickup_id"
-                                                name="trip_pickup_id"
-                                                required
-                                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                defaultValue=""
+                                                #{pickup.position}{' '}
+                                                {pickup.station_name} (
+                                                {formatKgAsMt(pickup.weight)})
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="mp_trip_drop_id" required>
+                                        Drop
+                                    </Label>
+                                    <select
+                                        id="mp_trip_drop_id"
+                                        name="trip_drop_id"
+                                        required
+                                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                        defaultValue=""
+                                    >
+                                        <option value="" disabled>
+                                            Drop
+                                        </option>
+                                        {movements.drops.map((drop) => (
+                                            <option
+                                                key={drop.id}
+                                                value={drop.id}
                                             >
-                                                <option value="" disabled>
-                                                    Pickup
-                                                </option>
-                                                {movements.pickups.map(
-                                                    (pickup) => (
-                                                        <option
-                                                            key={pickup.id}
-                                                            value={pickup.id}
-                                                        >
-                                                            #{pickup.position}{' '}
-                                                            {
-                                                                pickup.station_name
-                                                            }{' '}
-                                                            (
-                                                            {formatKgAsMt(
-                                                                pickup.weight,
-                                                            )}
-                                                            )
-                                                        </option>
-                                                    ),
-                                                )}
-                                            </select>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label
-                                                htmlFor="mp_trip_drop_id"
-                                                required
-                                            >
-                                                Drop
-                                            </Label>
-                                            <select
-                                                id="mp_trip_drop_id"
-                                                name="trip_drop_id"
-                                                required
-                                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                defaultValue=""
-                                            >
-                                                <option value="" disabled>
-                                                    Drop
-                                                </option>
-                                                {movements.drops.map((drop) => (
-                                                    <option
-                                                        key={drop.id}
-                                                        value={drop.id}
-                                                    >
-                                                        #{drop.position}{' '}
-                                                        {drop.station_name}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </div>
-                                        <div className="space-y-1">
-                                            <Label
-                                                htmlFor="mp_allocation_weight"
-                                                required
-                                            >
-                                                Allocation weight (MT)
-                                            </Label>
-                                            <Input
-                                                id="mp_allocation_weight"
-                                                name="allocation_weight"
-                                                type="number"
-                                                step="0.001"
-                                                min="0.001"
-                                                required
-                                                placeholder="Allocation weight (MT)"
-                                                aria-label="Allocation weight in MT"
-                                            />
-                                        </div>
-                                        <Input
-                                            name="rate"
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            placeholder="Rate (may be 0)"
-                                        />
-                                        <Input
-                                            name="freight"
-                                            type="number"
-                                            step="0.01"
-                                            min="0"
-                                            placeholder="Freight (may be 0)"
-                                        />
-                                        <Input
-                                            name="distance"
-                                            type="number"
-                                            step="0.1"
-                                            min="0"
-                                            placeholder="Distance (optional)"
-                                        />
-                                        {errors?.allocation_weight ? (
-                                            <p className="text-sm text-destructive md:col-span-2">
-                                                {errors.allocation_weight}
-                                            </p>
-                                        ) : null}
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}
-                                            className="bg-[#2FB36F] text-white hover:bg-[#279960] md:col-span-2"
-                                        >
-                                            Save allocation
-                                        </Button>
-                                    </>
-                                )}
-                            </Form>
+                                                #{drop.position}{' '}
+                                                {drop.station_name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="space-y-1">
+                                    <Label
+                                        htmlFor="mp_allocation_weight"
+                                        required
+                                    >
+                                        Allocation weight (MT)
+                                    </Label>
+                                    <Input
+                                        id="mp_allocation_weight"
+                                        name="allocation_weight"
+                                        type="number"
+                                        step="0.001"
+                                        min="0.001"
+                                        required
+                                        placeholder="Allocation weight (MT)"
+                                        aria-label="Allocation weight in MT"
+                                    />
+                                </div>
+                                <Input
+                                    name="rate"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    placeholder="Rate (may be 0)"
+                                />
+                                <Input
+                                    name="freight"
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    placeholder="Freight (may be 0)"
+                                />
+                                <Input
+                                    name="distance"
+                                    type="number"
+                                    step="0.1"
+                                    min="0"
+                                    placeholder="Distance (optional)"
+                                />
+                                {errors?.allocation_weight ? (
+                                    <p className="text-sm text-destructive md:col-span-2">
+                                        {errors.allocation_weight}
+                                    </p>
+                                ) : null}
+                                <Button
+                                    type="submit"
+                                    className="bg-[#2FB36F] text-white hover:bg-[#279960] md:col-span-2"
+                                >
+                                    Save allocation
+                                </Button>
+                            </form>
                         ) : null}
 
                         <div className="flex flex-wrap gap-2 pt-2">
@@ -838,6 +805,29 @@ export default function TripMultiPoint({
                     </div>
                 </LrfSection>
             </LrfPage>
+
+            {pointEntry ? (
+                <OwnFleetTripPointEntryDialog
+                    entry={pointEntry}
+                    subject={tripSubject}
+                    movements={movements}
+                    reconciliation={reconciliation}
+                    options={formOptions}
+                    canViewFreight={canViewFreight}
+                    onClose={() => setPointEntry(null)}
+                />
+            ) : null}
+
+            {pointRemoval ? (
+                <OwnFleetTripPointRemovalDialog
+                    removal={pointRemoval}
+                    subject={tripSubject}
+                    movements={movements}
+                    totalFreight={reconciliation.total_freight}
+                    canViewFreight={canViewFreight}
+                    onClose={() => setPointRemoval(null)}
+                />
+            ) : null}
         </>
     );
 }

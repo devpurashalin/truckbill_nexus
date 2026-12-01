@@ -1,4 +1,4 @@
-import { Form, Head, Link, router, usePage } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { ArrowLeft, FileText, Route, Wallet } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
@@ -7,6 +7,26 @@ import {
     DocumentSectionList,
     type DocumentDrawerProps,
 } from '@/components/masters/document-drawer';
+import {
+    OwnFleetTripCancelDialog,
+    OwnFleetTripDeleteDialog,
+    OwnFleetTripMovementDialog,
+    OwnFleetTripPointEntryDialog,
+    OwnFleetTripPointRemovalDialog,
+    type OwnFleetTripMovementKind,
+    type TripPointEntry,
+    type TripPointRemoval,
+} from '@/components/ownfleet/ownfleet-trip-action-dialogs';
+import {
+    confirmOnSubmit,
+    tripStatusLabel,
+    tripTypeLabel,
+    type OwnFleetTripSubject,
+} from '@/components/ownfleet/ownfleet-trip-confirmation-shared';
+import {
+    OwnFleetExpenseConfirmDialog,
+    OwnFleetExpenseRemoveDialog,
+} from '@/components/ownfleet/ownfleet-trip-finance-dialogs';
 import {
     TripDetailCard,
     TripDetailLayout,
@@ -146,6 +166,7 @@ type Props = {
         can_complete: boolean;
         can_cancel?: boolean;
         can_delete?: boolean;
+        can_view_freight: boolean;
     };
     urls: {
         index: string;
@@ -188,21 +209,6 @@ type Props = {
     };
 };
 
-function statusLabel(status: string): string {
-    switch (status) {
-        case 'in_progress':
-            return 'In Progress';
-        case 'pending':
-            return 'Pending';
-        case 'completed':
-            return 'Completed';
-        case 'cancelled':
-            return 'Cancelled';
-        default:
-            return status;
-    }
-}
-
 function expenseTableHeaders(mutable: boolean): string[] {
     const headers = [
         'Date',
@@ -238,7 +244,54 @@ export default function TripShow({
         permissions.can_edit &&
         (trip.status === 'pending' || trip.status === 'in_progress');
     const [docsOpen, setDocsOpen] = useState(false);
+    const [pointEntry, setPointEntry] = useState<TripPointEntry | null>(null);
+    const [pointRemoval, setPointRemoval] = useState<TripPointRemoval | null>(
+        null,
+    );
+    const [expenseForm, setExpenseForm] = useState<HTMLFormElement | null>(
+        null,
+    );
+    const [expenseToRemove, setExpenseToRemove] = useState<ExpenseRow | null>(
+        null,
+    );
+    const [movementKind, setMovementKind] =
+        useState<OwnFleetTripMovementKind | null>(null);
+    const [tripAction, setTripAction] = useState<'cancel' | 'delete' | null>(
+        null,
+    );
     const expensesSectionRef = useRef<HTMLDivElement>(null);
+    const canViewFreight = permissions.can_view_freight;
+    const tripSubject: OwnFleetTripSubject = {
+        biltyNumbers:
+            trip.bilties && trip.bilties.length > 0
+                ? trip.bilties.map((bilty) => bilty.lr_number)
+                : [trip.lr_number ?? '—'],
+        tripTypeLabel: tripTypeLabel(trip.trip_type),
+        statusLabel: tripStatusLabel(trip.status),
+        vehicle: trip.vehicle?.registration_number ?? null,
+        driver: trip.driver?.name ?? null,
+        from: trip.from_station_name,
+        to: trip.to_station_name,
+        departureAt: trip.departure_at,
+        startingOdometer: trip.starting_odometer,
+        freightTotal: canViewFreight ? trip.lr_freight_total : null,
+    };
+    const expenseTotals = {
+        total_expenses: canViewFreight ? profit.total_expenses : null,
+        trip_profit: canViewFreight ? profit.trip_profit : null,
+        planned_diesel_amount: profit.planned_diesel_amount,
+    };
+    const confirmPointEntry = (kind: TripPointEntry['kind']) =>
+        confirmOnSubmit((form) => setPointEntry({ kind, form }));
+    const cancelUrl =
+        permissions.can_cancel &&
+        (trip.status === 'pending' || trip.status === 'in_progress')
+            ? (urls.cancel ?? null)
+            : null;
+    const destroyUrl =
+        permissions.can_delete && trip.status === 'pending'
+            ? (urls.destroy ?? null)
+            : null;
 
     const dieselLitresTotal = useMemo(() => {
         return expenses.reduce((sum, expense) => {
@@ -374,7 +427,9 @@ export default function TripShow({
                                             />
                                         ) : null}
                                         <WorkspaceStatusBadge
-                                            status={statusLabel(trip.status)}
+                                            status={tripStatusLabel(
+                                                trip.status,
+                                            )}
                                         />
                                     </div>
                                 }
@@ -423,7 +478,7 @@ export default function TripShow({
                                     />
                                     <TripInfoItem
                                         label="Status"
-                                        value={statusLabel(trip.status)}
+                                        value={tripStatusLabel(trip.status)}
                                     />
                                     <TripInfoItem
                                         label="From"
@@ -754,27 +809,21 @@ export default function TripShow({
                                                                         type="button"
                                                                         size="sm"
                                                                         variant="destructive"
-                                                                        onClick={() => {
-                                                                            const removePickupUrl =
-                                                                                urls.remove_pickup;
-                                                                            if (
-                                                                                !removePickupUrl ||
-                                                                                !window.confirm(
-                                                                                    'Remove this pickup and its allocations?',
-                                                                                )
-                                                                            ) {
-                                                                                return;
-                                                                            }
-                                                                            router.delete(
-                                                                                removePickupUrl.replace(
-                                                                                    'PICKUP_ID',
-                                                                                    pickup.id,
-                                                                                ),
+                                                                        onClick={() =>
+                                                                            setPointRemoval(
                                                                                 {
-                                                                                    preserveScroll: true,
+                                                                                    kind: 'pickup',
+                                                                                    id: pickup.id,
+                                                                                    url: (
+                                                                                        urls.remove_pickup ??
+                                                                                        ''
+                                                                                    ).replace(
+                                                                                        'PICKUP_ID',
+                                                                                        pickup.id,
+                                                                                    ),
                                                                                 },
-                                                                            );
-                                                                        }}
+                                                                            )
+                                                                        }
                                                                     >
                                                                         Remove
                                                                     </Button>
@@ -786,132 +835,119 @@ export default function TripShow({
                                             </ul>
                                         )}
                                         {mutable ? (
-                                            <Form
+                                            <form
                                                 action={urls.add_pickup}
                                                 method="post"
+                                                onSubmit={confirmPointEntry(
+                                                    'pickup',
+                                                )}
                                                 className="grid gap-2 rounded-md border border-dashed border-border p-3"
                                             >
-                                                {({ processing }) => (
-                                                    <>
-                                                        <div className="space-y-1">
-                                                            <Label
-                                                                htmlFor="pickup_station_id"
-                                                                required
-                                                            >
-                                                                Pickup station
-                                                            </Label>
-                                                            <select
-                                                                id="pickup_station_id"
-                                                                name="station_id"
-                                                                required
-                                                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                                defaultValue=""
-                                                            >
+                                                <div className="space-y-1">
+                                                    <Label
+                                                        htmlFor="pickup_station_id"
+                                                        required
+                                                    >
+                                                        Pickup station
+                                                    </Label>
+                                                    <select
+                                                        id="pickup_station_id"
+                                                        name="station_id"
+                                                        required
+                                                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                                        defaultValue=""
+                                                    >
+                                                        <option
+                                                            value=""
+                                                            disabled
+                                                        >
+                                                            Station
+                                                        </option>
+                                                        {formOptions.stations.map(
+                                                            (station) => (
                                                                 <option
-                                                                    value=""
-                                                                    disabled
+                                                                    key={
+                                                                        station.id
+                                                                    }
+                                                                    value={
+                                                                        station.id
+                                                                    }
                                                                 >
-                                                                    Station
+                                                                    {
+                                                                        station.name
+                                                                    }
                                                                 </option>
-                                                                {formOptions.stations.map(
-                                                                    (
-                                                                        station,
-                                                                    ) => (
-                                                                        <option
-                                                                            key={
-                                                                                station.id
-                                                                            }
-                                                                            value={
-                                                                                station.id
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                station.name
-                                                                            }
-                                                                        </option>
-                                                                    ),
-                                                                )}
-                                                            </select>
-                                                        </div>
-                                                        <select
-                                                            name="consignor_party_id"
-                                                            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                            defaultValue=""
-                                                        >
-                                                            <option value="">
-                                                                Consignor
-                                                                (optional)
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                </div>
+                                                <select
+                                                    name="consignor_party_id"
+                                                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                                    defaultValue=""
+                                                >
+                                                    <option value="">
+                                                        Consignor (optional)
+                                                    </option>
+                                                    {formOptions.consignors.map(
+                                                        (party) => (
+                                                            <option
+                                                                key={party.id}
+                                                                value={party.id}
+                                                            >
+                                                                {party.name}
                                                             </option>
-                                                            {formOptions.consignors.map(
-                                                                (party) => (
-                                                                    <option
-                                                                        key={
-                                                                            party.id
-                                                                        }
-                                                                        value={
-                                                                            party.id
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            party.name
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                        <Input
-                                                            name="goods_description"
-                                                            placeholder="Goods"
-                                                        />
-                                                        <div className="space-y-1">
-                                                            <Label
-                                                                htmlFor="show_pickup_weight"
-                                                                required
-                                                            >
-                                                                Weight (MT)
-                                                            </Label>
-                                                            <Input
-                                                                id="show_pickup_weight"
-                                                                name="weight"
-                                                                type="number"
-                                                                step="0.001"
-                                                                min="0.001"
-                                                                required
-                                                                placeholder="Weight (MT)"
-                                                                aria-label="Pickup weight in MT"
-                                                            />
-                                                        </div>
-                                                        <div className="space-y-1">
-                                                            <Label
-                                                                htmlFor="show_pickup_date"
-                                                                required
-                                                            >
-                                                                Pickup date
-                                                            </Label>
-                                                            <Input
-                                                                id="show_pickup_date"
-                                                                name="pickup_date"
-                                                                type="date"
-                                                                required
-                                                            />
-                                                        </div>
-                                                        {errors?.weight ? (
-                                                            <p className="text-sm text-destructive">
-                                                                {errors.weight}
-                                                            </p>
-                                                        ) : null}
-                                                        <Button
-                                                            type="submit"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                            className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
-                                                        >
-                                                            Add pickup
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </Form>
+                                                        ),
+                                                    )}
+                                                </select>
+                                                <Input
+                                                    name="goods_description"
+                                                    placeholder="Goods"
+                                                />
+                                                <div className="space-y-1">
+                                                    <Label
+                                                        htmlFor="show_pickup_weight"
+                                                        required
+                                                    >
+                                                        Weight (MT)
+                                                    </Label>
+                                                    <Input
+                                                        id="show_pickup_weight"
+                                                        name="weight"
+                                                        type="number"
+                                                        step="0.001"
+                                                        min="0.001"
+                                                        required
+                                                        placeholder="Weight (MT)"
+                                                        aria-label="Pickup weight in MT"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label
+                                                        htmlFor="show_pickup_date"
+                                                        required
+                                                    >
+                                                        Pickup date
+                                                    </Label>
+                                                    <Input
+                                                        id="show_pickup_date"
+                                                        name="pickup_date"
+                                                        type="date"
+                                                        required
+                                                    />
+                                                </div>
+                                                {errors?.weight ? (
+                                                    <p className="text-sm text-destructive">
+                                                        {errors.weight}
+                                                    </p>
+                                                ) : null}
+                                                <Button
+                                                    type="submit"
+                                                    className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
+                                                >
+                                                    Add pickup
+                                                </Button>
+                                            </form>
                                         ) : null}
                                     </div>
 
@@ -952,27 +988,21 @@ export default function TripShow({
                                                                     type="button"
                                                                     size="sm"
                                                                     variant="destructive"
-                                                                    onClick={() => {
-                                                                        const removeDropUrl =
-                                                                            urls.remove_drop;
-                                                                        if (
-                                                                            !removeDropUrl ||
-                                                                            !window.confirm(
-                                                                                'Remove this drop and its allocations?',
-                                                                            )
-                                                                        ) {
-                                                                            return;
-                                                                        }
-                                                                        router.delete(
-                                                                            removeDropUrl.replace(
-                                                                                'DROP_ID',
-                                                                                drop.id,
-                                                                            ),
+                                                                    onClick={() =>
+                                                                        setPointRemoval(
                                                                             {
-                                                                                preserveScroll: true,
+                                                                                kind: 'drop',
+                                                                                id: drop.id,
+                                                                                url: (
+                                                                                    urls.remove_drop ??
+                                                                                    ''
+                                                                                ).replace(
+                                                                                    'DROP_ID',
+                                                                                    drop.id,
+                                                                                ),
                                                                             },
-                                                                        );
-                                                                    }}
+                                                                        )
+                                                                    }
                                                                 >
                                                                     Remove
                                                                 </Button>
@@ -983,87 +1013,69 @@ export default function TripShow({
                                             </ul>
                                         )}
                                         {mutable ? (
-                                            <Form
+                                            <form
                                                 action={urls.add_drop}
                                                 method="post"
+                                                onSubmit={confirmPointEntry(
+                                                    'drop',
+                                                )}
                                                 className="grid gap-2 rounded-md border border-dashed border-border p-3"
                                             >
-                                                {({ processing }) => (
-                                                    <>
-                                                        <Label
-                                                            htmlFor="drop_station_id"
-                                                            required
-                                                        >
-                                                            Drop station
-                                                        </Label>
-                                                        <select
-                                                            id="drop_station_id"
-                                                            name="station_id"
-                                                            required
-                                                            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                            defaultValue=""
-                                                        >
+                                                <Label
+                                                    htmlFor="drop_station_id"
+                                                    required
+                                                >
+                                                    Drop station
+                                                </Label>
+                                                <select
+                                                    id="drop_station_id"
+                                                    name="station_id"
+                                                    required
+                                                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                                    defaultValue=""
+                                                >
+                                                    <option value="" disabled>
+                                                        Station
+                                                    </option>
+                                                    {formOptions.stations.map(
+                                                        (station) => (
                                                             <option
-                                                                value=""
-                                                                disabled
+                                                                key={station.id}
+                                                                value={
+                                                                    station.id
+                                                                }
                                                             >
-                                                                Station
+                                                                {station.name}
                                                             </option>
-                                                            {formOptions.stations.map(
-                                                                (station) => (
-                                                                    <option
-                                                                        key={
-                                                                            station.id
-                                                                        }
-                                                                        value={
-                                                                            station.id
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            station.name
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                        <select
-                                                            name="consignee_party_id"
-                                                            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                            defaultValue=""
-                                                        >
-                                                            <option value="">
-                                                                Consignee
-                                                                (optional)
+                                                        ),
+                                                    )}
+                                                </select>
+                                                <select
+                                                    name="consignee_party_id"
+                                                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                                    defaultValue=""
+                                                >
+                                                    <option value="">
+                                                        Consignee (optional)
+                                                    </option>
+                                                    {formOptions.consignees.map(
+                                                        (party) => (
+                                                            <option
+                                                                key={party.id}
+                                                                value={party.id}
+                                                            >
+                                                                {party.name}
                                                             </option>
-                                                            {formOptions.consignees.map(
-                                                                (party) => (
-                                                                    <option
-                                                                        key={
-                                                                            party.id
-                                                                        }
-                                                                        value={
-                                                                            party.id
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            party.name
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                        <Button
-                                                            type="submit"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                            className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
-                                                        >
-                                                            Add drop
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </Form>
+                                                        ),
+                                                    )}
+                                                </select>
+                                                <Button
+                                                    type="submit"
+                                                    className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
+                                                >
+                                                    Add drop
+                                                </Button>
+                                            </form>
                                         ) : null}
                                     </div>
                                 </div>
@@ -1176,27 +1188,22 @@ export default function TripShow({
                                                                     </td>
                                                                     {mutable ? (
                                                                         <td className="px-3 py-2 text-right">
-                                                                            <Form
-                                                                                action={
-                                                                                    removeUrl
+                                                                            <Button
+                                                                                type="button"
+                                                                                variant="destructive"
+                                                                                size="sm"
+                                                                                onClick={() =>
+                                                                                    setPointRemoval(
+                                                                                        {
+                                                                                            kind: 'allocation',
+                                                                                            id: allocation.id,
+                                                                                            url: removeUrl,
+                                                                                        },
+                                                                                    )
                                                                                 }
-                                                                                method="delete"
                                                                             >
-                                                                                {({
-                                                                                    processing,
-                                                                                }) => (
-                                                                                    <Button
-                                                                                        type="submit"
-                                                                                        variant="destructive"
-                                                                                        size="sm"
-                                                                                        disabled={
-                                                                                            processing
-                                                                                        }
-                                                                                    >
-                                                                                        Remove
-                                                                                    </Button>
-                                                                                )}
-                                                                            </Form>
+                                                                                Remove
+                                                                            </Button>
                                                                         </td>
                                                                     ) : null}
                                                                 </tr>
@@ -1211,165 +1218,144 @@ export default function TripShow({
                                     {mutable &&
                                     movements.pickups.length > 0 &&
                                     movements.drops.length > 0 ? (
-                                        <Form
+                                        <form
                                             action={urls.upsert_allocation}
                                             method="post"
+                                            onSubmit={confirmPointEntry(
+                                                'allocation',
+                                            )}
                                             className="grid gap-2 rounded-md border border-dashed border-border p-3 md:grid-cols-2"
                                         >
-                                            {({ processing }) => (
-                                                <>
-                                                    <div className="grid gap-1 md:col-span-2">
-                                                        <Label>
-                                                            Add / update
-                                                            allocation
-                                                        </Label>
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label
-                                                            htmlFor="show_trip_pickup_id"
-                                                            required
-                                                        >
-                                                            Pickup
-                                                        </Label>
-                                                        <select
-                                                            id="show_trip_pickup_id"
-                                                            name="trip_pickup_id"
-                                                            required
-                                                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                            defaultValue=""
-                                                        >
+                                            <div className="grid gap-1 md:col-span-2">
+                                                <Label>
+                                                    Add / update allocation
+                                                </Label>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="show_trip_pickup_id"
+                                                    required
+                                                >
+                                                    Pickup
+                                                </Label>
+                                                <select
+                                                    id="show_trip_pickup_id"
+                                                    name="trip_pickup_id"
+                                                    required
+                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                                    defaultValue=""
+                                                >
+                                                    <option value="" disabled>
+                                                        Pickup
+                                                    </option>
+                                                    {movements.pickups.map(
+                                                        (pickup) => (
                                                             <option
-                                                                value=""
-                                                                disabled
+                                                                key={pickup.id}
+                                                                value={
+                                                                    pickup.id
+                                                                }
                                                             >
-                                                                Pickup
+                                                                #
+                                                                {
+                                                                    pickup.position
+                                                                }{' '}
+                                                                {
+                                                                    pickup.station_name
+                                                                }{' '}
+                                                                (
+                                                                {formatKgAsMt(
+                                                                    pickup.weight,
+                                                                )}
+                                                                )
                                                             </option>
-                                                            {movements.pickups.map(
-                                                                (pickup) => (
-                                                                    <option
-                                                                        key={
-                                                                            pickup.id
-                                                                        }
-                                                                        value={
-                                                                            pickup.id
-                                                                        }
-                                                                    >
-                                                                        #
-                                                                        {
-                                                                            pickup.position
-                                                                        }{' '}
-                                                                        {
-                                                                            pickup.station_name
-                                                                        }{' '}
-                                                                        (
-                                                                        {formatKgAsMt(
-                                                                            pickup.weight,
-                                                                        )}
-                                                                        )
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label
-                                                            htmlFor="show_trip_drop_id"
-                                                            required
-                                                        >
-                                                            Drop
-                                                        </Label>
-                                                        <select
-                                                            id="show_trip_drop_id"
-                                                            name="trip_drop_id"
-                                                            required
-                                                            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                            defaultValue=""
-                                                        >
+                                                        ),
+                                                    )}
+                                                </select>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="show_trip_drop_id"
+                                                    required
+                                                >
+                                                    Drop
+                                                </Label>
+                                                <select
+                                                    id="show_trip_drop_id"
+                                                    name="trip_drop_id"
+                                                    required
+                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                                    defaultValue=""
+                                                >
+                                                    <option value="" disabled>
+                                                        Drop
+                                                    </option>
+                                                    {movements.drops.map(
+                                                        (drop) => (
                                                             <option
-                                                                value=""
-                                                                disabled
+                                                                key={drop.id}
+                                                                value={drop.id}
                                                             >
-                                                                Drop
+                                                                #{drop.position}{' '}
+                                                                {
+                                                                    drop.station_name
+                                                                }
                                                             </option>
-                                                            {movements.drops.map(
-                                                                (drop) => (
-                                                                    <option
-                                                                        key={
-                                                                            drop.id
-                                                                        }
-                                                                        value={
-                                                                            drop.id
-                                                                        }
-                                                                    >
-                                                                        #
-                                                                        {
-                                                                            drop.position
-                                                                        }{' '}
-                                                                        {
-                                                                            drop.station_name
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                    </div>
-                                                    <div className="space-y-1">
-                                                        <Label
-                                                            htmlFor="show_allocation_weight"
-                                                            required
-                                                        >
-                                                            Allocation weight
-                                                            (MT)
-                                                        </Label>
-                                                        <Input
-                                                            id="show_allocation_weight"
-                                                            name="allocation_weight"
-                                                            type="number"
-                                                            step="0.001"
-                                                            min="0.001"
-                                                            required
-                                                            placeholder="Allocation weight (MT)"
-                                                            aria-label="Allocation weight in MT"
-                                                        />
-                                                    </div>
-                                                    <Input
-                                                        name="rate"
-                                                        type="number"
-                                                        step="0.01"
-                                                        min="0"
-                                                        placeholder="Rate (may be 0)"
-                                                    />
-                                                    <Input
-                                                        name="freight"
-                                                        type="number"
-                                                        step="0.01"
-                                                        min="0"
-                                                        placeholder="Freight (may be 0)"
-                                                    />
-                                                    <Input
-                                                        name="distance"
-                                                        type="number"
-                                                        step="0.1"
-                                                        min="0"
-                                                        placeholder="Distance (optional)"
-                                                    />
-                                                    {errors?.allocation_weight ? (
-                                                        <p className="text-sm text-destructive md:col-span-2">
-                                                            {
-                                                                errors.allocation_weight
-                                                            }
-                                                        </p>
-                                                    ) : null}
-                                                    <Button
-                                                        type="submit"
-                                                        disabled={processing}
-                                                        className="bg-[#2FB36F] text-white hover:bg-[#279960] md:col-span-2"
-                                                    >
-                                                        Save allocation
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </Form>
+                                                        ),
+                                                    )}
+                                                </select>
+                                            </div>
+                                            <div className="space-y-1">
+                                                <Label
+                                                    htmlFor="show_allocation_weight"
+                                                    required
+                                                >
+                                                    Allocation weight (MT)
+                                                </Label>
+                                                <Input
+                                                    id="show_allocation_weight"
+                                                    name="allocation_weight"
+                                                    type="number"
+                                                    step="0.001"
+                                                    min="0.001"
+                                                    required
+                                                    placeholder="Allocation weight (MT)"
+                                                    aria-label="Allocation weight in MT"
+                                                />
+                                            </div>
+                                            <Input
+                                                name="rate"
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                placeholder="Rate (may be 0)"
+                                            />
+                                            <Input
+                                                name="freight"
+                                                type="number"
+                                                step="0.01"
+                                                min="0"
+                                                placeholder="Freight (may be 0)"
+                                            />
+                                            <Input
+                                                name="distance"
+                                                type="number"
+                                                step="0.1"
+                                                min="0"
+                                                placeholder="Distance (optional)"
+                                            />
+                                            {errors?.allocation_weight ? (
+                                                <p className="text-sm text-destructive md:col-span-2">
+                                                    {errors.allocation_weight}
+                                                </p>
+                                            ) : null}
+                                            <Button
+                                                type="submit"
+                                                className="bg-[#2FB36F] text-white hover:bg-[#279960] md:col-span-2"
+                                            >
+                                                Save allocation
+                                            </Button>
+                                        </form>
                                     ) : null}
                                 </div>
                             </TripDetailCard>
@@ -1451,28 +1437,18 @@ export default function TripShow({
                                                     </td>
                                                     {mutable ? (
                                                         <td className="text-right">
-                                                            <Form
-                                                                action={urls.remove_expense.replace(
-                                                                    'EXPENSE_ID',
-                                                                    expense.id,
-                                                                )}
-                                                                method="delete"
+                                                            <Button
+                                                                type="button"
+                                                                variant="destructive"
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    setExpenseToRemove(
+                                                                        expense,
+                                                                    )
+                                                                }
                                                             >
-                                                                {({
-                                                                    processing,
-                                                                }) => (
-                                                                    <Button
-                                                                        type="submit"
-                                                                        variant="destructive"
-                                                                        size="sm"
-                                                                        disabled={
-                                                                            processing
-                                                                        }
-                                                                    >
-                                                                        Remove
-                                                                    </Button>
-                                                                )}
-                                                            </Form>
+                                                                Remove
+                                                            </Button>
                                                         </td>
                                                     ) : null}
                                                 </tr>
@@ -1480,175 +1456,156 @@ export default function TripShow({
                                         </TripExpensesTable>
 
                                         {mutable ? (
-                                            <Form
+                                            <form
                                                 action={urls.add_expense}
                                                 method="post"
+                                                onSubmit={confirmOnSubmit(
+                                                    setExpenseForm,
+                                                )}
                                                 className="grid gap-2 rounded-md border border-dashed border-border p-3 md:grid-cols-2"
                                             >
-                                                {({ processing }) => (
-                                                    <>
-                                                        <div className="space-y-1">
-                                                            <Label
-                                                                htmlFor="show_expense_category_id"
-                                                                required
-                                                            >
-                                                                Category
-                                                            </Label>
-                                                            <select
-                                                                id="show_expense_category_id"
-                                                                name="expense_category_id"
-                                                                required
-                                                                className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                                defaultValue=""
-                                                            >
+                                                <div className="space-y-1">
+                                                    <Label
+                                                        htmlFor="show_expense_category_id"
+                                                        required
+                                                    >
+                                                        Category
+                                                    </Label>
+                                                    <select
+                                                        id="show_expense_category_id"
+                                                        name="expense_category_id"
+                                                        required
+                                                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
+                                                        defaultValue=""
+                                                    >
+                                                        <option
+                                                            value=""
+                                                            disabled
+                                                        >
+                                                            Category
+                                                        </option>
+                                                        {formOptions.expense_categories.map(
+                                                            (category) => (
                                                                 <option
-                                                                    value=""
-                                                                    disabled
+                                                                    key={
+                                                                        category.id
+                                                                    }
+                                                                    value={
+                                                                        category.id
+                                                                    }
                                                                 >
-                                                                    Category
+                                                                    {
+                                                                        category.name
+                                                                    }
                                                                 </option>
-                                                                {formOptions.expense_categories.map(
-                                                                    (
-                                                                        category,
-                                                                    ) => (
-                                                                        <option
-                                                                            key={
-                                                                                category.id
-                                                                            }
-                                                                            value={
-                                                                                category.id
-                                                                            }
-                                                                        >
-                                                                            {
-                                                                                category.name
-                                                                            }
-                                                                        </option>
-                                                                    ),
-                                                                )}
-                                                            </select>
-                                                        </div>
-                                                        <div className="space-y-1">
-                                                            <Label
-                                                                htmlFor="show_expense_date"
-                                                                required
+                                                            ),
+                                                        )}
+                                                    </select>
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label
+                                                        htmlFor="show_expense_date"
+                                                        required
+                                                    >
+                                                        Expense date
+                                                    </Label>
+                                                    <Input
+                                                        id="show_expense_date"
+                                                        name="expense_date"
+                                                        type="date"
+                                                        required
+                                                    />
+                                                </div>
+                                                <select
+                                                    name="payment_mode_id"
+                                                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                                    defaultValue=""
+                                                >
+                                                    <option value="">
+                                                        Payment mode (optional)
+                                                    </option>
+                                                    {formOptions.payment_modes.map(
+                                                        (mode) => (
+                                                            <option
+                                                                key={mode.id}
+                                                                value={mode.id}
                                                             >
-                                                                Expense date
-                                                            </Label>
-                                                            <Input
-                                                                id="show_expense_date"
-                                                                name="expense_date"
-                                                                type="date"
-                                                                required
-                                                            />
-                                                        </div>
-                                                        <select
-                                                            name="payment_mode_id"
-                                                            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                            defaultValue=""
-                                                        >
-                                                            <option value="">
-                                                                Payment mode
-                                                                (optional)
+                                                                {mode.name}
                                                             </option>
-                                                            {formOptions.payment_modes.map(
-                                                                (mode) => (
-                                                                    <option
-                                                                        key={
-                                                                            mode.id
-                                                                        }
-                                                                        value={
-                                                                            mode.id
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            mode.name
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                        <select
-                                                            name="paid_from_bank_cash_account_id"
-                                                            className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-                                                            defaultValue=""
-                                                        >
-                                                            <option value="">
-                                                                Bank / cash
-                                                                account
-                                                                (optional)
+                                                        ),
+                                                    )}
+                                                </select>
+                                                <select
+                                                    name="paid_from_bank_cash_account_id"
+                                                    className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+                                                    defaultValue=""
+                                                >
+                                                    <option value="">
+                                                        Bank / cash account
+                                                        (optional)
+                                                    </option>
+                                                    {formOptions.bank_cash_accounts.map(
+                                                        (account) => (
+                                                            <option
+                                                                key={account.id}
+                                                                value={
+                                                                    account.id
+                                                                }
+                                                            >
+                                                                {account.name}
                                                             </option>
-                                                            {formOptions.bank_cash_accounts.map(
-                                                                (account) => (
-                                                                    <option
-                                                                        key={
-                                                                            account.id
-                                                                        }
-                                                                        value={
-                                                                            account.id
-                                                                        }
-                                                                    >
-                                                                        {
-                                                                            account.name
-                                                                        }
-                                                                    </option>
-                                                                ),
-                                                            )}
-                                                        </select>
-                                                        <Input
-                                                            name="amount"
-                                                            type="number"
-                                                            step="0.01"
-                                                            min="0.01"
-                                                            placeholder="Amount (non-diesel)"
-                                                        />
-                                                        <label className="flex items-center gap-2 text-sm md:col-span-2">
-                                                            <input
-                                                                type="checkbox"
-                                                                name="is_diesel"
-                                                                value="1"
-                                                            />
-                                                            Diesel expense
-                                                            (amount = litres ×
-                                                            rate)
-                                                        </label>
-                                                        <Input
-                                                            name="diesel_litres"
-                                                            type="number"
-                                                            step="0.001"
-                                                            min="0"
-                                                            placeholder="Litres"
-                                                        />
-                                                        <Input
-                                                            name="diesel_rate_per_litre"
-                                                            type="number"
-                                                            step="0.01"
-                                                            min="0"
-                                                            placeholder="Rate / litre"
-                                                        />
-                                                        <Input
-                                                            name="diesel_odometer"
-                                                            type="number"
-                                                            step="0.1"
-                                                            min="0"
-                                                            placeholder="Meter reading (KM)"
-                                                        />
-                                                        <Input
-                                                            name="remarks"
-                                                            placeholder="Notes"
-                                                            className="md:col-span-2"
-                                                        />
-                                                        <Button
-                                                            type="submit"
-                                                            disabled={
-                                                                processing
-                                                            }
-                                                            className="bg-[#2FB36F] text-white hover:bg-[#279960] md:col-span-2"
-                                                        >
-                                                            Add expense
-                                                        </Button>
-                                                    </>
-                                                )}
-                                            </Form>
+                                                        ),
+                                                    )}
+                                                </select>
+                                                <Input
+                                                    name="amount"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0.01"
+                                                    placeholder="Amount (non-diesel)"
+                                                />
+                                                <label className="flex items-center gap-2 text-sm md:col-span-2">
+                                                    <input
+                                                        type="checkbox"
+                                                        name="is_diesel"
+                                                        value="1"
+                                                    />
+                                                    Diesel expense (amount =
+                                                    litres × rate)
+                                                </label>
+                                                <Input
+                                                    name="diesel_litres"
+                                                    type="number"
+                                                    step="0.001"
+                                                    min="0"
+                                                    placeholder="Litres"
+                                                />
+                                                <Input
+                                                    name="diesel_rate_per_litre"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0"
+                                                    placeholder="Rate / litre"
+                                                />
+                                                <Input
+                                                    name="diesel_odometer"
+                                                    type="number"
+                                                    step="0.1"
+                                                    min="0"
+                                                    placeholder="Meter reading (KM)"
+                                                />
+                                                <Input
+                                                    name="remarks"
+                                                    placeholder="Notes"
+                                                    className="md:col-span-2"
+                                                />
+                                                <Button
+                                                    type="submit"
+                                                    className="bg-[#2FB36F] text-white hover:bg-[#279960] md:col-span-2"
+                                                >
+                                                    Add expense
+                                                </Button>
+                                            </form>
                                         ) : null}
                                     </div>
                                 </TripDetailCard>
@@ -1658,167 +1615,79 @@ export default function TripShow({
                                 <div className="space-y-3 p-4">
                                     {permissions.can_dispatch &&
                                     trip.status === 'pending' ? (
-                                        <Form
-                                            action={urls.dispatch}
-                                            method="post"
-                                            className="grid max-w-xl gap-2 rounded-md border border-dashed border-border p-3"
-                                        >
-                                            {({ processing }) => (
-                                                <>
-                                                    <Label htmlFor="starting_odometer">
-                                                        Dispatch — starting
-                                                        odometer
-                                                    </Label>
-                                                    <Input
-                                                        id="starting_odometer"
-                                                        name="starting_odometer"
-                                                        type="number"
-                                                        step="0.1"
-                                                        min="0"
-                                                        required
-                                                    />
-                                                    <Label htmlFor="departure_at">
-                                                        Departure (optional)
-                                                    </Label>
-                                                    <Input
-                                                        id="departure_at"
-                                                        name="departure_at"
-                                                        type="datetime-local"
-                                                    />
-                                                    {errors?.starting_odometer ? (
-                                                        <p className="text-sm text-destructive">
-                                                            {
-                                                                errors.starting_odometer
-                                                            }
-                                                        </p>
-                                                    ) : null}
-                                                    <Button
-                                                        type="submit"
-                                                        disabled={processing}
-                                                        className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
-                                                    >
-                                                        Dispatch trip
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </Form>
+                                        <div className="grid max-w-xl gap-2 rounded-md border border-dashed border-border p-3">
+                                            <p className="text-sm text-muted-foreground">
+                                                Record the starting odometer and
+                                                departure time to put this trip
+                                                on the road.
+                                            </p>
+                                            <Button
+                                                type="button"
+                                                onClick={() =>
+                                                    setMovementKind('dispatch')
+                                                }
+                                                className="bg-[#2D8CFF] text-white hover:bg-[#2476db]"
+                                            >
+                                                Dispatch trip
+                                            </Button>
+                                        </div>
                                     ) : null}
 
                                     {permissions.can_complete &&
                                     trip.status === 'in_progress' ? (
-                                        <Form
-                                            action={urls.complete}
-                                            method="post"
-                                            className="grid max-w-xl gap-2 rounded-md border border-dashed border-border p-3"
-                                        >
-                                            {({ processing }) => (
-                                                <>
-                                                    <Label htmlFor="ending_odometer">
-                                                        Complete — ending
-                                                        odometer
-                                                    </Label>
-                                                    <Input
-                                                        id="ending_odometer"
-                                                        name="ending_odometer"
-                                                        type="number"
-                                                        step="0.1"
-                                                        min="0"
-                                                        required
-                                                    />
-                                                    <Label htmlFor="actual_arrival_at">
-                                                        Actual arrival
-                                                        (optional; defaults now)
-                                                    </Label>
-                                                    <Input
-                                                        id="actual_arrival_at"
-                                                        name="actual_arrival_at"
-                                                        type="datetime-local"
-                                                    />
-                                                    {!reconciliation.completion_ready ? (
-                                                        <p className="text-sm text-amber-700">
-                                                            Complete allocations
-                                                            before completion
-                                                            (full weight +
-                                                            positive freight).
-                                                        </p>
-                                                    ) : null}
-                                                    {errors?.ending_odometer ? (
-                                                        <p className="text-sm text-destructive">
-                                                            {
-                                                                errors.ending_odometer
-                                                            }
-                                                        </p>
-                                                    ) : null}
-                                                    {errors?.allocations ? (
-                                                        <p className="text-sm text-destructive">
-                                                            {errors.allocations}
-                                                        </p>
-                                                    ) : null}
-                                                    <Button
-                                                        type="submit"
-                                                        disabled={
-                                                            processing ||
-                                                            !reconciliation.completion_ready
-                                                        }
-                                                        className="bg-[#2FB36F] text-white hover:bg-[#279960]"
-                                                    >
-                                                        Complete trip
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </Form>
+                                        <div className="grid max-w-xl gap-2 rounded-md border border-dashed border-border p-3">
+                                            <p className="text-sm text-muted-foreground">
+                                                Record the ending odometer and
+                                                arrival time to complete the
+                                                delivery.
+                                            </p>
+                                            {!reconciliation.completion_ready ? (
+                                                <p className="text-sm text-amber-700">
+                                                    Complete allocations before
+                                                    completion (full weight +
+                                                    positive freight).
+                                                </p>
+                                            ) : null}
+                                            <Button
+                                                type="button"
+                                                disabled={
+                                                    !reconciliation.completion_ready
+                                                }
+                                                onClick={() =>
+                                                    setMovementKind('complete')
+                                                }
+                                                className="bg-[#2FB36F] text-white hover:bg-[#279960]"
+                                            >
+                                                Complete trip
+                                            </Button>
+                                        </div>
                                     ) : null}
 
-                                    {permissions.can_cancel &&
-                                    (trip.status === 'pending' ||
-                                        trip.status === 'in_progress') &&
-                                    urls.cancel ? (
-                                        <Form
-                                            action={urls.cancel}
-                                            method="post"
-                                            className="grid max-w-xl gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3"
-                                        >
-                                            {({ processing }) => (
-                                                <>
-                                                    <Label htmlFor="cancellation_remark">
-                                                        Cancel trip (reason
-                                                        required)
-                                                    </Label>
-                                                    <Input
-                                                        id="cancellation_remark"
-                                                        name="cancellation_remark"
-                                                        required
-                                                        maxLength={2000}
-                                                    />
-                                                    <Button
-                                                        type="submit"
-                                                        variant="destructive"
-                                                        disabled={processing}
-                                                    >
-                                                        Cancel trip
-                                                    </Button>
-                                                </>
-                                            )}
-                                        </Form>
-                                    ) : null}
-
-                                    {permissions.can_delete &&
-                                    trip.status === 'pending' &&
-                                    urls.destroy ? (
-                                        <Form
-                                            action={urls.destroy}
-                                            method="delete"
-                                        >
-                                            {({ processing }) => (
+                                    {cancelUrl || destroyUrl ? (
+                                        <div className="flex max-w-xl flex-wrap gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3">
+                                            {cancelUrl ? (
                                                 <Button
-                                                    type="submit"
+                                                    type="button"
                                                     variant="destructive"
-                                                    disabled={processing}
+                                                    onClick={() =>
+                                                        setTripAction('cancel')
+                                                    }
                                                 >
-                                                    Soft-delete pending trip
+                                                    Cancel trip
                                                 </Button>
-                                            )}
-                                        </Form>
+                                            ) : null}
+                                            {destroyUrl ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="destructive"
+                                                    onClick={() =>
+                                                        setTripAction('delete')
+                                                    }
+                                                >
+                                                    Delete pending trip
+                                                </Button>
+                                            ) : null}
+                                        </div>
                                     ) : null}
                                 </div>
                             </TripDetailCard>
@@ -1921,6 +1790,91 @@ export default function TripShow({
                     open={docsOpen}
                     onOpenChange={setDocsOpen}
                     {...documentDrawer}
+                />
+            ) : null}
+
+            {pointEntry ? (
+                <OwnFleetTripPointEntryDialog
+                    entry={pointEntry}
+                    subject={tripSubject}
+                    movements={movements}
+                    reconciliation={reconciliation}
+                    options={formOptions}
+                    canViewFreight={canViewFreight}
+                    onClose={() => setPointEntry(null)}
+                />
+            ) : null}
+
+            {pointRemoval ? (
+                <OwnFleetTripPointRemovalDialog
+                    removal={pointRemoval}
+                    subject={tripSubject}
+                    movements={movements}
+                    totalFreight={reconciliation.total_freight}
+                    canViewFreight={canViewFreight}
+                    onClose={() => setPointRemoval(null)}
+                />
+            ) : null}
+
+            {expenseForm ? (
+                <OwnFleetExpenseConfirmDialog
+                    form={expenseForm}
+                    subject={tripSubject}
+                    options={formOptions}
+                    totals={expenseTotals}
+                    canViewFreight={canViewFreight}
+                    onSuccess={() => expenseForm.reset()}
+                    onClose={() => setExpenseForm(null)}
+                />
+            ) : null}
+
+            {expenseToRemove ? (
+                <OwnFleetExpenseRemoveDialog
+                    expense={expenseToRemove}
+                    subject={tripSubject}
+                    url={urls.remove_expense.replace(
+                        'EXPENSE_ID',
+                        expenseToRemove.id,
+                    )}
+                    totals={expenseTotals}
+                    canViewFreight={canViewFreight}
+                    onClose={() => setExpenseToRemove(null)}
+                />
+            ) : null}
+
+            {movementKind ? (
+                <OwnFleetTripMovementDialog
+                    kind={movementKind}
+                    endpoint={{
+                        type: 'trip',
+                        url:
+                            movementKind === 'dispatch'
+                                ? urls.dispatch
+                                : urls.complete,
+                    }}
+                    subject={tripSubject}
+                    currentStatusLabel={tripStatusLabel(trip.status)}
+                    plan={{ expectedEndAt: trip.expected_end_at }}
+                    reconciliationReady={reconciliation.completion_ready}
+                    onClose={() => setMovementKind(null)}
+                />
+            ) : null}
+
+            {tripAction === 'cancel' && cancelUrl ? (
+                <OwnFleetTripCancelDialog
+                    subject={tripSubject}
+                    url={cancelUrl}
+                    totalExpenses={expenseTotals.total_expenses}
+                    onClose={() => setTripAction(null)}
+                />
+            ) : null}
+
+            {tripAction === 'delete' && destroyUrl ? (
+                <OwnFleetTripDeleteDialog
+                    subject={tripSubject}
+                    url={destroyUrl}
+                    totalExpenses={expenseTotals.total_expenses}
+                    onClose={() => setTripAction(null)}
                 />
             ) : null}
         </>
