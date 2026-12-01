@@ -2,6 +2,7 @@
 
 **Status:** Implemented (local)  
 **Date:** 1 December 2026  
+**Commit:** `c652cf6128aaf0fa62618284da598ce352e4395d`  
 **Scope:** Branch Panel, Owner Panel, Internal Admin sidebars
 
 ## Authoritative configs
