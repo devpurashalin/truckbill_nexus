@@ -317,11 +317,45 @@ class TripInvoiceController extends Controller
                 ]),
             ],
             'chargeTypeOptions' => $this->chargeOptions(),
+            'chargesPreviewUrl' => route('branch.trip-invoices.charges.preview', [$tripInvoice], absolute: false),
             'permissions' => array_merge(
                 $this->invoicePermissions($actor, $company, $branch, $tripInvoice),
                 ['can_view_freight' => $maySeeFreight],
             ),
             'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
+        ]);
+    }
+
+    /**
+     * Server-calculated additional-charge review. Nothing is persisted.
+     */
+    public function previewCharges(Request $request, TripInvoice $tripInvoice, Company $company, Branch $branch): JsonResponse
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->assertTripInvoiceTenant($tripInvoice, $company, $branch);
+
+        $validated = $request->validate($this->chargeRules());
+
+        try {
+            $revision = $this->invoices->previewChargeRevision($tripInvoice, $actor, $validated);
+        } catch (TripInvoiceAuthorizationException $e) {
+            abort(403, $e->getMessage());
+        } catch (TripInvoiceConflictException|TripInvoiceDomainException $e) {
+            throw ValidationException::withMessages(['charges' => $e->getMessage()]);
+        }
+
+        $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
+        $chargeLabels = array_column($this->chargeOptions(), 'label', 'value');
+
+        return response()->json([
+            'charges' => array_map(fn (array $charge): array => [
+                'charge_type' => $charge['charge_type']->value,
+                'label' => $chargeLabels[$charge['charge_type']->value] ?? $charge['charge_type']->value,
+                'description' => $charge['description'],
+                'amount' => $this->freightPresentation->presentAmount($charge['amount'], $maySeeFreight),
+            ], $revision['charges']),
+            'previous' => $this->presentChargeMoney($revision['previous'], $maySeeFreight),
+            'revised' => $this->presentChargeMoney($revision['revised'], $maySeeFreight),
         ]);
     }
 
@@ -627,6 +661,45 @@ class TripInvoiceController extends Controller
             'balance_due',
             'tds_basis_freight',
         ], $maySeeFreight);
+    }
+
+    /**
+     * @param  array<string, mixed>  $snapshot
+     */
+    private function snapshotRate(array $snapshot, string $key): ?string
+    {
+        $value = $snapshot[$key] ?? null;
+        if (! is_scalar($value) || $value === '') {
+            return null;
+        }
+
+        return (string) $value;
+    }
+
+    /**
+     * @param  array{additional_charges_total: numeric-string, taxable_total: numeric-string, gst_amount: numeric-string, invoice_total: numeric-string, gst_rate_snapshot: array<string, mixed>|null}  $money
+     * @return array<string, mixed>
+     */
+    private function presentChargeMoney(array $money, bool $maySeeFreight): array
+    {
+        $snapshot = is_array($money['gst_rate_snapshot']) ? $money['gst_rate_snapshot'] : [];
+        $amount = fn (mixed $value): ?string => $this->freightPresentation->presentAmount($value, $maySeeFreight);
+
+        return [
+            'additional_charges_total' => $amount($money['additional_charges_total']),
+            'taxable_total' => $amount($money['taxable_total']),
+            'gst_amount' => $amount($money['gst_amount']),
+            'cgst_amount' => $amount($snapshot['cgst_amount'] ?? '0.00'),
+            'sgst_amount' => $amount($snapshot['sgst_amount'] ?? '0.00'),
+            'igst_amount' => $amount($snapshot['igst_amount'] ?? '0.00'),
+            'invoice_total' => $amount($money['invoice_total']),
+            'gst_rate_percent' => $this->snapshotRate($snapshot, 'rate_percent'),
+            'cgst_rate' => $this->snapshotRate($snapshot, 'cgst_rate'),
+            'sgst_rate' => $this->snapshotRate($snapshot, 'sgst_rate'),
+            'igst_rate' => $this->snapshotRate($snapshot, 'igst_rate'),
+            'supply_type' => $snapshot['supply_type'] ?? null,
+            'tax_liability' => $snapshot['tax_liability'] ?? null,
+        ];
     }
 
     /**

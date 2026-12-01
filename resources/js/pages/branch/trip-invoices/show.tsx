@@ -1,6 +1,11 @@
 import { Form, Head, usePage } from '@inertiajs/react';
 import { ArrowLeft, Banknote, Pencil, Printer } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import {
+    moneyToPaise,
+    TripInvoicePaymentConfirmationDialog,
+    type TripInvoicePaymentReview,
+} from '@/components/invoices/trip/trip-invoice-payment-confirmation-dialog';
 import { AppIconAction } from '@/components/app-icon-action';
 import { DetailTabPanel, DetailTabs } from '@/components/detail-tabs';
 import { FormSection } from '@/components/form-section';
@@ -77,10 +82,51 @@ export default function TripInvoiceShow({
     const { errors } = usePage<{ errors?: Record<string, string> }>().props;
     const [showPayment, setShowPayment] = useState(false);
     const [tab, setTab] = useState('overview');
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [submitting, setSubmitting] = useState(false);
+    const [confirmErrors, setConfirmErrors] = useState<string[]>([]);
+    const [paymentReview, setPaymentReview] =
+        useState<TripInvoicePaymentReview | null>(null);
+    const submitAllowed = useRef(false);
     const mayViewFreight = permissions.can_view_freight;
 
     const lineCount =
         invoice.lines.length + (invoice.charges.length > 0 ? 1 : 0);
+
+    const openPaymentConfirmation = (form: HTMLFormElement) => {
+        const data = new FormData(form);
+        const read = (key: string): string => {
+            const value = data.get(key);
+
+            return typeof value === 'string' ? value.trim() : '';
+        };
+        const modeId = read('payment_mode_id');
+        const fillNet = data.get('fill_net') === '1';
+        const outstandingPaise = moneyToPaise(invoice.balance_due);
+        const tdsPaise = moneyToPaise(read('tds_amount'));
+        const shortagePaise = moneyToPaise(read('shortage_damage'));
+        const discountPaise = moneyToPaise(read('discount'));
+        const nonCashPaise = tdsPaise + shortagePaise + discountPaise;
+        const receivedPaise = fillNet
+            ? Math.max(0, outstandingPaise - nonCashPaise)
+            : moneyToPaise(read('amount_received'));
+
+        setPaymentReview({
+            invoiceNumber: invoice.invoice_number,
+            customer: invoice.billing_customer?.name ?? null,
+            paymentDate: read('payment_date') || null,
+            mode: paymentModes.find((mode) => mode.id === modeId)?.name ?? null,
+            reference: read('reference') || null,
+            receivedPaise,
+            tdsPaise,
+            shortagePaise,
+            discountPaise,
+            discountReason: read('discount_reason') || null,
+            outstandingPaise,
+        });
+        setConfirmErrors([]);
+        setConfirmOpen(true);
+    };
 
     return (
         <>
@@ -340,10 +386,48 @@ export default function TripInvoiceShow({
                                     </Button>
                                     {showPayment ? (
                                         <Form
+                                            id="trip-invoice-payment-form"
                                             action={`/trip-invoices/${invoice.id}/payments`}
                                             method="post"
                                             resetOnSuccess
                                             className="grid gap-3 md:grid-cols-2"
+                                            onStart={() => setSubmitting(true)}
+                                            onFinish={() =>
+                                                setSubmitting(false)
+                                            }
+                                            onSuccess={() =>
+                                                setConfirmOpen(false)
+                                            }
+                                            onError={(formErrors) =>
+                                                setConfirmErrors([
+                                                    ...new Set(
+                                                        Object.values(
+                                                            formErrors,
+                                                        ),
+                                                    ),
+                                                ])
+                                            }
+                                            onBefore={() => {
+                                                if (!submitAllowed.current) {
+                                                    const form =
+                                                        document.getElementById(
+                                                            'trip-invoice-payment-form',
+                                                        );
+                                                    if (
+                                                        form instanceof
+                                                        HTMLFormElement
+                                                    ) {
+                                                        openPaymentConfirmation(
+                                                            form,
+                                                        );
+                                                    }
+
+                                                    return false;
+                                                }
+                                                submitAllowed.current = false;
+
+                                                return true;
+                                            }}
                                         >
                                             {({ processing }) => (
                                                 <>
@@ -483,7 +567,7 @@ export default function TripInvoiceShow({
                                                         variant="primary"
                                                         disabled={processing}
                                                     >
-                                                        Save payment
+                                                        Review payment
                                                     </Button>
                                                 </>
                                             )}
@@ -546,6 +630,26 @@ export default function TripInvoiceShow({
                     </DetailTabPanel>
                 </DetailTabs>
             </PageShell>
+
+            {confirmOpen && paymentReview ? (
+                <TripInvoicePaymentConfirmationDialog
+                    open={confirmOpen}
+                    onOpenChange={setConfirmOpen}
+                    review={paymentReview}
+                    processing={submitting}
+                    errors={confirmErrors}
+                    onConfirm={() => {
+                        submitAllowed.current = true;
+                        setConfirmErrors([]);
+                        const form = document.getElementById(
+                            'trip-invoice-payment-form',
+                        );
+                        if (form instanceof HTMLFormElement) {
+                            form.requestSubmit();
+                        }
+                    }}
+                />
+            ) : null}
         </>
     );
 }

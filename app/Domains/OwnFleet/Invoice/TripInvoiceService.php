@@ -306,17 +306,7 @@ final class TripInvoiceService
             return $this->withTenant($company, $branch, function () use ($invoice, $remark, $charges): TripInvoice {
                 $locked = TripInvoice::query()->whereKey($invoice->id)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
 
-                if ($locked->status !== TripInvoiceStatus::Pending) {
-                    throw new TripInvoiceConflictException('Only pending invoices allow additional charge edits.');
-                }
-
-                if ($locked->payments()->exists()) {
-                    throw new TripInvoiceConflictException('Additional charges are locked after the first payment.');
-                }
-
-                if ($locked->charges_locked_at !== null) {
-                    throw new TripInvoiceConflictException('Additional charges are locked.');
-                }
+                $this->assertChargesOpen($locked);
 
                 $baseFreight = $this->storedDecimal($locked->base_freight_total);
                 $additional = '0.00';
@@ -379,6 +369,66 @@ final class TripInvoiceService
 
                 return $locked->fresh(['lines', 'charges', 'payments', 'billingCustomer']) ?? $locked;
             });
+        });
+    }
+
+    /**
+     * Server-calculated additional-charge revision for the confirmation. Nothing is persisted.
+     *
+     * @param  array{charges?: list<array{charge_type: string, description: string, amount: numeric-string|float|int}>}  $payload
+     * @return array{
+     *     charges: list<array{charge_type: TripInvoiceChargeType, description: string, amount: numeric-string}>,
+     *     previous: array{additional_charges_total: numeric-string, taxable_total: numeric-string, gst_amount: numeric-string, invoice_total: numeric-string, gst_rate_snapshot: array<string, mixed>|null},
+     *     revised: array{additional_charges_total: numeric-string, taxable_total: numeric-string, gst_amount: numeric-string, invoice_total: numeric-string, gst_rate_snapshot: array<string, mixed>|null}
+     * }
+     */
+    public function previewChargeRevision(TripInvoice $invoice, User $actor, array $payload): array
+    {
+        $company = Company::query()->findOrFail($invoice->company_id);
+        $branch = Branch::query()->findOrFail($invoice->branch_id);
+        $this->assertCanEditCharges($actor, $company, $branch);
+        $this->assertOwnFleetEntitled($company);
+
+        $charges = $this->normalizeCharges($payload['charges'] ?? []);
+
+        return $this->withTenant($company, $branch, function () use ($invoice, $company, $branch, $charges): array {
+            $current = TripInvoice::query()->whereKey($invoice->id)->whereNull('deleted_at')->firstOrFail();
+            $this->assertChargesOpen($current);
+
+            $additional = '0.00';
+            foreach ($charges as $charge) {
+                $additional = bcadd($additional, $charge['amount'], 2);
+            }
+
+            $billingCustomer = Party::query()
+                ->where('company_id', $current->company_id)
+                ->whereKey($current->billing_customer_party_id)
+                ->first();
+            [$taxable, $gstAmount, $invoiceTotal, $gstSnapshot] = $this->computeTaxTotals(
+                $company,
+                $branch,
+                $billingCustomer,
+                $this->storedDecimal($current->base_freight_total),
+                $additional,
+            );
+
+            return [
+                'charges' => $charges,
+                'previous' => [
+                    'additional_charges_total' => $this->storedDecimal($current->additional_charges_total),
+                    'taxable_total' => $this->storedDecimal($current->taxable_total),
+                    'gst_amount' => $this->storedDecimal($current->gst_amount),
+                    'invoice_total' => $this->storedDecimal($current->invoice_total),
+                    'gst_rate_snapshot' => $current->gst_rate_snapshot,
+                ],
+                'revised' => [
+                    'additional_charges_total' => $additional,
+                    'taxable_total' => $taxable,
+                    'gst_amount' => $gstAmount,
+                    'invoice_total' => $invoiceTotal,
+                    'gst_rate_snapshot' => $gstSnapshot,
+                ],
+            ];
         });
     }
 
@@ -981,6 +1031,21 @@ final class TripInvoiceService
     {
         if (! $this->authorizer->allowsCustomer($actor, PermissionCodes::INVOICE_CANCEL, $company, $branch)) {
             throw new TripInvoiceAuthorizationException('Not authorized to cancel OwnFleet invoices.');
+        }
+    }
+
+    private function assertChargesOpen(TripInvoice $invoice): void
+    {
+        if ($invoice->status !== TripInvoiceStatus::Pending) {
+            throw new TripInvoiceConflictException('Only pending invoices allow additional charge edits.');
+        }
+
+        if ($invoice->payments()->exists()) {
+            throw new TripInvoiceConflictException('Additional charges are locked after the first payment.');
+        }
+
+        if ($invoice->charges_locked_at !== null) {
+            throw new TripInvoiceConflictException('Additional charges are locked.');
         }
     }
 
