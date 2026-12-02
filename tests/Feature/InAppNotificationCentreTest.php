@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use App\Domains\Communications\InAppNotificationService;
+use App\Http\Middleware\EnforceWebSessionPolicy;
 use App\Models\InAppNotification;
 use App\Models\User;
-use App\Http\Middleware\EnforceWebSessionPolicy;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
 
 test('user can list and mark in-app notifications', function (): void {

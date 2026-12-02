@@ -459,6 +459,7 @@ class PartloadBiltyController extends Controller
                     'show' => route('branch.partload.bilties.show', [$lorryReceipt], absolute: false),
                 ],
             ],
+            'partload',
         );
     }
 

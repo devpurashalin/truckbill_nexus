@@ -6,13 +6,13 @@ use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Print\PrintTemplateConfigurationService;
 use App\Domains\Print\PrintTemplateResolver;
+use App\Http\Middleware\EnforceWebSessionPolicy;
 use App\Models\Branch;
 use App\Models\PrintTemplateConfiguration;
 use App\Models\User;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Auth\Middleware\EnsureEmailIsVerified;
-use App\Http\Middleware\EnforceWebSessionPolicy;
 use Illuminate\Support\Facades\Hash;
 
 beforeEach(function (): void {

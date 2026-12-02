@@ -523,7 +523,7 @@ test('LEG-BRO-00254 owner is forbidden from viewing membership outside owned com
 });
 
 test('LEG-BRO-00255 owner can deactivate membership inside owned company with audit remark', function (): void {
-    ['owner' => $owner, 'company' => $company, 'membership' => $membership] = authUserParitySetup();
+    ['owner' => $owner, 'company' => $company, 'membership' => $membership, 'member' => $member] = authUserParitySetup();
     authUserParityLogin($owner);
     enterManagementCompany($company)->assertRedirect();
 
@@ -531,7 +531,15 @@ test('LEG-BRO-00255 owner can deactivate membership inside owned company with au
         'remark' => 'User left company',
     ]);
 
-    $response->assertRedirect(route('owner.users.all', ['company' => $company->id]));
+    $response->assertRedirect(route('owner.users.manage', ['user' => $member]));
+
+    $this->get(route('owner.users.manage', ['user' => $member]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('owner/users/manage')
+            ->where('user.id', $member->id)
+            ->where('memberships.0.status', 'Inactive'));
+
     expect($membership->fresh()->deactivated_at)->not->toBeNull();
 });
 
@@ -557,14 +565,22 @@ test('LEG-BRO-00257 owner updates member branch role and security controller upd
     authUserParityLogin($owner);
     enterManagementCompany($company)->assertRedirect();
 
+    $manageUrl = route('owner.users.manage', ['user' => $member]);
+
     $this->post(route('owner.users.assign-branch', ['membership' => $membership, 'branch' => $secondBranch]), [
         'remark' => 'Assign secondary branch',
-    ])->assertRedirect(ownerParityCompanyUserShow($company, $membership));
+    ])->assertRedirect($manageUrl);
+
+    $this->get($manageUrl)
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('owner/users/manage')
+            ->where('user.id', $member->id));
 
     $this->post(route('owner.users.assign-role', ['membership' => $membership, 'branch' => $secondBranch]), [
         'role_id' => $viewerRole->id,
         'remark' => 'Assign viewer role on secondary branch',
-    ])->assertRedirect(ownerParityCompanyUserShow($company, $membership));
+    ])->assertRedirect($manageUrl);
 
     $this->assertDatabaseHas('branch_role_assignments', [
         'company_membership_id' => $membership->id,
