@@ -13,8 +13,10 @@ Baseline before this cycle: `41418ab` (`fix(ci): clear Actions #173 Larastan and
 | `c09b78c` | feat(accounting): auto-provision cost centres and year-end carry-forward                  |
 | `d81c19b` | feat(accounting): add Tally-style shortcuts and bill-wise voucher allocation              |
 | `0037536` | feat(accounting): post customer advances and gate financial statements (`view_financial`) |
+| `3a873a5` | test(accounting): certify the Stage 7 financial reconciliation matrix                     |
+| `42e7756` | docs(accounting): record Stage 7 acceptance and ADR-010 evidence                          |
 
-HEAD at the start of this documentation pass was `0037536`. The branch was one commit ahead of `origin/main`. No remote update was made.
+Final HEAD for this cycle: `42e7756`. Initial baseline: `41418ab`. No remote push.
 
 ## CI #174 causes
 
