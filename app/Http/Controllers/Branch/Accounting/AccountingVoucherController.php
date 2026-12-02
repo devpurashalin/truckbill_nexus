@@ -146,6 +146,7 @@ class AccountingVoucherController extends Controller
             'lines' => ['required', 'array', 'min:2'],
             'lines.*.gl_ledger_id' => ['required', 'uuid'],
             'lines.*.broker_invoice_id' => ['nullable', 'uuid'],
+            'lines.*.cost_centre_id' => ['nullable', 'uuid'],
             'lines.*.debit_amount' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit_amount' => ['nullable', 'numeric', 'min:0'],
             'lines.*.narration' => ['nullable', 'string', 'max:1000'],

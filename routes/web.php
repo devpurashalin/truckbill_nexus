@@ -28,6 +28,7 @@ use App\Http\Controllers\Api\PublicLeadOnboardingController;
 use App\Http\Controllers\Branch\Accounting\AccountingAccountGroupController;
 use App\Http\Controllers\Branch\Accounting\AccountingActivationController;
 use App\Http\Controllers\Branch\Accounting\AccountingCashBankBookController;
+use App\Http\Controllers\Branch\Accounting\AccountingCostCentreController;
 use App\Http\Controllers\Branch\Accounting\AccountingFundTransferController;
 use App\Http\Controllers\Branch\Accounting\AccountingLedgerController;
 use App\Http\Controllers\Branch\Accounting\AccountingLedgerQuickCreateController;
@@ -497,6 +498,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/accounting/account-groups', [AccountingAccountGroupController::class, 'store'])
                 ->middleware('company.capability:accounting,mutate')
                 ->name('branch.accounting.account-groups.store');
+            Route::get('/accounting/cost-centres', [AccountingCostCentreController::class, 'index'])->name('branch.accounting.cost-centres.index');
+            Route::post('/accounting/cost-centres', [AccountingCostCentreController::class, 'store'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.cost-centres.store');
             Route::get('/accounting/periods', [AccountingPeriodController::class, 'index'])->name('branch.accounting.periods.index');
             Route::post('/accounting/periods/{accountingPeriod}/close', [AccountingPeriodController::class, 'close'])
                 ->middleware('company.capability:accounting,mutate')

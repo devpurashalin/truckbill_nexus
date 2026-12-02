@@ -87,6 +87,7 @@ class AccountingWorkspaceController extends Controller
             $this->section('masters', 'Masters', [
                 $this->link('account_groups', 'Account Groups', 'Tally-style nested Account Groups.', route('branch.accounting.account-groups.index', absolute: false)),
                 $this->link('ledgers', 'Ledgers', 'Chart of accounts ledgers and their groups.', route('branch.accounting.ledgers.index', absolute: false)),
+                $this->link('cost_centres', 'Cost Centres', 'Allocate income and expenses across Cost Centres.', route('branch.accounting.cost-centres.index', absolute: false)),
                 $this->link('periods', 'Financial Years', 'Open, close and reopen Indian Financial Years.', route('branch.accounting.periods.index', absolute: false)),
                 $canCreate ? $this->link('opening_balances', 'Opening Balances', 'Post opening ledger balances.', route('branch.accounting.opening-balances.create', absolute: false)) : null,
             ]),

@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
     AppIndexFilters,
@@ -22,6 +22,7 @@ type Props = {
         period_credit: string;
         closing_debit: string;
         closing_credit: string;
+        ledger_url: string;
     }>;
     totals: {
         closing_debit: string;
@@ -128,7 +129,12 @@ export default function AccountingTrialBalance({
                                         className="border-b last:border-0"
                                     >
                                         <td className="px-3 py-2 font-medium">
-                                            {row.ledger_name}
+                                            <Link
+                                                href={row.ledger_url}
+                                                className="text-primary underline-offset-2 hover:underline"
+                                            >
+                                                {row.ledger_name}
+                                            </Link>
                                         </td>
                                         <td className="px-3 py-2">
                                             {row.group_name}

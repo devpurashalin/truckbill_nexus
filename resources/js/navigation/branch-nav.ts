@@ -184,6 +184,9 @@ export function buildBranchNavigation(
               item('Ledgers', '/accounting/ledgers', BookOpen, {
                   match: ['/accounting/ledgers'],
               }),
+              item('Cost Centres', '/accounting/cost-centres', BookOpen, {
+                  match: ['/accounting/cost-centres'],
+              }),
               item('Financial Years', '/accounting/periods', BookOpen, {
                   match: ['/accounting/periods'],
               }),

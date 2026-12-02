@@ -16,6 +16,7 @@ use App\Models\AccountingVoucherLine;
 use App\Models\Branch;
 use App\Models\BrokerInvoice;
 use App\Models\Company;
+use App\Models\CostCentre;
 use App\Models\GlLedger;
 use App\Models\User;
 use App\Support\Audit\AuditAction;
@@ -216,6 +217,7 @@ final class VoucherPostingService
                             'gl_ledger_id' => $line['gl_ledger_id'],
                             'broker_invoice_id' => $line['broker_invoice_id'],
                             'branch_id' => $line['branch_id'] ?? $branchId,
+                            'cost_centre_id' => $line['cost_centre_id'] ?? null,
                             'line_no' => $index + 1,
                             'debit_amount' => $line['debit_amount'],
                             'credit_amount' => $line['credit_amount'],
@@ -423,6 +425,7 @@ final class VoucherPostingService
      *     narration?: string|null,
      *     branch_id?: string|null,
      *     broker_invoice_id?: string|null,
+     *     cost_centre_id?: string|null,
      *     reconciliation_date?: string|null
      * }>  $lines
      * @return list<array{
@@ -432,6 +435,7 @@ final class VoucherPostingService
      *     narration: string|null,
      *     branch_id: string|null,
      *     broker_invoice_id: string|null,
+     *     cost_centre_id: string|null,
      *     reconciliation_date: string|null
      * }>
      */
@@ -486,6 +490,23 @@ final class VoucherPostingService
                 }
             }
 
+            $costCentreId = filled($line['cost_centre_id'] ?? null)
+                ? trim((string) $line['cost_centre_id'])
+                : null;
+            if ($costCentreId !== null) {
+                $centreExists = CostCentre::query()
+                    ->where('company_id', $company->id)
+                    ->whereKey($costCentreId)
+                    ->whereNull('deleted_at')
+                    ->where('is_active', true)
+                    ->exists();
+                if (! $centreExists) {
+                    throw ValidationException::withMessages([
+                        "lines.{$index}.cost_centre_id" => 'Cost Centre was not found for this company.',
+                    ]);
+                }
+            }
+
             $reconciliationDate = filled($line['reconciliation_date'] ?? null)
                 ? CarbonImmutable::parse((string) $line['reconciliation_date'])->toDateString()
                 : null;
@@ -497,6 +518,7 @@ final class VoucherPostingService
                 'narration' => isset($line['narration']) ? trim((string) $line['narration']) : null,
                 'branch_id' => $line['branch_id'] ?? null,
                 'broker_invoice_id' => $brokerInvoiceId,
+                'cost_centre_id' => $costCentreId,
                 'reconciliation_date' => $reconciliationDate,
             ];
         }

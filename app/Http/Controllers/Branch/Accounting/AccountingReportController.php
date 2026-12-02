@@ -34,7 +34,14 @@ class AccountingReportController extends Controller
 
         $from = $request->string('from_date')->toString() ?: null;
         $to = $request->string('to_date')->toString() ?: null;
-        $rows = $this->workspace->trialBalance($company, $from, $to, $branch);
+        $rows = array_map(fn (array $row): array => [
+            ...$row,
+            'ledger_url' => route('branch.accounting.ledgers.show', [
+                'glLedger' => $row['ledger_id'],
+                'from_date' => $from,
+                'to_date' => $to,
+            ], absolute: false),
+        ], $this->workspace->trialBalance($company, $from, $to, $branch));
 
         $totalClosingDebit = '0.00';
         $totalClosingCredit = '0.00';

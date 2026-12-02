@@ -29,6 +29,7 @@ class AccountingVoucherLine extends Model
         'gl_ledger_id',
         'broker_invoice_id',
         'branch_id',
+        'cost_centre_id',
         'line_no',
         'debit_amount',
         'credit_amount',
