@@ -80,6 +80,12 @@ export default function AccountingDayBook({
     const selectedYearLabel = financialYearOptions.find(
         (option) => option.value === filters.financial_year_id,
     )?.label;
+    const selectedTypeLabel = voucherTypeOptions.find(
+        (option) => option.value === filters.voucher_type,
+    )?.label;
+    const pageTitle = selectedTypeLabel
+        ? `${selectedTypeLabel} Register`
+        : 'Day Book';
 
     const applyFilters = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
@@ -98,10 +104,10 @@ export default function AccountingDayBook({
 
     return (
         <>
-            <Head title="Day Book" />
+            <Head title={pageTitle} />
             <AppIndexPage>
                 <AppIndexListCard
-                    title={`Day Book${selectedYearLabel ? ` · FY ${selectedYearLabel}` : ''}`}
+                    title={`${pageTitle}${selectedYearLabel ? ` · FY ${selectedYearLabel}` : ''}`}
                     toolbar={
                         <>
                             <AccountingBackAction href={urls.workspace} />

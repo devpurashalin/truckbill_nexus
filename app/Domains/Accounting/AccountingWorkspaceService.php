@@ -703,6 +703,150 @@ final class AccountingWorkspaceService
     }
 
     /**
+     * Sources and applications of funds from period balance movement (excludes Cash/Bank).
+     *
+     * @return array{
+     *     from_date: string,
+     *     to_date: string,
+     *     sources: list<array{ledger_id: string, ledger_name: string, amount: numeric-string}>,
+     *     applications: list<array{ledger_id: string, ledger_name: string, amount: numeric-string}>,
+     *     total_sources: numeric-string,
+     *     total_applications: numeric-string,
+     *     net_profit: numeric-string,
+     *     balanced: bool
+     * }
+     */
+    public function fundsFlow(
+        Company $company,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?Branch $branch = null,
+    ): array {
+        $from = filled($fromDate)
+            ? CarbonImmutable::parse($fromDate)->toDateString()
+            : $this->periods->ensureCurrentFinancialYear($company)->starts_on->toDateString();
+        $to = filled($toDate)
+            ? CarbonImmutable::parse($toDate)->toDateString()
+            : CarbonImmutable::now('Asia/Kolkata')->toDateString();
+
+        $pnl = $this->profitAndLoss($company, $from, $to, $branch);
+        $netProfit = $pnl['net_profit'];
+
+        $sources = [];
+        $applications = [];
+        $totalSources = '0.00';
+        $totalApplications = '0.00';
+
+        if (bccomp($netProfit, '0', 2) === 1) {
+            $sources[] = [
+                'ledger_id' => 'net-profit',
+                'ledger_name' => 'Net Profit for the period',
+                'amount' => $netProfit,
+            ];
+            $totalSources = bcadd($totalSources, $netProfit, 2);
+        } elseif (bccomp($netProfit, '0', 2) === -1) {
+            $loss = bcmul($netProfit, '-1', 2);
+            $applications[] = [
+                'ledger_id' => 'net-loss',
+                'ledger_name' => 'Net Loss for the period',
+                'amount' => $loss,
+            ];
+            $totalApplications = bcadd($totalApplications, $loss, 2);
+        }
+
+        foreach ($this->activeLedgers($company) as $ledger) {
+            if (! in_array($ledger->nature, [AccountNature::Asset, AccountNature::Liability, AccountNature::Equity], true)) {
+                continue;
+            }
+
+            $name = mb_strtolower($ledger->name);
+            if (str_contains($name, 'cash') || str_contains($name, 'bank')) {
+                continue;
+            }
+
+            $statement = $this->ledgerStatement($company, $ledger, $from, $to, $branch);
+
+            $opening = $ledger->nature === AccountNature::Asset
+                ? bcsub($statement['opening_debit'], $statement['opening_credit'], 2)
+                : bcsub($statement['opening_credit'], $statement['opening_debit'], 2);
+            $closing = $ledger->nature === AccountNature::Asset
+                ? bcsub($statement['closing_debit'], $statement['closing_credit'], 2)
+                : bcsub($statement['closing_credit'], $statement['closing_debit'], 2);
+
+            $change = bcsub($closing, $opening, 2);
+            if (bccomp($change, '0', 2) === 0) {
+                continue;
+            }
+
+            if ($ledger->nature === AccountNature::Asset) {
+                if (bccomp($change, '0', 2) === 1) {
+                    $applications[] = [
+                        'ledger_id' => $ledger->id,
+                        'ledger_name' => 'Increase in '.$ledger->name,
+                        'amount' => $change,
+                    ];
+                    $totalApplications = bcadd($totalApplications, $change, 2);
+                } else {
+                    $amount = bcmul($change, '-1', 2);
+                    $sources[] = [
+                        'ledger_id' => $ledger->id,
+                        'ledger_name' => 'Decrease in '.$ledger->name,
+                        'amount' => $amount,
+                    ];
+                    $totalSources = bcadd($totalSources, $amount, 2);
+                }
+            } else {
+                if (bccomp($change, '0', 2) === 1) {
+                    $sources[] = [
+                        'ledger_id' => $ledger->id,
+                        'ledger_name' => 'Increase in '.$ledger->name,
+                        'amount' => $change,
+                    ];
+                    $totalSources = bcadd($totalSources, $change, 2);
+                } else {
+                    $amount = bcmul($change, '-1', 2);
+                    $applications[] = [
+                        'ledger_id' => $ledger->id,
+                        'ledger_name' => 'Decrease in '.$ledger->name,
+                        'amount' => $amount,
+                    ];
+                    $totalApplications = bcadd($totalApplications, $amount, 2);
+                }
+            }
+        }
+
+        $cashFlow = $this->cashFlow($company, $from, $to, $branch);
+        $cashIncrease = $cashFlow['net_change'];
+        if (bccomp($cashIncrease, '0', 2) === 1) {
+            $applications[] = [
+                'ledger_id' => 'cash-increase',
+                'ledger_name' => 'Increase in Cash and Bank',
+                'amount' => $cashIncrease,
+            ];
+            $totalApplications = bcadd($totalApplications, $cashIncrease, 2);
+        } elseif (bccomp($cashIncrease, '0', 2) === -1) {
+            $amount = bcmul($cashIncrease, '-1', 2);
+            $sources[] = [
+                'ledger_id' => 'cash-decrease',
+                'ledger_name' => 'Decrease in Cash and Bank',
+                'amount' => $amount,
+            ];
+            $totalSources = bcadd($totalSources, $amount, 2);
+        }
+
+        return [
+            'from_date' => $from,
+            'to_date' => $to,
+            'sources' => $sources,
+            'applications' => $applications,
+            'total_sources' => $totalSources,
+            'total_applications' => $totalApplications,
+            'net_profit' => $netProfit,
+            'balanced' => bccomp($totalSources, $totalApplications, 2) === 0,
+        ];
+    }
+
+    /**
      * Control-account outstanding snapshot from posted GL balances.
      *
      * @return list<array{ledger_id: string, ledger_name: string, debit: numeric-string, credit: numeric-string, net: numeric-string, side: string}>

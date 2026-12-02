@@ -527,6 +527,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('/accounting/reports/profit-and-loss', [AccountingReportController::class, 'profitAndLoss'])->name('branch.accounting.reports.profit-and-loss');
             Route::get('/accounting/reports/balance-sheet', [AccountingReportController::class, 'balanceSheet'])->name('branch.accounting.reports.balance-sheet');
             Route::get('/accounting/reports/cash-flow', [AccountingReportController::class, 'cashFlow'])->name('branch.accounting.reports.cash-flow');
+            Route::get('/accounting/reports/funds-flow', [AccountingReportController::class, 'fundsFlow'])->name('branch.accounting.reports.funds-flow');
             Route::get('/accounting/reports/cash-book', [AccountingCashBankBookController::class, 'cash'])->name('branch.accounting.reports.cash-book');
             Route::get('/accounting/reports/bank-book', [AccountingCashBankBookController::class, 'bank'])->name('branch.accounting.reports.bank-book');
             Route::get('/accounting/reports/bank-reconciliation', [AccountingCashBankBookController::class, 'bankReconciliation'])->name('branch.accounting.reports.bank-reconciliation');

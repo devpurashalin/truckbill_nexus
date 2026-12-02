@@ -100,4 +100,9 @@ test('profit and loss and balance sheet reconcile from posted vouchers', functio
         ->and($cashFlow['payments'])->toBe('1200.00')
         ->and($cashFlow['closing_cash'])->toBe('13800.00')
         ->and($cashFlow['net_change'])->toBe('13800.00');
+
+    $fundsFlow = $workspace->fundsFlow($ctx['company'], null, null, $ctx['branch']);
+    expect($fundsFlow['net_profit'])->toBe('3800.00')
+        ->and($fundsFlow['balanced'])->toBeTrue()
+        ->and(bccomp($fundsFlow['total_sources'], $fundsFlow['total_applications'], 2))->toBe(0);
 });

@@ -173,4 +173,26 @@ class AccountingReportController extends Controller
             ],
         ]);
     }
+
+    public function fundsFlow(Request $request, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->workspace->bootstrap($company);
+
+        $from = $request->string('from_date')->toString() ?: null;
+        $to = $request->string('to_date')->toString() ?: null;
+        $report = $this->workspace->fundsFlow($company, $from, $to, $branch);
+
+        return Inertia::render('accounting/reports/funds-flow', [
+            'filters' => [
+                'from_date' => $report['from_date'],
+                'to_date' => $report['to_date'],
+            ],
+            'report' => $report,
+            'urls' => [
+                'index' => route('branch.accounting.reports.funds-flow', absolute: false),
+            ],
+        ]);
+    }
 }

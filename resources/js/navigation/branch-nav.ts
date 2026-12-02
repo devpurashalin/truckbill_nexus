@@ -310,6 +310,9 @@ export function buildBranchNavigation(
               item('Cash Flow', '/accounting/reports/cash-flow', FileSearch, {
                   match: ['/accounting/reports/cash-flow'],
               }),
+              item('Funds Flow', '/accounting/reports/funds-flow', FileSearch, {
+                  match: ['/accounting/reports/funds-flow'],
+              }),
           ])
         : [];
 
