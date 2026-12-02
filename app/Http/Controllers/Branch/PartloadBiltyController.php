@@ -14,6 +14,8 @@ use App\Domains\Document\DocumentAttachmentService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
+use App\Domains\Print\Enums\PrintDocumentType;
+use App\Domains\Print\PrintTemplateResolver;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
@@ -443,9 +445,18 @@ class PartloadBiltyController extends Controller
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $shell = $this->biltyPrintShellData($lorryReceipt, $company, $branch, $maySeeFreight);
+        $printTemplate = app(PrintTemplateResolver::class)->resolve(
+            $company,
+            $branch,
+            PrintDocumentType::Bilty,
+        );
+        $inertiaPage = $printTemplate['inertia_page'] !== ''
+            ? $printTemplate['inertia_page']
+            : 'partload/bilties/print';
 
-        return Inertia::render('partload/bilties/print', [
+        return Inertia::render($inertiaPage, [
             ...$shell,
+            'printTemplate' => $printTemplate,
             'lorryReceipt' => $this->serializeBiltyDetail($lorryReceipt, $this->freightPresentation, $maySeeFreight),
             'urls' => [
                 'show' => route('branch.partload.bilties.show', [$lorryReceipt], absolute: false),

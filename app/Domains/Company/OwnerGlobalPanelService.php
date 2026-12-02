@@ -131,6 +131,7 @@ final class OwnerGlobalPanelService
             'urls' => [
                 'context' => route('workspace.context.company', ['company' => $company]),
                 'settings' => SafeInternalRedirect::route('owner.companies.settings', ['company' => $company]),
+                'print_templates' => SafeInternalRedirect::route('owner.companies.print-templates', ['company' => $company]),
                 'branches' => SafeInternalRedirect::route('owner.branches.all', ['company' => $company->id]),
                 'subscription' => SafeInternalRedirect::route('owner.companies.subscription', ['company' => $company]),
                 'audit' => SafeInternalRedirect::route('owner.audit.all', ['company' => $company->id]),

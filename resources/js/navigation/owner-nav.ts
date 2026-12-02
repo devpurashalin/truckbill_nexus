@@ -2,6 +2,7 @@ import {
     Building2,
     CreditCard,
     FileSearch,
+    FileText,
     GitBranch,
     LayoutDashboard,
     Package,
@@ -99,6 +100,10 @@ export function buildOwnerNavigation(options: {
                 item('Company Settings', '/management/companies', Settings, [
                     '/management/companies/',
                     '/settings',
+                ]),
+                item('Print Templates', '/management/companies', FileText, [
+                    '/management/companies/',
+                    '/print-templates',
                 ]),
             ],
         },

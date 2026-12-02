@@ -92,6 +92,7 @@ use App\Http\Controllers\Owner\OwnerGlobalAuditController;
 use App\Http\Controllers\Owner\OwnerGlobalBranchesController;
 use App\Http\Controllers\Owner\OwnerGlobalUsersController;
 use App\Http\Controllers\Owner\OwnerHomeController;
+use App\Http\Controllers\Owner\OwnerPrintTemplatesController;
 use App\Http\Controllers\Owner\OwnerSettingsController;
 use App\Http\Controllers\Owner\OwnerSubscriptionController;
 use App\Http\Controllers\Owner\OwnerSubscriptionsController;
@@ -242,6 +243,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('owner.companies.settings.update');
     Route::get('/management/companies/{company}/settings/signature', [OwnerSettingsController::class, 'signature'])
         ->name('owner.companies.settings.signature');
+    Route::get('/management/companies/{company}/print-templates', [OwnerPrintTemplatesController::class, 'show'])
+        ->name('owner.companies.print-templates');
+    Route::post('/management/companies/{company}/print-templates', [OwnerPrintTemplatesController::class, 'store'])
+        ->name('owner.companies.print-templates.store');
+    Route::post('/management/companies/{company}/print-templates/reset', [OwnerPrintTemplatesController::class, 'reset'])
+        ->name('owner.companies.print-templates.reset');
 
     Route::get('/management/companies/{company}/users/{membership}', [OwnerUsersController::class, 'show'])
         ->name('owner.companies.users.show');
