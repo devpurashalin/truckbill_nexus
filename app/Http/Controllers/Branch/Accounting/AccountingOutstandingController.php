@@ -94,6 +94,7 @@ class AccountingOutstandingController extends Controller
                 'index' => $kind === 'tax'
                     ? route('branch.accounting.reports.tax-summary', absolute: false)
                     : route('branch.accounting.reports.outstanding', absolute: false),
+                'tds_periods' => route('branch.accounting.tds-periods.index', absolute: false),
             ],
         ], $extraProps));
     }

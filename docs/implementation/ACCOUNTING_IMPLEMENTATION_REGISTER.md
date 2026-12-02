@@ -10,7 +10,7 @@ Updated: 2026-12-02 (local commits; no push)
 | 2           | Company TDS period Open → Locked → Submitted                                                                                                           | `5af4184`            |
 | 3           | Accounting Dashboard KPIs; Account Groups; Financial Years; TDS Periods UI; Bank statement CSV import/match                                            | `4fa3eba`, `7c20f0f` |
 | 4           | Cost Centres master + voucher-line allocation + Cost Centre Summary; Trial Balance drill-down                                                          | `3243b74`            |
-| 5 (partial) | Cash Flow Statement (Cash/Bank ledgers); ledger statement period totals                                                                                | this batch           |
+| 5 (partial) | Cash Flow Statement; GST/TDS summary link to TDS Periods; ledger statement period totals                                                               | `fe07abc` + follow-up |
 
 ## Authoritative surfaces
 

@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
     AppIndexFilters,
@@ -74,7 +74,8 @@ type Props = {
     }>;
     debtors_aging?: DebtorsAging | null;
     gstr1?: Gstr1Summary | null;
-    urls: { index: string };
+    kind?: string;
+    urls: { index: string; tds_periods?: string };
 };
 
 export default function AccountingOutstanding({
@@ -83,6 +84,7 @@ export default function AccountingOutstanding({
     rows,
     debtors_aging,
     gstr1,
+    kind,
     urls,
 }: Props) {
     return (
@@ -91,7 +93,18 @@ export default function AccountingOutstanding({
             <AppIndexPage>
                 <AppIndexListCard
                     title={title}
-                    toolbar={<AccountingBackAction />}
+                    toolbar={
+                        <div className="flex flex-wrap items-center gap-2">
+                            {kind === 'tax' && urls.tds_periods ? (
+                                <Button asChild size="sm" variant="outline">
+                                    <Link href={urls.tds_periods}>
+                                        TDS Periods
+                                    </Link>
+                                </Button>
+                            ) : null}
+                            <AccountingBackAction />
+                        </div>
+                    }
                 >
                     <AppIndexFilters
                         onSubmit={(event) => {
