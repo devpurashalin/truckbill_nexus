@@ -27,9 +27,13 @@ Updated: 2026-12-02 (local commits; no push)
 ## Known remaining gaps (Stage 7 polish)
 
 - Richer Cost Centre kinds auto-seeded from Branch / Vehicle / Trip
-- Full Tally-style voucher keyboard shortcut matrix polish
 - Excel / PDF export packaging for every report
 - Formal browser QA evidence matrix across all Accounting journeys
+- OwnFleet and Partload bill allocation on manual vouchers (voucher create allocates Broker invoices only)
+
+## Keyboard shortcuts and bill-wise entry
+
+Accounting workspace and voucher create share a shortcut list (F4–F9, Ctrl/Cmd+Shift+C/D/L, Alt/Option line keys, Ctrl/Cmd+Enter review, Escape). Review opens the existing confirmation and does not post. Payment, Receipt, Credit Note, and Debit Note lines on a party receivable or payable ledger can select a Broker invoice (`broker_invoice_id`) or On Account.
 
 ## Financial verification posture
 

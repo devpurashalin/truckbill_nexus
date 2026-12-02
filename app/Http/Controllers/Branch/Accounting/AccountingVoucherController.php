@@ -3,9 +3,11 @@
 namespace App\Http\Controllers\Branch\Accounting;
 
 use App\Domains\Accounting\AccountingReconciliationService;
+use App\Domains\Accounting\AccountingShortcutCatalog;
 use App\Domains\Accounting\AccountingWorkspaceService;
 use App\Domains\Accounting\Enums\AccountingVoucherStatus;
 use App\Domains\Accounting\Enums\AccountingVoucherType;
+use App\Domains\Accounting\Enums\AccountNature;
 use App\Domains\Accounting\Exceptions\AccountingDomainException;
 use App\Domains\Accounting\GlLedgerService;
 use App\Domains\Accounting\VoucherPostingService;
@@ -16,6 +18,7 @@ use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
+use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingVoucher;
@@ -35,6 +38,7 @@ class AccountingVoucherController extends Controller
 {
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
+    use BuildsAccountingReportExportUrls;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -68,6 +72,8 @@ class AccountingVoucherController extends Controller
             financialYearId: $filters['financial_year_id'] ?? null,
         );
 
+        $abilities = $this->accountingAbilities($actor, $company, $branch, $this->authorizer);
+
         return Inertia::render('accounting/vouchers/index', [
             'filters' => [
                 'financial_year_id' => $filters['financial_year_id'] ?? '',
@@ -77,7 +83,15 @@ class AccountingVoucherController extends Controller
             ],
             'financialYearOptions' => $this->workspace->financialYearOptions($company),
             'voucherTypeOptions' => $this->workspace->voucherTypeOptions(),
-            'permissions' => $this->accountingAbilities($actor, $company, $branch, $this->authorizer),
+            'permissions' => $abilities,
+            'export_urls' => $abilities['can_report']
+                ? $this->accountingReportExportUrls('day_book', [
+                    'financial_year_id' => $filters['financial_year_id'] ?? null,
+                    'from_date' => $filters['from_date'] ?? null,
+                    'to_date' => $filters['to_date'] ?? null,
+                    'voucher_type' => $filters['voucher_type'] ?? null,
+                ])
+                : null,
             'vouchers' => [
                 'data' => collect($page->items())->map(fn (AccountingVoucher $voucher): array => [
                     'id' => $voucher->id,
@@ -117,10 +131,12 @@ class AccountingVoucherController extends Controller
             'voucherTypeOptions' => $this->workspace->voucherTypeOptions(),
             'defaultVoucherType' => (AccountingVoucherType::tryFrom($request->string('voucher_type')->toString())
                 ?? AccountingVoucherType::Journal)->value,
-            'ledgers' => $this->workspace->activeLedgers($company)->map(fn ($ledger): array => [
+            'ledgers' => $this->workspace->activeLedgers($company)->map(fn (GlLedger $ledger): array => [
                 'id' => $ledger->id,
                 'name' => $ledger->name,
+                'bill_reference' => $this->billReferenceSide($ledger),
             ])->values()->all(),
+            'shortcuts' => AccountingShortcutCatalog::definitions(),
             'accountGroups' => $this->ledgerService->groupOptions($company),
             'urls' => [
                 'store' => route('branch.accounting.vouchers.store', absolute: false),
@@ -313,5 +329,33 @@ class AccountingVoucherController extends Controller
         return redirect()
             ->route('branch.accounting.vouchers.show', $reversal)
             ->with('flash.success', 'Reversal voucher '.$reversal->voucher_number.' posted.');
+    }
+
+    /**
+     * Party receivable/payable ledgers can reference a Broker invoice.
+     * OwnFleet and Partload bills are not resolved by the pending-invoices endpoint.
+     *
+     * @return 'receivable'|'payable'|null
+     */
+    private function billReferenceSide(GlLedger $ledger): ?string
+    {
+        $groupName = $ledger->accountGroup?->name;
+
+        if ($groupName === 'Sundry Debtors' || $ledger->name === 'Customer Receivables') {
+            return 'receivable';
+        }
+
+        if (
+            $groupName === 'Sundry Creditors'
+            || in_array($ledger->name, ['Transporter Payables', 'Vendor Payables', 'Driver Payables'], true)
+        ) {
+            return 'payable';
+        }
+
+        if ($ledger->party_id === null) {
+            return null;
+        }
+
+        return $ledger->nature === AccountNature::Liability ? 'payable' : 'receivable';
     }
 }

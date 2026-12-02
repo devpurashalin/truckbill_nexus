@@ -8,10 +8,17 @@ import {
     Plus,
     ShieldCheck,
 } from 'lucide-react';
+import { useState } from 'react';
+import {
+    AccountingShortcutHelpButton,
+    AccountingShortcutHelpDialog,
+} from '@/components/accounting/accounting-shortcut-help-dialog';
+import type { AccountingShortcutListing } from '@/components/accounting/accounting-shortcut-registry';
 import { PageShell } from '@/components/page-shell';
 import ShellEmptyState from '@/components/shell-empty-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useAccountingShortcuts } from '@/hooks/use-accounting-shortcuts';
 import { formatAmount } from '@/lib/display-format';
 
 type WorkspaceLink = {
@@ -39,6 +46,7 @@ type Props = {
     metrics?: DashboardMetric[];
     permissions: { can_create: boolean; can_report?: boolean };
     sections: WorkspaceSection[];
+    shortcuts: AccountingShortcutListing[];
     urls: { day_book: string; create_voucher: string | null };
 };
 
@@ -54,8 +62,17 @@ export default function AccountingWorkspace({
     metrics = [],
     permissions,
     sections,
+    shortcuts,
     urls,
 }: Props) {
+    const [helpOpen, setHelpOpen] = useState(false);
+
+    useAccountingShortcuts({
+        surface: 'workspace',
+        canCreate: permissions.can_create && urls.create_voucher !== null,
+        onHelp: () => setHelpOpen(true),
+    });
+
     return (
         <>
             <Head title="Accounting" />
@@ -68,6 +85,9 @@ export default function AccountingWorkspace({
                 }
                 actions={
                     <>
+                        <AccountingShortcutHelpButton
+                            onClick={() => setHelpOpen(true)}
+                        />
                         <Button asChild variant="outline" size="sm">
                             <Link href={urls.day_book}>Day Book</Link>
                         </Button>
@@ -135,6 +155,11 @@ export default function AccountingWorkspace({
                     </div>
                 )}
             </PageShell>
+            <AccountingShortcutHelpDialog
+                open={helpOpen}
+                onOpenChange={setHelpOpen}
+                shortcuts={shortcuts}
+            />
         </>
     );
 }

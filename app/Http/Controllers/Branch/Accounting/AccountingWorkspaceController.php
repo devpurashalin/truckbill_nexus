@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Branch\Accounting;
 
+use App\Domains\Accounting\AccountingShortcutCatalog;
 use App\Domains\Accounting\AccountingWorkspaceService;
 use App\Domains\Accounting\Enums\AccountingVoucherType;
 use App\Domains\Company\CompanyAccessService;
@@ -47,6 +48,7 @@ class AccountingWorkspaceController extends Controller
                 'can_report' => $abilities['can_report'],
             ],
             'sections' => $this->sections($abilities),
+            'shortcuts' => AccountingShortcutCatalog::definitions(),
             'urls' => [
                 'day_book' => route('branch.accounting.vouchers.index', absolute: false),
                 'create_voucher' => $abilities['can_create']

@@ -9,12 +9,28 @@ import { Input } from '@/components/ui/input';
 
 type AccountGroup = { id: string; name: string; nature: string };
 
+function billReferenceForGroup(name: string): 'receivable' | 'payable' | null {
+    if (name === 'Sundry Debtors') {
+        return 'receivable';
+    }
+
+    if (name === 'Sundry Creditors') {
+        return 'payable';
+    }
+
+    return null;
+}
+
 type Props = {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     storeUrl: string;
     accountGroups: AccountGroup[];
-    onCreated: (ledger: { id: string; name: string }) => void;
+    onCreated: (ledger: {
+        id: string;
+        name: string;
+        bill_reference: 'receivable' | 'payable' | null;
+    }) => void;
 };
 
 export function QuickCreateLedgerSheet({
@@ -82,7 +98,13 @@ export function QuickCreateLedgerSheet({
                 return;
             }
             if (json.data) {
-                onCreated(json.data);
+                const groupName =
+                    accountGroups.find((group) => group.id === accountGroupId)
+                        ?.name ?? '';
+                onCreated({
+                    ...json.data,
+                    bill_reference: billReferenceForGroup(groupName),
+                });
                 reset();
                 onOpenChange(false);
             }

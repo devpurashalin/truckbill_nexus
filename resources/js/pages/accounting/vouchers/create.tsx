@@ -1,21 +1,33 @@
 import type { FormComponentRef } from '@inertiajs/core';
-import { Form, Head } from '@inertiajs/react';
-import { useRef, useState } from 'react';
+import { Form, Head, router } from '@inertiajs/react';
+import { useMemo, useRef, useState } from 'react';
 import {
     AccountingPostingConfirmationDialog,
     formTextReader,
     type AccountingPostingReview,
 } from '@/components/accounting/accounting-confirmation-dialogs';
-import { QuickCreateLedgerSheet } from '@/components/accounting/quick-create-ledger-sheet';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
+import {
+    AccountingShortcutHelpButton,
+    AccountingShortcutHelpDialog,
+} from '@/components/accounting/accounting-shortcut-help-dialog';
+import type { AccountingShortcutListing } from '@/components/accounting/accounting-shortcut-registry';
+import { QuickCreateLedgerSheet } from '@/components/accounting/quick-create-ledger-sheet';
+import { VoucherBillReferenceField } from '@/components/accounting/voucher-bill-reference-field';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAccountingShortcuts } from '@/hooks/use-accounting-shortcuts';
+import { useBrokerPendingInvoices } from '@/hooks/use-broker-pending-invoices';
 import { formatAmount } from '@/lib/display-format';
 
-type Ledger = { id: string; name: string };
+type Ledger = {
+    id: string;
+    name: string;
+    bill_reference: 'receivable' | 'payable' | null;
+};
 type AccountGroup = { id: string; name: string; nature: string };
 
 type Line = {
@@ -23,7 +35,35 @@ type Line = {
     debit_amount: string;
     credit_amount: string;
     narration: string;
+    broker_invoice_id: string;
 };
+
+const BILL_WISE_VOUCHER_TYPES = new Set([
+    'payment',
+    'receipt',
+    'credit_note',
+    'debit_note',
+]);
+
+function blankLine(): Line {
+    return {
+        gl_ledger_id: '',
+        debit_amount: '',
+        credit_amount: '',
+        narration: '',
+        broker_invoice_id: '',
+    };
+}
+
+function lineIsBlank(line: Line): boolean {
+    return (
+        line.gl_ledger_id === '' &&
+        line.debit_amount === '' &&
+        line.credit_amount === '' &&
+        line.narration.trim() === '' &&
+        line.broker_invoice_id === ''
+    );
+}
 
 const FORM_ID = 'accounting-voucher-form';
 
@@ -32,6 +72,7 @@ type Props = {
     defaultVoucherType: string;
     ledgers: Ledger[];
     accountGroups: AccountGroup[];
+    shortcuts: AccountingShortcutListing[];
     urls: { store: string; index: string; ledger_quick_create: string };
 };
 
@@ -40,26 +81,30 @@ export default function AccountingVoucherCreate({
     defaultVoucherType,
     ledgers: initialLedgers,
     accountGroups,
+    shortcuts,
     urls,
 }: Props) {
     const [ledgers, setLedgers] = useState<Ledger[]>(initialLedgers);
     const [quickCreateOpen, setQuickCreateOpen] = useState(false);
     const [quickCreateLineIndex, setQuickCreateLineIndex] = useState(0);
+    const [helpOpen, setHelpOpen] = useState(false);
     const [voucherType, setVoucherType] = useState(defaultVoucherType);
-    const [lines, setLines] = useState<Line[]>([
-        {
-            gl_ledger_id: '',
-            debit_amount: '',
-            credit_amount: '',
-            narration: '',
-        },
-        {
-            gl_ledger_id: '',
-            debit_amount: '',
-            credit_amount: '',
-            narration: '',
-        },
-    ]);
+    const [lines, setLines] = useState<Line[]>([blankLine(), blankLine()]);
+    const billWise = BILL_WISE_VOUCHER_TYPES.has(voucherType);
+    const ledgerById = useMemo(
+        () => new Map(ledgers.map((ledger) => [ledger.id, ledger])),
+        [ledgers],
+    );
+    const pendingInvoices = useBrokerPendingInvoices(
+        billWise
+            ? lines
+                  .filter(
+                      (line) =>
+                          ledgerById.get(line.gl_ledger_id)?.bill_reference,
+                  )
+                  .map((line) => line.gl_ledger_id)
+            : [],
+    );
 
     const totalDebit = lines.reduce(
         (sum, line) => sum + Number(line.debit_amount || 0),
@@ -172,7 +217,10 @@ export default function AccountingVoucherCreate({
                     : [],
             entries: lines.map((line) => ({
                 ledger: ledgerName(line.gl_ledger_id),
-                narration: line.narration.trim() || null,
+                narration:
+                    [line.narration.trim(), billReferenceLabel(line)]
+                        .filter(Boolean)
+                        .join(' · ') || null,
                 debit: Number(line.debit_amount || 0),
                 credit: Number(line.credit_amount || 0),
             })),
@@ -185,10 +233,77 @@ export default function AccountingVoucherCreate({
         setConfirmOpen(true);
     };
 
+    const billReferenceLabel = (line: Line): string | null => {
+        if (!billWise || !ledgerById.get(line.gl_ledger_id)?.bill_reference) {
+            return null;
+        }
+
+        if (!line.broker_invoice_id) {
+            return 'On Account';
+        }
+
+        const invoice = pendingInvoices[line.gl_ledger_id]?.invoices.find(
+            (row) => row.id === line.broker_invoice_id,
+        );
+
+        return invoice
+            ? `Against ${invoice.invoice_number}`
+            : 'Against reference';
+    };
+
     const openQuickCreate = (lineIndex: number) => {
         setQuickCreateLineIndex(lineIndex);
         setQuickCreateOpen(true);
     };
+
+    const addLine = () => {
+        setLines((current) => [...current, blankLine()]);
+    };
+
+    const removeLastBlankLine = () => {
+        setLines((current) => {
+            if (current.length <= 2) {
+                return current;
+            }
+
+            const last = current[current.length - 1];
+            if (!last || !lineIsBlank(last)) {
+                return current;
+            }
+
+            return current.slice(0, -1);
+        });
+    };
+
+    const focusedLineIndex = () => {
+        const active = document.activeElement;
+        if (!(active instanceof HTMLElement)) {
+            return 0;
+        }
+
+        const select = active
+            .closest('tr')
+            ?.querySelector<HTMLSelectElement>(
+                'select[id^="voucher-line-ledger-"]',
+            );
+        const match = select?.id.match(/(\d+)$/);
+
+        return match ? Number(match[1]) : quickCreateLineIndex;
+    };
+
+    const canRemoveLastLine =
+        lines.length > 2 && lineIsBlank(lines[lines.length - 1]);
+
+    useAccountingShortcuts({
+        surface: 'voucher-create',
+        onVoucherType: setVoucherType,
+        onReview: openReview,
+        onBack: () => router.visit(urls.index),
+        onAddLine: addLine,
+        onRemoveLine: removeLastBlankLine,
+        onQuickAddLedger: () => openQuickCreate(focusedLineIndex()),
+        onHelp: () => setHelpOpen(true),
+    });
 
     return (
         <>
@@ -197,10 +312,15 @@ export default function AccountingVoucherCreate({
                 <AppIndexListCard
                     title="New Voucher"
                     toolbar={
-                        <AccountingBackAction
-                            href={urls.index}
-                            label="Back to Day Book"
-                        />
+                        <>
+                            <AccountingShortcutHelpButton
+                                onClick={() => setHelpOpen(true)}
+                            />
+                            <AccountingBackAction
+                                href={urls.index}
+                                label="Back to Day Book"
+                            />
+                        </>
                     }
                 >
                     <Form
@@ -338,35 +458,43 @@ export default function AccountingVoucherCreate({
                                 ) : null}
 
                                 <div className="space-y-2">
-                                    <div className="flex items-center justify-between">
+                                    <div className="flex items-center justify-between gap-2">
                                         <Label required>Lines</Label>
-                                        <Button
-                                            type="button"
-                                            size="sm"
-                                            variant="outline"
-                                            onClick={() =>
-                                                setLines((current) => [
-                                                    ...current,
-                                                    {
-                                                        gl_ledger_id: '',
-                                                        debit_amount: '',
-                                                        credit_amount: '',
-                                                        narration: '',
-                                                    },
-                                                ])
-                                            }
-                                        >
-                                            Add Line
-                                        </Button>
+                                        <div className="flex items-center gap-2">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                disabled={!canRemoveLastLine}
+                                                onClick={removeLastBlankLine}
+                                            >
+                                                Remove line
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={addLine}
+                                            >
+                                                Add Line
+                                            </Button>
+                                        </div>
                                     </div>
                                     <InputError message={errors.lines} />
                                     <div className="overflow-x-auto rounded-md border">
-                                        <table className="w-full min-w-[720px] text-left text-sm">
+                                        <table
+                                            className={`w-full text-left text-sm ${billWise ? 'min-w-[920px]' : 'min-w-[720px]'}`}
+                                        >
                                             <thead className="border-b bg-muted/40 text-muted-foreground">
                                                 <tr>
                                                     <th className="px-3 py-2 font-medium">
                                                         Ledger
                                                     </th>
+                                                    {billWise ? (
+                                                        <th className="px-3 py-2 font-medium">
+                                                            Bill Ref
+                                                        </th>
+                                                    ) : null}
                                                     <th className="px-3 py-2 font-medium">
                                                         Debit
                                                     </th>
@@ -436,6 +564,8 @@ export default function AccountingVoucherCreate({
                                                                                                   ...row,
                                                                                                   gl_ledger_id:
                                                                                                       value,
+                                                                                                  broker_invoice_id:
+                                                                                                      '',
                                                                                               }
                                                                                             : row,
                                                                                 ),
@@ -473,6 +603,56 @@ export default function AccountingVoucherCreate({
                                                                 />
                                                             </div>
                                                         </td>
+                                                        {billWise ? (
+                                                            <td className="px-3 py-2">
+                                                                {ledgerById.get(
+                                                                    line.gl_ledger_id,
+                                                                )
+                                                                    ?.bill_reference ? (
+                                                                    <VoucherBillReferenceField
+                                                                        index={
+                                                                            index
+                                                                        }
+                                                                        value={
+                                                                            line.broker_invoice_id
+                                                                        }
+                                                                        lookup={
+                                                                            pendingInvoices[
+                                                                                line
+                                                                                    .gl_ledger_id
+                                                                            ]
+                                                                        }
+                                                                        onChange={(
+                                                                            value,
+                                                                        ) =>
+                                                                            setLines(
+                                                                                (
+                                                                                    current,
+                                                                                ) =>
+                                                                                    current.map(
+                                                                                        (
+                                                                                            row,
+                                                                                            rowIndex,
+                                                                                        ) =>
+                                                                                            rowIndex ===
+                                                                                            index
+                                                                                                ? {
+                                                                                                      ...row,
+                                                                                                      broker_invoice_id:
+                                                                                                          value,
+                                                                                                  }
+                                                                                                : row,
+                                                                                    ),
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                ) : (
+                                                                    <span className="text-muted-foreground">
+                                                                        —
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                        ) : null}
                                                         <td className="px-3 py-2">
                                                             <Input
                                                                 name={`lines[${index}][debit_amount]`}
@@ -694,11 +874,21 @@ export default function AccountingVoucherCreate({
                     setLines((current) =>
                         current.map((row, rowIndex) =>
                             rowIndex === quickCreateLineIndex
-                                ? { ...row, gl_ledger_id: ledger.id }
+                                ? {
+                                      ...row,
+                                      gl_ledger_id: ledger.id,
+                                      broker_invoice_id: '',
+                                  }
                                 : row,
                         ),
                     );
                 }}
+            />
+
+            <AccountingShortcutHelpDialog
+                open={helpOpen}
+                onOpenChange={setHelpOpen}
+                shortcuts={shortcuts}
             />
         </>
     );
