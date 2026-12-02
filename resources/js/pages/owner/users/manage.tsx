@@ -115,7 +115,7 @@ export default function OwnerUsersManage({
                     'post',
                     links.update_profile,
                     { remark: trimmed, name: pending.name },
-                    { preserveScroll: true, onSuccess },
+                    { onSuccess },
                 );
                 break;
             case 'deactivate':
@@ -123,7 +123,7 @@ export default function OwnerUsersManage({
                     'post',
                     links.deactivate,
                     { remark: trimmed },
-                    { preserveScroll: true, onSuccess },
+                    { onSuccess },
                 );
                 break;
             case 'reactivate':
@@ -131,7 +131,7 @@ export default function OwnerUsersManage({
                     'post',
                     links.reactivate,
                     { remark: trimmed },
-                    { preserveScroll: true, onSuccess },
+                    { onSuccess },
                 );
                 break;
             case 'invalidate_sessions':
@@ -139,7 +139,7 @@ export default function OwnerUsersManage({
                     'post',
                     links.invalidate_sessions,
                     { remark: trimmed },
-                    { preserveScroll: true, onSuccess },
+                    { onSuccess },
                 );
                 break;
         }

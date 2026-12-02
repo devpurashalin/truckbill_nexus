@@ -2,6 +2,7 @@ import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { BranchContextEnterControl } from '@/components/workspace/branch-context-enter-control';
 import { useMemo, useState } from 'react';
 import OwnerBranchesController from '@/actions/App/Http/Controllers/Owner/OwnerBranchesController';
+import { ownerCompanyBranchUpdate } from '@/lib/owner-explicit-routes';
 import InputError from '@/components/input-error';
 import { FormSection } from '@/components/form-section';
 import { diffScalarFields } from '@/components/form-confirmation/diff';
@@ -435,7 +436,10 @@ export default function OwnerBranchesShow({
                 {canManage ? (
                     <Form
                         id="owner-branch-edit-form"
-                        {...OwnerBranchesController.update.form({
+                        {...OwnerBranchesController.update[
+                            ownerCompanyBranchUpdate
+                        ].form({
+                            company: company.id,
                             branch: branch.id,
                         })}
                         className="space-y-6 rounded-xl border border-border p-4"

@@ -1,6 +1,7 @@
 import { Form, Head, Link, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import OwnerSettingsController from '@/actions/App/Http/Controllers/Owner/OwnerSettingsController';
+import { ownerCompanySettingsUpdate } from '@/lib/owner-explicit-routes';
 import {
     AppFormCard,
     AppFormGrid,
@@ -134,7 +135,9 @@ export default function OwnerSettings({
                     >
                         {canEditProfile ? (
                             <Form
-                                {...OwnerSettingsController.update.form()}
+                                {...OwnerSettingsController.update[
+                                    ownerCompanySettingsUpdate
+                                ].form({ company: company.id })}
                                 options={{ preserveScroll: true }}
                                 className="space-y-6"
                             >

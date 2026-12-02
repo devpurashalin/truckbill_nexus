@@ -3,6 +3,11 @@ import { Eye, Filter } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import OwnerUsersController from '@/actions/App/Http/Controllers/Owner/OwnerUsersController';
+import {
+    ownerCompanyBranchUsersInvite,
+    ownerCompanyUsersInvitationRevoke,
+    ownerCompanyUsersInvite,
+} from '@/lib/owner-explicit-routes';
 import InputError from '@/components/input-error';
 import ShellEmptyState from '@/components/shell-empty-state';
 import { Button } from '@/components/ui/button';
@@ -65,10 +70,15 @@ export default function OwnerUsersIndex({
     const inviteForm = useMemo(
         () =>
             inviteBranchId
-                ? OwnerUsersController.inviteForBranch.form({
+                ? OwnerUsersController.inviteForBranch[
+                      ownerCompanyBranchUsersInvite
+                  ].form({
+                      company: company.id,
                       branch: inviteBranchId,
                   })
-                : OwnerUsersController.invite.form(),
+                : OwnerUsersController.invite[ownerCompanyUsersInvite].form({
+                      company: company.id,
+                  }),
         [company.id, inviteBranchId],
     );
 
@@ -284,12 +294,12 @@ export default function OwnerUsersIndex({
                                         </div>
                                         {canManage ? (
                                             <Form
-                                                {...OwnerUsersController.revokeInvitation.form(
-                                                    {
-                                                        invitation:
-                                                            invitation.id,
-                                                    },
-                                                )}
+                                                {...OwnerUsersController.revokeInvitation[
+                                                    ownerCompanyUsersInvitationRevoke
+                                                ].form({
+                                                    company: company.id,
+                                                    invitation: invitation.id,
+                                                })}
                                                 className="flex flex-col gap-2 sm:w-64"
                                             >
                                                 {({ processing, errors }) => (

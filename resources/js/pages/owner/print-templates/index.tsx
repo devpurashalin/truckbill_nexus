@@ -182,7 +182,7 @@ export default function OwnerPrintTemplatesIndex({
                                                     branch_id:
                                                         branchId || undefined,
                                                 },
-                                                { preserveScroll: true },
+                                                {},
                                             )
                                         }
                                     >
@@ -270,7 +270,6 @@ export default function OwnerPrintTemplatesIndex({
                             branch_id: branchId || undefined,
                         },
                         {
-                            preserveScroll: true,
                             onSuccess: () => setPending(null),
                         },
                     );

@@ -37,8 +37,8 @@ return new class extends Migration
 
             $table->foreign('company_id')->references('id')->on('companies')->nullOnDelete();
             $table->foreign('branch_id')->references('id')->on('branches')->nullOnDelete();
-            $table->index(['recipient_user_id', 'read_at', 'created_at']);
-            $table->unique(['recipient_user_id', 'dedupe_key'], 'in_app_notifications_recipient_dedupe_unique');
+            $table->index(['recipient_user_id', 'read_at', 'created_at'], 'in_app_notif_recipient_read_idx');
+            $table->unique(['recipient_user_id', 'dedupe_key'], 'in_app_notif_recipient_dedupe_uniq');
         });
 
         Schema::create('notification_preferences', function (Blueprint $table) {
@@ -88,8 +88,8 @@ return new class extends Migration
 
             $table->foreign('company_id')->references('id')->on('companies')->cascadeOnDelete();
             $table->foreign('template_id')->references('id')->on('communication_templates')->nullOnDelete();
-            $table->unique(['company_id', 'dedupe_key'], 'communication_delivery_requests_dedupe_unique');
-            $table->index(['company_id', 'status', 'created_at']);
+            $table->unique(['company_id', 'dedupe_key'], 'comm_delivery_req_dedupe_uniq');
+            $table->index(['company_id', 'status', 'created_at'], 'comm_delivery_req_co_st_idx');
         });
 
         Schema::create('communication_delivery_attempts', function (Blueprint $table) {
@@ -103,7 +103,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('delivery_request_id')->references('id')->on('communication_delivery_requests')->cascadeOnDelete();
-            $table->index(['delivery_request_id', 'attempt_number']);
+            $table->index(['delivery_request_id', 'attempt_number'], 'comm_delivery_att_req_n_idx');
         });
 
         Schema::create('communication_consents', function (Blueprint $table) {
@@ -118,7 +118,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('company_id')->references('id')->on('companies')->cascadeOnDelete();
-            $table->index(['company_id', 'subject_type', 'subject_id', 'channel']);
+            $table->index(['company_id', 'subject_type', 'subject_id', 'channel'], 'comm_consents_lookup_idx');
         });
 
         Schema::create('communication_credit_ledger_entries', function (Blueprint $table) {
@@ -134,7 +134,7 @@ return new class extends Migration
             $table->timestamps();
 
             $table->foreign('company_id')->references('id')->on('companies')->cascadeOnDelete();
-            $table->index(['company_id', 'channel', 'created_at']);
+            $table->index(['company_id', 'channel', 'created_at'], 'comm_credit_ledger_co_ch_idx');
         });
     }
 
