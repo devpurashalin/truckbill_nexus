@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Domains\Communications\InAppNotificationService;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Company\WorkspaceNavigationService;
 use App\Domains\Master\Party\Enums\PartyRoleType;
@@ -82,6 +83,10 @@ class HandleInertiaRequests extends Middleware
             ],
             'tds_preview' => $request->session()->get('tds_preview'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            'notifications' => $user === null ? null : [
+                'unread_count' => app(InAppNotificationService::class)->unreadCount($user),
+                'index_url' => route('notifications.index'),
+            ],
             'workspace' => $this->workspaceShare($request, $user),
         ];
     }

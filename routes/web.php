@@ -85,6 +85,7 @@ use App\Http\Controllers\Branch\VendorExpensePaymentController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationAcceptanceController;
+use App\Http\Controllers\NotificationCentreController;
 use App\Http\Controllers\Owner\OwnerAuditController;
 use App\Http\Controllers\Owner\OwnerBranchesController;
 use App\Http\Controllers\Owner\OwnerCompaniesController;
@@ -156,6 +157,12 @@ Route::middleware([LeadOnboardingCors::class])->prefix('api/v1/public/onboarding
 Route::middleware(['auth', 'verified'])->group(function () {
     // Technical shell for Internal Team (Customer workspace is under /workspace).
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+
+    Route::get('/notifications', [NotificationCentreController::class, 'index'])->name('notifications.index');
+    Route::post('/notifications/{notification}/read', [NotificationCentreController::class, 'markRead'])
+        ->name('notifications.mark-read');
+    Route::post('/notifications/mark-all-read', [NotificationCentreController::class, 'markAllRead'])
+        ->name('notifications.mark-all-read');
 
     Route::get('/api/geography/states', [GeographyController::class, 'states'])
         ->name('geography.states');
