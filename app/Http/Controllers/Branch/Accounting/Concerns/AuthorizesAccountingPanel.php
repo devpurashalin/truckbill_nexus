@@ -41,9 +41,23 @@ trait AuthorizesAccountingPanel
     }
 
     /**
+     * Profit & Loss, Balance Sheet, Cash Flow and Funds Flow.
+     * Report view alone is not enough; financial visibility is required as well.
+     */
+    protected function authorizeFinancialStatement(
+        User $actor,
+        Company $company,
+        Branch $branch,
+        PermissionAuthorizer $authorizer,
+    ): void {
+        $this->authorizeAccounting($actor, $company, $branch, $authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->authorizeAccounting($actor, $company, $branch, $authorizer, PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL);
+    }
+
+    /**
      * UI-facing abilities; every target route re-checks them server-side.
      *
-     * @return array{can_view: bool, can_create: bool, can_report: bool, can_mutate: bool}
+     * @return array{can_view: bool, can_create: bool, can_report: bool, can_view_financial: bool, can_mutate: bool}
      */
     protected function accountingAbilities(
         User $actor,
@@ -60,6 +74,8 @@ trait AuthorizesAccountingPanel
             'can_view' => $allows(PermissionCodes::BRANCH_ACCOUNTING_VIEW),
             'can_create' => $canMutate && $allows(PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE),
             'can_report' => $allows(PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW),
+            'can_view_financial' => $allows(PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW)
+                && $allows(PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL),
             'can_mutate' => $canMutate,
         ];
     }

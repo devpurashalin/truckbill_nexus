@@ -179,7 +179,7 @@ class RbacSeeder extends Seeder
         $definitions = [
             [PermissionCodes::BRANCH_ACCOUNTING_VIEW, 'accounting', 'workspace', 'View Accounting', 'View branch accounting workspace'],
             [PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE, 'accounting', 'voucher', 'Create Accounting Vouchers', 'Create manual accounting vouchers'],
-            [PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW, 'accounting', 'report', 'View Accounting Reports', 'View Day Book, Ledger, Trial Balance, P&L, Balance Sheet'],
+            [PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW, 'accounting', 'report', 'View Accounting Reports', 'View Day Book, Ledger, Trial Balance and accounting registers'],
             [PermissionCodes::BRANCH_ACCOUNTING_APPROVE, 'accounting', 'voucher', 'Approve Accounting Entries', 'Approve opening balances and accounting reconciliations'],
             [PermissionCodes::BRANCH_ACCOUNTING_REVERSE, 'accounting', 'voucher', 'Reverse Accounting Vouchers', 'Reverse posted accounting vouchers via controlled entries'],
             [PermissionCodes::BRANCH_ACCOUNTING_MASTER_MANAGE, 'accounting', 'masters', 'Manage Accounting Ledgers & Groups', 'Create and manage account groups and ledgers'],

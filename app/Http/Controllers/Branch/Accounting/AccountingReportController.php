@@ -76,7 +76,7 @@ class AccountingReportController extends Controller
     public function profitAndLoss(Request $request, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->authorizeFinancialStatement($actor, $company, $branch, $this->authorizer);
         $this->workspace->bootstrap($company);
 
         $from = $request->string('from_date')->toString() ?: null;
@@ -135,7 +135,7 @@ class AccountingReportController extends Controller
     public function balanceSheet(Request $request, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->authorizeFinancialStatement($actor, $company, $branch, $this->authorizer);
         $this->workspace->bootstrap($company);
 
         $asOf = $request->string('as_of')->toString() ?: null;
@@ -158,7 +158,7 @@ class AccountingReportController extends Controller
     public function cashFlow(Request $request, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->authorizeFinancialStatement($actor, $company, $branch, $this->authorizer);
         $this->workspace->bootstrap($company);
 
         $from = $request->string('from_date')->toString() ?: null;
@@ -196,7 +196,7 @@ class AccountingReportController extends Controller
     public function fundsFlow(Request $request, Company $company, Branch $branch): Response
     {
         $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->authorizeFinancialStatement($actor, $company, $branch, $this->authorizer);
         $this->workspace->bootstrap($company);
 
         $from = $request->string('from_date')->toString() ?: null;

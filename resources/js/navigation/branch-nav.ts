@@ -295,24 +295,36 @@ export function buildBranchNavigation(
                   FileSearch,
                   { match: ['/accounting/reports/trial-balance'] },
               ),
-              item(
-                  'Profit & Loss',
-                  '/accounting/reports/profit-and-loss',
-                  FileSearch,
-                  { match: ['/accounting/reports/profit-and-loss'] },
-              ),
-              item(
-                  'Balance Sheet',
-                  '/accounting/reports/balance-sheet',
-                  FileSearch,
-                  { match: ['/accounting/reports/balance-sheet'] },
-              ),
-              item('Cash Flow', '/accounting/reports/cash-flow', FileSearch, {
-                  match: ['/accounting/reports/cash-flow'],
-              }),
-              item('Funds Flow', '/accounting/reports/funds-flow', FileSearch, {
-                  match: ['/accounting/reports/funds-flow'],
-              }),
+              nav.accounting_financial &&
+                  item(
+                      'Profit & Loss',
+                      '/accounting/reports/profit-and-loss',
+                      FileSearch,
+                      { match: ['/accounting/reports/profit-and-loss'] },
+                  ),
+              nav.accounting_financial &&
+                  item(
+                      'Balance Sheet',
+                      '/accounting/reports/balance-sheet',
+                      FileSearch,
+                      { match: ['/accounting/reports/balance-sheet'] },
+                  ),
+              nav.accounting_financial &&
+                  item(
+                      'Cash Flow',
+                      '/accounting/reports/cash-flow',
+                      FileSearch,
+                      {
+                          match: ['/accounting/reports/cash-flow'],
+                      },
+                  ),
+              nav.accounting_financial &&
+                  item(
+                      'Funds Flow',
+                      '/accounting/reports/funds-flow',
+                      FileSearch,
+                      { match: ['/accounting/reports/funds-flow'] },
+                  ),
           ])
         : [];
 

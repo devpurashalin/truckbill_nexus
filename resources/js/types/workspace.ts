@@ -49,6 +49,7 @@ export type WorkspaceNavigation = {
     partload_main_challans: boolean;
     partload_invoices?: boolean;
     accounting: boolean;
+    accounting_financial?: boolean;
     masters_parties: boolean;
     masters_drivers?: boolean;
     masters_vehicles: boolean;

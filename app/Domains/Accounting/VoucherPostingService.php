@@ -38,6 +38,7 @@ final class VoucherPostingService
         private readonly AuditedTransaction $audited = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
         private readonly AccountingPeriodService $periods = new AccountingPeriodService,
+        private readonly SystemLedgerResolver $ledgers = new SystemLedgerResolver,
     ) {}
 
     /**
@@ -91,6 +92,14 @@ final class VoucherPostingService
         $this->periods->assertOpenForPosting($period);
 
         $normalized = $this->normalizeLines($company, $lines);
+        $sourceType = $header['source_type'] ?? null;
+        $purpose = $header['posting_purpose'] ?? 'manual';
+        if ($type === AccountingVoucherType::Receipt
+            && ($sourceType === 'manual' || $sourceType === null)
+            && $purpose === 'manual') {
+            $normalized = $this->retargetUnallocatedCustomerReceiptCredits($company, $normalized);
+        }
+
         [$totalDebit, $totalCredit] = $this->totals($normalized);
         if (bccomp($totalDebit, $totalCredit, 2) !== 0) {
             throw ValidationException::withMessages([
@@ -103,9 +112,7 @@ final class VoucherPostingService
             ]);
         }
 
-        $sourceType = $header['source_type'] ?? null;
         $sourceId = $header['source_id'] ?? null;
-        $purpose = $header['posting_purpose'] ?? 'manual';
 
         if (($sourceType === 'manual' || $sourceType === null) && $purpose === 'manual') {
             $debitLedgers = [];
@@ -416,6 +423,89 @@ final class VoucherPostingService
                 TenantContextHolder::inject($previous);
             }
         }
+    }
+
+    /**
+     * An on-account customer receipt is a liability, not a reduction of receivables.
+     * Invoice-allocated credits stay on Customer Receivables. Operational invoice
+     * payments are already allocated and use a different posting purpose, so they
+     * are left unchanged. Set-off of an existing advance against a later invoice is
+     * an explicit voucher (debit Customer Advances, credit Customer Receivables
+     * against the bill) so the same cash is never counted in both ledgers.
+     * Transporter and driver advances are separate ledgers and are not retargeted.
+     *
+     * @param  list<array{
+     *     gl_ledger_id: string,
+     *     debit_amount: numeric-string,
+     *     credit_amount: numeric-string,
+     *     narration: string|null,
+     *     branch_id: string|null,
+     *     broker_invoice_id: string|null,
+     *     cost_centre_id: string|null,
+     *     reconciliation_date: string|null
+     * }>  $lines
+     * @return list<array{
+     *     gl_ledger_id: string,
+     *     debit_amount: numeric-string,
+     *     credit_amount: numeric-string,
+     *     narration: string|null,
+     *     branch_id: string|null,
+     *     broker_invoice_id: string|null,
+     *     cost_centre_id: string|null,
+     *     reconciliation_date: string|null
+     * }>
+     */
+    private function retargetUnallocatedCustomerReceiptCredits(Company $company, array $lines): array
+    {
+        $ledgerIds = [];
+        foreach ($lines as $line) {
+            if (bccomp($line['credit_amount'], '0', 2) === 1 && $line['broker_invoice_id'] === null) {
+                $ledgerIds[] = $line['gl_ledger_id'];
+            }
+        }
+        if ($ledgerIds === []) {
+            return $lines;
+        }
+
+        $ledgers = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->whereIn('id', array_values(array_unique($ledgerIds)))
+            ->with('accountGroup:id,name')
+            ->get()
+            ->keyBy('id');
+
+        $advancesId = null;
+        foreach ($lines as $index => $line) {
+            if (bccomp($line['credit_amount'], '0', 2) !== 1 || $line['broker_invoice_id'] !== null) {
+                continue;
+            }
+
+            $ledger = $ledgers->get($line['gl_ledger_id']);
+            if (! $ledger instanceof GlLedger || ! $this->isCustomerReceivableLedger($ledger)) {
+                continue;
+            }
+
+            $advancesId ??= $this->ledgers->requireByName($company, 'Customer Advances')->id;
+            if ($line['gl_ledger_id'] === $advancesId) {
+                continue;
+            }
+
+            $lines[$index]['gl_ledger_id'] = $advancesId;
+            if (! filled($lines[$index]['narration'])) {
+                $lines[$index]['narration'] = 'Customer advance (on account)';
+            }
+        }
+
+        return $lines;
+    }
+
+    private function isCustomerReceivableLedger(GlLedger $ledger): bool
+    {
+        if ($ledger->name === 'Customer Receivables') {
+            return true;
+        }
+
+        return $ledger->accountGroup?->name === 'Sundry Debtors';
     }
 
     /**

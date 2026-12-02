@@ -55,6 +55,19 @@ function blankLine(): Line {
     };
 }
 
+function creditsCustomerAdvance(
+    voucherType: string,
+    line: Line,
+    ledger: Ledger | undefined,
+): boolean {
+    return (
+        voucherType === 'receipt' &&
+        ledger?.bill_reference === 'receivable' &&
+        line.broker_invoice_id === '' &&
+        Number(line.credit_amount || 0) > 0
+    );
+}
+
 function lineIsBlank(line: Line): boolean {
     return (
         line.gl_ledger_id === '' &&
@@ -216,7 +229,13 @@ export default function AccountingVoucherCreate({
                       ]
                     : [],
             entries: lines.map((line) => ({
-                ledger: ledgerName(line.gl_ledger_id),
+                ledger: creditsCustomerAdvance(
+                    voucherType,
+                    line,
+                    ledgerById.get(line.gl_ledger_id),
+                )
+                    ? 'Customer Advances'
+                    : ledgerName(line.gl_ledger_id),
                 narration:
                     [line.narration.trim(), billReferenceLabel(line)]
                         .filter(Boolean)
@@ -615,6 +634,17 @@ export default function AccountingVoucherCreate({
                                                                         }
                                                                         value={
                                                                             line.broker_invoice_id
+                                                                        }
+                                                                        note={
+                                                                            creditsCustomerAdvance(
+                                                                                voucherType,
+                                                                                line,
+                                                                                ledgerById.get(
+                                                                                    line.gl_ledger_id,
+                                                                                ),
+                                                                            )
+                                                                                ? 'On account credits Customer Advances.'
+                                                                                : undefined
                                                                         }
                                                                         lookup={
                                                                             pendingInvoices[

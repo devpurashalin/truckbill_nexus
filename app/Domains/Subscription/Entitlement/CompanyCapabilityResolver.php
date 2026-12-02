@@ -448,6 +448,10 @@ final class CompanyCapabilityResolver
             'accounting' => $capRead(CompanyCapabilities::ACCOUNTING)
                 && $perm(PermissionCodes::BRANCH_ACCOUNTING_VIEW)
                 && $perm(PermissionCodes::PLATFORM_VIEW_FREIGHT),
+            'accounting_financial' => $capRead(CompanyCapabilities::ACCOUNTING)
+                && $perm(PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW)
+                && $perm(PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL)
+                && $perm(PermissionCodes::PLATFORM_VIEW_FREIGHT),
 
             // Masters sidebar
             'masters_parties' => $capRead(CompanyCapabilities::MASTERS_PARTIES) && $perm(PermissionCodes::PLATFORM_VIEW),

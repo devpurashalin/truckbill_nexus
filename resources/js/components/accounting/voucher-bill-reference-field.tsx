@@ -11,6 +11,7 @@ type Props = {
     value: string;
     lookup: BrokerPendingInvoiceLookup | undefined;
     onChange: (value: string) => void;
+    note?: string;
 };
 
 /**
@@ -23,6 +24,7 @@ export function VoucherBillReferenceField({
     value,
     lookup,
     onChange,
+    note,
 }: Props) {
     const hint =
         lookup?.status === 'loading'
@@ -61,6 +63,9 @@ export function VoucherBillReferenceField({
             </select>
             {hint ? (
                 <p className="text-xs text-muted-foreground">{hint}</p>
+            ) : null}
+            {note ? (
+                <p className="text-xs text-muted-foreground">{note}</p>
             ) : null}
         </div>
     );

@@ -40,6 +40,7 @@ it('groups every authorized accounting screen for a full accounting role', funct
         PermissionCodes::BRANCH_ACCOUNTING_VIEW,
         PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE,
         PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW,
+        PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL,
     ] as $code) {
         tripGrant('customer.admin', $code);
     }

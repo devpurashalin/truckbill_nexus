@@ -90,6 +90,8 @@ final class OperationalAccountingPoster
         $branch = Branch::query()->findOrFail($invoice->branch_id);
         $this->prepare($company);
 
+        // Held customer advances are not applied on issue. Set them off with an explicit
+        // voucher that debits Customer Advances and credits Customer Receivables.
         $receivable = $this->ledgers->requireByName($company, 'Customer Receivables');
         $freightIncome = $this->ledgers->requireByName($company, 'Freight Income');
 

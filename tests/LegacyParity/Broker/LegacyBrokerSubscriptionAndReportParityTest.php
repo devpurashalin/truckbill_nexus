@@ -117,6 +117,7 @@ function brokerReportGrantAccounting(): void
         PermissionCodes::BRANCH_ACCOUNTING_VIEW,
         PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE,
         PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW,
+        PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL,
         PermissionCodes::BRANCH_ACCOUNTING_REVERSE,
         PermissionCodes::BRANCH_ACCOUNTING_APPROVE,
         PermissionCodes::BRANCH_ACCOUNTING_MASTER_MANAGE,

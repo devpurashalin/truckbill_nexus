@@ -26,6 +26,16 @@ class AccountingReportExportController extends Controller
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
 
+    /**
+     * @var list<string>
+     */
+    private const FINANCIAL_REPORTS = [
+        'profit_and_loss',
+        'balance_sheet',
+        'cash_flow',
+        'funds_flow',
+    ];
+
     public function __construct(
         private readonly CompanyAccessService $access,
         private readonly PermissionAuthorizer $authorizer,
@@ -57,9 +67,13 @@ class AccountingReportExportController extends Controller
             'report_branch_id' => ['nullable', 'uuid'],
         ]);
 
+        $report = (string) $validated['report'];
+        if (in_array($report, self::FINANCIAL_REPORTS, true)) {
+            $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL);
+        }
+
         $this->workspace->bootstrap($company);
 
-        $report = (string) $validated['report'];
         $targetBranch = $this->reportBranch($actor, $company, $branch, $report, $validated);
 
         $payload = $this->builder->build($company, $targetBranch, $report, [

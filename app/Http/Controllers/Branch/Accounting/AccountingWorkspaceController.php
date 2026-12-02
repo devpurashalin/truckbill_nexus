@@ -40,9 +40,7 @@ class AccountingWorkspaceController extends Controller
 
         return Inertia::render('accounting/workspace', [
             'periodLabel' => $bootstrap['period_label'],
-            'metrics' => $abilities['can_report']
-                ? $this->workspace->dashboardMetrics($company, $branch)
-                : [],
+            'metrics' => $this->dashboardMetrics($company, $branch, $abilities),
             'permissions' => [
                 'can_create' => $abilities['can_create'],
                 'can_report' => $abilities['can_report'],
@@ -59,13 +57,14 @@ class AccountingWorkspaceController extends Controller
     }
 
     /**
-     * @param  array{can_view: bool, can_create: bool, can_report: bool, can_mutate: bool}  $abilities
+     * @param  array{can_view: bool, can_create: bool, can_report: bool, can_view_financial: bool, can_mutate: bool}  $abilities
      * @return list<array{key: string, title: string, links: list<array{key: string, label: string, description: string, href: string}>}>
      */
     private function sections(array $abilities): array
     {
         $canCreate = $abilities['can_create'];
         $canReport = $abilities['can_report'];
+        $canViewFinancial = $abilities['can_view_financial'];
 
         $voucherEntryLinks = $canCreate
             ? collect(AccountingVoucherType::cases())
@@ -105,10 +104,10 @@ class AccountingWorkspaceController extends Controller
             ]),
             $this->section('reports', 'Financial Reports', $canReport ? [
                 $this->link('trial_balance', 'Trial Balance', 'Closing debit and credit balances per ledger.', route('branch.accounting.reports.trial-balance', absolute: false)),
-                $this->link('profit_and_loss', 'Profit & Loss', 'Income and expenses for a period.', route('branch.accounting.reports.profit-and-loss', absolute: false)),
-                $this->link('balance_sheet', 'Balance Sheet', 'Assets, liabilities and capital as of a date.', route('branch.accounting.reports.balance-sheet', absolute: false)),
-                $this->link('cash_flow', 'Cash Flow', 'Cash and Bank opening, receipts, payments and closing.', route('branch.accounting.reports.cash-flow', absolute: false)),
-                $this->link('funds_flow', 'Funds Flow', 'Sources and applications of funds for a period.', route('branch.accounting.reports.funds-flow', absolute: false)),
+                $canViewFinancial ? $this->link('profit_and_loss', 'Profit & Loss', 'Income and expenses for a period.', route('branch.accounting.reports.profit-and-loss', absolute: false)) : null,
+                $canViewFinancial ? $this->link('balance_sheet', 'Balance Sheet', 'Assets, liabilities and capital as of a date.', route('branch.accounting.reports.balance-sheet', absolute: false)) : null,
+                $canViewFinancial ? $this->link('cash_flow', 'Cash Flow', 'Cash and Bank opening, receipts, payments and closing.', route('branch.accounting.reports.cash-flow', absolute: false)) : null,
+                $canViewFinancial ? $this->link('funds_flow', 'Funds Flow', 'Sources and applications of funds for a period.', route('branch.accounting.reports.funds-flow', absolute: false)) : null,
                 $this->link('cash_book', 'Cash Book', 'Cash ledger movements and running balance.', route('branch.accounting.reports.cash-book', absolute: false)),
                 $this->link('bank_book', 'Bank Book', 'Bank ledger movements and running balance.', route('branch.accounting.reports.bank-book', absolute: false)),
                 $this->link('outstanding', 'Outstanding', 'Receivable and payable control accounts.', route('branch.accounting.reports.outstanding', absolute: false)),
@@ -125,6 +124,32 @@ class AccountingWorkspaceController extends Controller
         return array_values(array_filter(
             $sections,
             fn (array $section): bool => $section['links'] !== [],
+        ));
+    }
+
+    /**
+     * Profit figures stay behind financial-statement permission. Cash, receivables and tax
+     * snapshots remain available with report view.
+     *
+     * @param  array{can_report: bool, can_view_financial: bool}  $abilities
+     * @return list<array{key: string, label: string, amount: string, href: string}>
+     */
+    private function dashboardMetrics(Company $company, Branch $branch, array $abilities): array
+    {
+        if (! $abilities['can_report']) {
+            return [];
+        }
+
+        $metrics = $this->workspace->dashboardMetrics($company, $branch);
+        if ($abilities['can_view_financial']) {
+            return $metrics;
+        }
+
+        $profitKeys = ['revenue', 'direct_expenses', 'indirect_expenses', 'gross_profit', 'net_profit'];
+
+        return array_values(array_filter(
+            $metrics,
+            fn (array $metric): bool => ! in_array($metric['key'], $profitKeys, true),
         ));
     }
 
