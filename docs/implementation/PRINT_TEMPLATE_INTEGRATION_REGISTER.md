@@ -1,6 +1,6 @@
 # Print template integration register
 
-**Verified baseline:** local HEAD after `feat(printing): complete template resolution across operational and accounting documents`.
+**Verified baseline:** local HEAD after `fix(ci-181)` + `feat(printing): complete document variants…`.
 
 | Document type                                | Resolver wired | Browser print | Branch override | Notes                                              |
 | -------------------------------------------- | -------------- | ------------- | --------------- | -------------------------------------------------- |
