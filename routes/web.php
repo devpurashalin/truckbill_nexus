@@ -1,6 +1,7 @@
 <?php
 
 use App\Domains\Document\DocumentParentTypes;
+use App\Http\Controllers\Admin\CommunicationTemplateController;
 use App\Http\Controllers\Admin\CompanyEnquiryWebhookController;
 use App\Http\Controllers\Admin\CompanyLifecycleController;
 use App\Http\Controllers\Admin\Crm\CrmDashboardController;
@@ -82,12 +83,14 @@ use App\Http\Controllers\Branch\TyreLayoutController;
 use App\Http\Controllers\Branch\VehicleController;
 use App\Http\Controllers\Branch\VehicleDriverController;
 use App\Http\Controllers\Branch\VendorExpensePaymentController;
+use App\Http\Controllers\CommunicationCallbackController;
 use App\Http\Controllers\HealthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InvitationAcceptanceController;
 use App\Http\Controllers\NotificationCentreController;
 use App\Http\Controllers\Owner\OwnerAuditController;
 use App\Http\Controllers\Owner\OwnerBranchesController;
+use App\Http\Controllers\Owner\OwnerCommunicationSettingsController;
 use App\Http\Controllers\Owner\OwnerCompaniesController;
 use App\Http\Controllers\Owner\OwnerGlobalAuditController;
 use App\Http\Controllers\Owner\OwnerGlobalBranchesController;
@@ -121,6 +124,9 @@ Route::post('/webhooks/razorpay', RazorpayWebhookController::class)
 Route::post('/webhooks/enquiries', EnquiryWebhookController::class)
     ->withoutMiddleware([EnforceWebSessionPolicy::class])
     ->name('webhooks.enquiries');
+Route::post('/webhooks/communications/{provider}', [CommunicationCallbackController::class, 'handle'])
+    ->withoutMiddleware([EnforceWebSessionPolicy::class])
+    ->name('webhooks.communications');
 Route::post('/api/v1/enquiries', EnquiryV1ApiController::class)
     ->withoutMiddleware([EnforceWebSessionPolicy::class])
     ->name('api.v1.enquiries.store');
@@ -256,6 +262,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('owner.companies.print-templates.store');
     Route::post('/management/companies/{company}/print-templates/reset', [OwnerPrintTemplatesController::class, 'reset'])
         ->name('owner.companies.print-templates.reset');
+    Route::get('/management/companies/{company}/communication-settings', [OwnerCommunicationSettingsController::class, 'index'])
+        ->name('owner.communication-settings.index');
+    Route::post('/management/companies/{company}/communication-settings/preferences', [OwnerCommunicationSettingsController::class, 'savePreferences'])
+        ->name('owner.communication-settings.preferences');
 
     Route::get('/management/companies/{company}/users/{membership}', [OwnerUsersController::class, 'show'])
         ->name('owner.companies.users.show');
@@ -1046,6 +1056,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/admin/gst-rates', [GstRateController::class, 'index'])
         ->name('admin.gst-rates');
+    Route::get('/admin/communication-templates', [CommunicationTemplateController::class, 'index'])
+        ->name('admin.communication-templates.index');
+    Route::post('/admin/communication-templates', [CommunicationTemplateController::class, 'store'])
+        ->name('admin.communication-templates.store');
+    Route::put('/admin/communication-templates/{communicationTemplate}', [CommunicationTemplateController::class, 'update'])
+        ->name('admin.communication-templates.update');
     Route::post('/admin/gst-rates', [GstRateController::class, 'store'])
         ->name('admin.gst-rates.store');
     Route::post('/admin/gst-rates/{rate}/deactivate', [GstRateController::class, 'deactivate'])

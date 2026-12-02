@@ -30,6 +30,7 @@ class DatabaseSeeder extends Seeder
             GstRateSeeder::class,
             TdsReferenceRulesSeeder::class,
             SubscriptionCatalogueSeeder::class,
+            CommunicationFoundationSeeder::class,
             InternalSuperAdminSeeder::class,
         ]);
     }
