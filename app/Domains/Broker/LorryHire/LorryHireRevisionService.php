@@ -16,6 +16,7 @@ use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Domains\Subscription\Enums\SubscriptionModule;
 use App\Domains\Tax\TransporterTdsCalculationResult;
+use App\Domains\Tds\TdsPeriodService;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LorryHire;
@@ -80,6 +81,7 @@ final class LorryHireRevisionService
         private readonly BrokerAdjustmentService $adjustments = new BrokerAdjustmentService,
         private readonly LorryHireNegativeBalanceService $negativeBalance = new LorryHireNegativeBalanceService,
         private readonly LinkedBiltyGroupLookup $linkedGroups = new LinkedBiltyGroupLookup,
+        private readonly TdsPeriodService $tdsPeriods = new TdsPeriodService,
     ) {}
 
     public function canEdit(User $actor, Company $company, Branch $branch, LorryHire $hire): bool
@@ -153,6 +155,12 @@ final class LorryHireRevisionService
             }
 
             $tdsChanged = bccomp($after['tds_amount'], $plan['before']['tds_amount'], 2) !== 0;
+            if ($tdsChanged) {
+                $lrDate = $locked->lorryReceipt?->lr_date;
+                if ($lrDate !== null) {
+                    $this->tdsPeriods->assertOpenForMutation($company, $lrDate->format('Y-m-d'));
+                }
+            }
             if ($tdsChanged && $locked->tdsSnapshot !== null) {
                 $locked->tdsSnapshot->forceFill([
                     'freight_basis' => $this->goodsLines->freightTotal($built),
@@ -277,6 +285,11 @@ final class LorryHireRevisionService
             $summary = $this->calculations->summarize($locked);
             if ($this->tdsLockedReason($locked, $company, $summary['outstanding_amount']) !== null) {
                 return null;
+            }
+
+            $lrDate = $locked->lorryReceipt?->lr_date;
+            if ($lrDate !== null) {
+                $this->tdsPeriods->assertOpenForMutation($company, $lrDate->format('Y-m-d'));
             }
 
             $newPercent = $this->money($tdsResult->calculatedRate, 3);
