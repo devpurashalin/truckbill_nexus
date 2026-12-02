@@ -16,7 +16,7 @@ Baseline before this cycle: `41418ab` (`fix(ci): clear Actions #173 Larastan and
 | `3a873a5` | test(accounting): certify the Stage 7 financial reconciliation matrix                     |
 | `42e7756` | docs(accounting): record Stage 7 acceptance and ADR-010 evidence                          |
 
-Final HEAD for this cycle: `42e7756`. Initial baseline: `41418ab`. No remote push.
+Documentation tip commits after `42e7756` only refine this report. Verify the tip with `git rev-parse HEAD`. Initial baseline: `41418ab`. No remote push by this agent.
 
 ## CI #174 causes
 
