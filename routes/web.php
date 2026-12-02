@@ -53,6 +53,7 @@ use App\Http\Controllers\Branch\BrokerReportController;
 use App\Http\Controllers\Branch\CatalogueController;
 use App\Http\Controllers\Branch\CustomerInvoiceController;
 use App\Http\Controllers\Branch\DocumentAttachmentController;
+use App\Http\Controllers\Branch\DocumentCommunicationController;
 use App\Http\Controllers\Branch\DriverAdvanceController;
 use App\Http\Controllers\Branch\DriverMasterController;
 use App\Http\Controllers\Branch\EnquiryController;
@@ -416,6 +417,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/lorry-receipts/{lorryReceipt}/change-status', [LorryReceiptController::class, 'changeStatus'])->name('branch.lorry-receipts.change-status');
             Route::post('/lorry-receipts/{lorryReceipt}/cancel', [LorryReceiptController::class, 'cancel'])->name('branch.lorry-receipts.cancel');
             Route::get('/lorry-receipts/{lorryReceipt}/print', [LorryReceiptController::class, 'print'])->name('branch.lorry-receipts.print');
+            Route::post('/communications/share', [DocumentCommunicationController::class, 'share'])->name('branch.communications.share');
+            Route::post('/communications/consent', [DocumentCommunicationController::class, 'recordConsent'])->name('branch.communications.consent');
         });
 
         Route::middleware('company.capability:ownfleet.trips')->group(function () {
