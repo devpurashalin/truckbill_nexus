@@ -39,8 +39,12 @@ class AccountingWorkspaceController extends Controller
 
         return Inertia::render('accounting/workspace', [
             'periodLabel' => $bootstrap['period_label'],
+            'metrics' => $abilities['can_report']
+                ? $this->workspace->dashboardMetrics($company, $branch)
+                : [],
             'permissions' => [
                 'can_create' => $abilities['can_create'],
+                'can_report' => $abilities['can_report'],
             ],
             'sections' => $this->sections($abilities),
             'urls' => [

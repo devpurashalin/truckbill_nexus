@@ -12,6 +12,7 @@ import { PageShell } from '@/components/page-shell';
 import ShellEmptyState from '@/components/shell-empty-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { formatAmount } from '@/lib/display-format';
 
 type WorkspaceLink = {
     key: string;
@@ -26,9 +27,17 @@ type WorkspaceSection = {
     links: WorkspaceLink[];
 };
 
+type DashboardMetric = {
+    key: string;
+    label: string;
+    amount: string;
+    href: string | null;
+};
+
 type Props = {
     periodLabel: string | null;
-    permissions: { can_create: boolean };
+    metrics?: DashboardMetric[];
+    permissions: { can_create: boolean; can_report?: boolean };
     sections: WorkspaceSection[];
     urls: { day_book: string; create_voucher: string | null };
 };
@@ -42,6 +51,7 @@ const sectionIcons: Record<string, LucideIcon> = {
 
 export default function AccountingWorkspace({
     periodLabel,
+    metrics = [],
     permissions,
     sections,
     urls,
@@ -72,6 +82,43 @@ export default function AccountingWorkspace({
                     </>
                 }
             >
+                {metrics.length > 0 ? (
+                    <div
+                        className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+                        data-testid="accounting-dashboard-metrics"
+                    >
+                        {metrics.map((metric) => {
+                            const body = (
+                                <>
+                                    <div className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+                                        {metric.label}
+                                    </div>
+                                    <div className="mt-1 text-lg font-semibold text-foreground tabular-nums">
+                                        {formatAmount(metric.amount)}
+                                    </div>
+                                </>
+                            );
+
+                            return metric.href ? (
+                                <Link
+                                    key={metric.key}
+                                    href={metric.href}
+                                    className="rounded-lg border border-border bg-card px-3 py-2 transition-colors outline-none hover:bg-accent focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                                >
+                                    {body}
+                                </Link>
+                            ) : (
+                                <div
+                                    key={metric.key}
+                                    className="rounded-lg border border-border bg-card px-3 py-2"
+                                >
+                                    {body}
+                                </div>
+                            );
+                        })}
+                    </div>
+                ) : null}
+
                 {sections.length === 0 ? (
                     <ShellEmptyState
                         title="No accounting screens available"
@@ -122,7 +169,7 @@ function WorkspaceSectionCard({ section }: { section: WorkspaceSection }) {
                                         </span>
                                     </span>
                                     <ChevronRight
-                                        className="size-4 shrink-0 text-muted-foreground"
+                                        className="size-4 shrink-0 text-muted-foreground group-hover:text-accent-foreground"
                                         aria-hidden
                                     />
                                 </Link>

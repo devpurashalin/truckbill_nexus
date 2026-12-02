@@ -51,6 +51,78 @@ final class AccountingWorkspaceService
     }
 
     /**
+     * Authoritative dashboard KPIs from posted GL closing balances (current FY to today).
+     *
+     * @return list<array{key: string, label: string, amount: numeric-string, href: string|null}>
+     */
+    public function dashboardMetrics(Company $company, ?Branch $branch = null): array
+    {
+        $this->coa->ensureDefaults($company);
+        $period = $this->periods->ensureCurrentFinancialYear($company);
+        $fyStart = $period->starts_on->toDateString();
+        $asOf = CarbonImmutable::now('Asia/Kolkata')->toDateString();
+        $pnl = $this->profitAndLoss($company, $fyStart, $asOf, $branch);
+
+        $net = static function (string $debit, string $credit): string {
+            return bccomp($debit, $credit, 2) >= 0
+                ? bcsub($debit, $credit, 2)
+                : bcsub($credit, $debit, 2);
+        };
+
+        $balance = function (string $name) use ($company, $fyStart, $asOf, $branch, $net): string {
+            $ledger = GlLedger::query()
+                ->where('company_id', $company->id)
+                ->where('name', $name)
+                ->whereNull('deleted_at')
+                ->first();
+            if ($ledger === null) {
+                return '0.00';
+            }
+            $statement = $this->ledgerStatement($company, $ledger, $fyStart, $asOf, $branch);
+
+            return $net($statement['closing_debit'], $statement['closing_credit']);
+        };
+
+        $directExpenses = '0.00';
+        $indirectExpenses = '0.00';
+        foreach ($this->activeLedgers($company) as $ledger) {
+            if ($ledger->nature !== AccountNature::Expense) {
+                continue;
+            }
+            $statement = $this->ledgerStatement($company, $ledger, $fyStart, $asOf, $branch);
+            $amount = $net($statement['closing_debit'], $statement['closing_credit']);
+            $groupName = $ledger->accountGroup?->name;
+            if ($groupName === 'Indirect Expenses') {
+                $indirectExpenses = bcadd($indirectExpenses, $amount, 2);
+            } else {
+                $directExpenses = bcadd($directExpenses, $amount, 2);
+            }
+        }
+
+        $gstLiability = bcadd(
+            bcadd($balance('Output CGST'), $balance('Output SGST'), 2),
+            $balance('Output IGST'),
+            2,
+        );
+
+        return [
+            ['key' => 'cash', 'label' => 'Cash Balance', 'amount' => $balance('Cash'), 'href' => route('branch.accounting.reports.cash-book', absolute: false)],
+            ['key' => 'bank', 'label' => 'Bank Balance', 'amount' => $balance('Bank'), 'href' => route('branch.accounting.reports.bank-book', absolute: false)],
+            ['key' => 'receivable', 'label' => 'Accounts Receivable', 'amount' => $balance('Customer Receivables'), 'href' => route('branch.accounting.reports.outstanding', absolute: false)],
+            ['key' => 'payable', 'label' => 'Accounts Payable', 'amount' => $balance('Transporter Payables'), 'href' => route('branch.accounting.reports.outstanding', absolute: false)],
+            ['key' => 'revenue', 'label' => 'Revenue', 'amount' => $pnl['total_income'] ?? '0.00', 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'direct_expenses', 'label' => 'Direct Expenses', 'amount' => $directExpenses, 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'indirect_expenses', 'label' => 'Indirect Expenses', 'amount' => $indirectExpenses, 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'gross_profit', 'label' => 'Gross Profit', 'amount' => bcsub($pnl['total_income'] ?? '0.00', $directExpenses, 2), 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'net_profit', 'label' => 'Net Profit', 'amount' => $pnl['net_profit'] ?? '0.00', 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'gst', 'label' => 'GST Liability', 'amount' => $gstLiability, 'href' => route('branch.accounting.reports.tax-summary', absolute: false)],
+            ['key' => 'tds_payable', 'label' => 'TDS Payable', 'amount' => $balance('TDS Payable'), 'href' => route('branch.accounting.reports.tax-summary', absolute: false)],
+            ['key' => 'tds_receivable', 'label' => 'TDS Receivable', 'amount' => $balance('TDS Receivable'), 'href' => route('branch.accounting.reports.tax-summary', absolute: false)],
+            ['key' => 'advances', 'label' => 'Outstanding Advances', 'amount' => bcadd(bcadd($balance('Customer Advances'), $balance('Transporter Advances'), 2), $balance('Driver Advances'), 2), 'href' => route('branch.accounting.reports.outstanding', absolute: false)],
+        ];
+    }
+
+    /**
      * @return LengthAwarePaginator<int, AccountingVoucher>
      */
     public function dayBook(
