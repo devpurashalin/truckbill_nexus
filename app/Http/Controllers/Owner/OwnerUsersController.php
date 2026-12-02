@@ -148,6 +148,9 @@ class OwnerUsersController extends Controller
                     'company' => $company,
                     'membership' => $membership,
                 ]),
+                'manage_user' => $membership->user === null
+                    ? null
+                    : route('owner.users.manage', ['user' => $membership->user]),
             ],
         ]);
     }
@@ -218,9 +221,7 @@ class OwnerUsersController extends Controller
             throw ValidationException::withMessages(['remark' => $e->getMessage()]);
         }
 
-        return redirect()
-            ->route('owner.users.all', ['company' => $company->id])
-            ->with('success', 'Membership deactivated.');
+        return $this->redirectAfterMembershipChange($company, $membership, 'Membership deactivated.');
     }
 
     public function assignBranch(Request $request): RedirectResponse
@@ -249,9 +250,7 @@ class OwnerUsersController extends Controller
             throw ValidationException::withMessages(['remark' => $e->getMessage()]);
         }
 
-        return redirect()
-            ->route('owner.companies.users.show', ['company' => $company, 'membership' => $membership])
-            ->with('success', 'Branch access assigned.');
+        return $this->redirectAfterMembershipChange($company, $membership, 'Branch access assigned.');
     }
 
     public function assignRole(Request $request): RedirectResponse
@@ -303,9 +302,7 @@ class OwnerUsersController extends Controller
             throw ValidationException::withMessages(['role_id' => $e->getMessage()]);
         }
 
-        return redirect()
-            ->route('owner.companies.users.show', ['company' => $company, 'membership' => $membership])
-            ->with('success', 'Branch role assigned.');
+        return $this->redirectAfterMembershipChange($company, $membership, 'Branch role assigned.');
     }
 
     private function storeInvitation(Request $request, Company $company, ?Branch $branch): RedirectResponse
@@ -354,9 +351,26 @@ class OwnerUsersController extends Controller
         $membershipId = $roleAssignment->company_membership_id;
         $membership = CompanyMembership::query()->findOrFail($membershipId);
 
+        return $this->redirectAfterMembershipChange($company, $membership, 'Branch role revoked.');
+    }
+
+    private function redirectAfterMembershipChange(
+        Company $company,
+        CompanyMembership $membership,
+        string $message,
+    ): RedirectResponse {
+        $membership->loadMissing('user');
+        $managedUser = $membership->user;
+
+        if ($managedUser !== null) {
+            return redirect()
+                ->route('owner.users.manage', ['user' => $managedUser])
+                ->with('success', $message);
+        }
+
         return redirect()
             ->route('owner.companies.users.show', ['company' => $company, 'membership' => $membership])
-            ->with('success', 'Branch role revoked.');
+            ->with('success', $message);
     }
 
     private function assertMembershipBelongsToCompany(Company $company, CompanyMembership $membership): void
