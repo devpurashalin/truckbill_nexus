@@ -89,31 +89,31 @@ export function AppTopbar({
                 <>
                     <NotificationBell />
                     <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <button
-                            type="button"
-                            className="inline-flex items-center gap-2 rounded-md px-1.5 py-1 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-                            aria-label="Open user menu"
-                        >
-                            <Avatar className="size-8 overflow-hidden rounded-full">
-                                <AvatarImage
-                                    src={user.avatar}
-                                    alt={user.name}
-                                />
-                                <AvatarFallback className="rounded-lg bg-muted text-xs font-medium">
-                                    {getInitials(user.name)}
-                                </AvatarFallback>
-                            </Avatar>
-                            <span className="hidden max-w-32 truncate text-sm font-medium sm:inline">
-                                {user.name}
-                            </span>
-                            <ChevronsUpDown className="hidden size-4 opacity-60 sm:inline" />
-                        </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="min-w-56">
-                        <UserMenuContent user={user} />
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <button
+                                type="button"
+                                className="inline-flex items-center gap-2 rounded-md px-1.5 py-1 text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label="Open user menu"
+                            >
+                                <Avatar className="size-8 overflow-hidden rounded-full">
+                                    <AvatarImage
+                                        src={user.avatar}
+                                        alt={user.name}
+                                    />
+                                    <AvatarFallback className="rounded-lg bg-muted text-xs font-medium">
+                                        {getInitials(user.name)}
+                                    </AvatarFallback>
+                                </Avatar>
+                                <span className="hidden max-w-32 truncate text-sm font-medium sm:inline">
+                                    {user.name}
+                                </span>
+                                <ChevronsUpDown className="hidden size-4 opacity-60 sm:inline" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="min-w-56">
+                            <UserMenuContent user={user} />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </>
             ) : (
                 <Link href="/login" className="text-sm font-medium">

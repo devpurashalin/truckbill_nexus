@@ -1,6 +1,6 @@
 # Phase 9 — Notifications and Communications (execution plan)
 
-**Status:** Not started in codebase (beyond governing docs). **Do not claim Phase 9 complete** until exit criteria below are met.
+**Status:** In active implementation (notification bell, templates, sandbox channels, credit ledger). **Do not claim Phase 9 complete** until exit criteria below are met — see `docs/implementation/PHASE_9_IMPLEMENTATION_MATRIX.md`.
 
 ## Exit criteria (Phases.md)
 
