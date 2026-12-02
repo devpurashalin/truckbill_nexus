@@ -11,6 +11,7 @@ use App\Domains\Communications\Enums\CommunicationDeliveryStatus;
 use App\Domains\Company\CompanyWorkspaceService;
 use App\Http\Middleware\EnforceWebSessionPolicy;
 use App\Jobs\ProcessCommunicationDeliveryJob;
+use App\Models\CommunicationConsent;
 use App\Models\CommunicationCreditLedgerEntry;
 use App\Models\CommunicationDeliveryRequest;
 use App\Models\Company;
@@ -21,12 +22,25 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 
+function grantCommunicationConsent(Company $company, string $subjectId, string $channel): void
+{
+    CommunicationConsent::query()->create([
+        'company_id' => $company->id,
+        'subject_type' => 'party',
+        'subject_id' => $subjectId,
+        'channel' => $channel,
+        'status' => 'granted',
+        'consented_at' => now(),
+    ]);
+}
+
 test('communication credits reserve and release on failed delivery', function (): void {
     $this->seed(CommunicationFoundationSeeder::class);
     Mail::fake();
     Queue::fake();
 
     $company = Company::factory()->create();
+    grantCommunicationConsent($company, 'party-email-1', 'email');
     $credits = app(CommunicationCreditService::class);
 
     $credits->record(
@@ -43,7 +57,7 @@ test('communication credits reserve and release on failed delivery', function ()
         'document.manual_share',
         CommunicationChannel::Email,
         ['subject' => 'Test', 'body' => 'Hello'],
-        ['email' => 'ops@example.test'],
+        ['email' => 'ops@example.test', 'subject_type' => 'party', 'subject_id' => 'party-email-1'],
         creditMicros: 1_000_000,
     );
 
@@ -62,6 +76,7 @@ test('communication credits reserve and release on failed delivery', function ()
 test('duplicate communication delivery dedupes on company and dedupe key', function (): void {
     $this->seed(CommunicationFoundationSeeder::class);
     $company = Company::factory()->create();
+    grantCommunicationConsent($company, 'party-sms-1', 'sms');
     $dispatch = app(CommunicationDispatchService::class);
 
     $first = $dispatch->queue(
@@ -69,7 +84,7 @@ test('duplicate communication delivery dedupes on company and dedupe key', funct
         'document.manual_share',
         CommunicationChannel::Sms,
         ['to_mobile' => '9876543210', 'body' => 'Hi'],
-        ['mobile' => '9876543210'],
+        ['mobile' => '9876543210', 'subject_type' => 'party', 'subject_id' => 'party-sms-1'],
         dedupeKey: 'dedupe-1',
         creditMicros: 0,
     );
@@ -79,7 +94,7 @@ test('duplicate communication delivery dedupes on company and dedupe key', funct
         'document.manual_share',
         CommunicationChannel::Sms,
         ['to_mobile' => '9876543210', 'body' => 'Hi'],
-        ['mobile' => '9876543210'],
+        ['mobile' => '9876543210', 'subject_type' => 'party', 'subject_id' => 'party-sms-1'],
         dedupeKey: 'dedupe-1',
         creditMicros: 0,
     );

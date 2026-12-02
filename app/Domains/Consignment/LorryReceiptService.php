@@ -4,6 +4,7 @@ namespace App\Domains\Consignment;
 
 use App\Domains\Accounting\OperationalAccountingPoster;
 use App\Domains\Broker\Enums\LorryHireStatus;
+use App\Domains\Communications\OperationalNotificationBridge;
 use App\Domains\Company\MasterDataVisibilityResolver;
 use App\Domains\Consignment\Dependency\CompositeLrDependencyGuard;
 use App\Domains\Consignment\Enums\FreightRateSemantics;
@@ -384,7 +385,7 @@ final class LorryReceiptService
         $normalized = $this->normalizePayload($company, $branch, $payload, forUpdate: false, lockedContext: null);
         $this->assertContextEntitled($company, $normalized['workflow_context']);
 
-        return $this->auditedTransaction->run(function () use ($company, $branch, $actor, $normalized): LorryReceipt {
+        $lorryReceipt = $this->auditedTransaction->run(function () use ($company, $branch, $actor, $normalized): LorryReceipt {
             return $this->withTenant($company, $branch, function () use ($company, $branch, $actor, $normalized): LorryReceipt {
                 [$lrNumber, $allocation] = $this->allocateNumber($company, $branch, $normalized);
 
@@ -453,6 +454,15 @@ final class LorryReceiptService
                 return $fresh;
             });
         });
+
+        app(OperationalNotificationBridge::class)->biltyCreated(
+            $company,
+            $branch,
+            $lorryReceipt,
+            $actor,
+        );
+
+        return $lorryReceipt;
     }
 
     /**

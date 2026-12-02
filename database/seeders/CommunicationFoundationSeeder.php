@@ -15,6 +15,7 @@ class CommunicationFoundationSeeder extends Seeder
         $events = [
             ['code' => 'user.membership.deactivated', 'name' => 'Membership deactivated', 'category' => 'user_management', 'mandatory' => true],
             ['code' => 'user.membership.reactivated', 'name' => 'Membership reactivated', 'category' => 'user_management', 'mandatory' => true],
+            ['code' => 'bilty.created', 'name' => 'Bilty created', 'category' => 'operations', 'mandatory' => false],
             ['code' => 'bilty.issued', 'name' => 'Bilty issued', 'category' => 'operations', 'mandatory' => false],
             ['code' => 'invoice.issued', 'name' => 'Customer invoice issued', 'category' => 'operations', 'mandatory' => false],
             ['code' => 'document.manual_share', 'name' => 'Manual document share', 'category' => 'communications', 'mandatory' => false],

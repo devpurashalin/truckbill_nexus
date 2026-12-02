@@ -17,6 +17,7 @@ final class CommunicationDispatchService
 {
     public function __construct(
         private readonly CommunicationCreditService $credits,
+        private readonly CommunicationConsentService $consent,
     ) {}
 
     /**
@@ -43,6 +44,19 @@ final class CommunicationDispatchService
 
         if ($existing !== null) {
             return $existing;
+        }
+
+        $subjectType = (string) ($recipientSnapshot['subject_type'] ?? 'unknown');
+        $subjectId = (string) ($recipientSnapshot['subject_id'] ?? '');
+
+        if ($channel->isChargeable() && ! $this->consent->allowsExternalDelivery(
+            $company,
+            $channel,
+            $subjectType,
+            $subjectId,
+            $eventCode,
+        )) {
+            throw new CommunicationConsentException('Recipient consent is required for this channel.');
         }
 
         return DB::transaction(function () use (
