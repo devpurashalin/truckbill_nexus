@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Owner;
 
 use App\Domains\Company\Exceptions\CompanyDomainException;
 use App\Domains\Company\OwnerGlobalPanelService;
+use App\Domains\Company\OwnerUserManagementService;
 use App\Domains\Company\OwnerUserProvisioningService;
 use App\Domains\Invitation\Exceptions\InvitationException;
 use App\Http\Controllers\Controller;
@@ -29,6 +30,7 @@ class OwnerGlobalUsersController extends Controller
     public function __construct(
         private readonly OwnerGlobalPanelService $panel,
         private readonly OwnerUserProvisioningService $provisioning,
+        private readonly OwnerUserManagementService $userManagement,
     ) {}
 
     public function index(Request $request): Response
@@ -109,6 +111,101 @@ class OwnerGlobalUsersController extends Controller
                 'create' => route('owner.users.create.global'),
             ],
         ]);
+    }
+
+    public function manage(Request $request, User $user): Response
+    {
+        $owner = $this->authorizeOwnerIdentity($request);
+        $workspace = $this->userManagement->presentManagedUser($owner, $user);
+
+        return Inertia::render('owner/users/manage', [
+            ...$workspace,
+            'links' => [
+                'index' => route('owner.users.all'),
+                'create' => route('owner.users.create.global'),
+                'update_profile' => route('owner.users.manage.profile', ['user' => $user]),
+                'deactivate' => route('owner.users.manage.deactivate', ['user' => $user]),
+                'reactivate' => route('owner.users.manage.reactivate', ['user' => $user]),
+                'invalidate_sessions' => route('owner.users.manage.invalidate-sessions', ['user' => $user]),
+            ],
+        ]);
+    }
+
+    public function updateProfile(Request $request, User $user): RedirectResponse
+    {
+        $owner = $this->authorizeOwnerIdentity($request);
+
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255'],
+            'remark' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $this->userManagement->updateProfile($owner, $user, $validated['name'], $validated['remark']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['remark' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('owner.users.manage', ['user' => $user])
+            ->with('success', 'User profile updated.');
+    }
+
+    public function deactivateAccount(Request $request, User $user): RedirectResponse
+    {
+        $owner = $this->authorizeOwnerIdentity($request);
+
+        $validated = $request->validate([
+            'remark' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $this->userManagement->deactivateAccount($owner, $user, $validated['remark']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['remark' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('owner.users.manage', ['user' => $user])
+            ->with('success', 'User account deactivated.');
+    }
+
+    public function reactivateAccount(Request $request, User $user): RedirectResponse
+    {
+        $owner = $this->authorizeOwnerIdentity($request);
+
+        $validated = $request->validate([
+            'remark' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $this->userManagement->reactivateAccount($owner, $user, $validated['remark']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['remark' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('owner.users.manage', ['user' => $user])
+            ->with('success', 'User account reactivated.');
+    }
+
+    public function invalidateSessions(Request $request, User $user): RedirectResponse
+    {
+        $owner = $this->authorizeOwnerIdentity($request);
+
+        $validated = $request->validate([
+            'remark' => ['required', 'string', 'max:2000'],
+        ]);
+
+        try {
+            $this->userManagement->invalidateSessions($owner, $user, $validated['remark']);
+        } catch (InvalidArgumentException $e) {
+            throw ValidationException::withMessages(['remark' => $e->getMessage()]);
+        }
+
+        return redirect()
+            ->route('owner.users.manage', ['user' => $user])
+            ->with('success', 'Active sessions invalidated.');
     }
 
     public function storeGlobal(Request $request): RedirectResponse

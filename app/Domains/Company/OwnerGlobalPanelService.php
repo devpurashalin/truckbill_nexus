@@ -303,6 +303,9 @@ final class OwnerGlobalPanelService
             'branches' => $branchNames,
             'roles' => $roleNames,
             'urls' => [
+                'manage' => $membership->user === null
+                    ? null
+                    : route('owner.users.manage', ['user' => $membership->user]),
                 'show' => $company === null
                     ? null
                     : SafeInternalRedirect::route('owner.companies.users.show', [

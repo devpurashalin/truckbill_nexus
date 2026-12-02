@@ -20,7 +20,7 @@ type MembershipRow = {
     company: { id: string | null; name: string | null };
     branches: string[];
     roles: string[];
-    urls: { show: string | null };
+    urls: { manage: string | null; show: string | null };
 };
 
 type Props = {
@@ -117,7 +117,7 @@ export default function OwnerUsersAll({
             <Head title="Owner · Users" />
             <OwnerPageHeader
                 title="Users"
-                description="Memberships across every company you own. Open a row to manage invitations, roles, and branches."
+                description="Users across every company you own. Open Manage user for the full account, or a company row for membership-only changes."
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         {canManage ? (
@@ -201,11 +201,11 @@ export default function OwnerUsersAll({
                     emptyTitle="No memberships found"
                     emptyDescription="Add a user or adjust filters to find memberships."
                     actions={(row) =>
-                        row.urls.show ? (
+                        row.urls.manage ? (
                             <AppIconAction
                                 icon={Settings2}
-                                label="Manage membership"
-                                href={row.urls.show}
+                                label="Manage user"
+                                href={row.urls.manage}
                                 variant="info"
                             />
                         ) : null

@@ -208,6 +208,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/management/users', [OwnerGlobalUsersController::class, 'index'])->name('owner.users.all');
     Route::get('/management/users/create', [OwnerGlobalUsersController::class, 'createGlobal'])->name('owner.users.create.global');
     Route::post('/management/users', [OwnerGlobalUsersController::class, 'storeGlobal'])->name('owner.users.store.global');
+    Route::get('/management/users/{user}', [OwnerGlobalUsersController::class, 'manage'])->name('owner.users.manage');
+    Route::post('/management/users/{user}/profile', [OwnerGlobalUsersController::class, 'updateProfile'])->name('owner.users.manage.profile');
+    Route::post('/management/users/{user}/deactivate', [OwnerGlobalUsersController::class, 'deactivateAccount'])->name('owner.users.manage.deactivate');
+    Route::post('/management/users/{user}/reactivate', [OwnerGlobalUsersController::class, 'reactivateAccount'])->name('owner.users.manage.reactivate');
+    Route::post('/management/users/{user}/invalidate-sessions', [OwnerGlobalUsersController::class, 'invalidateSessions'])->name('owner.users.manage.invalidate-sessions');
     Route::get('/management/subscriptions', [OwnerSubscriptionsController::class, 'index'])->name('owner.subscriptions.index');
     // Simplified single-screen Subscription Purchase / Upgrade / Renewal (explicit Company; never session-dependent).
     Route::get('/management/subscription/purchase', [OwnerSubscriptionController::class, 'purchaseGlobal'])

@@ -38,7 +38,14 @@ test('owner can open manage user without management company session', function (
     $this->get(route('owner.users.all'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->has('memberships.data.0.urls.show'));
+            ->has('memberships.data.0.urls.manage'));
+
+    $this->get(route('owner.users.manage', ['user' => $member]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('owner/users/manage')
+            ->where('user.id', $member->id)
+            ->has('memberships', 1));
 
     $this->get(route('owner.companies.users.show', [
         'company' => $company,
@@ -71,4 +78,6 @@ test('non-owner cannot open another company manage user url', function (): void 
         'company' => $companyB,
         'membership' => $membershipB,
     ]))->assertForbidden();
+
+    $this->get(route('owner.users.manage', ['user' => $member]))->assertForbidden();
 });
