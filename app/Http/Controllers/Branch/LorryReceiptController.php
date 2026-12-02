@@ -833,6 +833,11 @@ class LorryReceiptController extends Controller
             $coreRules['goods.*.freight_rate'] = ['nullable', 'numeric', 'gt:0'];
         }
 
+        $requestedContext = trim((string) $request->input('workflow_context', ''));
+        if ($requestedContext === LrWorkflowContext::Broker->value) {
+            $coreRules['goods.*.goods_type_id'] = ['required', 'uuid'];
+        }
+
         $rules = [
             'form_mode' => ['nullable', Rule::in([LrWorkflowContextResolver::FORM_TRUCK])],
             'workflow_context' => ['nullable', Rule::in([LrWorkflowContext::Broker->value, LrWorkflowContext::OwnFleet->value])],

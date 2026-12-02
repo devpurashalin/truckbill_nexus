@@ -901,7 +901,6 @@ export function VoucherPaymentDialog({
                                                         ? 'Cash Account'
                                                         : 'Bank Account'
                                                 }
-                                                required
                                                 options={accountOptions}
                                                 value={
                                                     form.data

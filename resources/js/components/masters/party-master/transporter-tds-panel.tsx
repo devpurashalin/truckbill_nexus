@@ -190,15 +190,12 @@ export function TransporterTdsPanel({
             {preview ? (
                 <div
                     className={cn(
-                        'space-y-2 rounded-md border border-dashed border-info/40 bg-info/5 p-3',
+                        'space-y-2 rounded-md border border-amber-400/50 bg-amber-50 p-3',
                         isSheet ? 'col-span-full @xl:col-span-2' : fullRow,
                     )}
                     data-testid="tds-preview-panel"
                     aria-live="polite"
                 >
-                    <p className="text-xs font-medium tracking-wide text-info uppercase">
-                        Live TDS preview
-                    </p>
                     {preview.ready && preview.loading ? (
                         <p className="text-sm text-muted-foreground">
                             Calculating applicable TDS…
@@ -207,18 +204,14 @@ export function TransporterTdsPanel({
                     {preview.ready &&
                     !preview.loading &&
                     preview.applicableRate !== null ? (
-                        <p className="text-sm font-semibold text-foreground">
-                            Applicable TDS{' '}
-                            <span className="text-primary">
+                        <p
+                            className="text-sm font-semibold text-amber-950"
+                            data-testid="applicable-tds-rate"
+                        >
+                            Applicable TDS:{' '}
+                            <span className="font-bold text-amber-800">
                                 {formatTdsPercent(preview.applicableRate)}
                             </span>
-                        </p>
-                    ) : null}
-                    {preview.ready &&
-                    !preview.loading &&
-                    preview.explanation ? (
-                        <p className="text-sm text-muted-foreground">
-                            {preview.explanation}
                         </p>
                     ) : null}
                     {preview.ready && !preview.loading && preview.message ? (
@@ -246,23 +239,18 @@ export function TransporterTdsPanel({
             {tdsRefresh?.has_mismatch && refreshTdsUrl ? (
                 <div
                     className={cn(
-                        'flex flex-wrap items-center justify-between gap-3 rounded-md border border-warning/40 bg-warning/10 p-3',
+                        'flex flex-wrap items-center justify-between gap-3 rounded-md border border-amber-400/50 bg-amber-50 p-3',
                         fullRow,
                     )}
                     data-testid="tds-refresh-banner"
                 >
                     <div className="space-y-1 text-sm">
-                        <p className="font-medium text-foreground">
-                            Stored TDS % (
+                        <p className="font-medium text-amber-950">
+                            Stored Applicable TDS (
                             {formatPercent(tdsRefresh.stored_rate)}) differs
-                            from applicable rule rate (
+                            from current Applicable TDS (
                             {formatPercent(tdsRefresh.calculated_rate)}).
                         </p>
-                        {tdsRefresh.explanation ? (
-                            <p className="text-xs text-muted-foreground">
-                                {tdsRefresh.explanation}
-                            </p>
-                        ) : null}
                     </div>
                     <Button
                         type="button"

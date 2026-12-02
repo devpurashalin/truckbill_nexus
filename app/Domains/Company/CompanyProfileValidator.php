@@ -70,6 +70,7 @@ final class CompanyProfileValidator
             'gst_rate_id' => filled($profile['gst_rate_id'] ?? null) ? (string) $profile['gst_rate_id'] : null,
             'data_visibility' => $this->enumValue(DataVisibility::class, $profile['data_visibility'] ?? null),
             'timezone' => trim((string) ($profile['timezone'] ?? 'Asia/Kolkata')) ?: 'Asia/Kolkata',
+            'tds_submission_day' => $this->normalizedTdsSubmissionDay($profile['tds_submission_day'] ?? null),
             'logo_file_id' => filled($profile['logo_file_id'] ?? null) ? (string) $profile['logo_file_id'] : null,
             'signature_file_id' => filled($profile['signature_file_id'] ?? null) ? (string) $profile['signature_file_id'] : null,
             'bank_name' => trim((string) ($profile['bank_name'] ?? '')),
@@ -160,6 +161,16 @@ final class CompanyProfileValidator
         }
 
         return $normalized;
+    }
+
+    /**
+     * Combined TDS locking/submission day (1–28). Default 3 matches the approved historical rule.
+     */
+    private function normalizedTdsSubmissionDay(mixed $value): int
+    {
+        $day = is_numeric($value) ? (int) $value : 3;
+
+        return max(1, min(28, $day > 0 ? $day : 3));
     }
 
     /**

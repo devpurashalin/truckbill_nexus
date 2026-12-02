@@ -2037,6 +2037,18 @@ export default function LrForm({
             }
         }
 
+        if (workflow === 'broker') {
+            const missingGoodsType = goods.findIndex(
+                (row) => !row.goods_type_id || row.goods_type_id.trim() === '',
+            );
+            if (missingGoodsType >= 0) {
+                setTripValidationError(
+                    `Goods row ${missingGoodsType + 1}: select a Goods Type.`,
+                );
+                return;
+            }
+        }
+
         const data = new FormData(form);
         const selectedOptionLabel = (fieldId: string): string => {
             const element = form.querySelector(
@@ -4324,7 +4336,12 @@ export default function LrForm({
                                                                     <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
                                                                         <div className="space-y-1">
                                                                             <div className="flex items-center justify-between gap-2">
-                                                                                <Label className="text-xs">
+                                                                                <Label
+                                                                                    className="text-xs"
+                                                                                    required={
+                                                                                        isMarketVehicle
+                                                                                    }
+                                                                                >
                                                                                     Goods
                                                                                     Type
                                                                                 </Label>

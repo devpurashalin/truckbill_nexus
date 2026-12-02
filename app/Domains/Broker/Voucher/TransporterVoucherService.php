@@ -21,6 +21,7 @@ use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Domains\Subscription\Entitlement\SubscriptionEntitlementGate;
 use App\Domains\Subscription\Enums\SubscriptionModule;
+use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\LorryHire;
@@ -597,10 +598,14 @@ final class TransporterVoucherService
         });
     }
 
+    /**
+     * @param  array{bank_cash_account_id?: string|null, cash_reference?: string|null}  $paymentDetails
+     */
     public function transitionStatus(
         TransporterVoucher $voucher,
         User $actor,
         VoucherStatus $to,
+        array $paymentDetails = [],
     ): TransporterVoucher {
         $company = Company::query()->findOrFail($voucher->company_id);
         $branch = Branch::query()->findOrFail($voucher->branch_id);
@@ -610,8 +615,8 @@ final class TransporterVoucherService
         }
         $this->assertBrokerEntitled($company);
 
-        return $this->auditedTransaction->run(function () use ($voucher, $company, $branch, $actor, $to): TransporterVoucher {
-            return $this->withTenant($company, $branch, function () use ($voucher, $actor, $to): TransporterVoucher {
+        return $this->auditedTransaction->run(function () use ($voucher, $company, $branch, $actor, $to, $paymentDetails): TransporterVoucher {
+            return $this->withTenant($company, $branch, function () use ($voucher, $company, $branch, $actor, $to, $paymentDetails): TransporterVoucher {
                 $locked = TransporterVoucher::query()
                     ->whereKey($voucher->id)
                     ->whereNull('deleted_at')
@@ -640,7 +645,16 @@ final class TransporterVoucherService
                 }
 
                 $before = $locked->toArray();
-                $locked->forceFill(['status' => $to])->save();
+                $updates = ['status' => $to];
+
+                if ($to === VoucherStatus::Paid) {
+                    $updates = array_merge(
+                        $updates,
+                        $this->paymentRealizationUpdates($locked, $company, $branch, $paymentDetails),
+                    );
+                }
+
+                $locked->forceFill($updates)->save();
 
                 $hire = LorryHire::query()->whereKey($locked->lorry_hire_id)->lockForUpdate()->firstOrFail();
                 $this->refreshHireBalances($hire);
@@ -662,6 +676,58 @@ final class TransporterVoucherService
                 return $fresh;
             });
         });
+    }
+
+    /**
+     * Bank/Cash account is optional until payment is realized (Paid).
+     *
+     * @param  array{bank_cash_account_id?: string|null, cash_reference?: string|null}  $paymentDetails
+     * @return array{bank_cash_account_id?: string, cash_reference?: string|null}
+     */
+    private function paymentRealizationUpdates(
+        TransporterVoucher $voucher,
+        Company $company,
+        Branch $branch,
+        array $paymentDetails,
+    ): array {
+        $mode = $voucher->payment_mode;
+        if ($mode === null || $mode === VoucherPaymentMode::AdjustInAdvance || $mode === VoucherPaymentMode::PaidToPump) {
+            return [];
+        }
+
+        $accountId = filled($paymentDetails['bank_cash_account_id'] ?? null)
+            ? (string) $paymentDetails['bank_cash_account_id']
+            : ($voucher->bank_cash_account_id !== null ? (string) $voucher->bank_cash_account_id : null);
+
+        if ($accountId === null || $accountId === '') {
+            $label = $mode === VoucherPaymentMode::Cash ? 'Cash Account' : 'Bank Account';
+            throw ValidationException::withMessages([
+                'bank_cash_account_id' => "Select the {$label} used for this payment.",
+            ]);
+        }
+
+        $account = BankCashAccount::query()
+            ->whereKey($accountId)
+            ->where('company_id', $company->id)
+            ->where(function ($query) use ($branch): void {
+                $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
+            })
+            ->whereNull('deleted_at')
+            ->first();
+
+        if ($account === null) {
+            throw ValidationException::withMessages([
+                'bank_cash_account_id' => 'Selected bank or cash account is not active in this branch.',
+            ]);
+        }
+
+        $updates = ['bank_cash_account_id' => $account->id];
+        if (array_key_exists('cash_reference', $paymentDetails)) {
+            $reference = trim((string) ($paymentDetails['cash_reference'] ?? ''));
+            $updates['cash_reference'] = $reference !== '' ? $reference : null;
+        }
+
+        return $updates;
     }
 
     public function defaultStatusForMode(VoucherPaymentMode $mode): VoucherStatus
@@ -806,6 +872,7 @@ final class TransporterVoucherService
 
     /**
      * @param  list<string>  $voucherIds
+     * @param  array{bank_cash_account_id?: string|null, cash_reference?: string|null}  $paymentDetails
      * @return list<TransporterVoucher>
      */
     public function bulkTransitionStatus(
@@ -814,12 +881,13 @@ final class TransporterVoucherService
         User $actor,
         array $voucherIds,
         VoucherStatus $targetStatus,
+        array $paymentDetails = [],
     ): array {
-        return $this->auditedTransaction->run(function () use ($company, $branch, $actor, $voucherIds, $targetStatus): array {
+        return $this->auditedTransaction->run(function () use ($company, $branch, $actor, $voucherIds, $targetStatus, $paymentDetails): array {
             $updated = [];
             foreach ($voucherIds as $voucherId) {
                 $voucher = $this->findForBranch($company, $branch, $voucherId);
-                $updated[] = $this->transitionStatus($voucher, $actor, $targetStatus);
+                $updated[] = $this->transitionStatus($voucher, $actor, $targetStatus, $paymentDetails);
             }
 
             return $updated;

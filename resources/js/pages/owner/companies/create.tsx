@@ -34,6 +34,7 @@ type CreateCompanyProps = {
         email: string;
         mobile: string;
         timezone: string;
+        tds_submission_day?: number;
         gst_registration_type: string;
         tax_liability: string;
         data_visibility: string;
@@ -454,6 +455,20 @@ export default function OwnerCompanyCreate({
                                             name="timezone"
                                             value={defaults.timezone}
                                         />
+                                        <Field
+                                            id="tds_submission_day"
+                                            label="TDS Locking / Submission Day"
+                                            name="tds_submission_day"
+                                            type="number"
+                                            min={1}
+                                            max={28}
+                                            defaultValue={String(
+                                                defaults.tds_submission_day ??
+                                                    3,
+                                            )}
+                                            error={errors.tds_submission_day}
+                                            hint="Day of the month after each Bilty month when TDS freezes (1–28)."
+                                        />
                                         <label className="flex items-center gap-2 text-sm">
                                             <input
                                                 type="checkbox"
@@ -551,6 +566,9 @@ function Field({
     value,
     onChange,
     maxLength,
+    min,
+    max,
+    hint,
 }: {
     id: string;
     label: string;
@@ -562,6 +580,9 @@ function Field({
     value?: string;
     onChange?: (value: string) => void;
     maxLength?: number;
+    min?: number;
+    max?: number;
+    hint?: string;
 }) {
     return (
         <div className="space-y-2">
@@ -581,7 +602,12 @@ function Field({
                         : undefined
                 }
                 maxLength={maxLength}
+                min={min}
+                max={max}
             />
+            {hint ? (
+                <p className="text-xs text-muted-foreground">{hint}</p>
+            ) : null}
             <InputError message={error} />
         </div>
     );

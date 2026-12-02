@@ -30,6 +30,7 @@ type VoucherRow = {
     payment_type: string;
     payment_type_label?: string;
     amount: string | null;
+    bank_cash_account_id?: string | null;
     lr_number: string | null;
     transporter_name: string | null;
     source: string | null;
@@ -44,6 +45,7 @@ type Props = {
     permissions: { can_status: boolean; can_view_freight?: boolean };
     totals: { count: number; amount: string | null };
     vouchers: VoucherRow[];
+    bankCashAccounts?: Array<{ id: string; name: string }>;
     urls: { index: string; bulk_status: string };
     statusOptions?: Array<{ value: string; label: string }>;
 };
@@ -60,6 +62,7 @@ export default function DailyPaymentsIndex({
     permissions,
     totals,
     vouchers,
+    bankCashAccounts = [],
     urls,
     statusOptions = STATUS_OPTIONS,
 }: Props) {
@@ -319,6 +322,9 @@ export default function DailyPaymentsIndex({
                     }
                     nextStatus={rowTransition.next_status}
                     url={rowTransition.urls.status}
+                    paymentMode={rowTransition.payment_mode}
+                    bankCashAccountId={rowTransition.bank_cash_account_id}
+                    bankCashAccounts={bankCashAccounts}
                     onClose={() => setRowTransition(null)}
                 />
             ) : null}
@@ -359,6 +365,20 @@ export default function DailyPaymentsIndex({
                         voucher_ids: selectedVouchers.map((row) => row.id),
                         date: filters.date,
                     }}
+                    paymentMode={
+                        selectedVouchers.some(
+                            (row) =>
+                                row.payment_mode === 'bank' ||
+                                row.payment_mode === 'cash',
+                        )
+                            ? selectedVouchers.every(
+                                  (row) => row.payment_mode === 'cash',
+                              )
+                                ? 'cash'
+                                : 'bank'
+                            : (selectedVouchers[0]?.payment_mode ?? null)
+                    }
+                    bankCashAccounts={bankCashAccounts}
                     onClose={() => setBulkStatus(null)}
                 />
             ) : null}

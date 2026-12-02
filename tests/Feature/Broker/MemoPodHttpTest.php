@@ -65,29 +65,31 @@ test('memo context lists the selected bilties for one customer', function () {
         ->assertJsonPath('receipts.0.id', $hire->lorry_receipt_id);
 });
 
-test('memo / pod from the register assigns the memo without delivering, attaches the optional pod and returns to the register', function () {
+test('memo / pod from the register assigns the memo, marks delivered, attaches the optional pod and returns to the register', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $hire = brokerCreateLorryHire($ctx);
     brokerSetBillingCustomer($hire->lorryReceipt, $ctx);
     actAsMemoOperator($ctx);
     $register = route('branch.broker.lorry-hires.index', ['pending_memo' => 1]);
+    $memoDate = now()->toDateString();
 
     $this->from($register)
         ->post(route('branch.broker.deliveries.memo'), [
             'lorry_receipt_ids' => [$hire->lorry_receipt_id],
             'memo_number' => 'MEMO-HTTP-1',
-            'memo_date' => now()->toDateString(),
+            'memo_date' => $memoDate,
             'pod_document' => UploadedFile::fake()->create('pod.pdf', 100, 'application/pdf'),
         ])
         ->assertRedirect($register)
-        ->assertSessionHas('success', 'Memo / POD MEMO-HTTP-1 assigned to 1 Bilty.');
+        ->assertSessionHas('success', 'Memo / POD MEMO-HTTP-1 assigned to 1 Bilty; marked delivered.');
 
     $delivery = BrokerDelivery::query()->where('lorry_receipt_id', $hire->lorry_receipt_id)->firstOrFail();
     expect($delivery->memo_number)->toBe('MEMO-HTTP-1')
-        ->and($delivery->status)->toBe(BrokerDeliveryStatus::MemoAssigned)
-        ->and($delivery->delivery_date)->toBeNull()
-        ->and($hire->lorryReceipt->fresh()->status)->toBe(LrStatus::InProgress)
+        ->and($delivery->pod_number)->toBe('MEMO-HTTP-1')
+        ->and($delivery->status)->toBe(BrokerDeliveryStatus::Delivered)
+        ->and($delivery->delivery_date?->toDateString())->toBe($memoDate)
+        ->and($hire->lorryReceipt->fresh()->status)->toBe(LrStatus::Delivered)
         ->and(DocumentAttachment::query()
             ->where('parent_type', DocumentParentTypes::BROKER_DELIVERY)
             ->where('parent_id', $delivery->id)
@@ -182,26 +184,32 @@ test('mark delivered with memo / pod delivers and assigns in one step on the mem
         ->and($receipt->delivery?->delivery_date?->toDateString())->toBe(now()->subDay()->toDateString());
 });
 
-test('mark delivered with memo / pod is atomic when any selected bilty cannot be delivered', function () {
+test('memo / pod assignment may include already delivered bilties and preserves their delivery date', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $deliveredHire = brokerCreateLorryHire($ctx);
     $customer = brokerSetBillingCustomer($deliveredHire->lorryReceipt, $ctx);
     $openHire = brokerCreateLorryHire($ctx);
     brokerSetBillingCustomer($openHire->lorryReceipt, $ctx, $customer);
+    $deliveredOn = now()->subDays(3)->toDateString();
     actAsMemoOperator($ctx);
-    $this->post(route('branch.broker.deliveries.complete', $deliveredHire->lorry_receipt_id))->assertSessionHasNoErrors();
+    $this->post(route('branch.broker.deliveries.complete', $deliveredHire->lorry_receipt_id), [
+        'delivery_date' => $deliveredOn,
+    ])->assertSessionHasNoErrors();
 
     actAsMemoOperator($ctx);
     $this->post(route('branch.broker.deliveries.memo'), [
         'lorry_receipt_ids' => [$deliveredHire->lorry_receipt_id, $openHire->lorry_receipt_id],
         'memo_number' => 'MEMO-ATOMIC-2',
-        'mark_delivered' => '1',
-    ])->assertSessionHasErrors(['lorry_receipt_ids' => 'Lorry Receipt is already delivered.']);
+        'memo_date' => now()->toDateString(),
+    ])->assertSessionHas('success');
 
-    expect(BrokerDelivery::query()->where('lorry_receipt_id', $openHire->lorry_receipt_id)->exists())->toBeFalse()
-        ->and($openHire->lorryReceipt->fresh()->status)->toBe(LrStatus::InProgress)
-        ->and($deliveredHire->lorryReceipt->fresh('delivery')->delivery?->memo_number)->toBeNull();
+    $delivered = $deliveredHire->lorryReceipt->fresh('delivery');
+    $opened = $openHire->lorryReceipt->fresh('delivery');
+    expect($delivered->delivery?->memo_number)->toBe('MEMO-ATOMIC-2')
+        ->and($delivered->delivery?->delivery_date?->toDateString())->toBe($deliveredOn)
+        ->and($opened->status)->toBe(LrStatus::Delivered)
+        ->and($opened->delivery?->memo_number)->toBe('MEMO-ATOMIC-2');
 });
 
 test('mark delivered without memo / pod records today and keeps the memo assignable', function () {
@@ -269,7 +277,7 @@ test('assigning memo / pod after delivery preserves the delivery date and status
     expect(memoPodShowDelivery($ctx, $hire->id)['can_assign_memo'])->toBeFalse();
 });
 
-test('delivering a bilty that already has a memo keeps the memo on the same record and makes it invoiceable', function () {
+test('assigning memo / pod delivers the bilty on the same record and makes it invoiceable', function () {
     $ctx = brokerWorkspace();
     tripActivate($ctx['company'], $ctx['branch']);
     $hire = brokerCreateLorryHire($ctx);
@@ -281,11 +289,9 @@ test('delivering a bilty that already has a memo keeps the memo on the same reco
     ])->assertSessionHasNoErrors();
 
     $assigned = memoPodShowDelivery($ctx, $hire->id);
-    expect($assigned['can_mark_delivered'])->toBeTrue()
-        ->and($assigned['can_assign_memo'])->toBeFalse();
-
-    actAsMemoOperator($ctx);
-    $this->post(route('branch.broker.deliveries.complete', $hire->lorry_receipt_id))->assertSessionHasNoErrors();
+    expect($assigned['can_mark_delivered'])->toBeFalse()
+        ->and($assigned['can_assign_memo'])->toBeFalse()
+        ->and($assigned['is_delivered'])->toBeTrue();
 
     $deliveries = BrokerDelivery::withTrashed()->where('lorry_receipt_id', $hire->lorry_receipt_id)->get();
     expect($deliveries)->toHaveCount(1)

@@ -917,10 +917,21 @@ final class BrokerInvoiceService
                     ? CarbonImmutable::parse((string) $payload['payment_date'])->toDateString()
                     : CarbonImmutable::now('Asia/Kolkata')->toDateString();
 
+                $paymentId = (string) Str::uuid();
+                $receiptAllocation = $this->numbers->allocateNext(
+                    companyId: $company->id,
+                    documentType: DocumentNumberType::BrokerCustomerReceipt,
+                    scopeType: DocumentNumberScopeType::Company,
+                    branchId: null,
+                    allocatedToId: $paymentId,
+                    allocatedToType: BrokerInvoicePayment::class,
+                );
+
                 $payment = BrokerInvoicePayment::query()->create([
-                    'id' => (string) Str::uuid(),
+                    'id' => $paymentId,
                     'company_id' => $company->id,
                     'broker_invoice_id' => $locked->id,
+                    'receipt_number' => $receiptAllocation['number'],
                     'amount_received' => $amountReceived,
                     'tds_amount' => $tdsAmount,
                     'deduction_amount' => $deductionAmount,

@@ -374,8 +374,15 @@ final class LinkedBiltyCombinedPaymentService
     /**
      * Moves every unsettled voucher of one Combined Payment to the next status together.
      */
-    public function transitionStatus(LinkedBiltyGroupPayment $payment, User $actor, VoucherStatus $to): LinkedBiltyGroupPayment
-    {
+    /**
+     * @param  array{bank_cash_account_id?: string|null, cash_reference?: string|null}  $paymentDetails
+     */
+    public function transitionStatus(
+        LinkedBiltyGroupPayment $payment,
+        User $actor,
+        VoucherStatus $to,
+        array $paymentDetails = [],
+    ): LinkedBiltyGroupPayment {
         $company = Company::query()->findOrFail($payment->company_id);
         $branch = Branch::query()->findOrFail($payment->branch_id);
 
@@ -394,7 +401,13 @@ final class LinkedBiltyCombinedPaymentService
             throw new BrokerConflictException('Every voucher of this Combined Payment is already '.$to->label().'.');
         }
 
-        $this->vouchers->bulkTransitionStatus($company, $branch, $actor, $voucherIds, $to);
+        $this->vouchers->bulkTransitionStatus($company, $branch, $actor, $voucherIds, $to, $paymentDetails);
+
+        if ($to === VoucherStatus::Paid && filled($paymentDetails['bank_cash_account_id'] ?? null)) {
+            $payment->forceFill([
+                'bank_cash_account_id' => (string) $paymentDetails['bank_cash_account_id'],
+            ])->save();
+        }
 
         return $payment->fresh(['vouchers']) ?? $payment;
     }

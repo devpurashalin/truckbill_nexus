@@ -36,7 +36,7 @@ export type PartyReviewInput = {
 };
 
 const ROLES_SECTION = 'Selected Roles';
-const APPLICABLE_TDS_LABEL = 'Applicable TDS Rate';
+const APPLICABLE_TDS_LABEL = 'Applicable TDS';
 const TDS_LOADING_VALUE = 'Calculating…';
 
 /** Business emphasis: amber TDS / missing declaration, red inactive PAN, green active PAN. */

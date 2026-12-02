@@ -202,6 +202,8 @@ trait PresentsLinkedBiltyGroup
                 'payment_date' => $payment->payment_date->format('d-m-Y'),
                 'payment_type' => $payment->payment_type->label(),
                 'payment_mode' => $payment->payment_mode->label(),
+                'payment_mode_value' => $payment->payment_mode->value,
+                'bank_cash_account_id' => $payment->bank_cash_account_id,
                 'account' => $payment->pump_reference !== null
                     ? 'Pump: '.$payment->pump_reference
                     : $payment->bankCashAccount?->name,

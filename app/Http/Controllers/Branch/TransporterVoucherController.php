@@ -119,6 +119,7 @@ class TransporterVoucherController extends Controller
             'permissions' => $this->voucherPermissions($actor, $company, $branch, $maySeeFreight),
             'statusOptions' => $this->statusOptions(),
             'paymentModeOptions' => $this->paymentModeOptions(),
+            'bankCashAccounts' => $this->bankCashAccountOptions($company, $branch),
             'vouchers' => [
                 'data' => collect($page->items())->map(
                     fn (TransporterVoucher $row): array => $this->registerRows->row($row, $maySeeFreight, $activeQuery),
@@ -257,6 +258,7 @@ class TransporterVoucherController extends Controller
             'permissions' => array_merge($permissions, ['can_edit' => $canEditThis]),
             'statusOptions' => $this->statusOptions(),
             'nextStatus' => $this->nextStatus($voucher->status),
+            'bankCashAccounts' => $this->bankCashAccountOptions($company, $branch),
             'urls' => [
                 'index' => route('branch.broker.vouchers.index', $preservedQuery, absolute: false),
                 'edit' => $canEditThis
@@ -423,6 +425,8 @@ class TransporterVoucherController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', Rule::enum(VoucherStatus::class)],
+            'bank_cash_account_id' => ['nullable', 'uuid'],
+            'cash_reference' => ['nullable', 'string', 'max:128'],
         ]);
 
         try {
@@ -430,6 +434,10 @@ class TransporterVoucherController extends Controller
                 $voucher,
                 $actor,
                 VoucherStatus::from($validated['status']),
+                [
+                    'bank_cash_account_id' => $validated['bank_cash_account_id'] ?? null,
+                    'cash_reference' => $validated['cash_reference'] ?? null,
+                ],
             );
         } catch (BrokerAuthorizationException|BrokerConflictException|BrokerDomainException $e) {
             throw ValidationException::withMessages(['status' => $e->getMessage()]);
@@ -445,6 +453,27 @@ class TransporterVoucherController extends Controller
         if ($voucher->company_id !== $company->id || $voucher->branch_id !== $branch->id || $voucher->trashed()) {
             abort(404);
         }
+    }
+
+    /**
+     * @return list<array{id: string, name: string}>
+     */
+    private function bankCashAccountOptions(Company $company, Branch $branch): array
+    {
+        return BankCashAccount::query()
+            ->where('company_id', $company->id)
+            ->where(function ($query) use ($branch): void {
+                $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
+            })
+            ->whereNull('deleted_at')
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn (BankCashAccount $account): array => [
+                'id' => $account->id,
+                'name' => $account->name,
+            ])
+            ->values()
+            ->all();
     }
 
     private function assertPermission(User $actor, Company $company, Branch $branch, string $code): void
@@ -590,17 +619,7 @@ class TransporterVoucherController extends Controller
                 ->all(),
             'payment_type_options' => $this->enumOptions(VoucherPaymentType::cases()),
             'payment_mode_options' => $this->vouchers->paymentModeOptions(),
-            'bank_cash_accounts' => BankCashAccount::query()
-                ->where('company_id', $company->id)
-                ->where(function ($query) use ($branch): void {
-                    $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
-                })
-                ->whereNull('deleted_at')
-                ->orderBy('name')
-                ->get(['id', 'name'])
-                ->map(fn (BankCashAccount $account): array => ['id' => $account->id, 'name' => $account->name])
-                ->values()
-                ->all(),
+            'bank_cash_accounts' => $this->bankCashAccountOptions($company, $branch),
             'today' => $this->vouchers->defaultVoucherDate($company),
             'bank_cash_store_url' => route('branch.bank-cash.store', absolute: false),
             'permissions' => [
@@ -638,6 +657,7 @@ class TransporterVoucherController extends Controller
             'payment_type_label' => $voucher->payment_type->label(),
             'amount' => $this->freightPresentation->presentAmount($voucher->amount, $maySeeFreight),
             'voucher_date' => $voucher->voucher_date?->format('d-m-Y'),
+            'bank_cash_account_id' => $voucher->bank_cash_account_id,
             'bank_cash_account_name' => $voucher->bankCashAccount?->name,
             'cash_reference' => $voucher->cash_reference,
             'pump_reference' => $voucher->pump_reference,

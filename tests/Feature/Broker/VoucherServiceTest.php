@@ -55,24 +55,59 @@ test('cash voucher creates in progress and transitions to paid', function () {
     tripActivate($ctx['company'], $ctx['branch']);
     $hire = brokerCreateLorryHire($ctx);
 
+    $account = BankCashAccount::query()->create([
+        'company_id' => $ctx['company']->id,
+        'branch_id' => $ctx['branch']->id,
+        'name' => 'Broker Test Cash',
+        'account_kind' => 'cash',
+        'is_active' => true,
+    ]);
+
     $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $ctx['member'], [
         'amount' => '1000.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
 
-    expect($voucher->status)->toBe(VoucherStatus::InProgress);
+    expect($voucher->status)->toBe(VoucherStatus::InProgress)
+        ->and($voucher->bank_cash_account_id)->toBeNull();
 
     $paid = app(TransporterVoucherService::class)->transitionStatus(
         $voucher,
         $ctx['member'],
         VoucherStatus::Paid,
+        ['bank_cash_account_id' => $account->id],
     );
 
-    expect($paid->status)->toBe(VoucherStatus::Paid);
+    expect($paid->status)->toBe(VoucherStatus::Paid)
+        ->and($paid->bank_cash_account_id)->toBe($account->id);
 
     $hire->refresh();
     expect($hire->paid_amount)->toBe('1000.00');
+});
+
+test('paid transition requires bank or cash account when mode is bank or cash', function () {
+    $ctx = brokerWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $hire = brokerCreateLorryHire($ctx);
+
+    $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $ctx['member'], [
+        'amount' => '250.00',
+        'payment_type' => VoucherPaymentType::Advance->value,
+        'payment_mode' => VoucherPaymentMode::Bank->value,
+    ]);
+
+    $inProgress = app(TransporterVoucherService::class)->transitionStatus(
+        $voucher,
+        $ctx['member'],
+        VoucherStatus::InProgress,
+    );
+
+    expect(fn () => app(TransporterVoucherService::class)->transitionStatus(
+        $inProgress,
+        $ctx['member'],
+        VoucherStatus::Paid,
+    ))->toThrow(ValidationException::class, 'Select the Bank Account used for this payment.');
 });
 
 test('bank voucher starts pending and follows pending to in progress to paid', function () {

@@ -214,6 +214,18 @@ class LinkedBiltyGroupController extends Controller
                 ...$this->linkedMemberPayloads($rows, $maySeeFreight, $this->freightPresentation),
             ],
             'payments' => $this->combinedPaymentPayloads($group, $maySeeFreight, $this->freightPresentation, $permissions['can_change_status']),
+            'bankCashAccounts' => BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->where(fn ($query) => $query->whereNull('branch_id')->orWhere('branch_id', $branch->id))
+                ->whereNull('deleted_at')
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (BankCashAccount $account): array => [
+                    'id' => $account->id,
+                    'name' => $account->name,
+                ])
+                ->values()
+                ->all(),
             'permissions' => $permissions,
             'urls' => [
                 'index' => route('branch.broker.linked-bilties.index', absolute: false),
@@ -335,14 +347,13 @@ class LinkedBiltyGroupController extends Controller
             'payment_type' => ['required', Rule::enum(VoucherPaymentType::class)],
             'payment_mode' => ['required', Rule::enum(VoucherPaymentMode::class)],
             'voucher_date' => ['required', 'date'],
-            'bank_cash_account_id' => ['nullable', 'uuid', Rule::requiredIf(fn (): bool => $request->input('payment_mode') === VoucherPaymentMode::Bank->value)],
+            'bank_cash_account_id' => ['nullable', 'uuid'],
             'pump_reference' => ['nullable', 'string', 'max:128', Rule::requiredIf(fn (): bool => $request->input('payment_mode') === VoucherPaymentMode::PaidToPump->value)],
             'remark' => ['nullable', 'string', 'max:2000'],
             'idempotency_key' => ['required', 'string', 'max:128'],
             'confirm_duplicate' => ['sometimes', 'boolean'],
         ], [
             'amount.required' => 'Enter the Combined Payment amount.',
-            'bank_cash_account_id.required' => 'Select the bank account.',
             'pump_reference.required' => 'Enter the Pump Name for Paid to Pump.',
         ]);
 
@@ -390,11 +401,21 @@ class LinkedBiltyGroupController extends Controller
 
         $validated = $request->validate([
             'status' => ['required', Rule::in([VoucherStatus::InProgress->value, VoucherStatus::Paid->value])],
+            'bank_cash_account_id' => ['nullable', 'uuid'],
+            'cash_reference' => ['nullable', 'string', 'max:128'],
         ]);
         $target = VoucherStatus::from($validated['status']);
 
         try {
-            $this->combinedPayments->transitionStatus($linkedBiltyGroupPayment, $actor, $target);
+            $this->combinedPayments->transitionStatus(
+                $linkedBiltyGroupPayment,
+                $actor,
+                $target,
+                [
+                    'bank_cash_account_id' => $validated['bank_cash_account_id'] ?? null,
+                    'cash_reference' => $validated['cash_reference'] ?? null,
+                ],
+            );
         } catch (BrokerAuthorizationException $e) {
             abort(403, $e->getMessage());
         } catch (BrokerDomainException $e) {
@@ -478,7 +499,7 @@ class LinkedBiltyGroupController extends Controller
             'lrs.*.client_invoice_number' => ['nullable', 'string', 'max:100'],
             'lrs.*.goods' => ['required', 'array', 'min:1'],
             'lrs.*.goods.*.id' => ['nullable', 'uuid'],
-            'lrs.*.goods.*.goods_type_id' => ['nullable', 'uuid'],
+            'lrs.*.goods.*.goods_type_id' => ['required', 'uuid'],
             'lrs.*.goods.*.package_type_id' => ['nullable', 'uuid'],
             'lrs.*.goods.*.goods_description' => ['nullable', 'string', 'max:255'],
             'lrs.*.goods.*.package_count' => ['nullable', 'required_if:lrs.*.goods.*.freight_rate_type,'.FreightRateType::PerPackageUnit->value, 'integer', 'min:1'],

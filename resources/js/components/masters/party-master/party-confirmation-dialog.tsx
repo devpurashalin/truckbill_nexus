@@ -240,7 +240,7 @@ function taxItems(review: PartyReviewInput): ConfirmationInfoItem[] {
             value: payee ? optional(transporter.goods_vehicles_count) : null,
         },
         {
-            label: 'Applicable TDS Rate',
+            label: 'Applicable TDS',
             value: payee ? applicableTdsValue(review) : null,
         },
         {

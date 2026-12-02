@@ -10,6 +10,7 @@ enum DocumentNumberType: string
     case LorryHire = 'lorry_hire';
     case BrokerVoucher = 'broker_voucher';
     case BrokerInvoice = 'broker_invoice';
+    case BrokerCustomerReceipt = 'broker_customer_receipt';
     case LinkedBiltyGroup = 'linked_bilty_group';
     case PartloadChallan = 'partload_challan';
     case PartloadMainChallan = 'partload_main_challan';

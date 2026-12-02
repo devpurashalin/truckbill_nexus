@@ -30,6 +30,7 @@ type VoucherRow = {
     payment_type: string;
     payment_type_label?: string | null;
     amount: string | null;
+    bank_cash_account_id?: string | null;
     lr_number: string | null;
     billing_customer_name: string | null;
     transporter_name: string | null;
@@ -58,6 +59,7 @@ type Props = {
     permissions: { can_create: boolean; can_status?: boolean };
     statusOptions: Array<{ value: string; label: string }>;
     paymentModeOptions: Array<{ value: string; label: string }>;
+    bankCashAccounts?: Array<{ id: string; name: string }>;
     vouchers: {
         data: VoucherRow[];
         meta: {
@@ -78,6 +80,7 @@ export default function VouchersIndex({
     filters,
     filterOptions,
     permissions,
+    bankCashAccounts = [],
     statusOptions,
     paymentModeOptions,
     vouchers,
@@ -440,6 +443,9 @@ export default function VouchersIndex({
                     }
                     nextStatus={rowTransition.next_status}
                     url={rowTransition.urls.status}
+                    paymentMode={rowTransition.payment_mode}
+                    bankCashAccountId={rowTransition.bank_cash_account_id}
+                    bankCashAccounts={bankCashAccounts}
                     onClose={() => setRowTransition(null)}
                 />
             ) : null}

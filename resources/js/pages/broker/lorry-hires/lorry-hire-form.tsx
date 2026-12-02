@@ -1168,10 +1168,6 @@ export default function LorryHireForm({
                                         <p className="mt-2 text-xs text-muted-foreground">
                                             {hire.tds_locked_reason}
                                         </p>
-                                    ) : tdsPreview?.explanation ? (
-                                        <p className="mt-2 text-xs text-muted-foreground">
-                                            {tdsPreview.explanation}
-                                        </p>
                                     ) : null}
                                     {isEdit && hire.has_unloading_adjustment ? (
                                         <p className="mt-1 text-xs text-muted-foreground">

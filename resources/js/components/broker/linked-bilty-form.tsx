@@ -2096,6 +2096,7 @@ function GoodsRowFields({
                     id={`${idPrefix}_goods_type_id`}
                     name={`${errorPrefix}.goods_type_id`}
                     label="Goods Type"
+                    required
                     options={goodsTypeOptions}
                     value={row.goods_type_id}
                     onValueChange={(next) =>

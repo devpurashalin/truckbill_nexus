@@ -71,6 +71,7 @@ class Company extends Model
         'gst_exemption_limit',
         'data_visibility',
         'timezone',
+        'tds_submission_day',
         'logo_file_id',
         'signature_file_id',
         'owner_user_id',

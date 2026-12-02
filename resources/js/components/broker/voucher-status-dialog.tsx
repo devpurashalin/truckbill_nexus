@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/react';
 import { ReceiptText } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
 import { ConfirmationDataTable } from '@/components/form-confirmation/confirmation-data-table';
 import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
@@ -13,6 +13,12 @@ import {
     ConfirmationStatusChange,
     type ConfirmationInfoItem,
 } from '@/components/form-confirmation/confirmation-layout';
+import {
+    SearchableCombobox,
+    type ComboboxOption,
+} from '@/components/searchable-combobox';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export type VoucherStatusVoucher = {
     id: string;
@@ -33,6 +39,8 @@ export function voucherStatusLabel(status: string): string {
     return VOUCHER_STATUS_LABEL[status] ?? status;
 }
 
+type BankCashOption = { id: string; name: string };
+
 type Props = {
     title: string;
     identification: ConfirmationInfoItem[];
@@ -42,6 +50,9 @@ type Props = {
     url: string;
     /** Extra request fields, e.g. the voucher ids of a bulk transition. */
     data?: Record<string, string | string[]>;
+    paymentMode?: string | null;
+    bankCashAccountId?: string | null;
+    bankCashAccounts?: BankCashOption[];
     onClose: () => void;
 };
 
@@ -49,7 +60,8 @@ function consequences(nextStatus: string, isGroup: boolean): string[] {
     const subject = isGroup ? 'Every voucher listed' : 'The voucher';
     if (nextStatus === 'paid') {
         return [
-            `${subject} is marked Paid and posted to accounting.`,
+            `${subject} is marked Paid and posted to accounting when Accounting is enabled.`,
+            'Cash/Bank movement is recorded only on this realization step.',
             'Paid vouchers cannot be edited or moved back to an earlier status.',
         ];
     }
@@ -57,7 +69,14 @@ function consequences(nextStatus: string, isGroup: boolean): string[] {
     return [
         `${subject} moves to ${voucherStatusLabel(nextStatus)}.`,
         'The amount stays deducted from the Lorry Hire outstanding balance.',
+        'Bank or Cash Account remains optional until Mark as Paid.',
     ];
+}
+
+function needsSettlementAccount(
+    paymentMode: string | null | undefined,
+): boolean {
+    return paymentMode === 'bank' || paymentMode === 'cash';
 }
 
 /** Voucher / Combined Payment status transition (Rules §49). Mounted only while open. */
@@ -69,16 +88,47 @@ export function VoucherStatusDialog({
     nextStatus,
     url,
     data = {},
+    paymentMode = null,
+    bankCashAccountId = null,
+    bankCashAccounts = [],
     onClose,
 }: Props) {
     const [processing, setProcessing] = useState(false);
     const [errors, setErrors] = useState<string[]>([]);
+    const [accountId, setAccountId] = useState(bankCashAccountId ?? '');
+    const [cashReference, setCashReference] = useState('');
     const nextLabel = voucherStatusLabel(nextStatus);
+    const requireAccount =
+        nextStatus === 'paid' && needsSettlementAccount(paymentMode);
+    const accountOptions = useMemo<ComboboxOption[]>(
+        () =>
+            bankCashAccounts.map((account) => ({
+                id: account.id,
+                label: account.name,
+            })),
+        [bankCashAccounts],
+    );
+    const accountLabel =
+        paymentMode === 'cash' ? 'Cash Account' : 'Bank Account';
 
     const confirm = () => {
+        if (requireAccount && accountId.trim() === '') {
+            setErrors([`Select the ${accountLabel} used for this payment.`]);
+            return;
+        }
+
         router.post(
             url,
-            { ...data, status: nextStatus },
+            {
+                ...data,
+                status: nextStatus,
+                ...(requireAccount
+                    ? {
+                          bank_cash_account_id: accountId,
+                          cash_reference: cashReference.trim() || undefined,
+                      }
+                    : {}),
+            },
             {
                 preserveScroll: true,
                 onStart: () => {
@@ -102,7 +152,7 @@ export function VoucherStatusDialog({
                 }
             }}
             tone="status"
-            size={vouchers.length > 0 ? 'large' : 'medium'}
+            size={vouchers.length > 0 || requireAccount ? 'large' : 'medium'}
             title={title}
             processing={processing}
             error={
@@ -136,6 +186,40 @@ export function VoucherStatusDialog({
                     </ConfirmationBadge>
                 }
             />
+            {requireAccount ? (
+                <ConfirmationSection
+                    title="Payment Realization"
+                    icon={ReceiptText}
+                    tone="financial"
+                >
+                    <div className="grid gap-3 sm:grid-cols-2">
+                        <SearchableCombobox
+                            id="voucher_status_bank_cash_account_id"
+                            name="bank_cash_account_id"
+                            label={accountLabel}
+                            required
+                            options={accountOptions}
+                            value={accountId}
+                            onValueChange={(id) => setAccountId(id)}
+                            placeholder={`Select ${accountLabel.toLowerCase()}…`}
+                            emptyMessage="No accounts in this branch."
+                        />
+                        <div className="space-y-1">
+                            <Label htmlFor="voucher_status_cash_reference">
+                                Transaction Reference
+                            </Label>
+                            <Input
+                                id="voucher_status_cash_reference"
+                                value={cashReference}
+                                onChange={(event) =>
+                                    setCashReference(event.target.value)
+                                }
+                                placeholder="Optional UTR / slip no."
+                            />
+                        </div>
+                    </div>
+                </ConfirmationSection>
+            ) : null}
             {vouchers.length > 0 ? (
                 <ConfirmationDataTable
                     caption="Vouchers moving together"

@@ -95,6 +95,7 @@ final class CompanyWorkspaceService
                 'gst_rate_snapshot' => $normalized['gst_rate_snapshot'] ?? null,
                 'data_visibility' => $normalized['data_visibility'],
                 'timezone' => $normalized['timezone'] ?: 'Asia/Kolkata',
+                'tds_submission_day' => (int) ($normalized['tds_submission_day'] ?? 3),
                 'logo_file_id' => $normalized['logo_file_id'],
                 'signature_file_id' => $normalized['signature_file_id'],
             ]);
@@ -201,6 +202,7 @@ final class CompanyWorkspaceService
                         'gst_rate_snapshot' => $normalized['gst_rate_snapshot'] ?? null,
                         'data_visibility' => $normalized['data_visibility'],
                         'timezone' => $normalized['timezone'] ?: 'Asia/Kolkata',
+                        'tds_submission_day' => (int) ($normalized['tds_submission_day'] ?? $company->tds_submission_day ?? 3),
                         'logo_file_id' => array_key_exists('logo_file_id', $profile) ? $normalized['logo_file_id'] : $company->logo_file_id,
                         'signature_file_id' => array_key_exists('signature_file_id', $profile) ? $normalized['signature_file_id'] : $company->signature_file_id,
                     ]);

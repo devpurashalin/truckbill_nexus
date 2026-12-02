@@ -34,6 +34,7 @@ type Props = {
         payment_type_label?: string | null;
         amount: string | null;
         voucher_date: string | null;
+        bank_cash_account_id?: string | null;
         bank_cash_account_name: string | null;
         cash_reference: string | null;
         pump_reference: string | null;
@@ -77,6 +78,7 @@ type Props = {
     };
     permissions: { can_status: boolean; can_edit?: boolean };
     nextStatus: string | null;
+    bankCashAccounts?: Array<{ id: string; name: string }>;
     urls: {
         index: string;
         edit?: string | null;
@@ -90,6 +92,7 @@ export default function VoucherShow({
     voucher,
     permissions,
     nextStatus,
+    bankCashAccounts = [],
     urls,
 }: Props) {
     const [statusOpen, setStatusOpen] = useState(false);
@@ -465,6 +468,9 @@ export default function VoucherShow({
                     }
                     nextStatus={nextStatus}
                     url={urls.status}
+                    paymentMode={voucher.payment_mode}
+                    bankCashAccountId={voucher.bank_cash_account_id}
+                    bankCashAccounts={bankCashAccounts}
                     onClose={() => setStatusOpen(false)}
                 />
             ) : null}

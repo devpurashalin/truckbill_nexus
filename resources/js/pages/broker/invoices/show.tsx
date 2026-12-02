@@ -76,6 +76,7 @@ type Props = {
         }>;
         payments: Array<{
             id: string;
+            receipt_number?: string | null;
             payment_date: string | null;
             payment_mode: string | null;
             amount_received: string | null;
@@ -182,6 +183,35 @@ export default function BrokerInvoiceShow({
                                                 <Link href={urls.print}>
                                                     Print / Preview
                                                 </Link>
+                                            </Button>
+                                        ) : null}
+                                        {permissions.can_record_payment &&
+                                        !cancelled &&
+                                        Number(invoice.balance_due ?? 0) > 0 ? (
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                className="bg-[#2D8CFF] text-white hover:bg-[#2573d9]"
+                                                onClick={() => {
+                                                    setTab('payments');
+                                                    window.requestAnimationFrame(
+                                                        () => {
+                                                            document
+                                                                .getElementById(
+                                                                    'broker-invoice-payment-form',
+                                                                )
+                                                                ?.scrollIntoView(
+                                                                    {
+                                                                        behavior:
+                                                                            'smooth',
+                                                                        block: 'start',
+                                                                    },
+                                                                );
+                                                        },
+                                                    );
+                                                }}
+                                            >
+                                                Receive Payment
                                             </Button>
                                         ) : null}
                                     </>
@@ -672,6 +702,7 @@ function PaymentsPanel({
                 <table className="min-w-full text-sm">
                     <thead className="bg-muted/50 text-left text-xs text-muted-foreground uppercase">
                         <tr>
+                            <th className="px-3 py-2">Receipt No.</th>
                             <th className="px-3 py-2">Date</th>
                             <th className="px-3 py-2">Mode</th>
                             <th className="px-3 py-2">Received</th>
@@ -684,7 +715,7 @@ function PaymentsPanel({
                         {invoice.payments.length === 0 ? (
                             <tr>
                                 <td
-                                    colSpan={6}
+                                    colSpan={7}
                                     className="px-3 py-6 text-center text-muted-foreground"
                                 >
                                     No payments recorded.
@@ -696,6 +727,9 @@ function PaymentsPanel({
                                     key={p.id}
                                     className="border-t border-border"
                                 >
+                                    <td className="px-3 py-2 font-medium">
+                                        {p.receipt_number ?? '—'}
+                                    </td>
                                     <td className="px-3 py-2">
                                         {p.payment_date ?? '—'}
                                     </td>
@@ -755,7 +789,7 @@ function PaymentsPanel({
                         <>
                             <div className="flex items-center justify-between">
                                 <h3 className="text-sm font-semibold">
-                                    Record payment
+                                    Receive Payment
                                 </h3>
                                 <span className="text-xs font-medium text-muted-foreground">
                                     Remaining Balance:{' '}
@@ -860,7 +894,7 @@ function PaymentsPanel({
                                 disabled={processing}
                                 className="bg-[#2D8CFF] text-white hover:bg-[#2573d9]"
                             >
-                                Save payment
+                                Receive Payment
                             </Button>
                         </>
                     )}

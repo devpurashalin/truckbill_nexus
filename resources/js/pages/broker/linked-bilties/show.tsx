@@ -93,6 +93,7 @@ type Props = {
         };
     };
     payments: CombinedPaymentHistoryRow[];
+    bankCashAccounts?: Array<{ id: string; name: string }>;
     permissions: {
         can_edit: boolean;
         can_pay: boolean;
@@ -135,6 +136,7 @@ function shouldOpenPayment(): boolean {
 export default function LinkedBiltyShow({
     group,
     payments,
+    bankCashAccounts = [],
     permissions,
     urls,
 }: Props) {
@@ -590,6 +592,9 @@ export default function LinkedBiltyShow({
                     currentStatusLabel={transition.payment.status_label ?? '—'}
                     nextStatus={transition.status}
                     url={transition.url}
+                    paymentMode={transition.payment.payment_mode_value ?? null}
+                    bankCashAccountId={transition.payment.bank_cash_account_id}
+                    bankCashAccounts={bankCashAccounts}
                     onClose={() => setTransition(null)}
                 />
             ) : null}

@@ -40,6 +40,7 @@ final class TransporterVoucherRegisterPresenter
             'payment_type' => $voucher->payment_type->value,
             'payment_type_label' => $voucher->payment_type->label(),
             'amount' => $this->freightPresentation->presentAmount($voucher->amount, $maySeeFreight),
+            'bank_cash_account_id' => $voucher->bank_cash_account_id,
             'bank_cash_account_name' => $voucher->bankCashAccount?->name,
             'pump_reference' => $voucher->pump_reference,
             'hire_number' => $hire?->hire_number,

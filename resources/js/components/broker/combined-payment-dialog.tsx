@@ -36,6 +36,8 @@ export type CombinedPaymentHistoryRow = {
     payment_date: string | null;
     payment_type: string;
     payment_mode: string | null;
+    payment_mode_value?: string | null;
+    bank_cash_account_id?: string | null;
     account: string | null;
     amount: string | null;
     offset_amount: string | null;
@@ -307,12 +309,6 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
         }
         if (form.data.payment_mode === '') {
             errors.payment_mode = 'Select the payment mode.';
-        }
-        if (
-            form.data.payment_mode === 'bank' &&
-            form.data.bank_cash_account_id === ''
-        ) {
-            errors.bank_cash_account_id = 'Select the bank account.';
         }
         if (
             form.data.payment_mode === 'paid_to_pump' &&
@@ -909,10 +905,7 @@ export function CombinedPaymentDialog({ open, onOpenChange, urls }: Props) {
                                                         ? 'Cash Account'
                                                         : 'Bank Account'
                                                 }
-                                                required={
-                                                    form.data.payment_mode ===
-                                                    'bank'
-                                                }
+                                                required={false}
                                                 options={accountOptions}
                                                 value={
                                                     form.data

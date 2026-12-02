@@ -467,6 +467,7 @@ class BrokerInvoiceController extends Controller
             ])->values()->all(),
             'payments' => $invoice->payments->map(fn (BrokerInvoicePayment $payment): array => [
                 'id' => $payment->id,
+                'receipt_number' => $payment->receipt_number,
                 'payment_date' => $payment->payment_date?->format('d-m-Y'),
                 'payment_mode' => $payment->payment_mode,
                 'amount_received' => $this->freightPresentation->presentAmount($payment->amount_received, $maySeeFreight),

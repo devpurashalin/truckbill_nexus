@@ -52,7 +52,7 @@ type Props = {
 
 /**
  * Memo / POD ID Assignment: one memo reference for Bilties of one customer.
- * Assignment alone never changes delivery status; with `markDelivered` the Bilty is delivered on the memo date.
+ * Successful assignment always marks each Bilty Delivered (memo date) while preserving any earlier delivery date.
  */
 export function MemoPodDialog({
     open,

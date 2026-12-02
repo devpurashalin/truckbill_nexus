@@ -13,6 +13,7 @@ use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
+use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
 use App\Models\TransporterVoucher;
@@ -82,6 +83,20 @@ class BrokerDailyPaymentsController extends Controller
                 'value' => $status->value,
                 'label' => ucwords(str_replace('_', ' ', $status->value)),
             ])->values()->all(),
+            'bankCashAccounts' => BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->where(function ($query) use ($branch): void {
+                    $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
+                })
+                ->whereNull('deleted_at')
+                ->orderBy('name')
+                ->get(['id', 'name'])
+                ->map(fn (BankCashAccount $account): array => [
+                    'id' => $account->id,
+                    'name' => $account->name,
+                ])
+                ->values()
+                ->all(),
             'vouchers' => $rows->map(
                 fn (TransporterVoucher $row): array => $this->dailyPaymentVoucherRow($row, $maySeeFreight),
             )->values()->all(),
@@ -100,6 +115,8 @@ class BrokerDailyPaymentsController extends Controller
             'voucher_ids' => ['required', 'array', 'min:1'],
             'voucher_ids.*' => ['uuid'],
             'status' => ['required', Rule::enum(VoucherStatus::class)],
+            'bank_cash_account_id' => ['nullable', 'uuid'],
+            'cash_reference' => ['nullable', 'string', 'max:128'],
         ]);
 
         try {
@@ -109,6 +126,10 @@ class BrokerDailyPaymentsController extends Controller
                 $actor,
                 $validated['voucher_ids'],
                 VoucherStatus::from($validated['status']),
+                [
+                    'bank_cash_account_id' => $validated['bank_cash_account_id'] ?? null,
+                    'cash_reference' => $validated['cash_reference'] ?? null,
+                ],
             );
         } catch (BrokerAuthorizationException|BrokerConflictException|BrokerDomainException $e) {
             throw ValidationException::withMessages(['voucher_ids' => $e->getMessage()]);

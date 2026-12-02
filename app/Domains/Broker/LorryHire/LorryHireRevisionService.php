@@ -64,8 +64,8 @@ use Illuminate\Validation\ValidationException;
  */
 final class LorryHireRevisionService
 {
-    /** Legacy TDS submission day: TDS freezes from this day of the month after the Bilty date. */
-    private const TDS_SUBMISSION_DAY = 3;
+    /** Fallback when a company has no configured TDS submission day (approved historical default). */
+    private const DEFAULT_TDS_SUBMISSION_DAY = 3;
 
     public function __construct(
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
@@ -414,10 +414,12 @@ final class LorryHireRevisionService
         }
 
         $timezone = is_string($company->timezone) && $company->timezone !== '' ? $company->timezone : 'Asia/Kolkata';
-        $submissionDate = CarbonImmutable::parse($lrDate->toDateString(), $timezone)
+        $submissionDay = $this->resolvedTdsSubmissionDay($company);
+        $lockMonth = CarbonImmutable::parse($lrDate->toDateString(), $timezone)
             ->startOfMonth()
-            ->addMonthNoOverflow()
-            ->day(self::TDS_SUBMISSION_DAY)
+            ->addMonthNoOverflow();
+        $submissionDate = $lockMonth
+            ->day(min($submissionDay, $lockMonth->daysInMonth))
             ->startOfDay();
 
         if (CarbonImmutable::now($timezone)->greaterThanOrEqualTo($submissionDate)) {
@@ -425,6 +427,16 @@ final class LorryHireRevisionService
         }
 
         return null;
+    }
+
+    /**
+     * Company TDS freeze day (1–28). One combined locking/submission day per Rules §37.
+     */
+    public function resolvedTdsSubmissionDay(Company $company): int
+    {
+        $day = (int) ($company->tds_submission_day ?? self::DEFAULT_TDS_SUBMISSION_DAY);
+
+        return max(1, min(28, $day > 0 ? $day : self::DEFAULT_TDS_SUBMISSION_DAY));
     }
 
     /**

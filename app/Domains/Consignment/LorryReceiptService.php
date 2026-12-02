@@ -891,7 +891,11 @@ final class LorryReceiptService
             $consigneeId,
         );
 
-        $goods = $this->normalizeGoodsRows($company, $payload['goods'] ?? null);
+        $goods = $this->normalizeGoodsRows(
+            $company,
+            $payload['goods'] ?? null,
+            requireGoodsType: $context === LrWorkflowContext::Broker,
+        );
         $ewayBills = $this->normalizeEwayBills($payload['eway_bills'] ?? []);
         $charges = $this->normalizeAdditionalCharges($payload['additional_charges'] ?? []);
 
@@ -1459,8 +1463,11 @@ final class LorryReceiptService
     /**
      * @return list<array<string, mixed>>
      */
-    private function normalizeGoodsRows(Company $company, mixed $rows): array
-    {
+    private function normalizeGoodsRows(
+        Company $company,
+        mixed $rows,
+        bool $requireGoodsType = false,
+    ): array {
         if (! is_array($rows) || $rows === []) {
             throw ValidationException::withMessages(['goods' => 'At least one goods row is required.']);
         }
@@ -1480,6 +1487,11 @@ final class LorryReceiptService
             }
 
             $goodsTypeId = $this->optionalUuid($row['goods_type_id'] ?? null);
+            if ($requireGoodsType && $goodsTypeId === null) {
+                throw ValidationException::withMessages([
+                    "goods.{$index}.goods_type_id" => 'Select a Goods Type for every goods row.',
+                ]);
+            }
             $packageTypeId = $this->optionalUuid($row['package_type_id'] ?? null);
             if ($goodsTypeId !== null) {
                 $this->assertCatalogueItem($company, $goodsTypeId, OwnerCatalogueType::GoodsType, "goods.{$index}.goods_type_id");

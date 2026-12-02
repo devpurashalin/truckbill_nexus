@@ -99,12 +99,10 @@ class BrokerDeliveryController extends Controller
         }
 
         $count = $deliveries->count();
-        $message = 'Memo / POD '.trim($validated['memo_number']).' assigned to '.$count.' '.($count === 1 ? 'Bilty' : 'Bilties');
+        $message = 'Memo / POD '.trim($validated['memo_number']).' assigned to '.$count.' '
+            .($count === 1 ? 'Bilty' : 'Bilties').'; marked delivered.';
 
-        return back()->with(
-            'success',
-            $validated['mark_delivered'] ? $message.'; marked delivered.' : $message.'.',
-        );
+        return back()->with('success', $message);
     }
 
     /**
