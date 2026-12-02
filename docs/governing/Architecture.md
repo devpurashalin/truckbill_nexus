@@ -49,6 +49,8 @@ Business mutation and outbox event commit atomically. Dispatcher publishes; cons
 
 Chart of Accounts, Account Groups, Ledgers, Voucher Types, Voucher Headers/Lines, Cost Centres, Accounting Periods, Tax Snapshots, Reconciliation and Reversal links. Every posted voucher balances; posted records immutable. Reversal references original. Idempotency identity includes source type, source ID and posting purpose. Same-database operational mutation and accounting posting should be atomic where practical. Async posting must expose pending state and reconcile; never silently report financial completion while required posting is unresolved.
 
+Local posting follows ADR-010 (**Accepted**, PO-ERP-001): `VoucherPostingService` is the double-entry engine, operational events post through `OperationalAccountingPoster` and `accounting_posting_links`, and statutory GST/TDS filing remains Pending external validation. Evidence: `docs/architecture-decisions/ADR-010-accounting-posting-consistency.md`.
+
 ## 8. Subscription bounded context
 
 Catalogue/price books/versions, plans/add-ons, entitlements, company contract, subscription items, common renewal date, immutable contract snapshots/amendments, usage ledger, quota counters, service-specific prepaid wallets, coupons/discounts, Razorpay orders/payments/webhooks, invoice draft/number approval/issued invoice, cancellation and suspension history. Usage ledger append-only; counters rebuildable. Credit reservation prevents concurrent overspend and is idempotent.
