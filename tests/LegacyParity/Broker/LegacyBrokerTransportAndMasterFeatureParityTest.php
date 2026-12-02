@@ -580,7 +580,9 @@ test('[LEG-BRO-00091] transporter update does not mutate tds on settled lorry hi
         'bank_cash_account_id' => $bank->id,
         'amount' => '990.00',
     ]);
-    $voucherService->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, 'Settled');
+    $voucherService->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $bank->id,
+    ]);
 
     $originalTds = (float) $hire->fresh()->tds_amount;
 
@@ -1015,7 +1017,9 @@ test('[LEG-BRO-00102] transporter refresh tds syncs eligible open lorry hire and
         'bank_cash_account_id' => $bank->id,
         'amount' => '200.00',
     ]);
-    $voucherService->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, 'Advance');
+    $voucherService->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $bank->id,
+    ]);
 
     transportParityActAs($ctx, 'member');
 

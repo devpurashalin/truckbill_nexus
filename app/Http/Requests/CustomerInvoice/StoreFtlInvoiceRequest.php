@@ -2,15 +2,38 @@
 
 namespace App\Http\Requests\CustomerInvoice;
 
+use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
+use App\Models\Branch;
+use App\Models\Company;
+use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 /**
- * Unified FTL invoice creation. Branch access, per-workflow permissions, Bilty eligibility and
- * invoice-number uniqueness are enforced by the controller and `FtlInvoiceService`.
+ * Unified FTL invoice creation. Authorization runs before validation so unauthorized actors
+ * receive 403 instead of field errors. Branch access, Bilty eligibility and invoice-number
+ * uniqueness remain enforced by the controller and `FtlInvoiceService`.
  */
 class StoreFtlInvoiceRequest extends FormRequest
 {
+    public function authorize(FtlInvoiceAccess $invoiceAccess): bool
+    {
+        $user = $this->user();
+        $company = $this->route('company');
+        $branch = $this->route('branch');
+
+        return $user instanceof User
+            && $company instanceof Company
+            && $branch instanceof Branch
+            && $invoiceAccess->creatableContexts($user, $company, $branch) !== [];
+    }
+
+    protected function failedAuthorization(): never
+    {
+        throw new AuthorizationException('Not authorized to create FTL customer invoices.');
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

@@ -103,6 +103,7 @@ test('bank statement csv import matches unique amount and clears reconciliation'
     expect($bankLine?->reconciliation_date?->toDateString())->toBe('2026-04-10');
 
     $dup = UploadedFile::fake()->createWithContent('statement-again.csv', $csv);
+    accountingActAs($ctx, $ctx['owner']);
     $this->from(route('branch.accounting.reports.bank-reconciliation', ['ledger_id' => $bank->id]))
         ->post(route('branch.accounting.reports.bank-reconciliation.import'), [
             'ledger_id' => $bank->id,
@@ -110,4 +111,6 @@ test('bank statement csv import matches unique amount and clears reconciliation'
         ])
         ->assertRedirect()
         ->assertSessionHasErrors('statement');
+
+    expect(BankStatementImport::query()->where('company_id', $ctx['company']->id)->count())->toBe(1);
 });

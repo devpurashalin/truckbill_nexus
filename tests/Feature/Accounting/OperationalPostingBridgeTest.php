@@ -115,6 +115,8 @@ test('paid transporter voucher posts payment against transporter payable', funct
     brokerGrantVoucherPermissions();
     $hire = brokerCreateLorryHire($ctx);
 
+    $cashAccount = brokerCashAccount($ctx, 'Operational Posting Cash');
+
     $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $ctx['member'], [
         'amount' => '1000.00',
         'payment_type' => VoucherPaymentType::Advance->value,
@@ -122,12 +124,14 @@ test('paid transporter voucher posts payment against transporter payable', funct
         'voucher_date' => now()->toDateString(),
     ]);
 
-    expect($voucher->status)->toBe(VoucherStatus::InProgress);
+    expect($voucher->status)->toBe(VoucherStatus::InProgress)
+        ->and($voucher->bank_cash_account_id)->toBeNull();
 
     $paid = app(TransporterVoucherService::class)->transitionStatus(
         $voucher,
         $ctx['member'],
         VoucherStatus::Paid,
+        ['bank_cash_account_id' => $cashAccount->id],
     );
 
     expect($paid->status)->toBe(VoucherStatus::Paid);

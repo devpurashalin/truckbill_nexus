@@ -302,13 +302,19 @@ test('supporting document does not mark broker POD received and POD uploads stay
     ])->assertSessionHasNoErrors()->assertRedirect();
 
     $delivery->refresh();
+    // Bilty-level Memo / POD authority stores the Memo number on pod_number; supporting uploads must not add a POD attachment.
     expect($delivery->status)->toBe($statusBefore)
         ->and($delivery->status)->toBe(BrokerDeliveryStatus::Delivered)
-        ->and($delivery->pod_number)->toBeNull()
+        ->and($delivery->memo_number)->toBe('MEMO-SUPPORT-1')
+        ->and($delivery->pod_number)->toBe('MEMO-SUPPORT-1')
         ->and(DocumentAttachment::query()
             ->where('parent_id', $delivery->id)
             ->where('document_type', DocumentTypeCatalog::POD)
-            ->exists())->toBeFalse();
+            ->exists())->toBeFalse()
+        ->and(DocumentAttachment::query()
+            ->where('parent_id', $delivery->id)
+            ->where('document_type', DocumentTypeCatalog::SUPPORTING)
+            ->exists())->toBeTrue();
 
     contextualDocClaim($ctx, $ctx['member']);
     $this->post(route('branch.broker.deliveries.pod', $delivery), [

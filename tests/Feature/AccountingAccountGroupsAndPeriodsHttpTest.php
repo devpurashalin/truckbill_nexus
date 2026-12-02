@@ -51,6 +51,7 @@ test('account groups index lists system groups and creates custom group', functi
             ->has('groups')
             ->where('permissions.can_create', true));
 
+    accountingActAs($ctx, $ctx['owner']);
     $this->post(route('branch.accounting.account-groups.store'), [
         'name' => 'Custom Operating Expenses',
         'nature' => 'expense',
@@ -77,12 +78,14 @@ test('financial year periods can be closed and reopened', function () {
             ->component('accounting/periods/index')
             ->has('periods'));
 
+    accountingActAs($ctx, $ctx['owner']);
     $this->post(route('branch.accounting.periods.close', $period), [
         'remark' => 'Year-end close for testing',
     ])->assertRedirect(route('branch.accounting.periods.index'));
 
     expect($period->fresh()->status)->toBe(AccountingPeriodStatus::Closed);
 
+    accountingActAs($ctx, $ctx['owner']);
     $this->post(route('branch.accounting.periods.reopen', $period), [
         'remark' => 'Reopen for corrective posting',
     ])->assertRedirect(route('branch.accounting.periods.index'));

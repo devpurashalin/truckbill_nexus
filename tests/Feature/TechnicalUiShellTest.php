@@ -82,15 +82,19 @@ test('authenticated internal dashboard remains a technical shell', function () {
 
 test('internal sidebar exposes Batch G admin screens with super-admin invoice gate', function () {
     $sidebar = File::get(resource_path('js/components/app-sidebar.tsx'));
+    $adminNav = File::get(resource_path('js/navigation/admin-nav.ts'));
 
-    expect($sidebar)->toContain("from '@/routes/admin'");
-    expect($sidebar)->toContain('gstRates');
-    expect($sidebar)->toContain('tdsRules');
-    expect($sidebar)->toContain('subscriptionInvoices');
-    expect($sidebar)->toContain('admin.companies.index');
-    expect($sidebar)->not->toContain('admin.identities.index');
-    expect($sidebar)->toContain('admin.internalUsers.index');
+    expect($sidebar)->toContain("from '@/navigation/admin-nav'");
+    expect($sidebar)->toContain('buildAdminNavigation');
     expect($sidebar)->toContain('is_super_admin');
+
+    expect($adminNav)->toContain("from '@/routes/admin'");
+    expect($adminNav)->toContain('gstRates');
+    expect($adminNav)->toContain('tdsRules');
+    expect($adminNav)->toContain('subscriptionInvoices');
+    expect($adminNav)->toContain('admin.companies.index');
+    expect($adminNav)->not->toContain('admin.identities.index');
+    expect($adminNav)->toContain('admin.internalUsers.index');
 
     $super = User::factory()->superAdmin()->create();
     $this->actingAs($super)

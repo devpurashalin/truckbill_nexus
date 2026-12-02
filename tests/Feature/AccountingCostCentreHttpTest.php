@@ -46,6 +46,7 @@ test('cost centres can be created and allocated on posted vouchers', function ()
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('accounting/cost-centres/index'));
 
+    accountingActAs($ctx, $ctx['owner']);
     $this->post(route('branch.accounting.cost-centres.store'), [
         'name' => 'North Zone',
         'code' => 'NZ',
