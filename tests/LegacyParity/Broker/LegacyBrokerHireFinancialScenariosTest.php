@@ -14,7 +14,8 @@ use App\Domains\Broker\LorryHire\LorryHireCalculationService;
 use App\Models\BrokerAdjustment;
 use App\Models\TransporterVoucher;
 use Illuminate\Support\Collection;
-use InvalidArgumentException;
+
+uses()->group('no-db');
 
 test('legacy scenario: net payable with positive and negative fixed adjustments', function () {
     $calc = app(LorryHireCalculationService::class);

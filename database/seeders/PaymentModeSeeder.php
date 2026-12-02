@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\PaymentMode;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -30,16 +31,32 @@ class PaymentModeSeeder extends Seeder
 
     public function run(): void
     {
+        $now = now();
+        $existing = PaymentMode::query()
+            ->whereIn('code', array_column(self::MODES, 'code'))
+            ->pluck('code')
+            ->flip()
+            ->all();
+
+        $inserts = [];
         foreach (self::MODES as $mode) {
-            PaymentMode::query()->firstOrCreate(
-                ['code' => $mode['code']],
-                [
-                    'id' => (string) Str::uuid(),
-                    'name' => $mode['name'],
-                    'is_active' => true,
-                    'sort_order' => $mode['sort_order'],
-                ],
-            );
+            if (isset($existing[$mode['code']])) {
+                continue;
+            }
+
+            $inserts[] = [
+                'id' => (string) Str::uuid(),
+                'code' => $mode['code'],
+                'name' => $mode['name'],
+                'is_active' => true,
+                'sort_order' => $mode['sort_order'],
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if ($inserts !== []) {
+            DB::table('payment_modes')->insert($inserts);
         }
     }
 }

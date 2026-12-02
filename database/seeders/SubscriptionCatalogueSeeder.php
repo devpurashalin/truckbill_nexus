@@ -6,6 +6,7 @@ use App\Models\SubscriptionAddon;
 use App\Models\SubscriptionCatalogueVersion;
 use App\Models\SubscriptionPlan;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -15,12 +16,28 @@ class SubscriptionCatalogueSeeder extends Seeder
 {
     public function run(): void
     {
+        $counts = DB::selectOne(
+            'SELECT
+                v.id AS version_id,
+                (SELECT COUNT(*) FROM subscription_plans p WHERE p.catalogue_version_id = v.id) AS plan_count,
+                (SELECT COUNT(*) FROM subscription_addons a WHERE a.catalogue_version_id = v.id) AS addon_count
+             FROM subscription_catalogue_versions v
+             WHERE v.code = ?
+             LIMIT 1',
+            ['v2026-initial'],
+        );
+
+        if ($counts !== null && (int) $counts->plan_count === 11 && (int) $counts->addon_count === 17) {
+            return;
+        }
+
+        $now = now();
         $version = SubscriptionCatalogueVersion::query()->firstOrCreate(
             ['code' => 'v2026-initial'],
             [
                 'id' => (string) Str::uuid(),
                 'name' => 'Initial Phase 3 catalogue',
-                'effective_from' => now(),
+                'effective_from' => $now,
                 'is_active' => true,
             ],
         );
@@ -39,22 +56,33 @@ class SubscriptionCatalogueSeeder extends Seeder
             ['module' => 'partload', 'code' => 'business', 'name' => 'Partload Business', 'annual_price' => '25000.00', 'capacity_units' => 18000, 'sort_order' => 3],
         ];
 
+        $existingPlans = SubscriptionPlan::query()
+            ->where('catalogue_version_id', $version->id)
+            ->get(['module', 'code'])
+            ->keyBy(static fn (SubscriptionPlan $p): string => $p->module.'|'.$p->code);
+
+        $planInserts = [];
         foreach ($plans as $plan) {
-            SubscriptionPlan::query()->firstOrCreate(
-                [
-                    'catalogue_version_id' => $version->id,
-                    'module' => $plan['module'],
-                    'code' => $plan['code'],
-                ],
-                [
-                    'id' => (string) Str::uuid(),
-                    'name' => $plan['name'],
-                    'annual_price' => $plan['annual_price'],
-                    'capacity_units' => $plan['capacity_units'],
-                    'sort_order' => $plan['sort_order'],
-                    'is_active' => true,
-                ],
-            );
+            if ($existingPlans->has($plan['module'].'|'.$plan['code'])) {
+                continue;
+            }
+
+            $planInserts[] = [
+                'id' => (string) Str::uuid(),
+                'catalogue_version_id' => $version->id,
+                'module' => $plan['module'],
+                'code' => $plan['code'],
+                'name' => $plan['name'],
+                'annual_price' => $plan['annual_price'],
+                'capacity_units' => $plan['capacity_units'],
+                'sort_order' => $plan['sort_order'],
+                'is_active' => true,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+        if ($planInserts !== []) {
+            DB::table('subscription_plans')->insert($planInserts);
         }
 
         $addons = [
@@ -77,14 +105,21 @@ class SubscriptionCatalogueSeeder extends Seeder
             ['code' => 'extra_storage', 'name' => 'Additional Document Storage (5 GB)', 'annual_price' => '1200.00', 'unit_label' => '5 GB / year', 'is_quantifiable' => true, 'storage_bytes_per_unit' => 5368709120, 'credit_units_per_unit' => 0, 'sort_order' => 170],
         ];
 
+        $existingAddons = SubscriptionAddon::query()
+            ->where('catalogue_version_id', $version->id)
+            ->get()
+            ->keyBy('code');
+
+        $addonInserts = [];
         foreach ($addons as $addon) {
-            $record = SubscriptionAddon::query()->firstOrCreate(
-                [
+            /** @var SubscriptionAddon|null $record */
+            $record = $existingAddons->get($addon['code']);
+
+            if ($record === null) {
+                $addonInserts[] = [
+                    'id' => (string) Str::uuid(),
                     'catalogue_version_id' => $version->id,
                     'code' => $addon['code'],
-                ],
-                [
-                    'id' => (string) Str::uuid(),
                     'name' => $addon['name'],
                     'annual_price' => $addon['annual_price'],
                     'billing_period' => 'yearly',
@@ -94,8 +129,12 @@ class SubscriptionCatalogueSeeder extends Seeder
                     'credit_units_per_unit' => $addon['credit_units_per_unit'],
                     'sort_order' => $addon['sort_order'],
                     'is_active' => true,
-                ],
-            );
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+
+                continue;
+            }
 
             $record->forceFill([
                 'unit_label' => $addon['unit_label'],
@@ -103,7 +142,14 @@ class SubscriptionCatalogueSeeder extends Seeder
                 'storage_bytes_per_unit' => $addon['storage_bytes_per_unit'],
                 'credit_units_per_unit' => $addon['credit_units_per_unit'],
                 'sort_order' => $addon['sort_order'],
-            ])->save();
+            ]);
+            if ($record->isDirty()) {
+                $record->save();
+            }
+        }
+
+        if ($addonInserts !== []) {
+            DB::table('subscription_addons')->insert($addonInserts);
         }
     }
 }

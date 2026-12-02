@@ -4,6 +4,8 @@ use App\Support\Workspace\SafeInternalRedirect;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
+uses()->group('no-db');
+
 test('relative paths are accepted unchanged', function () {
     expect(SafeInternalRedirect::normalize('/management/company/settings', '/management'))
         ->toBe('/management/company/settings');

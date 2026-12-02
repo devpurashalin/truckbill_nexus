@@ -17,6 +17,17 @@ final class SystemLedgerResolver
 
     public function requireByName(Company $company, string $name): GlLedger
     {
+        $ledger = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->where('name', $name)
+            ->whereNull('deleted_at')
+            ->where('is_active', true)
+            ->first();
+
+        if ($ledger !== null) {
+            return $ledger;
+        }
+
         $this->coa->ensureDefaults($company);
 
         $ledger = GlLedger::query()

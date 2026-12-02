@@ -11,7 +11,6 @@ use App\Support\Outbox\OutboxStatus;
 use App\Support\Tenant\TenantContext;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
-use Throwable;
 
 test('correlation id is generated when missing', function () {
     $response = $this->get('/');

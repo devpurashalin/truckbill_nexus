@@ -5,9 +5,8 @@ declare(strict_types=1);
 use App\Domains\Master\TyreLayout\Enums\TyreAxleConfiguration;
 use App\Domains\Master\TyreLayout\TyreLayoutPositionDeriver;
 use App\Models\OwnerTyreLayout;
-use App\Models\OwnerTyreLayoutAxle;
-use App\Models\OwnerTyreLayoutPosition;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -36,6 +35,7 @@ function createOwnerTyreLayout(
     }
 
     $derived = $deriver->deriveAll($normalizedAxles, $spareCount);
+    $now = now();
 
     $layout = OwnerTyreLayout::query()->create([
         'id' => (string) Str::uuid(),
@@ -48,23 +48,29 @@ function createOwnerTyreLayout(
         'sort_order' => 0,
     ]);
 
-    foreach ($normalizedAxles as $axle) {
-        OwnerTyreLayoutAxle::query()->create([
-            'id' => (string) Str::uuid(),
-            'tyre_layout_id' => $layout->id,
-            'sequence' => $axle['sequence'],
-            'configuration' => $axle['configuration'],
-        ]);
+    $axleRows = array_map(static fn (array $axle): array => [
+        'id' => (string) Str::uuid(),
+        'tyre_layout_id' => $layout->id,
+        'sequence' => $axle['sequence'],
+        'configuration' => $axle['configuration']->value,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ], $normalizedAxles);
+    if ($axleRows !== []) {
+        DB::table('owner_tyre_layout_axles')->insert($axleRows);
     }
 
-    foreach ($derived as $position) {
-        OwnerTyreLayoutPosition::query()->create([
-            'id' => (string) Str::uuid(),
-            'tyre_layout_id' => $layout->id,
-            ...$position,
-            'is_active' => true,
-        ]);
+    $positionRows = array_map(static fn (array $position): array => [
+        'id' => (string) Str::uuid(),
+        'tyre_layout_id' => $layout->id,
+        ...$position,
+        'is_active' => true,
+        'created_at' => $now,
+        'updated_at' => $now,
+    ], $derived);
+    if ($positionRows !== []) {
+        DB::table('owner_tyre_layout_positions')->insert($positionRows);
     }
 
-    return $layout->fresh(['axles', 'positions']) ?? $layout;
+    return $layout->load(['axles', 'positions']);
 }

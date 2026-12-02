@@ -7,6 +7,8 @@
 use App\Domains\Broker\LorryHire\LorryHireCalculationService;
 use App\Support\Presentation\IndianNumber;
 
+uses()->group('no-db');
+
 test('LEG-BRO-00027 legacy round up tds amount rounds up to integer', function () {
     $calc = app(LorryHireCalculationService::class);
 

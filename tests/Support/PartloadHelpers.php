@@ -17,7 +17,7 @@ require_once __DIR__.'/OwnFleetTripHelpers.php';
 if (! function_exists('partloadGrantPermissions')) {
     function partloadGrantPermissions(): void
     {
-        foreach ([
+        tripGrantMany('customer.admin', [
             PermissionCodes::LR_VIEW,
             PermissionCodes::LR_CREATE,
             PermissionCodes::PARTLOAD_CHALLAN_VIEW,
@@ -30,9 +30,7 @@ if (! function_exists('partloadGrantPermissions')) {
             PermissionCodes::PARTLOAD_DR_CREATE,
             PermissionCodes::PARTLOAD_DR_EDIT,
             PermissionCodes::PARTLOAD_DR_DELETE,
-        ] as $code) {
-            tripGrant('customer.admin', $code);
-        }
+        ]);
     }
 }
 

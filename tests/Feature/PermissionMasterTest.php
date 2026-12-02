@@ -25,7 +25,6 @@ use Database\Seeders\RbacSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
-use InvalidArgumentException;
 
 beforeEach(function () {
     TenantContextHolder::clear();

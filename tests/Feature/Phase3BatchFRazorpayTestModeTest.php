@@ -31,7 +31,6 @@ use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Mockery;
 use Mockery\MockInterface;
 use Razorpay\Api\Errors\SignatureVerificationError;
 

@@ -35,6 +35,8 @@ require_once __DIR__.'/../../Support/OwnFleetTripHelpers.php';
 require_once __DIR__.'/../../Support/BrokerLorryHireHelpers.php';
 require_once __DIR__.'/../../Support/FinancialInvariantAssertions.php';
 
+uses()->group('concurrency');
+
 beforeEach(function () {
     TenantContextHolder::clear();
     Cache::flush();

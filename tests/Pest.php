@@ -6,7 +6,6 @@ use App\Models\Company;
 use App\Models\State;
 use App\Support\Workspace\WorkspaceSession;
 use Database\Seeders\IndiaGeographySeeder;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -19,7 +18,6 @@ require_once __DIR__.'/Support/ValidVehicleRegistration.php';
 */
 
 pest()->extend(TestCase::class)
-    ->use(RefreshDatabase::class)
     ->in('Feature', 'LegacyParity')
     ->beforeEach(function (): void {
         // MySQL CI job does not run Vite build; Inertia HTML responses must not require the manifest.

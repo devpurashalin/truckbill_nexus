@@ -56,11 +56,8 @@ beforeEach(function (): void {
     brokerGrantLorryHirePermissions();
     brokerGrantVoucherPermissions();
     brokerGrantLinkedBiltyPermissions();
-    foreach ([PermissionCodes::LR_VIEW, PermissionCodes::LR_CREATE, PermissionCodes::LR_EDIT] as $code) {
-        tripGrant('customer.admin', $code);
-    }
-    tripGrant('customer.viewer', PermissionCodes::LR_VIEW);
-    tripGrant('customer.viewer', PermissionCodes::BROKER_LINKED_BILTY_VIEW);
+    tripGrantMany('customer.admin', [PermissionCodes::LR_VIEW, PermissionCodes::LR_CREATE, PermissionCodes::LR_EDIT]);
+    tripGrantMany('customer.viewer', [PermissionCodes::LR_VIEW, PermissionCodes::BROKER_LINKED_BILTY_VIEW]);
 });
 
 afterEach(function (): void {

@@ -12,6 +12,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\ParallelTesting;
+use Illuminate\Support\Str;
 
 /**
  * Seeds India State/City masters and optionally links deterministic historical text.
@@ -28,33 +30,95 @@ class IndiaGeographySeeder extends Seeder
             'ambiguous' => [],
         ];
 
-        foreach (IndiaGeographyData::statesWithCities() as $row) {
-            $state = State::query()->updateOrCreate(
-                [
+        $now = now();
+        $rows = IndiaGeographyData::statesWithCities();
+
+        $existingStates = State::query()
+            ->where('country_code', 'IN')
+            ->get()
+            ->keyBy('code');
+
+        $stateInserts = [];
+        $stateIdsByCode = [];
+
+        foreach ($rows as $row) {
+            /** @var State|null $existing */
+            $existing = $existingStates->get($row['code']);
+
+            if ($existing === null) {
+                $stateId = (string) Str::uuid();
+                $stateIdsByCode[$row['code']] = $stateId;
+                $stateInserts[] = [
+                    'id' => $stateId,
                     'country_code' => 'IN',
                     'code' => $row['code'],
-                ],
-                [
                     'name' => $row['name'],
                     'gst_code' => $row['gst_code'],
                     'is_active' => true,
-                ],
-            );
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            } else {
+                $stateIdsByCode[$row['code']] = $existing->id;
+                $existing->forceFill([
+                    'name' => $row['name'],
+                    'gst_code' => $row['gst_code'],
+                    'is_active' => true,
+                ]);
+                if ($existing->isDirty()) {
+                    $existing->save();
+                }
+            }
+
             $report['states_upserted']++;
+        }
+
+        if ($stateInserts !== []) {
+            DB::table('states')->insert($stateInserts);
+        }
+
+        $existingCities = City::query()
+            ->whereIn('state_id', array_values($stateIdsByCode))
+            ->get()
+            ->keyBy(static fn (City $city): string => $city->state_id.'|'.$city->name_normalized);
+
+        $cityInserts = [];
+        foreach ($rows as $row) {
+            $stateId = $stateIdsByCode[$row['code']];
 
             foreach ($row['cities'] as $cityName) {
                 $normalized = City::normalizeName($cityName);
-                City::query()->updateOrCreate(
-                    [
-                        'state_id' => $state->id,
+                $cityKey = $stateId.'|'.$normalized;
+                /** @var City|null $existingCity */
+                $existingCity = $existingCities->get($cityKey);
+
+                if ($existingCity === null) {
+                    $cityInserts[] = [
+                        'id' => (string) Str::uuid(),
+                        'state_id' => $stateId,
+                        'name' => $cityName,
                         'name_normalized' => $normalized,
-                    ],
-                    [
+                        'is_active' => true,
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
+                } else {
+                    $existingCity->forceFill([
                         'name' => $cityName,
                         'is_active' => true,
-                    ],
-                );
+                    ]);
+                    if ($existingCity->isDirty()) {
+                        $existingCity->save();
+                    }
+                }
+
                 $report['cities_upserted']++;
+            }
+        }
+
+        if ($cityInserts !== []) {
+            foreach (array_chunk($cityInserts, 300) as $chunk) {
+                DB::table('cities')->insert($chunk);
             }
         }
 
@@ -184,7 +248,10 @@ class IndiaGeographySeeder extends Seeder
      */
     private function writeReport(array $report): void
     {
-        $path = storage_path('app/geography-migration-report.json');
+        $token = ParallelTesting::token();
+        $path = is_string($token) && $token !== ''
+            ? storage_path("framework/testing/w{$token}/geography-migration-report.json")
+            : storage_path('app/geography-migration-report.json');
         File::ensureDirectoryExists(dirname($path));
         $encoded = json_encode([
             'generated_at' => now()->toIso8601String(),

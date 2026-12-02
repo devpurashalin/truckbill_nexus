@@ -71,11 +71,42 @@
         "types:check": [
             "phpstan analyse"
         ],
+        "test:fast": [
+            "@php artisan test --testsuite=Unit --compact",
+            "@php artisan test --group=no-db --compact"
+        ],
+        "test:targeted": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan test --compact"
+        ],
+        "test:parallel": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php -r '$port = getenv(\"NEXUS_TEST_DB_PORT\") ?: (getenv(\"CI\") ? \"\" : ((($sock = @fsockopen(\"127.0.0.1\", 5433, $e, $s, 0.2)) !== false) ? (fclose($sock) || true ? \"5433\" : \"5433\") : \"\")); if ($port !== \"\") { putenv(\"NEXUS_TEST_DB_PORT={$port}\"); } $args = array_slice($argv, 1); $cmd = \"php artisan test --parallel --processes=8 --exclude-group=concurrency --compact\"; if ($args !== []) { $cmd .= \" \" . implode(\" \", array_map(\"escapeshellarg\", $args)); } passthru($cmd, $c); exit($c);'"
+        ],
+        "test:concurrency": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan test --group=concurrency --compact"
+        ],
+        "test:sequential": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan test --compact"
+        ],
+        "test:certify": [
+            "Composer\\Config::disableProcessTimeout",
+            "@lint:check",
+            "@types:check",
+            "npm run check",
+            "npm run types:check",
+            "@test:parallel",
+            "@test:concurrency"
+        ],
         "test": [
+            "Composer\\Config::disableProcessTimeout",
             "@php artisan config:clear --ansi",
             "@lint:check",
             "@types:check",
-            "@php artisan test"
+            "@test:parallel",
+            "@test:concurrency"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

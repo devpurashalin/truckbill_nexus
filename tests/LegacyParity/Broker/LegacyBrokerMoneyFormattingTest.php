@@ -6,6 +6,8 @@
 
 use App\Domains\Subscription\Payments\Support\RazorpayMoney;
 
+uses()->group('no-db');
+
 test('LEG-BRO-00012 legacy format rupees with paise decimals', function () {
     expect(number_format(25164.24, 2, '.', ''))->toBe('25164.24')
         ->and(number_format(20000, 2, '.', ''))->toBe('20000.00');

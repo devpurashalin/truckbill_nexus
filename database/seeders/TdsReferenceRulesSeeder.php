@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\TdsRule;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -79,8 +80,17 @@ class TdsReferenceRulesSeeder extends Seeder
 
     public function run(): void
     {
+        $now = now();
+        $existingByCode = TdsRule::query()
+            ->withTrashed()
+            ->whereIn('code', array_column(self::RULES, 'code'))
+            ->get()
+            ->keyBy('code');
+
+        $inserts = [];
         foreach (self::RULES as $rule) {
-            $existing = TdsRule::query()->withTrashed()->where('code', $rule['code'])->first();
+            /** @var TdsRule|null $existing */
+            $existing = $existingByCode->get($rule['code']);
 
             if ($existing !== null) {
                 if ($existing->trashed()) {
@@ -96,22 +106,30 @@ class TdsReferenceRulesSeeder extends Seeder
                     'rate_percent' => $rule['rate_percent'],
                     'description' => $rule['description'],
                 ]);
-                $existing->save();
+                if ($existing->isDirty()) {
+                    $existing->save();
+                }
 
                 continue;
             }
 
-            TdsRule::query()->create([
+            $inserts[] = [
                 'id' => (string) Str::uuid(),
                 'code' => $rule['code'],
                 'name' => $rule['name'],
                 'priority' => $rule['priority'],
                 'is_active' => true,
                 'condition_logic' => $rule['condition_logic'],
-                'conditions' => $rule['conditions'],
+                'conditions' => json_encode($rule['conditions'], JSON_THROW_ON_ERROR),
                 'rate_percent' => $rule['rate_percent'],
                 'description' => $rule['description'],
-            ]);
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
+
+        if ($inserts !== []) {
+            DB::table('tds_rules')->insert($inserts);
         }
     }
 }

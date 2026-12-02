@@ -41,9 +41,7 @@ if (! function_exists('rbacGrantRolePermissions')) {
      */
     function rbacGrantRolePermissions(string $roleSlug, array $permissionCodes): void
     {
-        foreach ($permissionCodes as $code) {
-            tripGrant($roleSlug, $code);
-        }
+        tripGrantMany($roleSlug, $permissionCodes);
     }
 }
 

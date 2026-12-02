@@ -23,7 +23,6 @@ use App\Support\Tenant\TenantContextHolder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 beforeEach(function () {
     TenantContextHolder::clear();

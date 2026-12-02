@@ -42,27 +42,72 @@ use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 if (! function_exists('tripGrant')) {
     function tripGrant(string $roleSlug, string $permissionCode): void
     {
+        tripGrantMany($roleSlug, [$permissionCode]);
+    }
+}
+
+if (! function_exists('tripGrantMany')) {
+    /**
+     * @param  list<string>  $permissionCodes
+     */
+    function tripGrantMany(string $roleSlug, array $permissionCodes): void
+    {
+        if ($permissionCodes === []) {
+            return;
+        }
+
         $role = Role::query()
             ->where('domain', PermissionDomain::Customer->value)
             ->where('slug', $roleSlug)
             ->firstOrFail();
-        $permission = Permission::query()->where('code', $permissionCode)->firstOrFail();
 
-        RolePermission::query()->firstOrCreate(
-            [
+        $permissionIds = Permission::query()
+            ->whereIn('code', $permissionCodes)
+            ->pluck('id', 'code')
+            ->all();
+
+        foreach ($permissionCodes as $code) {
+            if (! isset($permissionIds[$code])) {
+                throw new RuntimeException("Missing permission [{$code}] for role [{$roleSlug}].");
+            }
+        }
+
+        $existingIds = RolePermission::query()
+            ->where('role_id', $role->id)
+            ->whereIn('permission_id', array_values($permissionIds))
+            ->pluck('permission_id')
+            ->flip()
+            ->all();
+
+        $now = now();
+        $inserts = [];
+        foreach (array_values(array_unique(array_values($permissionIds))) as $permissionId) {
+            if (isset($existingIds[$permissionId])) {
+                continue;
+            }
+
+            $inserts[] = [
+                'id' => (string) Str::uuid(),
                 'role_id' => $role->id,
-                'permission_id' => $permission->id,
-            ],
-            [
+                'permission_id' => $permissionId,
                 'deactivated_at' => null,
-            ],
-        );
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+        }
 
+        if ($inserts === []) {
+            return;
+        }
+
+        DB::table('role_permissions')->insert($inserts);
         Cache::flush();
     }
 }
@@ -93,7 +138,7 @@ if (! function_exists('tripWorkspace')) {
         $workspace = app(CompanyWorkspaceService::class);
         $rbac = app(RoleAssignmentService::class);
 
-        foreach ([
+        tripGrantMany('customer.admin', [
             PermissionCodes::LR_VIEW,
             PermissionCodes::LR_CREATE,
             PermissionCodes::LR_EDIT,
@@ -112,15 +157,20 @@ if (! function_exists('tripWorkspace')) {
             PermissionCodes::INVOICE_PRINT,
             PermissionCodes::PAYMENT_VIEW,
             PermissionCodes::PAYMENT_CREATE,
-        ] as $code) {
-            tripGrant('customer.admin', $code);
-        }
-        tripGrant('customer.viewer', PermissionCodes::LR_VIEW);
-        tripGrant('customer.viewer', PermissionCodes::TRIP_VIEW);
-        tripGrant('customer.viewer', PermissionCodes::INVOICE_VIEW);
-        tripGrant('customer.viewer', PermissionCodes::PAYMENT_VIEW);
+        ]);
+        tripGrantMany('customer.viewer', [
+            PermissionCodes::LR_VIEW,
+            PermissionCodes::TRIP_VIEW,
+            PermissionCodes::INVOICE_VIEW,
+            PermissionCodes::PAYMENT_VIEW,
+        ]);
 
-        $owner = User::factory()->customer()->create(['password' => Hash::make('owner-secret')]);
+        static $hashedSecrets = [];
+        $secretFor = static function (string $plain) use (&$hashedSecrets): string {
+            return $hashedSecrets[$plain] ??= Hash::make($plain);
+        };
+
+        $owner = User::factory()->customer()->create(['password' => $secretFor('owner-secret')]);
         $company = $workspace->createCompany($owner, 'Trip Co');
         $branch = $company->branches()->firstOrFail();
 
@@ -129,7 +179,7 @@ if (! function_exists('tripWorkspace')) {
         test()->actingAs($owner);
         session()->forget(WebSessionService::SESSION_VERSION_KEY);
 
-        $member = User::factory()->customer()->create(['password' => Hash::make('member-secret')]);
+        $member = User::factory()->customer()->create(['password' => $secretFor('member-secret')]);
         $membership = $workspace->addMembership($company, $member, 'Join');
         $memberAssignment = $workspace->assignBranch($membership, $branch, 'Assign');
         $rbac->assignCustomerBranchRole(
@@ -141,7 +191,7 @@ if (! function_exists('tripWorkspace')) {
             'Grant admin',
         );
 
-        $viewer = User::factory()->customer()->create(['password' => Hash::make('viewer-secret')]);
+        $viewer = User::factory()->customer()->create(['password' => $secretFor('viewer-secret')]);
         $viewerMembership = $workspace->addMembership($company, $viewer, 'Join viewer');
         $viewerAssignment = $workspace->assignBranch($viewerMembership, $branch, 'Assign viewer');
         $rbac->assignCustomerBranchRole(

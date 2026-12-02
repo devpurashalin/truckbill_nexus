@@ -65,6 +65,15 @@ jobs:
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
+          cache: 'npm'
+
+      - name: Cache Composer packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader
@@ -99,8 +108,16 @@ jobs:
       - name: Larastan
         run: vendor/bin/phpstan analyse --memory-limit=512M --no-interaction
 
-      - name: Pest (PostgreSQL)
-        run: php artisan test --compact
+      - name: Pest (PostgreSQL — Unit & Non-DB fast suite)
+        run: |
+          php artisan test --testsuite=Unit --compact
+          php artisan test --group=no-db --compact
+
+      - name: Pest (PostgreSQL — Parallel Feature & LegacyParity)
+        run: php artisan test --parallel --processes=$(nproc) --exclude-group=concurrency,no-db --compact
+
+      - name: Pest (PostgreSQL — Financial concurrency group)
+        run: php artisan test --group=concurrency --compact
 
       # Disposable CI PostgreSQL only — never run against production/customer DBs.
       - name: Verify fresh database seeding
@@ -181,6 +198,14 @@ jobs:
           extensions: pdo_mysql, redis
           tools: composer:v2
           coverage: none
+
+      - name: Cache Composer packages (MySQL job)
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: ${{ runner.os }}-composer-${{ hashFiles('**/composer.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-composer-
 
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --optimize-autoloader

@@ -8,6 +8,8 @@
 
 use Illuminate\Support\Facades\Route;
 
+uses()->group('no-db');
+
 /**
  * Explicitly reviewed public / unauthenticated / framework routes.
  *

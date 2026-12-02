@@ -23,7 +23,9 @@ use Illuminate\Auth\Events\Logout;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\ParallelTesting;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Razorpay\Api\Api;
@@ -83,6 +85,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureWebSessionListeners();
+        $this->configureParallelTestIsolation();
 
         Gate::policy(User::class, UserPolicy::class);
 
@@ -126,5 +129,61 @@ class AppServiceProvider extends ServiceProvider
     protected function configureWebSessionListeners(): void
     {
         Event::listen(Logout::class, HandleWebSessionOnLogout::class);
+    }
+
+    /**
+     * Isolate cache prefixes, Redis key prefixes, file stores, sessions, and
+     * storage roots per parallel test worker token.
+     */
+    protected function configureParallelTestIsolation(): void
+    {
+        if (! $this->app->runningUnitTests()) {
+            return;
+        }
+
+        ParallelTesting::setUpProcess(function (int $token): void {
+            $base = storage_path('framework/testing/w'.$token);
+            foreach ([
+                $base.'/cache/data',
+                $base.'/cache/locks',
+                $base.'/sessions',
+                $base.'/app/private/files',
+                $base.'/app/public',
+                $base.'/tmp',
+            ] as $dir) {
+                File::ensureDirectoryExists($dir);
+            }
+        });
+
+        ParallelTesting::setUpTestCase(function ($testCase): void {
+            $token = ParallelTesting::token();
+            if (! is_string($token) || $token === '') {
+                return;
+            }
+
+            $base = storage_path('framework/testing/w'.$token);
+            $redisPrefix = (string) config('database.redis.options.prefix', 'nexus-database-');
+            if (! str_ends_with($redisPrefix, 'w'.$token.'_')) {
+                $redisPrefix .= 'w'.$token.'_';
+            }
+
+            config([
+                'cache.prefix' => 'nexus_test_w'.$token.'_',
+                'database.redis.options.prefix' => $redisPrefix,
+                'cache.stores.file.path' => $base.'/cache/data',
+                'cache.stores.file.lock_path' => $base.'/cache/locks',
+                'session.files' => $base.'/sessions',
+                'filesystems.disks.local.root' => $base.'/app/private',
+                'filesystems.disks.private_files.root' => $base.'/app/private/files',
+                'filesystems.disks.public.root' => $base.'/app/public',
+            ]);
+        });
+
+        ParallelTesting::tearDownProcess(function (int $token): void {
+            $base = storage_path('framework/testing/w'.$token);
+            if (File::isDirectory($base)) {
+                File::deleteDirectory($base);
+            }
+        });
     }
 }

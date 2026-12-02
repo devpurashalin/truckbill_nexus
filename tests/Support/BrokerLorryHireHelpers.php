@@ -26,16 +26,14 @@ require_once __DIR__.'/OwnFleetTripHelpers.php';
 if (! function_exists('brokerGrantLorryHirePermissions')) {
     function brokerGrantLorryHirePermissions(): void
     {
-        foreach ([
+        tripGrantMany('customer.admin', [
             PermissionCodes::LR_VIEW,
             PermissionCodes::LR_CREATE,
             PermissionCodes::BROKER_LORRY_HIRE_VIEW,
             PermissionCodes::BROKER_LORRY_HIRE_CREATE,
             PermissionCodes::BROKER_LORRY_HIRE_EDIT,
             PermissionCodes::BROKER_LORRY_HIRE_CANCEL,
-        ] as $code) {
-            tripGrant('customer.admin', $code);
-        }
+        ]);
 
         tripGrant('customer.viewer', PermissionCodes::BROKER_LORRY_HIRE_VIEW);
     }
@@ -44,29 +42,25 @@ if (! function_exists('brokerGrantLorryHirePermissions')) {
 if (! function_exists('brokerGrantDeliveryAdjustmentPermissions')) {
     function brokerGrantDeliveryAdjustmentPermissions(): void
     {
-        foreach ([
+        tripGrantMany('customer.admin', [
             PermissionCodes::BROKER_DELIVERY_VIEW,
             PermissionCodes::BROKER_DELIVERY_MANAGE,
             PermissionCodes::BROKER_ADJUSTMENT_VIEW,
             PermissionCodes::BROKER_ADJUSTMENT_CREATE,
-        ] as $code) {
-            tripGrant('customer.admin', $code);
-        }
+        ]);
     }
 }
 
 if (! function_exists('brokerGrantInvoicePermissions')) {
     function brokerGrantInvoicePermissions(): void
     {
-        foreach ([
+        tripGrantMany('customer.admin', [
             PermissionCodes::BROKER_INVOICE_VIEW,
             PermissionCodes::BROKER_INVOICE_CREATE,
             PermissionCodes::BROKER_INVOICE_EDIT,
             PermissionCodes::BROKER_INVOICE_CANCEL,
             PermissionCodes::BROKER_INVOICE_PRINT,
-        ] as $code) {
-            tripGrant('customer.admin', $code);
-        }
+        ]);
     }
 }
 
@@ -99,13 +93,11 @@ if (! function_exists('brokerDeliverLr')) {
 if (! function_exists('brokerGrantLinkedBiltyPermissions')) {
     function brokerGrantLinkedBiltyPermissions(): void
     {
-        foreach ([
+        tripGrantMany('customer.admin', [
             PermissionCodes::BROKER_LINKED_BILTY_VIEW,
             PermissionCodes::BROKER_LINKED_BILTY_CREATE,
             PermissionCodes::BROKER_LINKED_BILTY_PAY,
-        ] as $code) {
-            tripGrant('customer.admin', $code);
-        }
+        ]);
     }
 }
 
@@ -199,7 +191,7 @@ if (! function_exists('brokerCreateBrokerLrOnVehicle')) {
 if (! function_exists('brokerGrantVoucherPermissions')) {
     function brokerGrantVoucherPermissions(): void
     {
-        foreach ([
+        tripGrantMany('customer.admin', [
             PermissionCodes::BROKER_VOUCHER_VIEW,
             PermissionCodes::BROKER_VOUCHER_CREATE,
             PermissionCodes::BROKER_VOUCHER_EDIT,
@@ -207,9 +199,7 @@ if (! function_exists('brokerGrantVoucherPermissions')) {
             PermissionCodes::BROKER_VOUCHER_BULK,
             PermissionCodes::BROKER_BOOK_BALANCE_VIEW,
             PermissionCodes::BROKER_BOOK_BALANCE_MANAGE,
-        ] as $code) {
-            tripGrant('customer.admin', $code);
-        }
+        ]);
     }
 }
 

@@ -113,7 +113,7 @@ function brokerSubLogin(User $user, string $password = 'member-secret'): void
 
 function brokerReportGrantAccounting(): void
 {
-    foreach ([
+    tripGrantMany('customer.admin', [
         PermissionCodes::BRANCH_ACCOUNTING_VIEW,
         PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE,
         PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW,
@@ -121,9 +121,7 @@ function brokerReportGrantAccounting(): void
         PermissionCodes::BRANCH_ACCOUNTING_REVERSE,
         PermissionCodes::BRANCH_ACCOUNTING_APPROVE,
         PermissionCodes::BRANCH_ACCOUNTING_MASTER_MANAGE,
-    ] as $code) {
-        tripGrant('customer.admin', $code);
-    }
+    ]);
 }
 
 test('[LEG-BRO-00014..00016] subscription proration non-leap leap and same-day edge cases', function () {

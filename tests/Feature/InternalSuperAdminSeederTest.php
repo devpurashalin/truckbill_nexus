@@ -7,7 +7,6 @@ use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\InternalSuperAdminSeeder;
 use Database\Seeders\RbacSeeder;
 use Illuminate\Support\Facades\Hash;
-use RuntimeException;
 
 beforeEach(function (): void {
     config([

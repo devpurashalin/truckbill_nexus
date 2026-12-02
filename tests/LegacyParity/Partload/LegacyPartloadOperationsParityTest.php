@@ -63,14 +63,16 @@ beforeEach(function (): void {
     (new TdsReferenceRulesSeeder)->run();
     (new GstRateSeeder)->run();
     partloadGrantPermissions();
-    tripGrant('customer.admin', PermissionCodes::PARTLOAD_DR_EDIT);
-    tripGrant('customer.admin', PermissionCodes::PARTLOAD_DR_DELETE);
-    tripGrant('customer.admin', PermissionCodes::PARTLOAD_CHALLAN_VIEW);
-    tripGrant('customer.admin', PermissionCodes::PARTLOAD_CHALLAN_CREATE);
-    tripGrant('customer.admin', PermissionCodes::PARTLOAD_INWARD_VIEW);
-    tripGrant('customer.admin', PermissionCodes::PARTLOAD_INWARD_CREATE);
-    tripGrant('customer.admin', PermissionCodes::INVOICE_VIEW);
-    tripGrant('customer.admin', PermissionCodes::INVOICE_CREATE);
+    tripGrantMany('customer.admin', [
+        PermissionCodes::PARTLOAD_DR_EDIT,
+        PermissionCodes::PARTLOAD_DR_DELETE,
+        PermissionCodes::PARTLOAD_CHALLAN_VIEW,
+        PermissionCodes::PARTLOAD_CHALLAN_CREATE,
+        PermissionCodes::PARTLOAD_INWARD_VIEW,
+        PermissionCodes::PARTLOAD_INWARD_CREATE,
+        PermissionCodes::INVOICE_VIEW,
+        PermissionCodes::INVOICE_CREATE,
+    ]);
 });
 
 afterEach(function (): void {

@@ -7,6 +7,7 @@ use App\Models\AccountGroup;
 use App\Models\Company;
 use App\Models\GlLedger;
 use App\Support\Audit\AuditedTransaction;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -24,55 +25,75 @@ final class ChartOfAccountsBootstrapService
     public function ensureDefaults(Company $company): array
     {
         return $this->audited->run(function () use ($company): array {
-            $groupsCreated = 0;
-            $ledgersCreated = 0;
+            $now = now();
+            /** @var array<string, string> $groupIdsByName */
+            $groupIdsByName = AccountGroup::query()
+                ->where('company_id', $company->id)
+                ->whereNull('deleted_at')
+                ->pluck('id', 'name')
+                ->all();
+
+            /** @var array<string, string> $existingLedgers */
+            $existingLedgers = GlLedger::query()
+                ->where('company_id', $company->id)
+                ->whereNull('deleted_at')
+                ->pluck('id', 'name')
+                ->all();
+
+            $newGroups = [];
+            $newLedgers = [];
 
             foreach ($this->defaultTree() as $groupDef) {
-                $group = AccountGroup::query()
-                    ->where('company_id', $company->id)
-                    ->where('name', $groupDef['name'])
-                    ->whereNull('deleted_at')
-                    ->first();
+                $groupId = $groupIdsByName[$groupDef['name']] ?? null;
 
-                if ($group === null) {
-                    $group = AccountGroup::query()->create([
-                        'id' => (string) Str::uuid(),
+                if ($groupId === null) {
+                    $groupId = (string) Str::uuid();
+                    $groupIdsByName[$groupDef['name']] = $groupId;
+                    $newGroups[] = [
+                        'id' => $groupId,
                         'company_id' => $company->id,
                         'parent_id' => null,
                         'name' => $groupDef['name'],
-                        'nature' => $groupDef['nature'],
+                        'nature' => $groupDef['nature']->value,
                         'sort_order' => $groupDef['sort_order'],
                         'is_system' => true,
-                    ]);
-                    $groupsCreated++;
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
 
                 foreach ($groupDef['ledgers'] as $ledgerName) {
-                    $exists = GlLedger::query()
-                        ->where('company_id', $company->id)
-                        ->where('name', $ledgerName)
-                        ->whereNull('deleted_at')
-                        ->exists();
-                    if ($exists) {
+                    if (isset($existingLedgers[$ledgerName])) {
                         continue;
                     }
 
-                    GlLedger::query()->create([
-                        'id' => (string) Str::uuid(),
+                    $ledgerId = (string) Str::uuid();
+                    $existingLedgers[$ledgerName] = $ledgerId;
+                    $newLedgers[] = [
+                        'id' => $ledgerId,
                         'company_id' => $company->id,
-                        'account_group_id' => $group->id,
+                        'account_group_id' => $groupId,
                         'name' => $ledgerName,
-                        'nature' => $groupDef['nature'],
+                        'nature' => $groupDef['nature']->value,
                         'is_system' => true,
                         'is_active' => true,
-                    ]);
-                    $ledgersCreated++;
+                        'created_at' => $now,
+                        'updated_at' => $now,
+                    ];
                 }
             }
 
+            if ($newGroups !== []) {
+                DB::table('account_groups')->insert($newGroups);
+            }
+
+            if ($newLedgers !== []) {
+                DB::table('gl_ledgers')->insert($newLedgers);
+            }
+
             return [
-                'groups' => $groupsCreated,
-                'ledgers' => $ledgersCreated,
+                'groups' => count($newGroups),
+                'ledgers' => count($newLedgers),
             ];
         });
     }
