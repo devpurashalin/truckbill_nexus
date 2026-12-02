@@ -1,0 +1,46 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Communications\Providers;
+
+use App\Domains\Communications\Contracts\CommunicationProvider;
+use App\Domains\Communications\Contracts\CommunicationProviderResult;
+use App\Domains\Communications\Enums\CommunicationChannel;
+use App\Domains\Communications\Enums\CommunicationDeliveryStatus;
+use App\Domains\Communications\Mail\OperationalCommunicationMail;
+use App\Models\CommunicationDeliveryRequest;
+use Illuminate\Support\Facades\Mail;
+
+final class EmailCommunicationProvider implements CommunicationProvider
+{
+    public function channel(): CommunicationChannel
+    {
+        return CommunicationChannel::Email;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    public function dispatch(CommunicationDeliveryRequest $request, array $payload): CommunicationProviderResult
+    {
+        $to = (string) ($payload['to_email'] ?? '');
+        if ($to === '') {
+            return new CommunicationProviderResult(
+                CommunicationDeliveryStatus::Failed,
+                response: 'Missing recipient email.',
+            );
+        }
+
+        $subject = (string) ($payload['subject'] ?? 'TruckBill notification');
+        $body = (string) ($payload['body'] ?? '');
+
+        Mail::to($to)->send(new OperationalCommunicationMail($subject, $body));
+
+        return new CommunicationProviderResult(
+            CommunicationDeliveryStatus::Sent,
+            providerReference: 'mail:'.sha1($request->id.$to.$subject),
+            response: 'accepted',
+        );
+    }
+}

@@ -1,0 +1,44 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Domains\Communications\Providers;
+
+use App\Domains\Communications\Contracts\CommunicationProvider;
+use App\Domains\Communications\Contracts\CommunicationProviderResult;
+use App\Domains\Communications\Enums\CommunicationChannel;
+use App\Domains\Communications\Enums\CommunicationDeliveryStatus;
+use App\Models\CommunicationDeliveryRequest;
+use Illuminate\Support\Str;
+
+/**
+ * Sandbox WhatsApp Cloud API stand-in — does not call Meta endpoints.
+ */
+final class SandboxWhatsAppCommunicationProvider implements CommunicationProvider
+{
+    public function channel(): CommunicationChannel
+    {
+        return CommunicationChannel::WhatsApp;
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     */
+    public function dispatch(CommunicationDeliveryRequest $request, array $payload): CommunicationProviderResult
+    {
+        $phone = (string) ($payload['to_whatsapp'] ?? '');
+
+        if ($phone === '') {
+            return new CommunicationProviderResult(
+                CommunicationDeliveryStatus::Failed,
+                response: 'Missing WhatsApp destination.',
+            );
+        }
+
+        return new CommunicationProviderResult(
+            CommunicationDeliveryStatus::Accepted,
+            providerReference: 'sandbox-wa:'.Str::uuid()->toString(),
+            response: 'template_accepted',
+        );
+    }
+}
