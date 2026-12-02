@@ -83,6 +83,10 @@
             "Composer\\Config::disableProcessTimeout",
             "@php -r '$port = getenv(\"NEXUS_TEST_DB_PORT\") ?: (getenv(\"CI\") ? \"\" : ((($sock = @fsockopen(\"127.0.0.1\", 5433, $e, $s, 0.2)) !== false) ? (fclose($sock) || true ? \"5433\" : \"5433\") : \"\")); if ($port !== \"\") { putenv(\"NEXUS_TEST_DB_PORT={$port}\"); } $args = array_slice($argv, 1); $cmd = \"php artisan test --parallel --processes=8 --exclude-group=concurrency --compact\"; if ($args !== []) { $cmd .= \" \" . implode(\" \", array_map(\"escapeshellarg\", $args)); } passthru($cmd, $c); exit($c);'"
         ],
+        "test:certification-focused": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php artisan test --parallel --processes=8 --compact --testsuite=CertificationFocused"
+        ],
         "test:concurrency": [
             "Composer\\Config::disableProcessTimeout",
             "@php artisan test --group=concurrency --compact"
