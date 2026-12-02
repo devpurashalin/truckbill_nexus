@@ -2,19 +2,25 @@
 
 use App\Domains\Auth\WebSessionService;
 use App\Domains\Consignment\Enums\LrStatus;
+use App\Domains\Document\DocumentParentTypes;
+use App\Domains\Document\DocumentTypeCatalog;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\OwnFleet\Driver\DriverAdvanceService;
 use App\Domains\OwnFleet\Invoice\TripInvoiceService;
 use App\Domains\OwnFleet\Trip\TripMovementService;
 use App\Models\BankCashAccount;
 use App\Models\CustomerWebSession;
+use App\Models\DocumentAttachment;
 use App\Models\OwnerCatalogueItem;
 use App\Models\TripExpense;
 use App\Support\Tenant\TenantContextHolder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schema;
 
 require_once __DIR__.'/../Support/OwnFleetTripHelpers.php';
 
@@ -314,4 +320,83 @@ test('trip invoice consolidate preselects query lorry receipt ids and provides c
             ->where('preselectedLrIds', [$lr1->id, $lr2->id])
             ->has('customerOptions', 1)
             ->has('eligibleReceipts', 2));
+});
+
+test('ownfleet delivery marking attaches POD document to bilty and exposes POD status across expenses and bilty screens', function () {
+    $ctx = tripWorkspace();
+    tripActivate($ctx['company'], $ctx['branch']);
+    $customer = tripCreateBillingCustomer($ctx);
+    $trip = tripCreatePendingTrip($ctx);
+    $lr = $trip->lorryReceipt()->firstOrFail();
+    tripAssignBillingCustomer($lr, $customer, $ctx);
+
+    $movements = app(TripMovementService::class);
+    $p = $movements->addPickup($trip, $ctx['member'], [
+        'station_id' => $ctx['fromStation']->id,
+        'weight' => '100',
+        'pickup_date' => now('Asia/Kolkata')->toDateString(),
+    ]);
+    $d = $movements->addDrop($trip, $ctx['member'], [
+        'station_id' => $ctx['toStation']->id,
+    ]);
+    $movements->upsertAllocation($trip, $ctx['member'], [
+        'trip_pickup_id' => $p->id,
+        'trip_drop_id' => $d->id,
+        'allocation_weight' => '100',
+        'freight' => '12000',
+    ]);
+
+    tripExpenseHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.change-status', [$lr]), [
+        'status' => LrStatus::InProgress->value,
+        'starting_odometer' => '1000',
+        'return_to' => 'expenses',
+    ])->assertRedirect(route('branch.trips.expenses', [$trip]))->assertSessionHasNoErrors();
+
+    $podFile = UploadedFile::fake()->create('signed-pod.pdf', 32, 'application/pdf');
+
+    tripExpenseHttpAs($ctx['member'], $ctx);
+    $this->post(route('branch.lorry-receipts.change-status', [$lr]), [
+        'status' => LrStatus::Delivered->value,
+        'ending_odometer' => '1420',
+        'actual_arrival_at' => now('Asia/Kolkata')->addHour()->format('Y-m-d\TH:i'),
+        'expected_end_at' => now('Asia/Kolkata')->addHours(4)->format('Y-m-d\TH:i'),
+        'pod_number' => 'POD-OWN-991',
+        'pod_document' => $podFile,
+        'remark' => 'Delivered with signed POD',
+        'return_to' => 'expenses',
+    ])->assertRedirect(route('branch.trips.expenses', [$trip]))->assertSessionHasNoErrors();
+
+    $podAttachment = DocumentAttachment::query()
+        ->where('company_id', $ctx['company']->id)
+        ->where('parent_type', DocumentParentTypes::LORRY_RECEIPT)
+        ->where('parent_id', $lr->id)
+        ->where('document_type', DocumentTypeCatalog::POD)
+        ->where('is_current', true)
+        ->whereNull('deleted_at')
+        ->first();
+
+    expect($lr->fresh()?->status)->toBe(LrStatus::Delivered)
+        ->and($podAttachment)->not->toBeNull()
+        ->and($podAttachment?->document_type)->toBe(DocumentTypeCatalog::POD)
+        ->and($podAttachment?->label)->toBe('POD — POD-OWN-991');
+
+    tripExpenseHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.trips.expenses', [$trip]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('trip.has_pod', true)
+            ->where('trip.pod_count', 1)
+            ->has('podAttachments', 1));
+
+    tripExpenseHttpAs($ctx['member'], $ctx);
+    $this->get(route('branch.lorry-receipts.show', [$lr]))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->where('primaryOperation.has_pod', true)
+            ->where('primaryOperation.pod_count', 1));
+
+    expect(Schema::hasTable('vehicle_driver_attendances'))->toBeFalse()
+        ->and(Route::has('branch.vehicle-drivers.attendance.mark'))->toBeFalse()
+        ->and(Route::has('branch.vehicle-drivers.attendance.clear'))->toBeFalse();
 });

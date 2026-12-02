@@ -721,11 +721,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/driver-advances', [DriverAdvanceController::class, 'store'])->name('branch.driver-advances.store');
         });
 
-        Route::middleware('company.capability:ownfleet.driver_attendance')->group(function () {
-            Route::post('/vehicle-drivers/attendance', [VehicleDriverController::class, 'markAttendance'])->name('branch.vehicle-drivers.attendance.mark');
-            Route::delete('/vehicle-drivers/{vehicle}/attendance', [VehicleDriverController::class, 'clearAttendance'])->name('branch.vehicle-drivers.attendance.clear');
-        });
-
         Route::middleware('company.capability:documents')->group(function () {
             Route::post('/documents/attachments/{attachment}/replace', [DocumentAttachmentController::class, 'replace'])
                 ->name('branch.documents.replace');

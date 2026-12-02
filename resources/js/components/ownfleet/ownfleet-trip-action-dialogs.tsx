@@ -1,5 +1,14 @@
-import { MapPin, Route, Scale } from 'lucide-react';
-import { useState } from 'react';
+import {
+    Calendar,
+    CheckCircle2,
+    Clock,
+    FileUp,
+    MapPin,
+    Route,
+    Scale,
+    Trash2,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { ChangeComparisonTable } from '@/components/form-confirmation/change-comparison-table';
 import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
 import { ConfirmationDataTable } from '@/components/form-confirmation/confirmation-data-table';
@@ -70,59 +79,142 @@ export type OwnFleetTripMovementKind = 'dispatch' | 'complete';
 export type OwnFleetTripMovementEndpoint = {
     type: 'trip' | 'bilty';
     url: string;
+    returnTo?: 'index' | 'expenses' | 'show';
 };
 
 export type OwnFleetTripPlan = {
     plannedStartingOdometer?: string | null;
     expectedDistance?: string | null;
+    startAt?: string | null;
+    startAtInput?: string | null;
+    departureAtInput?: string | null;
     expectedEndAt?: string | null;
+    expectedEndAtInput?: string | null;
     /** Null when the viewer may not see freight. */
     dieselBudget?: string | null;
     driverAdvance?: string | null;
+    hasPod?: boolean;
+    podCount?: number;
 };
 
 const MOVEMENT_FIELDS = {
     dispatch: {
         odometer: 'starting_odometer',
-        odometerLabel: 'Starting Odometer (KM)',
+        odometerLabel: 'Start Meter Reading (KM)',
         dateTime: 'departure_at',
-        dateTimeLabel: 'Departure Date & Time',
+        dateTimeLabel: 'Start / Departure Date & Time',
         biltyStatus: 'in_progress',
     },
     complete: {
         odometer: 'ending_odometer',
-        odometerLabel: 'Ending Odometer (KM)',
+        odometerLabel: 'End Meter Reading (KM)',
         dateTime: 'actual_arrival_at',
-        dateTimeLabel: 'Actual Arrival Date & Time',
+        dateTimeLabel: 'Actual Arrival / Delivery Date & Time',
         biltyStatus: 'delivered',
     },
 } as const;
 
-function movementConsequences(
-    kind: OwnFleetTripMovementKind,
-    endpoint: OwnFleetTripMovementEndpoint,
-): string[] {
+function currentLocalDateTimeInput(): string {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const hh = String(now.getHours()).padStart(2, '0');
+    const mm = String(now.getMinutes()).padStart(2, '0');
+
+    return `${y}-${m}-${d}T${hh}:${mm}`;
+}
+
+function arrivalTimingStatus(
+    arrivalInput: string,
+    expectedEndInput: string,
+): 'on-time' | 'early' | 'late' | null {
+    if (!arrivalInput || !expectedEndInput) {
+        return null;
+    }
+
+    const arrivalDate = arrivalInput.slice(0, 10);
+    const expectedDate = expectedEndInput.slice(0, 10);
+
+    if (arrivalDate < expectedDate) {
+        return 'early';
+    }
+    if (arrivalDate > expectedDate) {
+        return 'late';
+    }
+
+    return 'on-time';
+}
+
+function movementConsequences({
+    kind,
+    endpoint,
+    odometer,
+    dateTime,
+    expectedEndDate,
+    actualDistance,
+    podFile,
+    podNumber,
+}: {
+    kind: OwnFleetTripMovementKind;
+    endpoint: OwnFleetTripMovementEndpoint;
+    odometer: string;
+    dateTime: string;
+    expectedEndDate: string;
+    actualDistance: number | null;
+    podFile: File | null;
+    podNumber: string;
+}): string[] {
     const withBilty = endpoint.type === 'bilty';
+    const meterVal = odometer.trim();
+    const formattedDate = formatDateTimeInput(dateTime);
+
     if (kind === 'dispatch') {
         return [
             withBilty
-                ? 'The Bilty and its Trip move from Pending to In Progress.'
-                : 'The Trip moves from Pending to In Progress.',
-            'Departure is recorded as entered, or as the confirmation time when left blank.',
-            'The starting odometer becomes the base for Trip distance and mileage.',
+                ? 'Bilty & Trip status will change from Pending to In Progress.'
+                : 'Trip status will change from Pending to In Progress.',
+            formattedDate
+                ? `Start / departure date will be saved as ${formattedDate}.`
+                : 'Departure will be recorded as confirmation time if left blank.',
+            meterVal !== ''
+                ? `Start meter reading will be saved as ${formatKm(meterVal)}.`
+                : 'Start meter reading becomes the base for Trip distance & mileage.',
         ];
     }
 
-    return [
+    const formattedExpectedEnd = formatDateTimeInput(expectedEndDate);
+    const timing = arrivalTimingStatus(dateTime, expectedEndDate);
+    const items = [
         withBilty
-            ? 'The Bilty is marked Delivered and its Trip Completed, ready for customer invoicing.'
-            : 'The Trip is marked Completed, ready for customer invoicing.',
-        'Trip distance is the ending minus the starting odometer, so the ending reading must be higher.',
-        'Arrival defaults to the confirmation time and is classified Early, On Time or Delayed against the expected end.',
+            ? 'Bilty status will change from In Progress to Delivered and Trip to Completed.'
+            : 'Trip status will change from In Progress to Completed.',
+        formattedDate
+            ? `Actual arrival / delivery date will be saved as ${formattedDate}${timing ? ` (${timing === 'on-time' ? 'On Time' : timing === 'early' ? 'Early' : 'Late'})` : ''}.`
+            : 'Arrival defaults to the confirmation time and is classified Early, On Time or Late.',
+        ...(formattedExpectedEnd
+            ? [
+                  `End / planned date will be recorded as ${formattedExpectedEnd}.`,
+              ]
+            : []),
+        meterVal !== ''
+            ? `End meter reading will be saved as ${formatKm(meterVal)}${actualDistance !== null && actualDistance > 0 ? ` (Distance: ${formatKm(actualDistance)})` : ''}.`
+            : 'Trip distance is calculated as Ending minus Starting odometer.',
     ];
+
+    if (podFile !== null) {
+        const refLabel = podNumber.trim() ? ` (Ref: ${podNumber.trim()})` : '';
+        items.push(
+            `Proof of Delivery (POD) "${podFile.name}"${refLabel} will be uploaded and linked to the Bilty.`,
+        );
+    }
+
+    items.push('Completed delivery becomes ready for Customer Invoicing.');
+
+    return items;
 }
 
-/** Dispatch (Mark In Progress) or Delivery Completion with odometer capture (Rules §49). Mounted only while open. */
+/** Dispatch (Mark In Progress) or Delivery Completion (+ POD upload) matching legacy OwnFleet flow (Rules §49). Mounted only while open. */
 export function OwnFleetTripMovementDialog({
     kind,
     endpoint,
@@ -146,7 +238,14 @@ export function OwnFleetTripMovementDialog({
     const [odometer, setOdometer] = useState(
         isDispatch ? (plan.plannedStartingOdometer ?? '') : '',
     );
-    const [dateTime, setDateTime] = useState('');
+    const [dateTime, setDateTime] = useState(() =>
+        isDispatch ? (plan.startAtInput ?? '') : currentLocalDateTimeInput(),
+    );
+    const [expectedEndDate, setExpectedEndDate] = useState(
+        () => plan.expectedEndAtInput ?? '',
+    );
+    const [podNumber, setPodNumber] = useState('');
+    const [podFile, setPodFile] = useState<File | null>(null);
     const [remark, setRemark] = useState('');
     const withRemark = endpoint.type === 'bilty';
 
@@ -156,25 +255,46 @@ export function OwnFleetTripMovementDialog({
         !isDispatch && starting !== null && ending !== null
             ? ending - starting
             : null;
+    const timing = useMemo(
+        () =>
+            isDispatch ? null : arrivalTimingStatus(dateTime, expectedEndDate),
+        [isDispatch, dateTime, expectedEndDate],
+    );
+
     const failures = errorMessages(errors, [
         fields.odometer,
         fields.dateTime,
+        'expected_end_at',
+        'pod_document',
+        'pod_number',
         'remark',
     ]);
 
     const confirm = () => {
-        const payload: Record<string, string> = {
+        const payload: Record<string, string | File> = {
             [fields.odometer]: odometer.trim(),
         };
         if (dateTime !== '') {
             payload[fields.dateTime] = dateTime;
         }
+        if (!isDispatch && expectedEndDate !== '') {
+            payload.expected_end_at = expectedEndDate;
+        }
+        if (!isDispatch && podNumber.trim() !== '') {
+            payload.pod_number = podNumber.trim();
+        }
+        if (!isDispatch && podFile !== null) {
+            payload.pod_document = podFile;
+        }
         if (withRemark) {
             payload.status = fields.biltyStatus;
             payload.remark = remark.trim();
-            payload.return_to = 'expenses';
+            payload.return_to = endpoint.returnTo ?? 'expenses';
         }
-        submit('post', endpoint.url, payload, { onSuccess: onClose });
+        submit('post', endpoint.url, payload, {
+            forceFormData: !isDispatch && podFile !== null,
+            onSuccess: onClose,
+        });
     };
 
     const nextLabel = isDispatch
@@ -217,13 +337,13 @@ export function OwnFleetTripMovementDialog({
             size="large"
             title={
                 isDispatch
-                    ? 'Dispatch Trip — Mark In Progress'
-                    : 'Complete Trip — Mark Delivered'
+                    ? 'Mark In Progress — Dispatch Trip'
+                    : 'Mark Delivered & Complete Trip'
             }
             description={
                 isDispatch
-                    ? 'Record the starting odometer and departure before the Trip goes on the road.'
-                    : 'Record the ending odometer and arrival to complete delivery for this Trip.'
+                    ? 'Confirm start date and starting meter reading to move the Bilty & Trip to In Progress.'
+                    : 'Record ending meter reading, arrival timing and optional Proof of Delivery (POD) to mark Delivered.'
             }
             confirmLabel={isDispatch ? 'Confirm Dispatch' : 'Confirm Delivery'}
             processing={processing}
@@ -240,6 +360,49 @@ export function OwnFleetTripMovementDialog({
             }
             onConfirm={confirm}
         >
+            {/* Legacy-aligned colored status banner strip */}
+            <div
+                className={
+                    isDispatch
+                        ? 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50/60 px-3.5 py-2 text-xs text-amber-950'
+                        : 'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-gradient-to-r from-emerald-50 to-teal-50/60 px-3.5 py-2 text-xs text-emerald-950'
+                }
+            >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <span className="inline-flex items-center gap-1.5 font-semibold">
+                        {isDispatch ? (
+                            <Clock className="size-3.5 text-amber-600" />
+                        ) : (
+                            <CheckCircle2 className="size-3.5 text-emerald-600" />
+                        )}
+                        Bilty #{subject.biltyNumbers[0] ?? '—'}
+                    </span>
+                    {subject.vehicle ? (
+                        <span>
+                            Truck: <strong>{subject.vehicle}</strong>
+                        </span>
+                    ) : null}
+                    {plan.startAt ? (
+                        <span>
+                            Start: <strong>{plan.startAt}</strong>
+                        </span>
+                    ) : null}
+                    {subject.startingOdometer ? (
+                        <span>
+                            Start Meter:{' '}
+                            <strong>
+                                {formatKm(subject.startingOdometer)}
+                            </strong>
+                        </span>
+                    ) : null}
+                </div>
+                {!isDispatch && plan.hasPod ? (
+                    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+                        POD Already Attached ({plan.podCount ?? 1})
+                    </span>
+                ) : null}
+            </div>
+
             <div data-testid={`ownfleet-trip-${kind}-confirmation`}>
                 <OwnFleetTripSubjectSection subject={subject} columns={4} />
             </div>
@@ -260,7 +423,11 @@ export function OwnFleetTripMovementDialog({
             />
             <div className={hasPlan ? 'grid gap-3 md:grid-cols-2' : undefined}>
                 <ConfirmationSection
-                    title={isDispatch ? 'Dispatch Details' : 'Delivery Details'}
+                    title={
+                        isDispatch
+                            ? 'Start & Odometer Details'
+                            : 'Delivery, Timing & Proof of Delivery (POD)'
+                    }
                     icon={Route}
                 >
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -286,6 +453,13 @@ export function OwnFleetTripMovementDialog({
                                 }
                                 {...AUTOFOCUS}
                             />
+                            {!isDispatch &&
+                            actualDistance !== null &&
+                            actualDistance > 0 ? (
+                                <p className="text-xs font-medium text-emerald-700">
+                                    Distance covered: {formatKm(actualDistance)}
+                                </p>
+                            ) : null}
                             <FieldError message={errors[fields.odometer]} />
                         </div>
                         <div className="space-y-1">
@@ -304,6 +478,116 @@ export function OwnFleetTripMovementDialog({
                             />
                             <FieldError message={errors[fields.dateTime]} />
                         </div>
+
+                        {!isDispatch ? (
+                            <>
+                                <div className="space-y-1">
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                        <Label htmlFor="trip-movement-expected-end">
+                                            End / Expected Date
+                                        </Label>
+                                        {timing === 'on-time' ? (
+                                            <ConfirmationBadge tone="info">
+                                                On Time
+                                            </ConfirmationBadge>
+                                        ) : timing === 'early' ? (
+                                            <ConfirmationBadge tone="success">
+                                                Early
+                                            </ConfirmationBadge>
+                                        ) : timing === 'late' ? (
+                                            <ConfirmationBadge tone="danger">
+                                                Late
+                                            </ConfirmationBadge>
+                                        ) : null}
+                                    </div>
+                                    <Input
+                                        id="trip-movement-expected-end"
+                                        type="datetime-local"
+                                        value={expectedEndDate}
+                                        onChange={(event) => {
+                                            setExpectedEndDate(
+                                                event.target.value,
+                                            );
+                                            clearErrors();
+                                        }}
+                                        disabled={processing}
+                                    />
+                                    <FieldError
+                                        message={errors.expected_end_at}
+                                    />
+                                </div>
+                                <div className="space-y-1">
+                                    <Label htmlFor="trip-movement-pod-number">
+                                        POD Reference / No. (optional)
+                                    </Label>
+                                    <Input
+                                        id="trip-movement-pod-number"
+                                        value={podNumber}
+                                        onChange={(event) =>
+                                            setPodNumber(event.target.value)
+                                        }
+                                        placeholder="e.g. POD-1042"
+                                        maxLength={64}
+                                        disabled={processing}
+                                    />
+                                    <FieldError message={errors.pod_number} />
+                                </div>
+                                <div className="space-y-1.5 rounded-lg border border-emerald-200/80 bg-emerald-50/40 p-2.5 sm:col-span-2">
+                                    <Label
+                                        htmlFor="trip-movement-pod-file"
+                                        className="flex items-center gap-1.5 text-emerald-950"
+                                    >
+                                        <Calendar
+                                            className="hidden"
+                                            aria-hidden
+                                        />
+                                        <FileUp
+                                            className="size-3.5 text-emerald-700"
+                                            aria-hidden
+                                        />
+                                        Proof of Delivery (POD) Attachment
+                                        (optional)
+                                    </Label>
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <Input
+                                            id="trip-movement-pod-file"
+                                            type="file"
+                                            accept=".pdf,.jpg,.jpeg,.png,.webp"
+                                            disabled={processing}
+                                            className="h-auto flex-1 bg-white py-1.5 text-xs file:mr-2.5 file:rounded file:border-0 file:bg-emerald-100 file:px-2.5 file:py-1 file:text-xs file:font-semibold file:text-emerald-800 hover:file:bg-emerald-200"
+                                            onChange={(event) => {
+                                                const picked =
+                                                    event.target.files?.[0] ??
+                                                    null;
+                                                setPodFile(picked);
+                                                clearErrors();
+                                            }}
+                                        />
+                                        {podFile ? (
+                                            <button
+                                                type="button"
+                                                disabled={processing}
+                                                onClick={() => setPodFile(null)}
+                                                className="inline-flex h-8 items-center gap-1 rounded border border-slate-200 bg-white px-2 text-xs text-slate-600 hover:bg-slate-50"
+                                            >
+                                                <Trash2
+                                                    className="size-3"
+                                                    aria-hidden
+                                                />
+                                                Clear
+                                            </button>
+                                        ) : null}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500">
+                                        {podFile
+                                            ? `Selected: ${podFile.name} (${Math.max(1, Math.round(podFile.size / 1024))} KB)`
+                                            : 'Attach signed LR / POD scan (PDF, JPG, PNG, WEBP up to 2 MB). You can also upload or replace POD later from Documents.'}
+                                    </p>
+                                    <FieldError message={errors.pod_document} />
+                                </div>
+                            </>
+                        ) : null}
+
                         {withRemark ? (
                             <div className="space-y-1 sm:col-span-2">
                                 <Label htmlFor="trip-movement-remark">
@@ -315,7 +599,11 @@ export function OwnFleetTripMovementDialog({
                                     onChange={(event) =>
                                         setRemark(event.target.value)
                                     }
-                                    placeholder="Optional operational note"
+                                    placeholder={
+                                        isDispatch
+                                            ? 'Optional dispatch note'
+                                            : 'Optional delivery / POD remark'
+                                    }
                                     maxLength={500}
                                     disabled={processing}
                                 />
@@ -350,9 +638,18 @@ export function OwnFleetTripMovementDialog({
             ) : null}
             <ConfirmationNotice
                 tone="info"
-                title="What happens on confirm"
+                title="What will be updated"
                 testId="ownfleet-trip-movement-consequences"
-                items={movementConsequences(kind, endpoint)}
+                items={movementConsequences({
+                    kind,
+                    endpoint,
+                    odometer,
+                    dateTime,
+                    expectedEndDate,
+                    actualDistance,
+                    podFile,
+                    podNumber,
+                })}
             />
         </ConfirmationDialog>
     );

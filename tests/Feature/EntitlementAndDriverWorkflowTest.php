@@ -15,8 +15,6 @@ use App\Domains\Master\Party\PartyService;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\Master\Vehicle\VehicleService;
 use App\Domains\OwnFleet\Driver\VehicleDriverAssignmentService;
-use App\Domains\OwnFleet\Driver\VehicleDriverAttendanceService;
-use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\Partload\Challan\PartloadChallanService;
 use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
 use App\Domains\Rbac\Enums\PermissionDomain;
@@ -45,7 +43,6 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleDriverAssignment;
-use App\Models\VehicleDriverAttendance;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
@@ -589,12 +586,11 @@ test('multi-company switching isolates capabilities per company and activation i
     $this->get(route('branch.vehicle-drivers.index'))->assertOk();
 });
 
-test('ownfleet vehicle driver assignment, replacement history, overlap rejection, vehicle master sync, attendance, and bilty trip substitute driver preserve invariants', function () {
+test('ownfleet vehicle driver assignment, replacement history, overlap rejection, vehicle master sync, and bilty trip substitute driver preserve invariants', function () {
     $ctx = tripWorkspace([SubscriptionModule::OwnFleet->value]);
     tripActivate($ctx['company'], $ctx['branch']);
 
     $service = app(VehicleDriverAssignmentService::class);
-    $attendanceService = app(VehicleDriverAttendanceService::class);
 
     // Second Own vehicle initially unassigned; Driver 2 created cleanly.
     $truckA = $ctx['vehicle'];
@@ -722,48 +718,4 @@ test('ownfleet vehicle driver assignment, replacement history, overlap rejection
             ->where('driver_party_id', $driverOne->id)
             ->whereNull('assigned_to')
             ->exists())->toBeTrue();
-
-    // Daily Attendance Exception workflow:
-    // 1. Explicit PRESENT is rejected (assigned drivers are implicitly present).
-    expect(fn () => $attendanceService->mark($ctx['owner'], $ctx['company'], $ctx['branch'], [
-        'vehicle_id' => $truckB->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::Present->value,
-    ]))->toThrow(ValidationException::class);
-
-    // 2. Substitute driver already on an active Trip today cannot be double-booked onto Truck B attendance.
-    asBranchHttp($ctx['owner'], $ctx['company'], $ctx['branch']);
-    $this->post(route('branch.vehicle-drivers.attendance.mark'), [
-        'vehicle_id' => $truckB->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::Absent->value,
-        'temporary_driver_party_id' => $driverSub->id,
-    ])->assertSessionHasErrors('temporary_driver_party_id');
-
-    // 3. Marking Truck B Absent with Driver Two as substitute succeeds, and resetting clears it.
-    asBranchHttp($ctx['owner'], $ctx['company'], $ctx['branch']);
-    $this->post(route('branch.vehicle-drivers.attendance.mark'), [
-        'vehicle_id' => $truckB->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::Absent->value,
-        'temporary_driver_party_id' => $driverTwo->id,
-        'remarks' => 'Driver One absent today',
-    ])->assertRedirect();
-
-    expect(VehicleDriverAttendance::query()
-        ->where('vehicle_id', $truckB->id)
-        ->whereDate('attendance_date', $today)
-        ->where('temporary_driver_party_id', $driverTwo->id)
-        ->exists())->toBeTrue();
-
-    asBranchHttp($ctx['owner'], $ctx['company'], $ctx['branch']);
-    $this->delete(route('branch.vehicle-drivers.attendance.clear', [$truckB]), [
-        'attendance_date' => $today,
-    ])->assertRedirect();
-
-    expect(VehicleDriverAttendance::query()
-        ->where('vehicle_id', $truckB->id)
-        ->whereDate('attendance_date', $today)
-        ->whereNull('deleted_at')
-        ->exists())->toBeFalse();
 });

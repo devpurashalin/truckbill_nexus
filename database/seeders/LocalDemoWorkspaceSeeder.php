@@ -41,7 +41,6 @@ use App\Domains\Master\Party\PartyService;
 use App\Domains\Master\Station\StationService;
 use App\Domains\Master\TyreLayout\TyreLayoutService;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
-use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
 use App\Domains\OwnFleet\Invoice\TripInvoiceService;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
@@ -100,7 +99,6 @@ use App\Models\TripInvoice;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleDriverAssignment;
-use App\Models\VehicleDriverAttendance;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
@@ -631,7 +629,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
         $midStation = $companyName === self::COMPANY_A_NAME
             ? $this->ensureStation($owner, 'Pune Terminal', 'Maharashtra', 'Pune')
             : $this->ensureStation($owner, 'Surat Terminal', 'Gujarat', 'Surat');
-        $this->ensureOwnFleetDriverHistoryAndAttendanceFixtures(
+        $this->ensureOwnFleetDriverHistoryFixtures(
             $company,
             $head,
             $owner,
@@ -1667,7 +1665,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
         return $vehicle;
     }
 
-    private function ensureOwnFleetDriverHistoryAndAttendanceFixtures(
+    private function ensureOwnFleetDriverHistoryFixtures(
         Company $company,
         Branch $branch,
         User $actor,
@@ -1692,30 +1690,6 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 'assigned_to' => CarbonImmutable::now()->subDays(31)->toDateString(),
                 'is_primary' => true,
                 'remarks' => 'Prior driver assignment replaced after handover',
-                'created_by_user_id' => $actor->id,
-            ]);
-        }
-
-        $yesterday = CarbonImmutable::now()->subDay()->toDateString();
-        $hasAttendance = VehicleDriverAttendance::query()
-            ->where('company_id', $company->id)
-            ->where('vehicle_id', $vehicle->id)
-            ->whereDate('attendance_date', $yesterday)
-            ->whereNull('deleted_at')
-            ->exists();
-
-        if (! $hasAttendance) {
-            VehicleDriverAttendance::query()->create([
-                'id' => (string) Str::uuid(),
-                'company_id' => $company->id,
-                'branch_id' => $branch->id,
-                'vehicle_id' => $vehicle->id,
-                'attendance_date' => $yesterday,
-                'primary_driver_party_id' => $vehicle->primary_driver_party_id,
-                'status' => DriverAttendanceStatus::Absent->value,
-                'temporary_driver_party_id' => $substituteDriver->id,
-                'remarks' => 'Seeded attendance exception with substitute driver',
-                'marked_via' => 'seeder',
                 'created_by_user_id' => $actor->id,
             ]);
         }

@@ -1,14 +1,21 @@
 import { Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowRightLeft,
+    CheckCircle2,
+    Download,
     FileText,
     Fuel,
+    Package,
+    Plus,
     Receipt,
     Route,
     SlidersHorizontal,
+    TrendingUp,
+    UserRound,
     Wallet,
+    Wrench,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ComponentType } from 'react';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
     QuickCreateBankCashSheet,
@@ -36,25 +43,17 @@ import {
     OwnFleetVendorPaymentDialog,
 } from '@/components/ownfleet/ownfleet-trip-finance-dialogs';
 import {
-    TripDetailCard,
-    TripDetailLayout,
-    TripDetailPage,
     TripDieselCard,
     TripExpensesTable,
-    TripFinancialSummary,
-    TripInfoGrid,
-    TripInfoItem,
     type TripProfitProps,
 } from '@/components/trip-detail';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { WorkspaceStatusBadge } from '@/components/workspace-status-badge';
-import {
-    LrfPage,
-    LrfSection,
-} from '@/pages/branch/lorry-receipts/lr-form-sections';
-import { formatAmount, formatRate } from '@/lib/display-format';
+import { LrfPage } from '@/pages/branch/lorry-receipts/lr-form-sections';
+import { formatAmount, formatPercent, formatRate } from '@/lib/display-format';
+import { cn } from '@/lib/utils';
 
 type ExpenseRow = {
     id: string;
@@ -76,19 +75,30 @@ type ExpenseRow = {
     settled_at?: string | null;
 };
 
+type PodAttachmentRow = {
+    id: string;
+    label: string | null;
+    document_number: string | null;
+    file_name: string | null;
+    download_url: string | null;
+};
+
 type TripSummary = {
     id: string;
     status: string;
     trip_type?: string;
     lorry_receipt_id: string;
     lr_number: string | null;
+    lr_date?: string | null;
     bilties?: Array<{
         id: string;
         lr_number: string;
         status_label: string;
         trip_pickup_code: string | null;
         trip_drop_code: string | null;
-        route: string;
+        route?: string;
+        from_station_name?: string | null;
+        to_station_name?: string | null;
         freight_total: string | null;
         show_url: string;
     }>;
@@ -99,12 +109,15 @@ type TripSummary = {
         to_station_name: string | null;
         is_return_leg: boolean;
         is_empty_leg: boolean;
+        actual_weight?: string | null;
         charged_weight: string | null;
         freight_amount: string | null;
     }>;
     lr_status?: string | null;
     lr_status_label?: string | null;
     next_lr_status?: string | null;
+    has_pod?: boolean;
+    pod_count?: number;
     customer_name: string | null;
     from_station_name: string | null;
     to_station_name: string | null;
@@ -118,12 +131,18 @@ type TripSummary = {
     planned_starting_odometer?: string | null;
     expected_distance?: string | null;
     planned_diesel_liters?: string | null;
+    diesel_rate_per_liter?: string | null;
     diesel_budget?: string | null;
     planned_mileage_km_per_liter?: string | null;
     planned_driver_advance?: string | null;
+    start_at?: string | null;
+    start_at_input?: string | null;
     departure_at?: string | null;
+    departure_at_input?: string | null;
     actual_arrival_at?: string | null;
+    actual_arrival_at_input?: string | null;
     expected_end_at?: string | null;
+    expected_end_at_input?: string | null;
     timing_performance?: string | null;
     pickup_count?: number;
     drop_count?: number;
@@ -233,7 +252,12 @@ type Props = {
         bank_cash_store?: string;
         documents: string;
     };
-    documentDrawer?: DocumentDrawerProps | null;
+    documentDrawer?: Omit<DocumentDrawerProps, 'open' | 'onOpenChange'> | null;
+    lrDocumentDrawer?: Omit<
+        DocumentDrawerProps,
+        'open' | 'onOpenChange'
+    > | null;
+    podAttachments?: PodAttachmentRow[];
 };
 
 function todayIsoLocal(): string {
@@ -241,12 +265,15 @@ function todayIsoLocal(): string {
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, '0');
     const d = String(now.getDate()).padStart(2, '0');
+
     return `${y}-${m}-${d}`;
 }
 
 type QuickExpensePreset = {
     key: string;
     label: string;
+    pillClass: string;
+    icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean }>;
     isDiesel: boolean;
     patterns: RegExp[];
 };
@@ -255,36 +282,48 @@ const QUICK_EXPENSE_PRESETS: QuickExpensePreset[] = [
     {
         key: 'diesel',
         label: 'Diesel',
+        pillClass: 'quick-pill--diesel',
+        icon: Fuel,
         isDiesel: true,
         patterns: [/\bdiesel\b/i, /\bfuel\b/i],
     },
     {
         key: 'fastag',
         label: 'Toll / FASTag',
+        pillClass: 'quick-pill--fastag',
+        icon: Receipt,
         isDiesel: false,
         patterns: [/fastag/i, /\btoll\b/i],
     },
     {
         key: 'allowance',
         label: 'Driver Allowance',
+        pillClass: 'quick-pill--allowance',
+        icon: UserRound,
         isDiesel: false,
         patterns: [/allowance/i, /bhatta/i, /driver/i],
     },
     {
         key: 'loading',
         label: 'Loading / Unloading',
+        pillClass: 'quick-pill--loading',
+        icon: Package,
         isDiesel: false,
         patterns: [/loading/i, /unloading/i, /labour/i],
     },
     {
         key: 'repair',
         label: 'Repairs & Maintenance',
+        pillClass: 'quick-pill--repair',
+        icon: Wrench,
         isDiesel: false,
         patterns: [/repair/i, /maint/i],
     },
     {
         key: 'other',
         label: 'Other',
+        pillClass: 'quick-pill--other',
+        icon: Plus,
         isDiesel: false,
         patterns: [/^other$/i, /\bmisc\b/i],
     },
@@ -303,6 +342,7 @@ function expenseTableHeaders(mutable: boolean): string[] {
     if (mutable) {
         headers.push('');
     }
+
     return headers;
 }
 
@@ -316,6 +356,8 @@ export default function TripExpensesWorkspace({
     permissions,
     urls,
     documentDrawer = null,
+    lrDocumentDrawer = null,
+    podAttachments = [],
 }: Props) {
     const page = usePage<{
         flash?: { success?: string; info?: string };
@@ -324,6 +366,7 @@ export default function TripExpensesWorkspace({
     const flash = page.props.flash;
     const errors = page.props.errors;
     const [docsOpen, setDocsOpen] = useState(false);
+    const [lrDocsOpen, setLrDocsOpen] = useState(false);
     const [isDiesel, setIsDiesel] = useState(false);
     const [isCreditPayable, setIsCreditPayable] = useState(false);
     const [vendorPartyId, setVendorPartyId] = useState('');
@@ -381,6 +424,7 @@ export default function TripExpensesWorkspace({
         ) {
             return null;
         }
+
         return (litres * rate).toFixed(2);
     }, [dieselLitresInput, dieselRateInput]);
 
@@ -394,9 +438,36 @@ export default function TripExpensesWorkspace({
         }
     };
 
-    const routeLabel = [trip.from_station_name, trip.to_station_name]
-        .filter(Boolean)
-        .join(' → ');
+    const routeLabel = useMemo(() => {
+        if (trip.route_legs && trip.route_legs.length > 0) {
+            const cities: string[] = [];
+            trip.route_legs.forEach((leg, index) => {
+                if (index === 0 && leg.from_station_name) {
+                    cities.push(leg.from_station_name);
+                }
+                if (leg.to_station_name) {
+                    cities.push(leg.to_station_name);
+                }
+            });
+            if (cities.length > 0) {
+                return cities.join(' → ');
+            }
+        }
+
+        return (
+            [trip.from_station_name, trip.to_station_name]
+                .filter(Boolean)
+                .join(' → ') || '—'
+        );
+    }, [trip]);
+
+    const loadMixCounts = useMemo(() => {
+        const legs = trip.route_legs ?? [];
+        const loaded = legs.filter((leg) => !leg.is_empty_leg).length;
+        const empty = legs.filter((leg) => leg.is_empty_leg).length;
+
+        return { loaded, empty, total: legs.length };
+    }, [trip.route_legs]);
 
     const tripSubject: OwnFleetTripSubject = {
         biltyNumbers:
@@ -424,6 +495,26 @@ export default function TripExpensesWorkspace({
         planned_diesel_amount: profit.planned_diesel_amount,
     };
 
+    const totalRevenue =
+        Number(profit.agreed_freight ?? 0) +
+        Number(profit.additional_charges ?? 0);
+    const totalExpenseNum = Number(profit.total_expenses ?? 0);
+    const netProfitNum = Number(profit.trip_profit ?? 0);
+    const isProfit = netProfitNum >= 0;
+    const profitBarScale = Math.max(totalRevenue, totalExpenseNum, 1);
+    const profitBarFreightPct = Math.min(
+        100,
+        (totalRevenue / profitBarScale) * 100,
+    );
+    const profitBarExpensePct = Math.min(
+        100,
+        (totalExpenseNum / profitBarScale) * 100,
+    );
+    const profitMarginLabel =
+        totalRevenue > 0
+            ? formatPercent((netProfitNum / totalRevenue) * 100)
+            : '—';
+
     return (
         <>
             <Head title={`Manage Expenses — ${trip.lr_number ?? 'Trip'}`} />
@@ -431,11 +522,12 @@ export default function TripExpensesWorkspace({
                 title="Manage Expenses"
                 subtitle={
                     trip.lr_number
-                        ? `Bilty ${trip.lr_number} · Trip expenses, diesel and profitability`
-                        : 'Trip expenses, diesel and profitability'
+                        ? `Bilty ${trip.lr_number} · Expenses, status, POD delivery and profitability`
+                        : 'Expenses, status, POD delivery and profitability'
                 }
                 backHref={urls.lr_show}
                 backLabel="Back to Bilty"
+                className="lrf-page--ownfleet ownfleet-legacy-root"
                 actions={
                     <>
                         <AppIconAction
@@ -478,7 +570,18 @@ export default function TripExpensesWorkspace({
                                 variant="primary"
                             />
                         ) : null}
-                        {documentDrawer ? (
+                        {lrDocumentDrawer ? (
+                            <AppIconAction
+                                icon={FileText}
+                                label={
+                                    trip.has_pod
+                                        ? `POD & Docs (${trip.pod_count ?? 1})`
+                                        : 'Upload POD / Docs'
+                                }
+                                variant={trip.has_pod ? 'info' : 'outline'}
+                                onClick={() => setLrDocsOpen(true)}
+                            />
+                        ) : documentDrawer ? (
                             <AppIconAction
                                 icon={FileText}
                                 label="Documents"
@@ -492,7 +595,7 @@ export default function TripExpensesWorkspace({
                 {flash?.success ? (
                     <p
                         role="status"
-                        className="mb-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm"
+                        className="mb-3 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-sm text-emerald-950"
                     >
                         {flash.success}
                     </p>
@@ -506,580 +609,844 @@ export default function TripExpensesWorkspace({
                     </p>
                 ) : null}
 
-                <TripDetailPage>
-                    <TripDetailLayout
-                        main={
-                            <>
-                                <TripDetailCard
-                                    title="Trip context"
-                                    badges={
-                                        <>
-                                            {trip.trip_type ? (
-                                                <WorkspaceStatusBadge
-                                                    status={
-                                                        trip.trip_type ===
-                                                        'round_trip'
-                                                            ? 'Round Trip'
-                                                            : trip.trip_type ===
-                                                                'multi_point'
-                                                              ? 'Multi-Point'
-                                                              : 'One Way'
-                                                    }
-                                                />
-                                            ) : null}
-                                            <WorkspaceStatusBadge
-                                                status={tripStatusLabel(
-                                                    trip.status,
-                                                )}
-                                            />
-                                            {trip.timing_performance &&
-                                            trip.timing_performance !==
-                                                'not_applicable' ? (
-                                                <WorkspaceStatusBadge
-                                                    status={trip.timing_performance.replaceAll(
-                                                        '_',
-                                                        ' ',
-                                                    )}
-                                                />
-                                            ) : null}
-                                        </>
-                                    }
-                                    actions={
-                                        <>
-                                            {urls.change_status &&
-                                            trip.next_lr_status ? (
-                                                <Button
-                                                    type="button"
-                                                    variant="primary"
-                                                    size="sm"
-                                                    onClick={() =>
-                                                        setStatusDialogOpen(
-                                                            true,
-                                                        )
-                                                    }
-                                                >
-                                                    <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" />
-                                                    {trip.next_lr_status ===
-                                                    'in_progress'
-                                                        ? 'Mark In Progress'
-                                                        : 'Mark Delivered'}
-                                                </Button>
-                                            ) : null}
-                                        </>
-                                    }
-                                >
-                                    <TripInfoGrid>
-                                        <TripInfoItem
-                                            label="Bilty"
-                                            value={
-                                                <Link
-                                                    href={urls.lr_show}
-                                                    className="text-[#2D8CFF] underline-offset-2 hover:underline"
-                                                >
-                                                    {trip.lr_number ?? '—'}
-                                                </Link>
-                                            }
-                                            sub={
-                                                trip.lr_status_label ??
-                                                undefined
-                                            }
+                <div className="space-y-3">
+                    {/* Legacy Trip Overview Section (.trf-section.trf-section--summary) */}
+                    <section className="lrf-section trf-section--summary">
+                        <div className="lrf-section__head trf-section__head--compact">
+                            <div className="lrf-section__head-left">
+                                <div>
+                                    <h2 className="lrf-section__title">
+                                        Trip Overview
+                                    </h2>
+                                    <p className="lrf-section__desc">
+                                        Customer, Diesel, Meters &amp; Delivery
+                                        Status
+                                    </p>
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap items-center justify-end gap-2">
+                                {trip.trip_type ? (
+                                    <WorkspaceStatusBadge
+                                        status={
+                                            trip.trip_type === 'round_trip'
+                                                ? 'Round Trip'
+                                                : trip.trip_type ===
+                                                    'multi_point'
+                                                  ? 'Multi-Point'
+                                                  : 'One Way'
+                                        }
+                                    />
+                                ) : null}
+                                <WorkspaceStatusBadge
+                                    status={tripStatusLabel(trip.status)}
+                                />
+                                {trip.timing_performance &&
+                                trip.timing_performance !== 'not_applicable' ? (
+                                    <WorkspaceStatusBadge
+                                        status={trip.timing_performance.replaceAll(
+                                            '_',
+                                            ' ',
+                                        )}
+                                    />
+                                ) : null}
+                                {trip.lr_status === 'delivered' ||
+                                trip.lr_status === 'invoiced' ? (
+                                    <span
+                                        className={cn(
+                                            'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold',
+                                            trip.has_pod
+                                                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                                                : 'border-amber-200 bg-amber-50 text-amber-800',
+                                        )}
+                                    >
+                                        <CheckCircle2
+                                            className="size-3"
+                                            aria-hidden
                                         />
-                                        <TripInfoItem
-                                            label="Customer"
-                                            value={trip.customer_name}
-                                        />
-                                        <TripInfoItem
-                                            label="Vehicle"
-                                            value={trip.vehicle_registration}
-                                        />
-                                        <TripInfoItem
-                                            label="Driver"
-                                            value={
-                                                trip.driver_name
-                                                    ? trip.is_substitute_driver
-                                                        ? `${trip.driver_name} (Substitute)`
-                                                        : trip.driver_name
-                                                    : null
-                                            }
-                                        />
-                                        <TripInfoItem
-                                            label="Route"
-                                            value={routeLabel || null}
-                                        />
-                                        <TripInfoItem
-                                            label="Freight"
-                                            value={
-                                                permissions.can_view_freight &&
-                                                trip.lr_freight_total
-                                                    ? formatAmount(
-                                                          trip.lr_freight_total,
-                                                      )
-                                                    : null
-                                            }
-                                        />
-                                        <TripInfoItem
-                                            label="Distance"
-                                            value={
-                                                trip.trip_distance
-                                                    ? `${trip.trip_distance} km`
-                                                    : trip.expected_distance
-                                                      ? `Planned ${trip.expected_distance} km`
-                                                      : null
-                                            }
-                                        />
-                                        <TripInfoItem
-                                            label="Odometer"
-                                            value={
-                                                trip.starting_odometer ||
-                                                trip.ending_odometer
-                                                    ? `${trip.starting_odometer ?? '—'} → ${trip.ending_odometer ?? '—'}`
+                                        {trip.has_pod
+                                            ? `POD Attached (${trip.pod_count ?? 1})`
+                                            : 'POD Pending'}
+                                    </span>
+                                ) : null}
+                                <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-bold text-slate-800">
+                                    {trip.lr_number ?? '—'}
+                                </span>
+                                {urls.change_status && trip.next_lr_status ? (
+                                    <Button
+                                        type="button"
+                                        variant={
+                                            trip.next_lr_status === 'delivered'
+                                                ? 'default'
+                                                : 'primary'
+                                        }
+                                        size="sm"
+                                        className={
+                                            trip.next_lr_status === 'delivered'
+                                                ? 'h-8 bg-[#198754] text-white hover:bg-[#146c43]'
+                                                : 'h-8 bg-[#d97706] text-white hover:bg-[#b45309]'
+                                        }
+                                        onClick={() =>
+                                            setStatusDialogOpen(true)
+                                        }
+                                    >
+                                        <ArrowRightLeft className="mr-1.5 h-3.5 w-3.5" />
+                                        {trip.next_lr_status === 'in_progress'
+                                            ? 'Mark In Progress'
+                                            : 'Mark Delivered'}
+                                    </Button>
+                                ) : null}
+                            </div>
+                        </div>
+
+                        <div className="trf-section__body--summary">
+                            <div className="trf-overview-meta">
+                                <span className="trf-overview-meta__item trf-overview-meta__item--route">
+                                    <span className="trf-overview-meta__label">
+                                        Route
+                                    </span>
+                                    <span className="trf-overview-meta__value">
+                                        {routeLabel}
+                                    </span>
+                                </span>
+                                <span
+                                    className="trf-overview-meta__divider"
+                                    aria-hidden
+                                />
+                                <span className="trf-overview-meta__item">
+                                    <span className="trf-overview-meta__label">
+                                        Dates
+                                    </span>
+                                    <span className="trf-overview-meta__value">
+                                        {trip.departure_at ??
+                                            trip.start_at ??
+                                            trip.lr_date ??
+                                            '—'}{' '}
+                                        →{' '}
+                                        {trip.actual_arrival_at ??
+                                            trip.expected_end_at ??
+                                            'Open'}
+                                    </span>
+                                </span>
+                                <span
+                                    className="trf-overview-meta__divider"
+                                    aria-hidden
+                                />
+                                <span className="trf-overview-meta__item">
+                                    <span className="trf-overview-meta__label">
+                                        Truck
+                                    </span>
+                                    <span className="trf-overview-meta__value">
+                                        {trip.vehicle_registration ?? '—'}
+                                    </span>
+                                </span>
+                                <span
+                                    className="trf-overview-meta__divider"
+                                    aria-hidden
+                                />
+                                <span className="trf-overview-meta__item">
+                                    <span className="trf-overview-meta__label">
+                                        Driver
+                                    </span>
+                                    <span className="trf-overview-meta__value">
+                                        {trip.driver_name ?? '—'}
+                                        {trip.is_substitute_driver
+                                            ? ' (Substitute)'
+                                            : ''}
+                                    </span>
+                                </span>
+                            </div>
+
+                            <div className="trf-summary-grid--compact">
+                                <div className="trf-summary-tile trf-summary-tile--accent">
+                                    <span className="trf-summary-tile__label">
+                                        Customer
+                                    </span>
+                                    <span className="trf-summary-tile__value">
+                                        {trip.customer_name ?? '—'}
+                                    </span>
+                                    <span className="trf-summary-tile__sub">
+                                        Bilty{' '}
+                                        <Link
+                                            href={urls.lr_show}
+                                            className="text-[#2D8CFF] underline"
+                                        >
+                                            {trip.lr_number ?? '—'}
+                                        </Link>{' '}
+                                        ({trip.lr_status_label ?? '—'})
+                                    </span>
+                                </div>
+
+                                <div className="trf-summary-tile trf-summary-tile--diesel">
+                                    <span className="trf-summary-tile__label">
+                                        Expected Diesel
+                                    </span>
+                                    <span className="trf-summary-tile__value">
+                                        {trip.planned_diesel_liters
+                                            ? `${Number(trip.planned_diesel_liters).toLocaleString('en-IN', { maximumFractionDigits: 2 })} LTR`
+                                            : '—'}
+                                    </span>
+                                    <span className="trf-summary-tile__sub">
+                                        {permissions.can_view_freight &&
+                                        trip.diesel_rate_per_liter
+                                            ? `${formatRate(trip.diesel_rate_per_liter)}/LTR`
+                                            : ''}
+                                        {permissions.can_view_freight &&
+                                        trip.diesel_rate_per_liter &&
+                                        trip.planned_mileage_km_per_liter
+                                            ? ' · '
+                                            : ''}
+                                        {trip.planned_mileage_km_per_liter
+                                            ? `${trip.planned_mileage_km_per_liter} KM/LTR`
+                                            : !trip.diesel_rate_per_liter
+                                              ? 'Planned mileage —'
+                                              : ''}
+                                    </span>
+                                </div>
+
+                                <div className="trf-summary-tile">
+                                    <span className="trf-summary-tile__label">
+                                        Freight
+                                    </span>
+                                    <span className="trf-summary-tile__value">
+                                        {permissions.can_view_freight &&
+                                        trip.lr_freight_total
+                                            ? formatAmount(
+                                                  trip.lr_freight_total,
+                                              )
+                                            : '—'}
+                                    </span>
+                                </div>
+
+                                <div className="trf-summary-tile trf-summary-tile--loadmix">
+                                    <span className="trf-summary-tile__label">
+                                        {loadMixCounts.total > 0
+                                            ? 'Load Mix'
+                                            : 'Operations'}
+                                    </span>
+                                    {loadMixCounts.total > 0 ? (
+                                        <div className="trf-meters-pair">
+                                            <div className="trf-meters-pair__row">
+                                                <span className="trf-meters-pair__key">
+                                                    Loaded
+                                                </span>
+                                                <span className="trf-meters-pair__val">
+                                                    {loadMixCounts.loaded}
+                                                </span>
+                                            </div>
+                                            <div className="trf-meters-pair__row">
+                                                <span className="trf-meters-pair__key">
+                                                    Empty
+                                                </span>
+                                                <span className="trf-meters-pair__val">
+                                                    {loadMixCounts.empty}
+                                                </span>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <span className="trf-summary-tile__value">
+                                            {tripTypeLabel(trip.trip_type)} ·{' '}
+                                            {trip.bilties?.length ?? 1} Bilty
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div className="trf-summary-tile trf-summary-tile--meters">
+                                    <span className="trf-summary-tile__label">
+                                        Meter Readings
+                                    </span>
+                                    <div className="trf-meters-pair">
+                                        <div className="trf-meters-pair__row">
+                                            <span className="trf-meters-pair__key">
+                                                Start
+                                            </span>
+                                            <span className="trf-meters-pair__val">
+                                                {trip.starting_odometer
+                                                    ? `${trip.starting_odometer} km`
                                                     : trip.planned_starting_odometer
-                                                      ? `Planned start ${trip.planned_starting_odometer} km`
-                                                      : null
-                                            }
-                                        />
-                                    </TripInfoGrid>
-                                </TripDetailCard>
-
-                                {trip.route_legs &&
-                                trip.route_legs.length > 0 ? (
-                                    <TripDetailCard
-                                        title={`Round Trip Legs (${trip.route_legs.length})`}
-                                    >
-                                        <div className="overflow-x-auto p-3">
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="border-b border-border text-xs text-muted-foreground">
-                                                    <tr>
-                                                        <th className="py-1.5 pr-3">
-                                                            Leg
-                                                        </th>
-                                                        <th className="py-1.5 pr-3">
-                                                            Route
-                                                        </th>
-                                                        <th className="py-1.5 pr-3">
-                                                            Status
-                                                        </th>
-                                                        {permissions.can_view_freight ? (
-                                                            <th className="py-1.5 text-right">
-                                                                Freight
-                                                            </th>
-                                                        ) : null}
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {trip.route_legs.map(
-                                                        (leg) => (
-                                                            <tr
-                                                                key={leg.id}
-                                                                className="border-t border-border/60"
-                                                            >
-                                                                <td className="py-1.5 pr-3 font-medium">
-                                                                    #
-                                                                    {
-                                                                        leg.sequence_no
-                                                                    }{' '}
-                                                                    {leg.is_empty_leg
-                                                                        ? 'Empty'
-                                                                        : leg.is_return_leg
-                                                                          ? 'Return'
-                                                                          : 'Outward'}
-                                                                </td>
-                                                                <td className="py-1.5 pr-3">
-                                                                    {leg.from_station_name ??
-                                                                        '—'}{' '}
-                                                                    →{' '}
-                                                                    {leg.to_station_name ??
-                                                                        '—'}
-                                                                </td>
-                                                                <td className="py-1.5 pr-3">
-                                                                    {leg.is_empty_leg
-                                                                        ? 'Empty deadhead'
-                                                                        : 'Loaded'}
-                                                                </td>
-                                                                {permissions.can_view_freight ? (
-                                                                    <td className="py-1.5 text-right tabular-nums">
-                                                                        {formatAmount(
-                                                                            leg.freight_amount,
-                                                                        )}
-                                                                    </td>
-                                                                ) : null}
-                                                            </tr>
-                                                        ),
-                                                    )}
-                                                </tbody>
-                                            </table>
+                                                      ? `${trip.planned_starting_odometer} (Plan)`
+                                                      : '—'}
+                                            </span>
                                         </div>
-                                    </TripDetailCard>
-                                ) : null}
+                                        <div className="trf-meters-pair__row">
+                                            <span className="trf-meters-pair__key">
+                                                End
+                                            </span>
+                                            <span className="trf-meters-pair__val">
+                                                {trip.ending_odometer
+                                                    ? `${trip.ending_odometer} km`
+                                                    : '—'}
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
 
-                                {trip.bilties && trip.bilties.length > 1 ? (
-                                    <TripDetailCard
-                                        title={`Connected Trip Bilties (${trip.bilties.length})`}
-                                    >
-                                        <div className="overflow-x-auto p-3">
-                                            <table className="w-full text-left text-sm">
-                                                <thead className="border-b border-border text-xs text-muted-foreground">
-                                                    <tr>
-                                                        <th className="py-1.5 pr-3">
-                                                            Bilty No.
-                                                        </th>
-                                                        <th className="py-1.5 pr-3">
-                                                            Allocation
-                                                        </th>
-                                                        <th className="py-1.5 pr-3">
-                                                            Route
-                                                        </th>
-                                                        {permissions.can_view_freight ? (
-                                                            <th className="py-1.5 pr-3 text-right">
-                                                                Freight
-                                                            </th>
-                                                        ) : null}
-                                                        <th className="py-1.5">
-                                                            Status
-                                                        </th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {trip.bilties.map((b) => (
-                                                        <tr
-                                                            key={b.id}
-                                                            className="border-t border-border/60"
+                                <div className="trf-summary-tile trf-summary-tile--distance">
+                                    <span className="trf-summary-tile__label">
+                                        Distance
+                                    </span>
+                                    <span className="trf-summary-tile__value">
+                                        {trip.trip_distance
+                                            ? `${trip.trip_distance} km`
+                                            : trip.expected_distance
+                                              ? `${trip.expected_distance} km`
+                                              : '—'}
+                                    </span>
+                                    <span className="trf-summary-tile__sub">
+                                        {trip.trip_distance
+                                            ? 'End − Start'
+                                            : trip.expected_distance
+                                              ? 'Planned KM'
+                                              : 'Pending completion'}
+                                    </span>
+                                </div>
+                            </div>
+
+                            {podAttachments.length > 0 ||
+                            trip.lr_status === 'delivered' ||
+                            trip.lr_status === 'invoiced' ? (
+                                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 text-xs">
+                                    <div className="flex flex-wrap items-center gap-2">
+                                        <strong className="text-slate-700">
+                                            Proof of Delivery (POD):
+                                        </strong>
+                                        {podAttachments.length > 0 ? (
+                                            podAttachments.map((pod) => (
+                                                <span
+                                                    key={pod.id}
+                                                    className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50/70 px-2 py-0.5 text-emerald-900"
+                                                >
+                                                    <span>
+                                                        {pod.label ??
+                                                            pod.file_name ??
+                                                            'POD'}
+                                                    </span>
+                                                    {pod.download_url ? (
+                                                        <a
+                                                            href={
+                                                                pod.download_url
+                                                            }
+                                                            className="inline-flex items-center text-emerald-700 hover:underline"
+                                                            title="Download POD"
                                                         >
-                                                            <td className="py-1.5 pr-3 font-medium">
-                                                                <Link
-                                                                    href={
-                                                                        b.show_url
-                                                                    }
-                                                                    className="text-[#2D8CFF] hover:underline"
-                                                                >
-                                                                    {
-                                                                        b.lr_number
-                                                                    }
-                                                                </Link>
-                                                            </td>
-                                                            <td className="py-1.5 pr-3">
-                                                                {b.trip_pickup_code &&
-                                                                b.trip_drop_code
-                                                                    ? `${b.trip_pickup_code} → ${b.trip_drop_code}`
-                                                                    : '—'}
-                                                            </td>
-                                                            <td className="py-1.5 pr-3">
-                                                                {b.route}
-                                                            </td>
-                                                            {permissions.can_view_freight ? (
-                                                                <td className="py-1.5 pr-3 text-right tabular-nums">
-                                                                    {formatAmount(
-                                                                        b.freight_total,
-                                                                    )}
-                                                                </td>
-                                                            ) : null}
-                                                            <td className="py-1.5">
-                                                                {b.status_label}
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </TripDetailCard>
-                                ) : null}
+                                                            <Download className="size-3" />
+                                                        </a>
+                                                    ) : null}
+                                                </span>
+                                            ))
+                                        ) : (
+                                            <span className="text-amber-700">
+                                                No POD uploaded yet.
+                                            </span>
+                                        )}
+                                    </div>
+                                    {lrDocumentDrawer ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => setLrDocsOpen(true)}
+                                            className="font-semibold text-[#2D8CFF] hover:underline"
+                                        >
+                                            {podAttachments.length > 0
+                                                ? 'Manage POD / Docs'
+                                                : '+ Upload POD'}
+                                        </button>
+                                    ) : null}
+                                </div>
+                            ) : null}
 
-                                <LrfSection
-                                    step={1}
-                                    title="Expense history"
-                                    description="Recorded trip and diesel expenses for this OwnFleet operation."
-                                    tone="receipt"
-                                >
-                                    <TripExpensesTable
-                                        headers={expenseTableHeaders(mutable)}
-                                        empty="No expenses recorded yet."
+                            {trip.route_legs && trip.route_legs.length > 0 ? (
+                                <div className="mt-2.5 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                                    <table className="w-full text-left text-xs">
+                                        <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                                            <tr>
+                                                <th className="px-2.5 py-1.5">
+                                                    Leg
+                                                </th>
+                                                <th className="px-2.5 py-1.5">
+                                                    Route
+                                                </th>
+                                                <th className="px-2.5 py-1.5">
+                                                    Load
+                                                </th>
+                                                {permissions.can_view_freight ? (
+                                                    <th className="px-2.5 py-1.5 text-right">
+                                                        Freight
+                                                    </th>
+                                                ) : null}
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {trip.route_legs.map((leg) => (
+                                                <tr
+                                                    key={leg.id}
+                                                    className="border-t border-slate-100"
+                                                >
+                                                    <td className="px-2.5 py-1.5 font-semibold">
+                                                        #{leg.sequence_no}{' '}
+                                                        {leg.is_empty_leg
+                                                            ? 'Empty'
+                                                            : leg.is_return_leg
+                                                              ? 'Return'
+                                                              : 'Outward'}
+                                                    </td>
+                                                    <td className="px-2.5 py-1.5">
+                                                        {leg.from_station_name ??
+                                                            '—'}{' '}
+                                                        →{' '}
+                                                        {leg.to_station_name ??
+                                                            '—'}
+                                                    </td>
+                                                    <td className="px-2.5 py-1.5">
+                                                        {leg.is_empty_leg
+                                                            ? 'Empty deadhead'
+                                                            : 'Loaded'}
+                                                    </td>
+                                                    {permissions.can_view_freight ? (
+                                                        <td className="px-2.5 py-1.5 text-right tabular-nums">
+                                                            {formatAmount(
+                                                                leg.freight_amount,
+                                                            )}
+                                                        </td>
+                                                    ) : null}
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : null}
+
+                            {trip.bilties && trip.bilties.length > 1 ? (
+                                <div className="mt-2.5 overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                                    <table className="w-full text-left text-xs">
+                                        <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+                                            <tr>
+                                                <th className="px-2.5 py-1.5">
+                                                    Bilty No.
+                                                </th>
+                                                <th className="px-2.5 py-1.5">
+                                                    Allocation
+                                                </th>
+                                                <th className="px-2.5 py-1.5">
+                                                    Route
+                                                </th>
+                                                {permissions.can_view_freight ? (
+                                                    <th className="px-2.5 py-1.5 text-right">
+                                                        Freight
+                                                    </th>
+                                                ) : null}
+                                                <th className="px-2.5 py-1.5">
+                                                    Status
+                                                </th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {trip.bilties.map((b) => (
+                                                <tr
+                                                    key={b.id}
+                                                    className="border-t border-slate-100"
+                                                >
+                                                    <td className="px-2.5 py-1.5 font-semibold">
+                                                        <Link
+                                                            href={b.show_url}
+                                                            className="text-[#2D8CFF] hover:underline"
+                                                        >
+                                                            {b.lr_number}
+                                                        </Link>
+                                                    </td>
+                                                    <td className="px-2.5 py-1.5">
+                                                        {b.trip_pickup_code &&
+                                                        b.trip_drop_code
+                                                            ? `${b.trip_pickup_code} → ${b.trip_drop_code}`
+                                                            : '—'}
+                                                    </td>
+                                                    <td className="px-2.5 py-1.5">
+                                                        {b.route ??
+                                                            `${b.from_station_name ?? '—'} → ${b.to_station_name ?? '—'}`}
+                                                    </td>
+                                                    {permissions.can_view_freight ? (
+                                                        <td className="px-2.5 py-1.5 text-right tabular-nums">
+                                                            {formatAmount(
+                                                                b.freight_total,
+                                                            )}
+                                                        </td>
+                                                    ) : null}
+                                                    <td className="px-2.5 py-1.5">
+                                                        {b.status_label}
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : null}
+                        </div>
+                    </section>
+
+                    {/* Legacy Step 1: Trip Expenses (.trf-section with amber header & QuickExpensePills) */}
+                    <section className="lrf-section">
+                        <div className="lrf-section__head trf-section__head--expense">
+                            <div className="lrf-section__head-left">
+                                <span className="lrf-step-num trf-step-num--expense">
+                                    1
+                                </span>
+                                <div>
+                                    <h2 className="lrf-section__title">
+                                        Trip Expenses
+                                    </h2>
+                                    <p className="lrf-section__desc">
+                                        Tap a quick preset or record diesel,
+                                        toll, loading &amp; vendor expenses
+                                    </p>
+                                </div>
+                            </div>
+                            {permissions.can_view_freight ? (
+                                <div className="trf-live-total">
+                                    Live total:{' '}
+                                    {formatAmount(profit.total_expenses)}
+                                </div>
+                            ) : null}
+                        </div>
+
+                        <div className="lrf-section__body trf-section__body--expenses space-y-3">
+                            {mutable ? (
+                                <div className="rounded-xl border border-slate-200 bg-white p-3">
+                                    <div
+                                        className="quick-pills-wrap"
+                                        role="group"
+                                        aria-label="Quick expense types"
                                     >
-                                        {expenses.map((expense) => (
-                                            <tr key={expense.id}>
-                                                <td>
-                                                    {expense.expense_date ??
-                                                        '—'}
-                                                </td>
-                                                <td>
-                                                    {expense.category_name ??
-                                                        '—'}
-                                                    {expense.is_diesel
-                                                        ? ' · Diesel'
-                                                        : ''}
-                                                    {expense.vendor_name
-                                                        ? ` · ${expense.vendor_name}`
-                                                        : ''}
-                                                    {expense.is_credit_payable
-                                                        ? expense.settled_at
-                                                            ? ' · Credit (Settled)'
-                                                            : ' · Credit Payable'
-                                                        : ''}
-                                                    {expense.payment_mode
-                                                        ? ` · ${expense.payment_mode}`
-                                                        : ''}
-                                                </td>
-                                                <td>
-                                                    {expense.diesel_odometer ??
-                                                        '—'}
-                                                </td>
-                                                <td>
-                                                    {expense.is_diesel &&
-                                                    expense.diesel_litres
-                                                        ? expense.diesel_litres
-                                                        : '—'}
-                                                </td>
-                                                <td>
-                                                    {formatRate(
-                                                        expense.diesel_rate_per_litre,
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    {formatAmount(
-                                                        expense.amount,
-                                                    )}
-                                                </td>
-                                                <td className="text-muted-foreground">
-                                                    {expense.remarks ?? '—'}
-                                                </td>
-                                                {mutable ? (
-                                                    <td className="text-right">
-                                                        <Button
+                                        <div className="quick-pills">
+                                            {QUICK_EXPENSE_PRESETS.map(
+                                                (preset) => {
+                                                    const Icon = preset.icon;
+
+                                                    return (
+                                                        <button
+                                                            key={preset.key}
                                                             type="button"
-                                                            variant="destructive"
-                                                            size="sm"
+                                                            className={cn(
+                                                                'quick-pill',
+                                                                preset.pillClass,
+                                                            )}
                                                             onClick={() =>
-                                                                setExpenseToRemove(
-                                                                    expense,
+                                                                applyQuickPreset(
+                                                                    preset,
                                                                 )
                                                             }
                                                         >
-                                                            Remove
-                                                        </Button>
-                                                    </td>
-                                                ) : null}
-                                            </tr>
-                                        ))}
-                                    </TripExpensesTable>
-                                </LrfSection>
+                                                            <Icon
+                                                                className="size-3.5 shrink-0"
+                                                                aria-hidden
+                                                            />
+                                                            <span>
+                                                                {preset.label}
+                                                            </span>
+                                                        </button>
+                                                    );
+                                                },
+                                            )}
+                                        </div>
+                                    </div>
 
-                                {mutable ? (
-                                    <LrfSection
-                                        step={2}
-                                        title="Add expense"
-                                        description="Vendor, diesel and other direct trip costs. Diesel amount is calculated from litres × rate."
-                                        tone="goods"
+                                    <form
+                                        action={urls.add_expense}
+                                        method="post"
+                                        onSubmit={confirmOnSubmit(
+                                            setExpenseForm,
+                                        )}
+                                        onReset={() => {
+                                            setDieselLitresInput('');
+                                            setDieselRateInput('');
+                                        }}
+                                        className="grid gap-3 md:grid-cols-4"
                                     >
-                                        <div
-                                            className="mb-3 flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"
-                                            role="group"
-                                            aria-label="Quick expense types"
-                                        >
-                                            {QUICK_EXPENSE_PRESETS.map(
-                                                (preset) => (
-                                                    <Button
-                                                        key={preset.key}
+                                        <div className="space-y-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Label htmlFor="expense_category_id">
+                                                    Expense category
+                                                </Label>
+                                                {canQuickCreateCatalogues &&
+                                                urls.expense_categories_store ? (
+                                                    <button
                                                         type="button"
-                                                        size="sm"
-                                                        variant="outline"
-                                                        className="h-7 rounded-full bg-white px-2.5 text-xs font-semibold"
+                                                        className="text-xs font-medium text-[#2D8CFF] hover:underline"
                                                         onClick={() =>
-                                                            applyQuickPreset(
-                                                                preset,
+                                                            setExpenseCategoryQuickCreateOpen(
+                                                                true,
                                                             )
                                                         }
                                                     >
-                                                        {preset.label}
-                                                    </Button>
-                                                ),
-                                            )}
-                                        </div>
-                                        <form
-                                            action={urls.add_expense}
-                                            method="post"
-                                            onSubmit={confirmOnSubmit(
-                                                setExpenseForm,
-                                            )}
-                                            onReset={() => {
-                                                setDieselLitresInput('');
-                                                setDieselRateInput('');
-                                            }}
-                                            className="grid gap-3 md:grid-cols-2"
-                                        >
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <Label htmlFor="expense_category_id">
-                                                        Expense category
-                                                    </Label>
-                                                    {canQuickCreateCatalogues &&
-                                                    urls.expense_categories_store ? (
-                                                        <button
-                                                            type="button"
-                                                            className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                            onClick={() =>
-                                                                setExpenseCategoryQuickCreateOpen(
-                                                                    true,
-                                                                )
-                                                            }
+                                                        + Add
+                                                    </button>
+                                                ) : null}
+                                            </div>
+                                            <select
+                                                id="expense_category_id"
+                                                name="expense_category_id"
+                                                required
+                                                className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                                value={expenseCategoryId}
+                                                onChange={(event) =>
+                                                    setExpenseCategoryId(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            >
+                                                <option value="" disabled>
+                                                    Select category
+                                                </option>
+                                                {expenseCategories.map(
+                                                    (category) => (
+                                                        <option
+                                                            key={category.id}
+                                                            value={category.id}
                                                         >
-                                                            + Add
-                                                        </button>
+                                                            {category.name}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label htmlFor="expense_date">
+                                                Expense date
+                                            </Label>
+                                            <Input
+                                                id="expense_date"
+                                                name="expense_date"
+                                                type="date"
+                                                defaultValue={todayIsoLocal()}
+                                                required
+                                            />
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label htmlFor="payment_mode_id">
+                                                Payment mode
+                                            </Label>
+                                            <select
+                                                id="payment_mode_id"
+                                                name="payment_mode_id"
+                                                className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                                defaultValue=""
+                                            >
+                                                <option value="">
+                                                    Optional
+                                                </option>
+                                                {formOptions.payment_modes.map(
+                                                    (mode) => (
+                                                        <option
+                                                            key={mode.id}
+                                                            value={mode.id}
+                                                        >
+                                                            {mode.name}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <div className="flex items-center justify-between gap-2">
+                                                <Label htmlFor="paid_from_bank_cash_account_id">
+                                                    Bank / cash account
+                                                </Label>
+                                                {canQuickCreateBankCash ? (
+                                                    <button
+                                                        type="button"
+                                                        className="text-xs font-medium text-[#2D8CFF] hover:underline"
+                                                        onClick={() =>
+                                                            setBankCashQuickCreateOpen(
+                                                                true,
+                                                            )
+                                                        }
+                                                    >
+                                                        + Add
+                                                    </button>
+                                                ) : null}
+                                            </div>
+                                            <select
+                                                id="paid_from_bank_cash_account_id"
+                                                name="paid_from_bank_cash_account_id"
+                                                className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                                value={
+                                                    paidFromBankCashAccountId
+                                                }
+                                                onChange={(event) =>
+                                                    setPaidFromBankCashAccountId(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            >
+                                                <option value="">
+                                                    Optional
+                                                </option>
+                                                {bankCashAccounts.map(
+                                                    (account) => (
+                                                        <option
+                                                            key={account.id}
+                                                            value={account.id}
+                                                        >
+                                                            {account.name}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                        </div>
+
+                                        <div className="space-y-1">
+                                            <Label
+                                                htmlFor="vendor_party_id"
+                                                required={isCreditPayable}
+                                            >
+                                                Vendor / Fuel Pump
+                                            </Label>
+                                            <select
+                                                id="vendor_party_id"
+                                                name="vendor_party_id"
+                                                required={isCreditPayable}
+                                                className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                                value={vendorPartyId}
+                                                onChange={(event) =>
+                                                    setVendorPartyId(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                            >
+                                                <option value="">
+                                                    Optional
+                                                </option>
+                                                {(
+                                                    formOptions.vendors ?? []
+                                                ).map((vendor) => (
+                                                    <option
+                                                        key={vendor.id}
+                                                        value={vendor.id}
+                                                    >
+                                                        {vendor.name}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </div>
+
+                                        {isDiesel ? (
+                                            <>
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="diesel_litres">
+                                                        Fuel quantity (L)
+                                                    </Label>
+                                                    <Input
+                                                        id="diesel_litres"
+                                                        name="diesel_litres"
+                                                        type="number"
+                                                        step="0.001"
+                                                        min="0"
+                                                        value={
+                                                            dieselLitresInput
+                                                        }
+                                                        onChange={(e) =>
+                                                            setDieselLitresInput(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        required
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="diesel_rate_per_litre">
+                                                        Rate / litre
+                                                    </Label>
+                                                    <Input
+                                                        id="diesel_rate_per_litre"
+                                                        name="diesel_rate_per_litre"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        value={dieselRateInput}
+                                                        onChange={(e) =>
+                                                            setDieselRateInput(
+                                                                e.target.value,
+                                                            )
+                                                        }
+                                                        required
+                                                    />
+                                                    {liveDieselAmountPreview ? (
+                                                        <p className="text-xs font-semibold text-emerald-700">
+                                                            Amount:{' '}
+                                                            {formatAmount(
+                                                                liveDieselAmountPreview,
+                                                            )}
+                                                        </p>
                                                     ) : null}
                                                 </div>
-                                                <select
-                                                    id="expense_category_id"
-                                                    name="expense_category_id"
-                                                    required
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                    value={expenseCategoryId}
-                                                    onChange={(event) =>
-                                                        setExpenseCategoryId(
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                >
-                                                    <option value="" disabled>
-                                                        Select category
-                                                    </option>
-                                                    {expenseCategories.map(
-                                                        (category) => (
-                                                            <option
-                                                                key={
-                                                                    category.id
-                                                                }
-                                                                value={
-                                                                    category.id
-                                                                }
-                                                            >
-                                                                {category.name}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="expense_date">
-                                                    Expense date
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="diesel_odometer">
+                                                        Odometer (KM)
+                                                    </Label>
+                                                    <Input
+                                                        id="diesel_odometer"
+                                                        name="diesel_odometer"
+                                                        type="number"
+                                                        step="0.1"
+                                                        min="0"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="planned_diesel_quantity">
+                                                        Expected quantity (L)
+                                                    </Label>
+                                                    <Input
+                                                        id="planned_diesel_quantity"
+                                                        name="planned_diesel_quantity"
+                                                        type="number"
+                                                        step="0.001"
+                                                        min="0"
+                                                        placeholder="Optional"
+                                                    />
+                                                </div>
+                                                <div className="space-y-1">
+                                                    <Label htmlFor="planned_diesel_rate">
+                                                        Expected rate / litre
+                                                    </Label>
+                                                    <Input
+                                                        id="planned_diesel_rate"
+                                                        name="planned_diesel_rate"
+                                                        type="number"
+                                                        step="0.01"
+                                                        min="0"
+                                                        placeholder="Optional"
+                                                    />
+                                                </div>
+                                            </>
+                                        ) : (
+                                            <div className="space-y-1">
+                                                <Label htmlFor="amount">
+                                                    Amount
                                                 </Label>
                                                 <Input
-                                                    id="expense_date"
-                                                    name="expense_date"
-                                                    type="date"
-                                                    defaultValue={todayIsoLocal()}
+                                                    id="amount"
+                                                    name="amount"
+                                                    type="number"
+                                                    step="0.01"
+                                                    min="0.01"
                                                     required
                                                 />
                                             </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="payment_mode_id">
-                                                    Payment mode
-                                                </Label>
-                                                <select
-                                                    id="payment_mode_id"
-                                                    name="payment_mode_id"
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                    defaultValue=""
-                                                >
-                                                    <option value="">
-                                                        Optional
-                                                    </option>
-                                                    {formOptions.payment_modes.map(
-                                                        (mode) => (
-                                                            <option
-                                                                key={mode.id}
-                                                                value={mode.id}
-                                                            >
-                                                                {mode.name}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <div className="flex items-center justify-between gap-2">
-                                                    <Label htmlFor="paid_from_bank_cash_account_id">
-                                                        Bank / cash account
-                                                    </Label>
-                                                    {canQuickCreateBankCash ? (
-                                                        <button
-                                                            type="button"
-                                                            className="text-xs font-medium text-[#2D8CFF] hover:underline"
-                                                            onClick={() =>
-                                                                setBankCashQuickCreateOpen(
-                                                                    true,
-                                                                )
-                                                            }
-                                                        >
-                                                            + Add
-                                                        </button>
-                                                    ) : null}
-                                                </div>
-                                                <select
-                                                    id="paid_from_bank_cash_account_id"
-                                                    name="paid_from_bank_cash_account_id"
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                    value={
-                                                        paidFromBankCashAccountId
-                                                    }
-                                                    onChange={(event) =>
-                                                        setPaidFromBankCashAccountId(
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                >
-                                                    <option value="">
-                                                        Optional
-                                                    </option>
-                                                    {bankCashAccounts.map(
-                                                        (account) => (
-                                                            <option
-                                                                key={account.id}
-                                                                value={
-                                                                    account.id
-                                                                }
-                                                            >
-                                                                {account.name}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
-                                            </div>
+                                        )}
 
-                                            <div className="space-y-1.5">
-                                                <Label
-                                                    htmlFor="vendor_party_id"
-                                                    required={isCreditPayable}
-                                                >
-                                                    Vendor / Fuel Pump
-                                                </Label>
-                                                <select
-                                                    id="vendor_party_id"
-                                                    name="vendor_party_id"
-                                                    required={isCreditPayable}
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                    value={vendorPartyId}
-                                                    onChange={(event) =>
-                                                        setVendorPartyId(
-                                                            event.target.value,
-                                                        )
-                                                    }
-                                                >
-                                                    <option value="">
-                                                        Optional
-                                                    </option>
-                                                    {(
-                                                        formOptions.vendors ??
-                                                        []
-                                                    ).map((vendor) => (
-                                                        <option
-                                                            key={vendor.id}
-                                                            value={vendor.id}
-                                                        >
-                                                            {vendor.name}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                            </div>
+                                        <div className="space-y-1 md:col-span-2">
+                                            <Label htmlFor="remarks">
+                                                Remarks / Note
+                                            </Label>
+                                            <Input
+                                                id="remarks"
+                                                name="remarks"
+                                                placeholder="Optional notes"
+                                            />
+                                        </div>
 
-                                            <label className="flex items-center gap-2 text-sm md:col-span-2">
+                                        <div className="flex flex-wrap items-center gap-4 pt-1 md:col-span-3">
+                                            <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
                                                 <input
                                                     type="checkbox"
                                                     name="is_credit_payable"
@@ -1092,11 +1459,9 @@ export default function TripExpensesWorkspace({
                                                         )
                                                     }
                                                 />
-                                                Credit Payable (accrue liability
-                                                to vendor and pay later)
+                                                Credit Payable (vendor due)
                                             </label>
-
-                                            <label className="flex items-center gap-2 text-sm md:col-span-2">
+                                            <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
                                                 <input
                                                     type="checkbox"
                                                     name="is_diesel"
@@ -1109,635 +1474,634 @@ export default function TripExpensesWorkspace({
                                                         )
                                                     }
                                                 />
-                                                Diesel expense (amount = litres
-                                                × rate)
+                                                Diesel expense (litres × rate)
                                             </label>
+                                        </div>
 
-                                            {isDiesel ? (
-                                                <>
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="diesel_litres">
-                                                            Fuel quantity (L)
-                                                        </Label>
-                                                        <Input
-                                                            id="diesel_litres"
-                                                            name="diesel_litres"
-                                                            type="number"
-                                                            step="0.001"
-                                                            min="0"
-                                                            value={
-                                                                dieselLitresInput
-                                                            }
-                                                            onChange={(e) =>
-                                                                setDieselLitresInput(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            required
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="diesel_rate_per_litre">
-                                                            Rate / litre
-                                                        </Label>
-                                                        <Input
-                                                            id="diesel_rate_per_litre"
-                                                            name="diesel_rate_per_litre"
-                                                            type="number"
-                                                            step="0.01"
-                                                            min="0"
-                                                            value={
-                                                                dieselRateInput
-                                                            }
-                                                            onChange={(e) =>
-                                                                setDieselRateInput(
-                                                                    e.target
-                                                                        .value,
-                                                                )
-                                                            }
-                                                            required
-                                                        />
-                                                        {liveDieselAmountPreview ? (
-                                                            <p className="text-xs font-medium text-slate-600">
-                                                                Calculated
-                                                                diesel amount:{' '}
-                                                                {formatAmount(
-                                                                    liveDieselAmountPreview,
-                                                                )}
-                                                            </p>
-                                                        ) : null}
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="diesel_odometer">
-                                                            Odometer (KM)
-                                                        </Label>
-                                                        <Input
-                                                            id="diesel_odometer"
-                                                            name="diesel_odometer"
-                                                            type="number"
-                                                            step="0.1"
-                                                            min="0"
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="planned_diesel_quantity">
-                                                            Expected quantity
-                                                            (L)
-                                                        </Label>
-                                                        <Input
-                                                            id="planned_diesel_quantity"
-                                                            name="planned_diesel_quantity"
-                                                            type="number"
-                                                            step="0.001"
-                                                            min="0"
-                                                            placeholder="Optional"
-                                                        />
-                                                    </div>
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="planned_diesel_rate">
-                                                            Expected rate /
-                                                            litre
-                                                        </Label>
-                                                        <Input
-                                                            id="planned_diesel_rate"
-                                                            name="planned_diesel_rate"
-                                                            type="number"
-                                                            step="0.01"
-                                                            min="0"
-                                                            placeholder="Optional"
-                                                        />
-                                                    </div>
-                                                </>
-                                            ) : (
-                                                <div className="space-y-1.5">
-                                                    <Label htmlFor="amount">
-                                                        Amount
-                                                    </Label>
-                                                    <Input
-                                                        id="amount"
-                                                        name="amount"
-                                                        type="number"
-                                                        step="0.01"
-                                                        min="0.01"
-                                                        required
-                                                    />
-                                                </div>
-                                            )}
-
-                                            <div className="space-y-1.5 md:col-span-2">
-                                                <Label htmlFor="remarks">
-                                                    Remarks
-                                                </Label>
-                                                <Input
-                                                    id="remarks"
-                                                    name="remarks"
-                                                    placeholder="Optional notes"
-                                                />
-                                            </div>
-
-                                            {errors?.amount ? (
-                                                <p className="text-sm text-destructive md:col-span-2">
-                                                    {errors.amount}
-                                                </p>
-                                            ) : null}
-                                            {errors?.diesel_litres ? (
-                                                <p className="text-sm text-destructive md:col-span-2">
-                                                    {errors.diesel_litres}
-                                                </p>
-                                            ) : null}
-
+                                        <div className="flex items-center justify-end">
                                             <Button
                                                 type="submit"
-                                                className="bg-[#2FB36F] text-white hover:bg-[#279960] md:col-span-2"
+                                                className="w-full bg-[#2FB36F] text-white hover:bg-[#279960]"
                                             >
                                                 Save expense
                                             </Button>
-                                        </form>
-                                    </LrfSection>
-                                ) : null}
+                                        </div>
 
-                                {mutable &&
-                                permissions.can_view_freight &&
-                                urls.driver_advance_store ? (
-                                    <LrfSection
-                                        step={3}
-                                        title="Driver advances & settlement"
-                                        description="Issue trip advance, record expense settlement, or capture driver cash recovery."
-                                        tone="goods"
-                                    >
-                                        {trip.driver_trip_balance ? (
-                                            <div className="mb-3 grid gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:grid-cols-5">
-                                                <div>
-                                                    <span className="block text-slate-500">
-                                                        Planned Advance
-                                                    </span>
-                                                    <strong className="text-slate-900 tabular-nums">
-                                                        {trip
-                                                            .driver_trip_balance
-                                                            .planned_advance
-                                                            ? formatAmount(
-                                                                  trip
-                                                                      .driver_trip_balance
-                                                                      .planned_advance,
-                                                              )
-                                                            : '—'}
-                                                    </strong>
-                                                </div>
-                                                <div>
-                                                    <span className="block text-slate-500">
-                                                        Advances Paid
-                                                    </span>
-                                                    <strong className="text-slate-900 tabular-nums">
-                                                        {formatAmount(
-                                                            trip
-                                                                .driver_trip_balance
-                                                                .advances,
-                                                        )}
-                                                    </strong>
-                                                </div>
-                                                <div>
-                                                    <span className="block text-slate-500">
-                                                        Expenses Settled
-                                                    </span>
-                                                    <strong className="text-slate-900 tabular-nums">
-                                                        {formatAmount(
-                                                            trip
-                                                                .driver_trip_balance
-                                                                .settlements,
-                                                        )}
-                                                    </strong>
-                                                </div>
-                                                <div>
-                                                    <span className="block text-slate-500">
-                                                        Cash Recovered
-                                                    </span>
-                                                    <strong className="text-slate-900 tabular-nums">
-                                                        {formatAmount(
-                                                            trip
-                                                                .driver_trip_balance
-                                                                .recoveries,
-                                                        )}
-                                                    </strong>
-                                                </div>
-                                                <div>
-                                                    <span className="block text-slate-500">
-                                                        Net Driver Balance
-                                                    </span>
-                                                    <strong className="text-slate-900 tabular-nums">
-                                                        {formatAmount(
-                                                            trip
-                                                                .driver_trip_balance
-                                                                .net_balance,
-                                                        )}
-                                                    </strong>
-                                                </div>
-                                            </div>
-                                        ) : null}
-                                        <form
-                                            action={urls.driver_advance_store}
-                                            method="post"
-                                            onSubmit={confirmOnSubmit(
-                                                setDriverEntryForm,
-                                            )}
-                                            className="grid gap-3 md:grid-cols-3"
-                                        >
-                                            <input
-                                                type="hidden"
-                                                name="trip_id"
-                                                value={trip.id}
-                                            />
-                                            <div className="space-y-1.5">
-                                                <Label
-                                                    htmlFor="adv_driver_party_id"
-                                                    required
-                                                >
-                                                    Driver
-                                                </Label>
-                                                <select
-                                                    id="adv_driver_party_id"
-                                                    name="driver_party_id"
-                                                    defaultValue={
-                                                        trip.driver_party_id ??
-                                                        ''
-                                                    }
-                                                    required
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                >
-                                                    <option value="">
-                                                        Select driver
-                                                    </option>
-                                                    {(
-                                                        formOptions.drivers ??
-                                                        []
-                                                    ).map((driver) => (
-                                                        <option
-                                                            key={driver.id}
-                                                            value={driver.id}
-                                                        >
-                                                            {driver.name}
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label
-                                                    htmlFor="adv_entry_type"
-                                                    required
-                                                >
-                                                    Entry Type
-                                                </Label>
-                                                <select
-                                                    id="adv_entry_type"
-                                                    name="entry_type"
-                                                    required
-                                                    value={advEntryType}
-                                                    onChange={(e) => {
-                                                        const nextType =
-                                                            e.target.value;
-                                                        setAdvEntryType(
-                                                            nextType,
-                                                        );
-                                                        setAdvPaymentMode(
-                                                            nextType ===
-                                                                'settlement'
-                                                                ? 'adjustment'
-                                                                : 'cash',
-                                                        );
-                                                    }}
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                >
-                                                    <option value="advance">
-                                                        Advance Paid
-                                                    </option>
-                                                    <option value="settlement">
-                                                        Expense Settlement
-                                                    </option>
-                                                    <option value="recovery">
-                                                        Cash Recovery
-                                                    </option>
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label
-                                                    htmlFor="adv_amount"
-                                                    required
-                                                >
-                                                    Amount
-                                                </Label>
-                                                <Input
-                                                    id="adv_amount"
-                                                    name="amount"
-                                                    type="number"
-                                                    step="0.01"
-                                                    min="0.01"
-                                                    required
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="adv_entry_date">
-                                                    Entry Date
-                                                </Label>
-                                                <Input
-                                                    id="adv_entry_date"
-                                                    name="entry_date"
-                                                    type="date"
-                                                    defaultValue={todayIsoLocal()}
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="adv_payment_mode">
-                                                    Payment Mode
-                                                </Label>
-                                                <select
-                                                    id="adv_payment_mode"
-                                                    name="payment_mode"
-                                                    value={advPaymentMode}
-                                                    onChange={(e) =>
-                                                        setAdvPaymentMode(
-                                                            e.target.value,
-                                                        )
-                                                    }
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                >
-                                                    <option value="cash">
-                                                        Cash
-                                                    </option>
-                                                    <option value="bank">
-                                                        Bank
-                                                    </option>
-                                                    <option value="adjustment">
-                                                        Adjustment
-                                                    </option>
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label htmlFor="adv_bank_cash_account_id">
-                                                    Bank / Cash Account
-                                                </Label>
-                                                <select
-                                                    id="adv_bank_cash_account_id"
-                                                    name="bank_cash_account_id"
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                    defaultValue=""
-                                                >
-                                                    <option value="">
-                                                        Adjustment / None
-                                                    </option>
-                                                    {bankCashAccounts.map(
-                                                        (account) => (
-                                                            <option
-                                                                key={account.id}
-                                                                value={
-                                                                    account.id
-                                                                }
-                                                            >
-                                                                {account.name}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5 md:col-span-3">
-                                                <Label htmlFor="adv_remark">
-                                                    Remark
-                                                </Label>
-                                                <Input
-                                                    id="adv_remark"
-                                                    name="remark"
-                                                    placeholder="Optional advance/settlement note"
-                                                />
-                                            </div>
-                                            {errors?.bank_cash_account_id ? (
-                                                <p className="text-sm text-destructive md:col-span-3">
-                                                    {
-                                                        errors.bank_cash_account_id
-                                                    }
-                                                </p>
-                                            ) : null}
-                                            {errors?.driver_party_id ? (
-                                                <p className="text-sm text-destructive md:col-span-3">
-                                                    {errors.driver_party_id}
-                                                </p>
-                                            ) : null}
-                                            <div className="md:col-span-3">
-                                                <Button
-                                                    type="submit"
-                                                    variant="secondary"
-                                                >
-                                                    Record Driver Entry
-                                                </Button>
-                                            </div>
-                                        </form>
-                                        {driverAdvances &&
-                                        driverAdvances.entries.length > 0 ? (
-                                            <ul className="mt-3 divide-y rounded-md border text-xs">
-                                                {driverAdvances.entries.map(
-                                                    (entry) => (
-                                                        <li
-                                                            key={entry.id}
-                                                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
-                                                        >
-                                                            <span>
-                                                                {
-                                                                    entry.entry_date
-                                                                }{' '}
-                                                                ·{' '}
-                                                                {entry.driver_name ??
-                                                                    'Driver'}{' '}
-                                                                (
-                                                                {
-                                                                    entry.entry_type
-                                                                }
-                                                                )
-                                                            </span>
-                                                            <span className="font-medium">
-                                                                {formatAmount(
-                                                                    entry.amount,
-                                                                )}
-                                                            </span>
-                                                        </li>
-                                                    ),
-                                                )}
-                                            </ul>
-                                        ) : null}
-                                    </LrfSection>
-                                ) : null}
-
-                                {mutable &&
-                                permissions.can_view_freight &&
-                                urls.vendor_payment_store &&
-                                vendorPayables &&
-                                vendorPayables.unpaid_expenses.length > 0 ? (
-                                    <LrfSection
-                                        step={4}
-                                        title="Credit vendor payables"
-                                        description="Settle unpaid fuel pump or vendor credit expenses."
-                                        tone="optional"
-                                    >
-                                        <form
-                                            action={urls.vendor_payment_store}
-                                            method="post"
-                                            onSubmit={confirmOnSubmit(
-                                                setVendorPaymentForm,
-                                            )}
-                                            className="grid gap-3 md:grid-cols-3"
-                                        >
-                                            <div className="space-y-1.5">
-                                                <Label
-                                                    htmlFor="vp_vendor_party_id"
-                                                    required
-                                                >
-                                                    Vendor
-                                                </Label>
-                                                <select
-                                                    id="vp_vendor_party_id"
-                                                    name="vendor_party_id"
-                                                    required
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                >
-                                                    <option value="">
-                                                        Select vendor
-                                                    </option>
-                                                    {vendorPayables.vendor_balances
-                                                        .filter(
-                                                            (v) =>
-                                                                Number(
-                                                                    v.balance_due ??
-                                                                        0,
-                                                                ) > 0,
-                                                        )
-                                                        .map((v) => (
-                                                            <option
-                                                                key={
-                                                                    v.vendor_party_id
-                                                                }
-                                                                value={
-                                                                    v.vendor_party_id
-                                                                }
-                                                            >
-                                                                {v.vendor_name}{' '}
-                                                                (Due{' '}
-                                                                {formatAmount(
-                                                                    v.balance_due,
-                                                                )}
-                                                                )
-                                                            </option>
-                                                        ))}
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label
-                                                    htmlFor="vp_amount"
-                                                    required
-                                                >
-                                                    Payment Amount
-                                                </Label>
-                                                <Input
-                                                    id="vp_amount"
-                                                    name="amount"
-                                                    type="number"
-                                                    step="0.01"
-                                                    min="0.01"
-                                                    required
-                                                />
-                                            </div>
-                                            <div className="space-y-1.5">
-                                                <Label
-                                                    htmlFor="vp_bank_cash_account_id"
-                                                    required
-                                                >
-                                                    Bank / Cash Account
-                                                </Label>
-                                                <select
-                                                    id="vp_bank_cash_account_id"
-                                                    name="bank_cash_account_id"
-                                                    required
-                                                    className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                                    defaultValue={
-                                                        bankCashAccounts[0]
-                                                            ?.id ?? ''
-                                                    }
-                                                >
-                                                    {bankCashAccounts.map(
-                                                        (account) => (
-                                                            <option
-                                                                key={account.id}
-                                                                value={
-                                                                    account.id
-                                                                }
-                                                            >
-                                                                {account.name}
-                                                            </option>
-                                                        ),
-                                                    )}
-                                                </select>
-                                            </div>
-                                            <div className="space-y-1.5 md:col-span-3">
-                                                <Button
-                                                    type="submit"
-                                                    variant="secondary"
-                                                >
-                                                    Pay Vendor Balance
-                                                </Button>
-                                            </div>
-                                        </form>
-                                    </LrfSection>
-                                ) : null}
-                            </>
-                        }
-                        side={
-                            <>
-                                {permissions.can_view_freight ? (
-                                    <TripFinancialSummary
-                                        profit={profit}
-                                        distanceKm={
-                                            profit.trip_distance ??
-                                            trip.trip_distance
-                                        }
-                                    />
-                                ) : null}
-                                <TripDieselCard
-                                    profit={profit}
-                                    dieselLitres={
-                                        profit.diesel_litres_total ??
-                                        dieselLitres
-                                    }
-                                    distanceKm={
-                                        profit.trip_distance ??
-                                        trip.trip_distance
-                                    }
-                                />
-                                <TripDetailCard
-                                    title="Diesel guidance"
-                                    className="border-dashed"
-                                >
-                                    <div className="space-y-2 p-4 text-sm text-slate-600">
-                                        <p className="flex items-start gap-2">
-                                            <Fuel
-                                                className="mt-0.5 size-4 shrink-0"
-                                                aria-hidden
-                                            />
-                                            Record pump fills as diesel expenses
-                                            with quantity and rate. Expected
-                                            quantity/rate enable variance when
-                                            provided.
-                                        </p>
-                                        {!profit.diesel_expected_vs_actual_available ? (
-                                            <p className="text-xs text-slate-500">
-                                                Expected-vs-actual diesel is
-                                                unavailable until planned
-                                                quantity or amount is recorded
-                                                on the Bilty or a diesel
-                                                expense.
+                                        {errors?.amount ? (
+                                            <p className="text-sm text-destructive md:col-span-4">
+                                                {errors.amount}
                                             </p>
                                         ) : null}
+                                        {errors?.diesel_litres ? (
+                                            <p className="text-sm text-destructive md:col-span-4">
+                                                {errors.diesel_litres}
+                                            </p>
+                                        ) : null}
+                                    </form>
+                                </div>
+                            ) : null}
+
+                            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+                                <TripExpensesTable
+                                    headers={expenseTableHeaders(mutable)}
+                                    empty="No expenses recorded yet. Tap a preset pill above to add one."
+                                >
+                                    {expenses.map((expense) => (
+                                        <tr key={expense.id}>
+                                            <td>
+                                                {expense.expense_date ?? '—'}
+                                            </td>
+                                            <td>
+                                                {expense.category_name ?? '—'}
+                                                {expense.is_diesel
+                                                    ? ' · Diesel'
+                                                    : ''}
+                                                {expense.vendor_name
+                                                    ? ` · ${expense.vendor_name}`
+                                                    : ''}
+                                                {expense.is_credit_payable
+                                                    ? expense.settled_at
+                                                        ? ' · Credit (Settled)'
+                                                        : ' · Credit Payable'
+                                                    : ''}
+                                                {expense.payment_mode
+                                                    ? ` · ${expense.payment_mode}`
+                                                    : ''}
+                                            </td>
+                                            <td>
+                                                {expense.diesel_odometer ?? '—'}
+                                            </td>
+                                            <td>
+                                                {expense.is_diesel &&
+                                                expense.diesel_litres
+                                                    ? expense.diesel_litres
+                                                    : '—'}
+                                            </td>
+                                            <td>
+                                                {formatRate(
+                                                    expense.diesel_rate_per_litre,
+                                                )}
+                                            </td>
+                                            <td className="font-semibold tabular-nums">
+                                                {formatAmount(expense.amount)}
+                                            </td>
+                                            <td className="text-muted-foreground">
+                                                {expense.remarks ?? '—'}
+                                            </td>
+                                            {mutable ? (
+                                                <td className="text-right">
+                                                    <Button
+                                                        type="button"
+                                                        variant="destructive"
+                                                        size="sm"
+                                                        onClick={() =>
+                                                            setExpenseToRemove(
+                                                                expense,
+                                                            )
+                                                        }
+                                                    >
+                                                        Remove
+                                                    </Button>
+                                                </td>
+                                            ) : null}
+                                        </tr>
+                                    ))}
+                                </TripExpensesTable>
+                            </div>
+                        </div>
+                    </section>
+
+                    {/* Legacy Profitability + Diesel Variance Row */}
+                    <div className="grid gap-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+                        {permissions.can_view_freight ? (
+                            <section className="lrf-section">
+                                <div className="lrf-section__head trf-section__head--profit">
+                                    <div className="lrf-section__head-left">
+                                        <span className="lrf-step-num trf-step-num--profit">
+                                            <TrendingUp
+                                                className="size-4"
+                                                aria-hidden
+                                            />
+                                        </span>
+                                        <div>
+                                            <h2 className="lrf-section__title">
+                                                Trip Profitability
+                                            </h2>
+                                            <p className="lrf-section__desc">
+                                                Freight vs recorded expenses
+                                            </p>
+                                        </div>
                                     </div>
-                                </TripDetailCard>
-                            </>
-                        }
-                    />
-                </TripDetailPage>
+                                    <span
+                                        className={cn(
+                                            'trf-profit-badge',
+                                            isProfit ? 'is-profit' : 'is-loss',
+                                        )}
+                                    >
+                                        {isProfit ? 'Profit' : 'Loss'}{' '}
+                                        {formatAmount(Math.abs(netProfitNum))}
+                                    </span>
+                                </div>
+                                <div className="trf-section__body--profit">
+                                    <div className="trf-profit-grid">
+                                        <div className="trf-profit-stat">
+                                            <span className="trf-profit-stat__label">
+                                                Freight &amp; Charges
+                                            </span>
+                                            <span className="trf-profit-stat__value">
+                                                {formatAmount(totalRevenue)}
+                                            </span>
+                                        </div>
+                                        <div className="trf-profit-stat">
+                                            <span className="trf-profit-stat__label">
+                                                Total Expenses
+                                            </span>
+                                            <span className="trf-profit-stat__value trf-profit-stat__value--expense">
+                                                {formatAmount(
+                                                    profit.total_expenses,
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="trf-profit-stat trf-profit-stat--result">
+                                            <span className="trf-profit-stat__label">
+                                                {isProfit
+                                                    ? 'Net Profit'
+                                                    : 'Net Loss'}
+                                            </span>
+                                            <span
+                                                className={cn(
+                                                    'trf-profit-stat__value',
+                                                    isProfit
+                                                        ? 'is-profit'
+                                                        : 'is-loss',
+                                                )}
+                                            >
+                                                {formatAmount(
+                                                    profit.trip_profit,
+                                                )}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div className="trf-profit-bar" aria-hidden>
+                                        <span
+                                            className="trf-profit-bar__freight"
+                                            style={{
+                                                width: `${profitBarFreightPct}%`,
+                                            }}
+                                        />
+                                        <span
+                                            className="trf-profit-bar__expense"
+                                            style={{
+                                                width: `${profitBarExpensePct}%`,
+                                            }}
+                                        />
+                                    </div>
+                                    <div className="trf-profit-legend">
+                                        <span>
+                                            <i className="trf-dot trf-dot--freight" />
+                                            Freight (
+                                            {formatAmount(
+                                                profit.agreed_freight,
+                                            )}
+                                            )
+                                        </span>
+                                        <span>
+                                            <i className="trf-dot trf-dot--expense" />
+                                            Diesel (
+                                            {formatAmount(profit.diesel_cost)})
+                                            + Other (
+                                            {formatAmount(
+                                                profit.other_expenses,
+                                            )}
+                                            )
+                                        </span>
+                                        <span className="trf-profit-legend__margin">
+                                            Margin {profitMarginLabel}
+                                        </span>
+                                    </div>
+                                </div>
+                            </section>
+                        ) : null}
+
+                        <TripDieselCard
+                            profit={profit}
+                            dieselLitres={
+                                profit.diesel_litres_total ?? dieselLitres
+                            }
+                            distanceKm={
+                                profit.trip_distance ?? trip.trip_distance
+                            }
+                        />
+                    </div>
+
+                    {/* Step 2: Driver Advances & Settlement */}
+                    {mutable &&
+                    permissions.can_view_freight &&
+                    urls.driver_advance_store ? (
+                        <section className="lrf-section">
+                            <div className="lrf-section__head">
+                                <div className="lrf-section__head-left">
+                                    <span className="lrf-step-num">2</span>
+                                    <div>
+                                        <h2 className="lrf-section__title">
+                                            Driver Advances &amp; Settlement
+                                        </h2>
+                                        <p className="lrf-section__desc">
+                                            Issue trip advance, record expense
+                                            settlement, or capture cash recovery
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="lrf-section__body space-y-3">
+                                {trip.driver_trip_balance ? (
+                                    <div className="grid gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs sm:grid-cols-5">
+                                        <div>
+                                            <span className="block text-slate-500">
+                                                Planned Advance
+                                            </span>
+                                            <strong className="text-slate-900 tabular-nums">
+                                                {trip.driver_trip_balance
+                                                    .planned_advance
+                                                    ? formatAmount(
+                                                          trip
+                                                              .driver_trip_balance
+                                                              .planned_advance,
+                                                      )
+                                                    : '—'}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span className="block text-slate-500">
+                                                Advances Paid
+                                            </span>
+                                            <strong className="text-slate-900 tabular-nums">
+                                                {formatAmount(
+                                                    trip.driver_trip_balance
+                                                        .advances,
+                                                )}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span className="block text-slate-500">
+                                                Expenses Settled
+                                            </span>
+                                            <strong className="text-slate-900 tabular-nums">
+                                                {formatAmount(
+                                                    trip.driver_trip_balance
+                                                        .settlements,
+                                                )}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span className="block text-slate-500">
+                                                Cash Recovered
+                                            </span>
+                                            <strong className="text-slate-900 tabular-nums">
+                                                {formatAmount(
+                                                    trip.driver_trip_balance
+                                                        .recoveries,
+                                                )}
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span className="block text-slate-500">
+                                                Net Driver Balance
+                                            </span>
+                                            <strong className="text-slate-900 tabular-nums">
+                                                {formatAmount(
+                                                    trip.driver_trip_balance
+                                                        .net_balance,
+                                                )}
+                                            </strong>
+                                        </div>
+                                    </div>
+                                ) : null}
+
+                                <form
+                                    action={urls.driver_advance_store}
+                                    method="post"
+                                    onSubmit={confirmOnSubmit(
+                                        setDriverEntryForm,
+                                    )}
+                                    className="grid gap-3 md:grid-cols-3"
+                                >
+                                    <input
+                                        type="hidden"
+                                        name="trip_id"
+                                        value={trip.id}
+                                    />
+                                    <div className="space-y-1">
+                                        <Label
+                                            htmlFor="adv_driver_party_id"
+                                            required
+                                        >
+                                            Driver
+                                        </Label>
+                                        <select
+                                            id="adv_driver_party_id"
+                                            name="driver_party_id"
+                                            defaultValue={
+                                                trip.driver_party_id ?? ''
+                                            }
+                                            required
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                        >
+                                            <option value="">
+                                                Select driver
+                                            </option>
+                                            {(formOptions.drivers ?? []).map(
+                                                (driver) => (
+                                                    <option
+                                                        key={driver.id}
+                                                        value={driver.id}
+                                                    >
+                                                        {driver.name}
+                                                    </option>
+                                                ),
+                                            )}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label
+                                            htmlFor="adv_entry_type"
+                                            required
+                                        >
+                                            Entry Type
+                                        </Label>
+                                        <select
+                                            id="adv_entry_type"
+                                            name="entry_type"
+                                            required
+                                            value={advEntryType}
+                                            onChange={(e) => {
+                                                const nextType = e.target.value;
+                                                setAdvEntryType(nextType);
+                                                setAdvPaymentMode(
+                                                    nextType === 'settlement'
+                                                        ? 'adjustment'
+                                                        : 'cash',
+                                                );
+                                            }}
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                        >
+                                            <option value="advance">
+                                                Advance Paid
+                                            </option>
+                                            <option value="settlement">
+                                                Expense Settlement
+                                            </option>
+                                            <option value="recovery">
+                                                Cash Recovery
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="adv_amount" required>
+                                            Amount
+                                        </Label>
+                                        <Input
+                                            id="adv_amount"
+                                            name="amount"
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="adv_entry_date">
+                                            Entry Date
+                                        </Label>
+                                        <Input
+                                            id="adv_entry_date"
+                                            name="entry_date"
+                                            type="date"
+                                            defaultValue={todayIsoLocal()}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="adv_payment_mode">
+                                            Payment Mode
+                                        </Label>
+                                        <select
+                                            id="adv_payment_mode"
+                                            name="payment_mode"
+                                            value={advPaymentMode}
+                                            onChange={(e) =>
+                                                setAdvPaymentMode(
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                        >
+                                            <option value="cash">Cash</option>
+                                            <option value="bank">Bank</option>
+                                            <option value="adjustment">
+                                                Adjustment
+                                            </option>
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="adv_bank_cash_account_id">
+                                            Bank / Cash Account
+                                        </Label>
+                                        <select
+                                            id="adv_bank_cash_account_id"
+                                            name="bank_cash_account_id"
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                            defaultValue=""
+                                        >
+                                            <option value="">
+                                                Adjustment / None
+                                            </option>
+                                            {bankCashAccounts.map((account) => (
+                                                <option
+                                                    key={account.id}
+                                                    value={account.id}
+                                                >
+                                                    {account.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1 md:col-span-2">
+                                        <Label htmlFor="adv_remark">
+                                            Remark
+                                        </Label>
+                                        <Input
+                                            id="adv_remark"
+                                            name="remark"
+                                            placeholder="Optional advance/settlement note"
+                                        />
+                                    </div>
+                                    <div className="flex items-end">
+                                        <Button
+                                            type="submit"
+                                            variant="secondary"
+                                            className="w-full"
+                                        >
+                                            Record Driver Entry
+                                        </Button>
+                                    </div>
+                                    {errors?.bank_cash_account_id ? (
+                                        <p className="text-sm text-destructive md:col-span-3">
+                                            {errors.bank_cash_account_id}
+                                        </p>
+                                    ) : null}
+                                    {errors?.driver_party_id ? (
+                                        <p className="text-sm text-destructive md:col-span-3">
+                                            {errors.driver_party_id}
+                                        </p>
+                                    ) : null}
+                                </form>
+
+                                {driverAdvances &&
+                                driverAdvances.entries.length > 0 ? (
+                                    <ul className="divide-y rounded-md border text-xs">
+                                        {driverAdvances.entries.map((entry) => (
+                                            <li
+                                                key={entry.id}
+                                                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                                            >
+                                                <span>
+                                                    {entry.entry_date} ·{' '}
+                                                    {entry.driver_name ??
+                                                        'Driver'}{' '}
+                                                    ({entry.entry_type})
+                                                </span>
+                                                <span className="font-medium">
+                                                    {formatAmount(entry.amount)}
+                                                </span>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : null}
+                            </div>
+                        </section>
+                    ) : null}
+
+                    {/* Step 3: Credit Vendor Payables */}
+                    {mutable &&
+                    permissions.can_view_freight &&
+                    urls.vendor_payment_store &&
+                    vendorPayables &&
+                    vendorPayables.unpaid_expenses.length > 0 ? (
+                        <section className="lrf-section">
+                            <div className="lrf-section__head">
+                                <div className="lrf-section__head-left">
+                                    <span className="lrf-step-num">3</span>
+                                    <div>
+                                        <h2 className="lrf-section__title">
+                                            Credit Vendor Payables
+                                        </h2>
+                                        <p className="lrf-section__desc">
+                                            Settle unpaid fuel pump or vendor
+                                            credit expenses
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="lrf-section__body">
+                                <form
+                                    action={urls.vendor_payment_store}
+                                    method="post"
+                                    onSubmit={confirmOnSubmit(
+                                        setVendorPaymentForm,
+                                    )}
+                                    className="grid gap-3 md:grid-cols-3"
+                                >
+                                    <div className="space-y-1">
+                                        <Label
+                                            htmlFor="vp_vendor_party_id"
+                                            required
+                                        >
+                                            Vendor
+                                        </Label>
+                                        <select
+                                            id="vp_vendor_party_id"
+                                            name="vendor_party_id"
+                                            required
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                        >
+                                            <option value="">
+                                                Select vendor
+                                            </option>
+                                            {vendorPayables.vendor_balances
+                                                .filter(
+                                                    (v) =>
+                                                        Number(
+                                                            v.balance_due ?? 0,
+                                                        ) > 0,
+                                                )
+                                                .map((v) => (
+                                                    <option
+                                                        key={v.vendor_party_id}
+                                                        value={
+                                                            v.vendor_party_id
+                                                        }
+                                                    >
+                                                        {v.vendor_name} (Due{' '}
+                                                        {formatAmount(
+                                                            v.balance_due,
+                                                        )}
+                                                        )
+                                                    </option>
+                                                ))}
+                                        </select>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label htmlFor="vp_amount" required>
+                                            Payment Amount
+                                        </Label>
+                                        <Input
+                                            id="vp_amount"
+                                            name="amount"
+                                            type="number"
+                                            step="0.01"
+                                            min="0.01"
+                                            required
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label
+                                            htmlFor="vp_bank_cash_account_id"
+                                            required
+                                        >
+                                            Bank / Cash Account
+                                        </Label>
+                                        <select
+                                            id="vp_bank_cash_account_id"
+                                            name="bank_cash_account_id"
+                                            required
+                                            className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm"
+                                            defaultValue={
+                                                bankCashAccounts[0]?.id ?? ''
+                                            }
+                                        >
+                                            {bankCashAccounts.map((account) => (
+                                                <option
+                                                    key={account.id}
+                                                    value={account.id}
+                                                >
+                                                    {account.name}
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+                                    <div className="md:col-span-3">
+                                        <Button
+                                            type="submit"
+                                            variant="secondary"
+                                        >
+                                            Pay Vendor Balance
+                                        </Button>
+                                    </div>
+                                </form>
+                            </div>
+                        </section>
+                    ) : null}
+                </div>
             </LrfPage>
 
             {statusDialogOpen &&
@@ -1750,7 +2114,11 @@ export default function TripExpensesWorkspace({
                             ? 'dispatch'
                             : 'complete'
                     }
-                    endpoint={{ type: 'bilty', url: urls.change_status }}
+                    endpoint={{
+                        type: 'bilty',
+                        url: urls.change_status,
+                        returnTo: 'expenses',
+                    }}
                     subject={tripSubject}
                     currentStatusLabel={
                         trip.lr_status_label ?? tripStatusLabel(trip.status)
@@ -1758,13 +2126,18 @@ export default function TripExpensesWorkspace({
                     plan={{
                         plannedStartingOdometer: trip.planned_starting_odometer,
                         expectedDistance: trip.expected_distance,
+                        startAt: trip.start_at ?? trip.lr_date,
+                        startAtInput: trip.start_at_input,
                         expectedEndAt: trip.expected_end_at,
+                        expectedEndAtInput: trip.expected_end_at_input,
                         dieselBudget: permissions.can_view_freight
                             ? trip.diesel_budget
                             : null,
                         driverAdvance: permissions.can_view_freight
                             ? trip.planned_driver_advance
                             : null,
+                        hasPod: trip.has_pod,
+                        podCount: trip.pod_count,
                     }}
                     reconciliationReady={trip.reconciliation_ready !== false}
                     onClose={() => setStatusDialogOpen(false)}
@@ -1831,6 +2204,14 @@ export default function TripExpensesWorkspace({
                 />
             ) : null}
 
+            {lrDocumentDrawer ? (
+                <DocumentDrawer
+                    {...lrDocumentDrawer}
+                    open={lrDocsOpen}
+                    onOpenChange={setLrDocsOpen}
+                />
+            ) : null}
+
             {expenseCategoryQuickCreateOpen && urls.expense_categories_store ? (
                 <QuickCreateCatalogueSheet
                     open={expenseCategoryQuickCreateOpen}
@@ -1842,6 +2223,7 @@ export default function TripExpensesWorkspace({
                             if (current.some((entry) => entry.id === item.id)) {
                                 return current;
                             }
+
                             return [
                                 ...current,
                                 { id: item.id, name: item.name },
@@ -1865,6 +2247,7 @@ export default function TripExpensesWorkspace({
                             ) {
                                 return current;
                             }
+
                             return [
                                 ...current,
                                 { id: account.id, name: account.name },

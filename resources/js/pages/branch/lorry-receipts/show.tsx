@@ -108,6 +108,13 @@ type PrimaryOperation = {
     change_status_url?: string;
     next_status?: string | null;
     default_starting_odometer?: string | null;
+    starting_odometer?: string | null;
+    start_at?: string | null;
+    departure_at?: string | null;
+    expected_end_at?: string | null;
+    expected_distance?: string | null;
+    has_pod?: boolean;
+    pod_count?: number;
     invoice_create_url?: string | null;
     invoice_show_url?: string | null;
     invoice_number?: string | null;
@@ -130,8 +137,14 @@ type Props = {
         driver_name?: string | null;
         is_substitute_driver?: boolean;
         start_at?: string | null;
+        departure_at?: string | null;
+        actual_arrival_at?: string | null;
         expected_end_at?: string | null;
+        timing_performance?: string | null;
+        starting_odometer?: string | null;
         planned_starting_odometer?: string | null;
+        ending_odometer?: string | null;
+        trip_distance?: string | null;
         expected_distance?: string | null;
         planned_diesel_liters?: string | null;
         diesel_rate_per_liter?: string | null;
@@ -578,6 +591,24 @@ export default function LorryReceiptShow({
                                     title="OwnFleet Trip Planning & Operations"
                                     actions={
                                         <div className="flex flex-wrap gap-2">
+                                            {primaryOperation?.kind ===
+                                                'manage_expenses' &&
+                                            primaryOperation.change_status_url &&
+                                            primaryOperation.next_status ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="primary"
+                                                    size="sm"
+                                                    onClick={() =>
+                                                        setStatusModalOpen(true)
+                                                    }
+                                                >
+                                                    {primaryOperation.next_status ===
+                                                    'in_progress'
+                                                        ? 'Mark In Progress'
+                                                        : 'Mark Delivered (POD)'}
+                                                </Button>
+                                            ) : null}
                                             {linkedTrip.multi_point_url ? (
                                                 <Button
                                                     asChild
@@ -648,17 +679,48 @@ export default function LorryReceiptShow({
                                         <FbInfoItem
                                             label="Starting Odometer"
                                             value={
-                                                linkedTrip.planned_starting_odometer
-                                                    ? `${linkedTrip.planned_starting_odometer} KM`
-                                                    : '—'
+                                                linkedTrip.starting_odometer
+                                                    ? `${linkedTrip.starting_odometer} KM`
+                                                    : linkedTrip.planned_starting_odometer
+                                                      ? `Planned ${linkedTrip.planned_starting_odometer} KM`
+                                                      : '—'
                                             }
                                         />
+                                        {linkedTrip.ending_odometer ? (
+                                            <FbInfoItem
+                                                label="Ending Odometer"
+                                                value={`${linkedTrip.ending_odometer} KM`}
+                                            />
+                                        ) : null}
+                                        {linkedTrip.actual_arrival_at ? (
+                                            <FbInfoItem
+                                                label="Actual Arrival"
+                                                value={linkedTrip.actual_arrival_at.replace(
+                                                    'T',
+                                                    ' ',
+                                                )}
+                                            />
+                                        ) : null}
+                                        {linkedTrip.trip_distance ? (
+                                            <FbInfoItem
+                                                label="Trip Distance"
+                                                value={`${linkedTrip.trip_distance} KM`}
+                                            />
+                                        ) : null}
                                         <FbInfoItem
                                             label="Expected Distance"
                                             value={
                                                 linkedTrip.expected_distance
                                                     ? `${linkedTrip.expected_distance} KM`
                                                     : '—'
+                                            }
+                                        />
+                                        <FbInfoItem
+                                            label="POD Status"
+                                            value={
+                                                primaryOperation?.has_pod
+                                                    ? `Attached (${primaryOperation.pod_count ?? 1})`
+                                                    : 'Not uploaded'
                                             }
                                         />
                                         <FbInfoItem
@@ -1218,6 +1280,49 @@ export default function LorryReceiptShow({
                         primaryOperation.default_starting_odometer ??
                         linkedTrip?.planned_starting_odometer
                     }
+                    tripTypeLabel={
+                        linkedTrip?.trip_type === 'round_trip'
+                            ? 'Round Trip'
+                            : linkedTrip?.trip_type === 'multi_point'
+                              ? 'Multi-Point'
+                              : 'One Way'
+                    }
+                    driverName={
+                        lorryReceipt.driver_name ??
+                        linkedTrip?.driver_name ??
+                        null
+                    }
+                    startingOdometer={
+                        primaryOperation.starting_odometer ??
+                        linkedTrip?.starting_odometer ??
+                        null
+                    }
+                    returnTo="show"
+                    plan={{
+                        plannedStartingOdometer:
+                            primaryOperation.default_starting_odometer ??
+                            linkedTrip?.planned_starting_odometer,
+                        expectedDistance:
+                            primaryOperation.expected_distance ??
+                            linkedTrip?.expected_distance,
+                        startAt: lorryReceipt.lr_date
+                            ? formatDisplayDate(lorryReceipt.lr_date)
+                            : null,
+                        startAtInput:
+                            primaryOperation.start_at ?? linkedTrip?.start_at,
+                        expectedEndAt:
+                            linkedTrip?.expected_end_at?.replace('T', ' ') ??
+                            primaryOperation.expected_end_at?.replace(
+                                'T',
+                                ' ',
+                            ) ??
+                            null,
+                        expectedEndAtInput:
+                            primaryOperation.expected_end_at ??
+                            linkedTrip?.expected_end_at,
+                        hasPod: primaryOperation.has_pod,
+                        podCount: primaryOperation.pod_count,
+                    }}
                     onClose={() => setStatusModalOpen(false)}
                 />
             ) : null}

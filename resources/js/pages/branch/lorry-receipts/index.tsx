@@ -44,6 +44,13 @@ type PrimaryOperation = {
     change_status_url?: string;
     next_status?: string | null;
     default_starting_odometer?: string | null;
+    starting_odometer?: string | null;
+    start_at?: string | null;
+    departure_at?: string | null;
+    expected_end_at?: string | null;
+    expected_distance?: string | null;
+    has_pod?: boolean;
+    pod_count?: number;
     invoice_create_url?: string | null;
     invoice_show_url?: string | null;
     invoice_number?: string | null;
@@ -1026,6 +1033,33 @@ export default function LorryReceiptsIndex({
                     defaultStartingOdometer={
                         statusTarget.primary_operation.default_starting_odometer
                     }
+                    tripTypeLabel={statusTarget.trip_type_label ?? 'One Way'}
+                    startingOdometer={
+                        statusTarget.primary_operation.starting_odometer ?? null
+                    }
+                    returnTo="index"
+                    plan={{
+                        plannedStartingOdometer:
+                            statusTarget.primary_operation
+                                .default_starting_odometer,
+                        expectedDistance:
+                            statusTarget.primary_operation.expected_distance,
+                        startAt: statusTarget.lr_date
+                            ? formatDisplayDate(statusTarget.lr_date)
+                            : null,
+                        startAtInput: statusTarget.primary_operation.start_at,
+                        expectedEndAt: statusTarget.primary_operation
+                            .expected_end_at
+                            ? statusTarget.primary_operation.expected_end_at.replace(
+                                  'T',
+                                  ' ',
+                              )
+                            : null,
+                        expectedEndAtInput:
+                            statusTarget.primary_operation.expected_end_at,
+                        hasPod: statusTarget.primary_operation.has_pod,
+                        podCount: statusTarget.primary_operation.pod_count,
+                    }}
                     onClose={() => setStatusTarget(null)}
                 />
             ) : null}

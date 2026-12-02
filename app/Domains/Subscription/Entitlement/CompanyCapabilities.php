@@ -37,8 +37,6 @@ final class CompanyCapabilities
 
     public const OWNFLEET_VEHICLE_DRIVERS = 'ownfleet.vehicle_drivers';
 
-    public const OWNFLEET_DRIVER_ATTENDANCE = 'ownfleet.driver_attendance';
-
     public const OWNFLEET_TRUCK_TYPES = 'ownfleet.truck_types';
 
     public const OWNFLEET_TYRE_LAYOUTS = 'ownfleet.tyre_layouts';
@@ -118,7 +116,6 @@ final class CompanyCapabilities
             self::OWNFLEET_DIESEL,
             self::OWNFLEET_INVOICES,
             self::OWNFLEET_VEHICLE_DRIVERS,
-            self::OWNFLEET_DRIVER_ATTENDANCE,
             self::OWNFLEET_TRUCK_TYPES,
             self::OWNFLEET_TYRE_LAYOUTS,
             self::OWNFLEET_EXPENSE_CATEGORIES,

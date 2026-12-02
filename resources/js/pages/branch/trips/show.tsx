@@ -86,11 +86,17 @@ type Trip = {
     drop_count: number;
     allocation_count: number;
     starting_odometer: string | null;
+    planned_starting_odometer?: string | null;
     ending_odometer: string | null;
     trip_distance: string | null;
+    expected_distance?: string | null;
+    start_at_input?: string | null;
     departure_at: string | null;
+    departure_at_input?: string | null;
     actual_arrival_at: string | null;
+    actual_arrival_at_input?: string | null;
     expected_end_at: string | null;
+    expected_end_at_input?: string | null;
     timing_performance: string | null;
     cancelled_at: string | null;
     cancellation_remark: string | null;
@@ -1854,7 +1860,13 @@ export default function TripShow({
                     }}
                     subject={tripSubject}
                     currentStatusLabel={tripStatusLabel(trip.status)}
-                    plan={{ expectedEndAt: trip.expected_end_at }}
+                    plan={{
+                        plannedStartingOdometer: trip.planned_starting_odometer,
+                        expectedDistance: trip.expected_distance,
+                        startAtInput: trip.start_at_input,
+                        expectedEndAt: trip.expected_end_at,
+                        expectedEndAtInput: trip.expected_end_at_input,
+                    }}
                     reconciliationReady={reconciliation.completion_ready}
                     onClose={() => setMovementKind(null)}
                 />

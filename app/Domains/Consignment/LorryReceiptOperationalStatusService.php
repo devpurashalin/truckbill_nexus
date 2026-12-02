@@ -5,6 +5,10 @@ namespace App\Domains\Consignment;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\Exceptions\LorryReceiptDomainException;
+use App\Domains\Document\DocumentAttachmentService;
+use App\Domains\Document\DocumentParentTypes;
+use App\Domains\Document\DocumentTypeCatalog;
+use App\Domains\Document\DocumentValidity;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Trip\Exceptions\TripConflictException;
 use App\Domains\OwnFleet\Trip\Exceptions\TripDomainException;
@@ -23,6 +27,7 @@ use App\Support\Audit\AuditWriter;
 use App\Support\Tenant\TenantContext;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -36,11 +41,17 @@ final class LorryReceiptOperationalStatusService
         private readonly PermissionAuthorizer $authorizer = new PermissionAuthorizer,
         private readonly AuditedTransaction $auditedTransaction = new AuditedTransaction,
         private readonly AuditWriter $audit = new AuditWriter,
+        private readonly ?DocumentAttachmentService $documents = null,
     ) {}
 
     private function movements(): TripMovementService
     {
         return $this->movements ?? app(TripMovementService::class);
+    }
+
+    private function documents(): DocumentAttachmentService
+    {
+        return $this->documents ?? app(DocumentAttachmentService::class);
     }
 
     /**
@@ -50,6 +61,9 @@ final class LorryReceiptOperationalStatusService
      *     ending_odometer?: string|null,
      *     departure_at?: string|null,
      *     actual_arrival_at?: string|null,
+     *     expected_end_at?: string|null,
+     *     pod_document?: UploadedFile|null,
+     *     pod_number?: string|null,
      *     remark?: string|null
      * }  $payload
      */
@@ -200,6 +214,7 @@ final class LorryReceiptOperationalStatusService
                         $this->trips->complete($freshTrip, $actor, [
                             'ending_odometer' => (string) ($payload['ending_odometer'] ?? ''),
                             'actual_arrival_at' => $payload['actual_arrival_at'] ?? null,
+                            'expected_end_at' => $payload['expected_end_at'] ?? null,
                         ]);
                     } catch (ValidationException $e) {
                         throw $e;
@@ -210,6 +225,27 @@ final class LorryReceiptOperationalStatusService
                     throw ValidationException::withMessages([
                         'status' => 'Trip must be In Progress or Completed before marking Delivered.',
                     ]);
+                }
+
+                $podDocument = $payload['pod_document'] ?? null;
+                if ($podDocument instanceof UploadedFile) {
+                    $podNumber = filled($payload['pod_number'] ?? null)
+                        ? trim((string) $payload['pod_number'])
+                        : null;
+                    $this->documents()->uploadAndAttach(
+                        $actor,
+                        $company,
+                        $branch,
+                        DocumentParentTypes::LORRY_RECEIPT,
+                        $lorryReceipt->id,
+                        $podDocument,
+                        documentType: DocumentTypeCatalog::POD,
+                        label: $podNumber !== null ? 'POD — '.$podNumber : 'POD — '.$lorryReceipt->lr_number,
+                        remark: filled($payload['remark'] ?? null)
+                            ? trim((string) $payload['remark'])
+                            : 'Attach POD on delivery for Bilty '.$lorryReceipt->lr_number,
+                        validity: new DocumentValidity(documentNumber: $podNumber),
+                    );
                 }
             }
 

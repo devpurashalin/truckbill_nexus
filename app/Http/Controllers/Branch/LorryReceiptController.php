@@ -19,6 +19,8 @@ use App\Domains\Consignment\LrVehicleClassificationService;
 use App\Domains\Consignment\LrWorkflowContextResolver;
 use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
 use App\Domains\Document\DocumentAttachmentService;
+use App\Domains\Document\DocumentParentTypes;
+use App\Domains\Document\DocumentTypeCatalog;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Enums\TripStatus;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
@@ -36,6 +38,7 @@ use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\DocumentAttachment;
 use App\Models\DriverAdvanceEntry;
 use App\Models\LorryReceipt;
 use App\Models\Trip;
@@ -141,6 +144,23 @@ class LorryReceiptController extends Controller
 
         $permissions = $this->lrPermissions($actor, $company, $branch, $maySeeFreight);
 
+        $pageItems = collect($page->items());
+        $podCountsByLr = [];
+        if ($pageItems->isNotEmpty()) {
+            $podRows = DocumentAttachment::query()
+                ->where('company_id', $company->id)
+                ->where('parent_type', DocumentParentTypes::LORRY_RECEIPT)
+                ->whereIn('parent_id', $pageItems->pluck('id')->all())
+                ->where('document_type', DocumentTypeCatalog::POD)
+                ->where('is_current', true)
+                ->whereNull('deleted_at')
+                ->get(['parent_id']);
+
+            foreach ($podRows as $podRow) {
+                $podCountsByLr[$podRow->parent_id] = ($podCountsByLr[$podRow->parent_id] ?? 0) + 1;
+            }
+        }
+
         return Inertia::render('branch/lorry-receipts/index', [
             'filters' => [
                 'q' => $request->string('q')->toString(),
@@ -182,8 +202,8 @@ class LorryReceiptController extends Controller
                 ? route('branch.broker.linked-bilties.create', absolute: false)
                 : null,
             'lorryReceipts' => [
-                'data' => collect($page->items())->map(
-                    fn (LorryReceipt $lr): array => $this->listPayload($lr, $maySeeFreight, $actor, $company, $branch),
+                'data' => $pageItems->map(
+                    fn (LorryReceipt $lr): array => $this->listPayload($lr, $maySeeFreight, $actor, $company, $branch, $podCountsByLr[$lr->id] ?? 0),
                 )->values()->all(),
                 'meta' => [
                     'current_page' => $page->currentPage(),
@@ -387,12 +407,18 @@ class LorryReceiptController extends Controller
             'ending_odometer' => ['nullable', 'numeric', 'min:0'],
             'departure_at' => ['nullable', 'date'],
             'actual_arrival_at' => ['nullable', 'date'],
+            'expected_end_at' => ['nullable', 'date'],
+            'pod_document' => ['nullable', 'file', 'max:2048', 'mimes:pdf,jpg,jpeg,png,webp'],
+            'pod_number' => ['nullable', 'string', 'max:64'],
             'remark' => ['nullable', 'string', 'max:500'],
-            'return_to' => ['nullable', 'string', Rule::in(['index', 'expenses'])],
+            'return_to' => ['nullable', 'string', Rule::in(['index', 'expenses', 'show'])],
         ]);
 
+        $payload = $validated;
+        $payload['pod_document'] = $request->file('pod_document');
+
         try {
-            $this->lrOperationalStatus->changeStatus($lorryReceipt, $actor, $validated);
+            $this->lrOperationalStatus->changeStatus($lorryReceipt, $actor, $payload);
         } catch (ValidationException $e) {
             throw $e;
         } catch (LorryReceiptDomainException $e) {
@@ -408,6 +434,12 @@ class LorryReceiptController extends Controller
                     ->route('branch.trips.expenses', [$trip])
                     ->with('success', 'Bilty status updated to '.$statusLabel.'.');
             }
+        }
+
+        if (($validated['return_to'] ?? null) === 'show') {
+            return redirect()
+                ->route('branch.lorry-receipts.show', [$lorryReceipt])
+                ->with('success', 'Bilty status updated to '.$statusLabel.'.');
         }
 
         return redirect()
@@ -448,7 +480,15 @@ class LorryReceiptController extends Controller
         $lorryReceipt->setRelation('lorryHire', $linkedLorryHire);
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
-        $primaryOperation = $this->primaryOperationAction($lorryReceipt, $actor, $company, $branch);
+        $podCount = DocumentAttachment::query()
+            ->where('company_id', $company->id)
+            ->where('parent_type', DocumentParentTypes::LORRY_RECEIPT)
+            ->where('parent_id', $lorryReceipt->id)
+            ->where('document_type', DocumentTypeCatalog::POD)
+            ->where('is_current', true)
+            ->whereNull('deleted_at')
+            ->count();
+        $primaryOperation = $this->primaryOperationAction($lorryReceipt, $actor, $company, $branch, $podCount);
 
         return Inertia::render('branch/lorry-receipts/show', [
             'lorryReceipt' => $this->detailPayload($lorryReceipt, $maySeeFreight),
@@ -1027,7 +1067,7 @@ class LorryReceiptController extends Controller
     /**
      * @return array<string, mixed>
      */
-    private function listPayload(LorryReceipt $lr, bool $maySeeFreight, User $actor, Company $company, Branch $branch): array
+    private function listPayload(LorryReceipt $lr, bool $maySeeFreight, User $actor, Company $company, Branch $branch, int $podCount = 0): array
     {
         $ownership = $lr->vehicle?->ownership;
         $linkedGroup = $lr->linkedBiltyMembership?->group;
@@ -1089,7 +1129,7 @@ class LorryReceiptController extends Controller
                 'group_number' => $linkedGroup->group_number,
                 'show_url' => route('branch.broker.linked-bilties.show', [$linkedGroup], absolute: false),
             ],
-            'primary_operation' => $this->primaryOperationAction($lr, $actor, $company, $branch),
+            'primary_operation' => $this->primaryOperationAction($lr, $actor, $company, $branch, $podCount),
             'show_url' => route('branch.lorry-receipts.show', [$lr], absolute: false),
             'edit_url' => $lr->status === LrStatus::Pending
                 ? route('branch.lorry-receipts.edit', [$lr], absolute: false)
@@ -1119,13 +1159,20 @@ class LorryReceiptController extends Controller
      *     change_status_url?: string|null,
      *     next_status?: string|null,
      *     default_starting_odometer?: string|null,
+     *     starting_odometer?: string|null,
+     *     start_at?: string|null,
+     *     departure_at?: string|null,
+     *     expected_end_at?: string|null,
+     *     expected_distance?: string|null,
+     *     has_pod?: bool,
+     *     pod_count?: int,
      *     invoice_create_url?: string|null,
      *     invoice_show_url?: string|null,
      *     invoice_number?: string|null,
      *     destroy_url?: string
      * }|null
      */
-    private function primaryOperationAction(LorryReceipt $lr, User $actor, Company $company, Branch $branch): ?array
+    private function primaryOperationAction(LorryReceipt $lr, User $actor, Company $company, Branch $branch, int $podCount = 0): ?array
     {
         if ($lr->status === LrStatus::Cancelled) {
             return null;
@@ -1144,6 +1191,8 @@ class LorryReceiptController extends Controller
             ) {
                 return null;
             }
+
+            $timezone = filled($company->timezone) ? (string) $company->timezone : 'Asia/Kolkata';
 
             $nextStatus = match ($lr->status) {
                 LrStatus::Pending => LrStatus::InProgress->value,
@@ -1173,6 +1222,14 @@ class LorryReceiptController extends Controller
                 'default_starting_odometer' => $nextStatus === LrStatus::InProgress->value && $trip->planned_starting_odometer !== null
                     ? (string) $trip->planned_starting_odometer
                     : null,
+                'starting_odometer' => $trip->starting_odometer !== null ? (string) $trip->starting_odometer : null,
+                'start_at' => ($trip->start_at?->timezone($timezone)->format('Y-m-d\TH:i'))
+                    ?? ($lr->lr_date !== null ? $lr->lr_date->format('Y-m-d').'T09:00' : null),
+                'departure_at' => $trip->departure_at?->timezone($timezone)->format('Y-m-d\TH:i'),
+                'expected_end_at' => $trip->expected_end_at?->timezone($timezone)->format('Y-m-d\TH:i'),
+                'expected_distance' => $trip->expected_distance !== null ? (string) $trip->expected_distance : null,
+                'has_pod' => $podCount > 0,
+                'pod_count' => $podCount,
                 'invoice_create_url' => app(FtlInvoicePresentation::class)->ownFleetInvoiceCreateUrl(
                     $lr,
                     app(FtlInvoiceAccess::class)->allowsCreate($actor, $company, $branch, LrWorkflowContext::OwnFleet),
@@ -1283,9 +1340,14 @@ class LorryReceiptController extends Controller
             'use_substitute_driver' => $trip->substitute_driver_party_id !== null,
             'is_substitute_driver' => $trip->substitute_driver_party_id !== null,
             'start_at' => $trip->start_at?->timezone($timezone)->format('Y-m-d\TH:i'),
+            'departure_at' => $trip->departure_at?->timezone($timezone)->format('Y-m-d\TH:i'),
+            'actual_arrival_at' => $trip->actual_arrival_at?->timezone($timezone)->format('Y-m-d\TH:i'),
             'expected_end_at' => $trip->expected_end_at?->timezone($timezone)->format('Y-m-d\TH:i'),
+            'timing_performance' => $trip->timing_performance?->value,
+            'starting_odometer' => $trip->starting_odometer !== null ? (string) $trip->starting_odometer : null,
             'planned_starting_odometer' => $trip->planned_starting_odometer !== null ? (string) $trip->planned_starting_odometer : null,
             'ending_odometer' => $trip->ending_odometer !== null ? (string) $trip->ending_odometer : null,
+            'trip_distance' => $trip->trip_distance !== null ? (string) $trip->trip_distance : null,
             'expected_distance' => $trip->expected_distance !== null ? (string) $trip->expected_distance : null,
             'planned_diesel_liters' => $trip->planned_diesel_liters !== null ? (string) $trip->planned_diesel_liters : null,
             'diesel_rate_per_liter' => $this->freightPresentation->presentAmount($trip->diesel_rate_per_liter, $maySeeFreight),

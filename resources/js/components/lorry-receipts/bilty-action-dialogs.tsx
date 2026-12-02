@@ -9,10 +9,11 @@ import {
     ConfirmationInfoGrid,
     ConfirmationNotice,
     ConfirmationSection,
-    ConfirmationStatusChange,
 } from '@/components/form-confirmation/confirmation-layout';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import {
+    OwnFleetTripMovementDialog,
+    type OwnFleetTripPlan,
+} from '@/components/ownfleet/ownfleet-trip-action-dialogs';
 import { formatDisplayDate } from '@/lib/dates';
 
 /** Bilty identification shared by cancel, delete and status-change confirmations. */
@@ -213,125 +214,62 @@ export function BiltyRemovalDialog({
     );
 }
 
-const STATUS_LABEL: Record<string, string> = {
-    in_progress: 'In Progress',
-    delivered: 'Delivered',
-};
-
-/** OwnFleet Bilty status change with Trip odometer capture (Rules §49). Mounted only while open. */
+/** OwnFleet Bilty status change & delivery marking (+ POD) matching legacy OwnFleet flow (Rules §49). Mounted only while open. */
 export function BiltyStatusChangeDialog({
     subject,
     nextStatus,
     url,
     defaultStartingOdometer,
+    tripTypeLabel = 'One Way',
+    driverName = null,
+    startingOdometer = null,
+    returnTo = 'index',
+    plan,
     onClose,
 }: {
     subject: BiltyActionSubject;
     nextStatus: string;
     url: string;
     defaultStartingOdometer?: string | null;
+    tripTypeLabel?: string;
+    driverName?: string | null;
+    startingOdometer?: string | null;
+    returnTo?: 'index' | 'expenses' | 'show';
+    plan?: OwnFleetTripPlan;
     onClose: () => void;
 }) {
-    const { processing, errors, handlers } = useBiltyActionVisit(onClose);
-    const [odometer, setOdometer] = useState(
-        nextStatus === 'in_progress' ? (defaultStartingOdometer ?? '') : '',
-    );
-    const [remark, setRemark] = useState('');
-    const odometerField =
-        nextStatus === 'in_progress'
-            ? { key: 'starting_odometer', label: 'Starting Odometer (KM)' }
-            : nextStatus === 'delivered'
-              ? { key: 'ending_odometer', label: 'Ending Odometer (KM)' }
-              : null;
-    const nextLabel = STATUS_LABEL[nextStatus] ?? nextStatus;
-    const failures = otherErrors(errors, odometerField?.key ?? '');
-
-    const submit = () => {
-        const payload: Record<string, string> = {
-            status: nextStatus,
-            remark: remark.trim(),
-        };
-        if (odometerField && odometer.trim() !== '') {
-            payload[odometerField.key] = odometer.trim();
-        }
-        router.post(url, payload, handlers);
-    };
+    const kind = nextStatus === 'delivered' ? 'complete' : 'dispatch';
 
     return (
-        <ConfirmationDialog
-            open
-            onOpenChange={(open) => {
-                if (!open) {
-                    onClose();
-                }
+        <OwnFleetTripMovementDialog
+            kind={kind}
+            endpoint={{ type: 'bilty', url, returnTo }}
+            subject={{
+                biltyNumbers: [subject.lrNumber],
+                tripTypeLabel: tripTypeLabel,
+                statusLabel: subject.statusLabel,
+                customer: subject.customer,
+                vehicle: subject.vehicle,
+                driver: driverName,
+                from: subject.from,
+                to: subject.to,
+                departureAt: plan?.startAt ?? formatDisplayDate(subject.lrDate),
+                startingOdometer: startingOdometer,
+                freightTotal: subject.freightTotal,
             }}
-            tone="status"
-            size="medium"
-            title={`Change Bilty Status to ${nextLabel}?`}
-            description="The linked Trip status updates with this change."
-            processing={processing}
-            error={
-                failures.length > 0 ? (
-                    <ConfirmationErrorSummary
-                        subject="The status"
-                        errors={failures}
-                    />
-                ) : undefined
-            }
-            onConfirm={submit}
-        >
-            <BiltySubjectSection subject={subject} tone="business" />
-            <ConfirmationStatusChange
-                current={
-                    <ConfirmationBadge tone="neutral">
-                        {subject.statusLabel}
-                    </ConfirmationBadge>
-                }
-                next={
-                    <ConfirmationBadge
-                        tone={nextStatus === 'delivered' ? 'success' : 'info'}
-                    >
-                        {nextLabel}
-                    </ConfirmationBadge>
-                }
-            />
-            <div className="grid gap-3 sm:grid-cols-2">
-                {odometerField ? (
-                    <div className="space-y-1">
-                        <Label htmlFor="bilty-status-odometer">
-                            {odometerField.label}
-                        </Label>
-                        <Input
-                            id="bilty-status-odometer"
-                            value={odometer}
-                            onChange={(event) =>
-                                setOdometer(event.target.value)
-                            }
-                            inputMode="numeric"
-                            disabled={processing}
-                            aria-invalid={
-                                Boolean(errors[odometerField.key]) || undefined
-                            }
-                        />
-                        {errors[odometerField.key] ? (
-                            <p className="text-sm text-destructive">
-                                {errors[odometerField.key]}
-                            </p>
-                        ) : null}
-                    </div>
-                ) : null}
-                <div className="space-y-1">
-                    <Label htmlFor="bilty-status-remark">Remark</Label>
-                    <Input
-                        id="bilty-status-remark"
-                        value={remark}
-                        onChange={(event) => setRemark(event.target.value)}
-                        placeholder="Optional remark"
-                        maxLength={1000}
-                        disabled={processing}
-                    />
-                </div>
-            </div>
-        </ConfirmationDialog>
+            currentStatusLabel={subject.statusLabel}
+            plan={{
+                plannedStartingOdometer:
+                    plan?.plannedStartingOdometer ?? defaultStartingOdometer,
+                expectedDistance: plan?.expectedDistance,
+                startAt: plan?.startAt ?? formatDisplayDate(subject.lrDate),
+                startAtInput: plan?.startAtInput,
+                expectedEndAt: plan?.expectedEndAt,
+                expectedEndAtInput: plan?.expectedEndAtInput,
+                hasPod: plan?.hasPod,
+                podCount: plan?.podCount,
+            }}
+            onClose={onClose}
+        />
     );
 }

@@ -133,7 +133,7 @@ test.describe('Branch confirmation sweep', () => {
         );
     });
 
-    test('Vehicle Drivers assignment, removal, attendance and driver advance', async ({
+    test('Vehicle Drivers assignment, removal and driver advance', async ({
         page,
     }) => {
         await page.goto('/vehicle-drivers');
@@ -164,29 +164,6 @@ test.describe('Branch confirmation sweep', () => {
         await expect(page.locator('#remove_effective_date')).toBeVisible();
         await certifyConfirmation(page, AREA, 'driver-remove');
         await dismiss(page);
-
-        const attendance = page.locator('table').nth(1);
-        const mark = attendance.getByRole('button', {
-            name: /^(Mark|Edit) Exception$/,
-        });
-        await mark.first().click();
-        const exception = await certifyConfirmation(
-            page,
-            AREA,
-            'attendance-exception',
-        );
-        await expect(
-            exception.getByTestId('attendance-exception-outcome'),
-        ).toBeVisible();
-        await dismiss(page);
-        const reset = attendance.getByRole('button', {
-            name: 'Reset to Present',
-        });
-        if ((await reset.count()) > 0) {
-            await reset.first().click();
-            await certifyConfirmation(page, AREA, 'attendance-reset');
-            await dismiss(page);
-        }
 
         await page.locator('#vd_driver_party_id').selectOption({ index: 1 });
         await page.locator('#vd_amount').fill('1500');

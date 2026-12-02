@@ -7,6 +7,9 @@ use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\CustomerInvoice\Ftl\FtlInvoiceAccess;
 use App\Domains\Document\DocumentAttachmentService;
+use App\Domains\Document\DocumentParentTypes;
+use App\Domains\Document\DocumentTypeCatalog;
+use App\Domains\Document\DocumentValidity;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
@@ -30,6 +33,7 @@ use App\Http\Controllers\Controller;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\DocumentAttachment;
 use App\Models\LorryReceipt;
 use App\Models\OwnerCatalogueItem;
 use App\Models\PaymentMode;
@@ -45,6 +49,7 @@ use App\Support\Presentation\FtlInvoicePresentation;
 use App\Support\Weight\OperationalWeight;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -370,10 +375,35 @@ class TripController extends Controller
         $validated = $request->validate([
             'ending_odometer' => ['required', 'numeric', 'min:0'],
             'actual_arrival_at' => ['nullable', 'date'],
+            'expected_end_at' => ['nullable', 'date'],
+            'pod_document' => ['nullable', 'file', 'max:2048', 'mimes:pdf,jpg,jpeg,png,webp'],
+            'pod_number' => ['nullable', 'string', 'max:64'],
+            'remark' => ['nullable', 'string', 'max:500'],
         ]);
 
         try {
-            $this->trips->complete($trip, $actor, $validated);
+            $completed = $this->trips->complete($trip, $actor, $validated);
+            $podDocument = $request->file('pod_document');
+            $primaryLr = $completed->lorryReceipt;
+            if ($podDocument instanceof UploadedFile && $primaryLr !== null) {
+                $podNumber = filled($validated['pod_number'] ?? null)
+                    ? trim((string) $validated['pod_number'])
+                    : null;
+                $this->documents->uploadAndAttach(
+                    $actor,
+                    $company,
+                    $branch,
+                    DocumentParentTypes::LORRY_RECEIPT,
+                    $primaryLr->id,
+                    $podDocument,
+                    documentType: DocumentTypeCatalog::POD,
+                    label: $podNumber !== null ? 'POD — '.$podNumber : 'POD — '.$primaryLr->lr_number,
+                    remark: filled($validated['remark'] ?? null)
+                        ? trim((string) $validated['remark'])
+                        : 'Attach POD on Trip completion for Bilty '.$primaryLr->lr_number,
+                    validity: new DocumentValidity(documentNumber: $podNumber),
+                );
+            }
         } catch (ValidationException $e) {
             throw $e;
         } catch (TripAuthorizationException $e) {
@@ -655,11 +685,18 @@ class TripController extends Controller
                 'name' => $trip->substituteDriver->name,
             ],
             'starting_odometer' => $trip->starting_odometer,
+            'planned_starting_odometer' => $trip->planned_starting_odometer !== null ? (string) $trip->planned_starting_odometer : null,
             'ending_odometer' => $trip->ending_odometer,
             'trip_distance' => $trip->trip_distance,
+            'expected_distance' => $trip->expected_distance !== null ? (string) $trip->expected_distance : null,
+            'start_at_input' => ($trip->start_at?->timezone('Asia/Kolkata')->format('Y-m-d\TH:i'))
+                ?? ($lr?->lr_date !== null ? $lr->lr_date->format('Y-m-d').'T09:00' : null),
             'departure_at' => $trip->departure_at?->timezone('Asia/Kolkata')->format('d-m-Y H:i'),
+            'departure_at_input' => $trip->departure_at?->timezone('Asia/Kolkata')->format('Y-m-d\TH:i'),
             'actual_arrival_at' => $trip->actual_arrival_at?->timezone('Asia/Kolkata')->format('d-m-Y H:i'),
+            'actual_arrival_at_input' => $trip->actual_arrival_at?->timezone('Asia/Kolkata')->format('Y-m-d\TH:i'),
             'expected_end_at' => $trip->expected_end_at?->timezone('Asia/Kolkata')->format('d-m-Y H:i'),
+            'expected_end_at_input' => $trip->expected_end_at?->timezone('Asia/Kolkata')->format('Y-m-d\TH:i'),
             'timing_performance' => $trip->timing_performance?->value,
             'cancelled_at' => $trip->cancelled_at?->timezone('Asia/Kolkata')->format('d-m-Y H:i'),
             'cancellation_remark' => $trip->cancellation_remark,
@@ -991,6 +1028,8 @@ class TripController extends Controller
             $combinedFreight = bcadd($combinedFreight, number_format((float) $row->freight_total, 2, '.', ''), 2);
         }
 
+        $podAttachments = $this->lrPodAttachments($lr, $company, $branch);
+
         return [
             'trip' => [
                 'id' => $trip->id,
@@ -998,9 +1037,12 @@ class TripController extends Controller
                 'trip_type' => $trip->trip_type ?? 'one_way',
                 'lorry_receipt_id' => $trip->lorry_receipt_id,
                 'lr_number' => $lr?->lr_number,
+                'lr_date' => $lr?->lr_date?->format('d-m-Y'),
                 'lr_status' => $lr?->status?->value,
                 'lr_status_label' => $lr?->status?->label(),
                 'next_lr_status' => $nextLrStatus,
+                'has_pod' => $podAttachments !== [],
+                'pod_count' => count($podAttachments),
                 'customer_name' => $lr?->billingCustomer?->name,
                 'from_station_name' => $lr?->fromStation?->name,
                 'to_station_name' => $lr?->toStation?->name,
@@ -1014,12 +1056,19 @@ class TripController extends Controller
                 'planned_starting_odometer' => $trip->planned_starting_odometer !== null ? (string) $trip->planned_starting_odometer : null,
                 'expected_distance' => $trip->expected_distance !== null ? (string) $trip->expected_distance : null,
                 'planned_diesel_liters' => $trip->planned_diesel_liters !== null ? (string) $trip->planned_diesel_liters : null,
+                'diesel_rate_per_liter' => $this->freightPresentation->presentAmount($trip->diesel_rate_per_liter, $maySeeFreight),
                 'diesel_budget' => $this->freightPresentation->presentAmount($trip->diesel_budget, $maySeeFreight),
                 'planned_mileage_km_per_liter' => $trip->planned_mileage_km_per_liter !== null ? (string) $trip->planned_mileage_km_per_liter : null,
                 'planned_driver_advance' => $this->freightPresentation->presentAmount($trip->planned_driver_advance, $maySeeFreight),
+                'start_at' => $trip->start_at?->timezone($timezone)->format('d-m-Y H:i') ?? $lr?->lr_date?->format('d-m-Y'),
+                'start_at_input' => ($trip->start_at?->timezone($timezone)->format('Y-m-d\TH:i'))
+                    ?? ($lr?->lr_date !== null ? $lr->lr_date->format('Y-m-d').'T09:00' : null),
                 'departure_at' => $trip->departure_at?->timezone($timezone)->format('d-m-Y H:i'),
+                'departure_at_input' => $trip->departure_at?->timezone($timezone)->format('Y-m-d\TH:i'),
                 'actual_arrival_at' => $trip->actual_arrival_at?->timezone($timezone)->format('d-m-Y H:i'),
+                'actual_arrival_at_input' => $trip->actual_arrival_at?->timezone($timezone)->format('Y-m-d\TH:i'),
                 'expected_end_at' => $trip->expected_end_at?->timezone($timezone)->format('d-m-Y H:i'),
+                'expected_end_at_input' => $trip->expected_end_at?->timezone($timezone)->format('Y-m-d\TH:i'),
                 'timing_performance' => $trip->timing_performance?->value,
                 'pickup_count' => $trip->pickups->count(),
                 'drop_count' => $trip->drops->count(),
@@ -1102,7 +1151,54 @@ class TripController extends Controller
                     'can_delete' => $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_EDIT, $company, $branch),
                 ],
             ),
+            'lrDocumentDrawer' => $lr === null ? null : $this->documentDrawerPayload(
+                $actor,
+                $company,
+                $branch,
+                DocumentParentTypes::LORRY_RECEIPT,
+                $lr->id,
+                $this->documents,
+                [
+                    'can_create' => $this->authorizer->allowsCustomer($actor, PermissionCodes::LR_EDIT, $company, $branch),
+                    'can_edit' => $this->authorizer->allowsCustomer($actor, PermissionCodes::LR_EDIT, $company, $branch),
+                    'can_delete' => $this->authorizer->allowsCustomer($actor, PermissionCodes::LR_DELETE, $company, $branch),
+                ],
+            ),
+            'podAttachments' => $podAttachments,
         ];
+    }
+
+    /**
+     * @return list<array{id: string, label: string|null, document_number: string|null, file_name: string|null, download_url: string}>
+     */
+    private function lrPodAttachments(?LorryReceipt $lr, Company $company, Branch $branch): array
+    {
+        if ($lr === null) {
+            return [];
+        }
+
+        $attachments = DocumentAttachment::query()
+            ->where('company_id', $company->id)
+            ->where('parent_type', DocumentParentTypes::LORRY_RECEIPT)
+            ->where('parent_id', $lr->id)
+            ->where('document_type', DocumentTypeCatalog::POD)
+            ->where('is_current', true)
+            ->whereNull('deleted_at')
+            ->with('storedFile')
+            ->orderByDesc('created_at')
+            ->get();
+
+        return array_values($attachments->map(fn (DocumentAttachment $attachment): array => [
+            'id' => $attachment->id,
+            'label' => $attachment->label,
+            'document_number' => $attachment->document_number,
+            'file_name' => $attachment->storedFile?->original_name,
+            'download_url' => route('branch.documents.download', [
+                'company' => $company,
+                'branch' => $branch,
+                'attachment' => $attachment,
+            ], absolute: false),
+        ])->all());
     }
 
     /**

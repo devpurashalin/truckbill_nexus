@@ -1,12 +1,5 @@
 import { Form, Head, Link, router, usePage } from '@inertiajs/react';
-import {
-    CalendarDays,
-    History,
-    Plus,
-    RefreshCw,
-    UserMinus,
-    UserPlus,
-} from 'lucide-react';
+import { History, Plus, RefreshCw, UserMinus, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import {
     AppIndexFilters,
@@ -27,11 +20,6 @@ import {
     VehicleDriverRemoveModal,
     type DriverAssignmentVehicleOption,
 } from '@/components/masters/vehicle-driver-assignment-modal';
-import {
-    AttendanceExceptionDialog,
-    AttendanceResetDialog,
-    type AttendanceTarget,
-} from '@/components/masters/vehicle-driver-attendance-dialogs';
 import type { PartyOption } from '@/components/searchable-party-select';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -64,41 +52,22 @@ type RegisterRow = {
     vehicle_url: string;
 };
 
-type AttendanceRow = AttendanceTarget & {
-    primary_driver_contact: string | null;
-    attendance_id: string | null;
-    can_mark: boolean;
-};
-
 const DRIVER_ADVANCE_FORM_ID = 'driver-advance-entry-form';
 
 type Props = {
     company: { id: string; name: string; status: string };
     branch: { id: string; name: string; status: string };
-    filters: { q: string; status: string; date: string };
+    defaultDate: string;
+    filters: { q: string; status: string };
     permissions: {
         can_assign: boolean;
         can_remove: boolean;
-        can_mark_attendance: boolean;
         can_record_advance?: boolean;
         can_view_freight?: boolean;
         can_create_party: boolean;
         can_create_vehicle: boolean;
     };
     rows: RegisterRow[];
-    attendance: {
-        date: string;
-        summary: {
-            total: number;
-            present: number;
-            absent: number;
-            substitute: number;
-            no_work_day: number;
-            unassigned: number;
-        };
-        busy_driver_ids: Record<string, string>;
-        rows: AttendanceRow[];
-    };
     driverAdvanceSummary?: {
         entries: Array<{
             id: string;
@@ -127,7 +96,6 @@ type Props = {
     urls: {
         index: string;
         assign_base: string;
-        attendance_mark: string;
         driver_advance_store?: string;
         parties_options: string;
         parties_store: string;
@@ -146,27 +114,12 @@ function assignmentBadge(status: RegisterRow['assignment_status']) {
     return <Badge variant="destructive">Unassigned</Badge>;
 }
 
-function attendanceBadge(status: AttendanceRow['status']) {
-    switch (status) {
-        case 'present':
-            return <Badge variant="secondary">Present (Assigned)</Badge>;
-        case 'substitute':
-            return <Badge variant="default">Absent · Substitute</Badge>;
-        case 'absent':
-            return <Badge variant="destructive">Absent</Badge>;
-        case 'no_work_day':
-            return <Badge variant="outline">No Work Day</Badge>;
-        default:
-            return <Badge variant="outline">Unassigned</Badge>;
-    }
-}
-
 export default function VehicleDriversIndex({
     branch,
+    defaultDate,
     filters,
     permissions,
     rows,
-    attendance,
     driverAdvanceSummary,
     bankCashAccounts = [],
     driverOptions,
@@ -179,7 +132,6 @@ export default function VehicleDriversIndex({
 
     const [q, setQ] = useState(filters.q);
     const [status, setStatus] = useState(filters.status);
-    const [attendanceDate, setAttendanceDate] = useState(attendance.date);
 
     const [assignModalOpen, setAssignModalOpen] = useState(false);
     const [assignTarget, setAssignTarget] = useState<{
@@ -192,16 +144,13 @@ export default function VehicleDriversIndex({
     }>({ vehicle: null, mode: 'assign' });
 
     const [removeTarget, setRemoveTarget] = useState<RegisterRow | null>(null);
-    const [attendanceTarget, setAttendanceTarget] =
-        useState<AttendanceRow | null>(null);
-    const [resetTarget, setResetTarget] = useState<AttendanceRow | null>(null);
 
     const [advanceReview, setAdvanceReview] = useState<DriverAdvanceReview>({
         driverName: '',
         entryType: 'advance',
         amount: '',
         accountName: null,
-        entryDate: attendance.date,
+        entryDate: defaultDate,
         currentNetBalance: null,
     });
     const advanceConfirmation = useFormConfirmation(
@@ -228,13 +177,12 @@ export default function VehicleDriversIndex({
         },
     );
 
-    const applyFilters = (nextDate?: string) => {
+    const applyFilters = () => {
         router.get(
             urls.index,
             {
                 q: q.trim() || undefined,
                 status: status || undefined,
-                date: (nextDate ?? attendanceDate) || undefined,
             },
             { preserveState: true, replace: true },
         );
@@ -506,143 +454,6 @@ export default function VehicleDriversIndex({
                     </div>
                 </AppIndexListCard>
 
-                <div className="mt-6">
-                    <AppIndexListCard
-                        title={`Daily Driver Attendance (${formatDisplayDate(attendance.date)})`}
-                        toolbar={
-                            <div className="flex flex-wrap items-center gap-2">
-                                <CalendarDays className="size-4 text-muted-foreground" />
-                                <Input
-                                    type="date"
-                                    aria-label="Attendance date"
-                                    value={attendanceDate}
-                                    onChange={(e) => {
-                                        setAttendanceDate(e.target.value);
-                                        applyFilters(e.target.value);
-                                    }}
-                                    className="h-8 w-auto text-xs"
-                                />
-                            </div>
-                        }
-                    >
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-muted/20 px-4 py-3 text-xs">
-                            <p className="text-muted-foreground">
-                                Assigned primary drivers are automatically
-                                counted as <strong>Present</strong> unless an
-                                exception (Absent, Substitute, or No Work Day)
-                                is marked.
-                            </p>
-                            <div className="flex flex-wrap gap-2">
-                                <Badge variant="secondary">
-                                    Present: {attendance.summary.present}
-                                </Badge>
-                                <Badge variant="destructive">
-                                    Absent: {attendance.summary.absent}
-                                </Badge>
-                                <Badge variant="default">
-                                    Substitutes: {attendance.summary.substitute}
-                                </Badge>
-                                <Badge variant="outline">
-                                    No Work: {attendance.summary.no_work_day}
-                                </Badge>
-                            </div>
-                        </div>
-
-                        <div className="overflow-x-auto">
-                            <table className="app-index-table min-w-full">
-                                <thead>
-                                    <tr>
-                                        <th>Vehicle</th>
-                                        <th>Primary Driver</th>
-                                        <th>Active Trip</th>
-                                        <th>Attendance Status</th>
-                                        <th>Substitute Driver</th>
-                                        <th>Remarks</th>
-                                        <th className="text-center">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {attendance.rows.length === 0 ? (
-                                        <tr>
-                                            <td colSpan={7}>
-                                                <p className="app-index-empty">
-                                                    No Own Vehicles available
-                                                    for attendance on this date.
-                                                </p>
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        attendance.rows.map((row) => (
-                                            <tr key={row.vehicle_id}>
-                                                <td className="font-medium">
-                                                    {row.registration_number}
-                                                </td>
-                                                <td>
-                                                    {row.primary_driver_name ??
-                                                        '—'}
-                                                </td>
-                                                <td>
-                                                    {row.active_trip_lr ?? '—'}
-                                                </td>
-                                                <td>
-                                                    {attendanceBadge(
-                                                        row.status,
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    {row.temporary_driver_name ??
-                                                        '—'}
-                                                </td>
-                                                <td className="max-w-[14rem] truncate">
-                                                    {row.remarks ?? '—'}
-                                                </td>
-                                                <td>
-                                                    <div className="flex flex-wrap items-center justify-center gap-1.5">
-                                                        {permissions.can_mark_attendance &&
-                                                        row.can_mark ? (
-                                                            <Button
-                                                                type="button"
-                                                                size="sm"
-                                                                variant="outline"
-                                                                className="h-7 px-2 text-xs"
-                                                                onClick={() =>
-                                                                    setAttendanceTarget(
-                                                                        row,
-                                                                    )
-                                                                }
-                                                            >
-                                                                {row.attendance_id
-                                                                    ? 'Edit Exception'
-                                                                    : 'Mark Exception'}
-                                                            </Button>
-                                                        ) : null}
-                                                        {permissions.can_mark_attendance &&
-                                                        row.attendance_id ? (
-                                                            <Button
-                                                                type="button"
-                                                                size="sm"
-                                                                variant="ghost"
-                                                                className="h-7 px-2 text-xs"
-                                                                onClick={() =>
-                                                                    setResetTarget(
-                                                                        row,
-                                                                    )
-                                                                }
-                                                            >
-                                                                Reset to Present
-                                                            </Button>
-                                                        ) : null}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
-                                </tbody>
-                            </table>
-                        </div>
-                    </AppIndexListCard>
-                </div>
-
                 {permissions.can_view_freight && driverAdvanceSummary ? (
                     <div className="mt-6">
                         <AppIndexListCard
@@ -848,7 +659,7 @@ export default function VehicleDriversIndex({
                 partiesOptionsUrl={urls.parties_options}
                 partiesStoreUrl={urls.parties_store}
                 canCreateParty={permissions.can_create_party}
-                defaultDate={attendance.date}
+                defaultDate={defaultDate}
                 mode={assignTarget.mode}
             />
 
@@ -863,29 +674,9 @@ export default function VehicleDriversIndex({
                     removeUrl={removeTarget.remove_url}
                     registrationNumber={removeTarget.registration_number}
                     driverName={removeTarget.driver_name ?? 'Primary Driver'}
-                    defaultDate={attendance.date}
+                    defaultDate={defaultDate}
                 />
             ) : null}
-
-            <AttendanceExceptionDialog
-                target={attendanceTarget}
-                onClose={() => setAttendanceTarget(null)}
-                attendanceDate={attendance.date}
-                markUrl={urls.attendance_mark}
-                driverOptions={driverOptions}
-                busyDriverIds={attendance.busy_driver_ids}
-                partiesOptionsUrl={urls.parties_options}
-                partiesStoreUrl={
-                    permissions.can_create_party
-                        ? urls.parties_store
-                        : undefined
-                }
-            />
-            <AttendanceResetDialog
-                target={resetTarget}
-                onClose={() => setResetTarget(null)}
-                attendanceDate={attendance.date}
-            />
         </>
     );
 }

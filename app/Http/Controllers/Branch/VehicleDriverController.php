@@ -10,8 +10,6 @@ use App\Domains\Master\Support\MasterAccess;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\OwnFleet\Driver\DriverAdvanceService;
 use App\Domains\OwnFleet\Driver\VehicleDriverAssignmentService;
-use App\Domains\OwnFleet\Driver\VehicleDriverAttendanceService;
-use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
@@ -28,12 +26,11 @@ use App\Models\VehicleDriverAssignment;
 use App\Support\Presentation\FreightAmountPresentation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * OwnFleet Vehicle Drivers register, assignment history, and exception attendance.
+ * OwnFleet Vehicle Drivers register, primary assignment history, and advances.
  */
 class VehicleDriverController extends Controller
 {
@@ -45,7 +42,6 @@ class VehicleDriverController extends Controller
         private readonly CompanyAccessService $access,
         private readonly PermissionAuthorizer $authorizer,
         private readonly VehicleDriverAssignmentService $assignments,
-        private readonly VehicleDriverAttendanceService $attendance,
         ?CompanyCapabilityResolver $capabilities = null,
     ) {
         $this->capabilities = $capabilities ?? app(CompanyCapabilityResolver::class);
@@ -58,7 +54,7 @@ class VehicleDriverController extends Controller
 
         $q = $request->string('q')->toString();
         $status = $request->string('status')->toString();
-        $attendanceDate = $request->string('date')->toString() ?: null;
+        $defaultDate = $this->companyToday($company);
 
         $rows = $this->assignments->registerRows(
             company: $company,
@@ -66,8 +62,6 @@ class VehicleDriverController extends Controller
             query: $q !== '' ? $q : null,
             status: $status !== '' ? $status : null,
         );
-
-        $attendanceOverview = $this->attendance->dailyOverview($company, $branch, $attendanceDate);
 
         $driverOptions = app(PartyOptionQuery::class)->forRoles(
             $company,
@@ -90,7 +84,6 @@ class VehicleDriverController extends Controller
             ])->values()->all();
 
         $canMutateDrivers = $this->canMutate($actor, $company, $branch, CompanyCapabilities::OWNFLEET_VEHICLE_DRIVERS);
-        $canMarkAttendance = $this->canMutate($actor, $company, $branch, CompanyCapabilities::OWNFLEET_DRIVER_ATTENDANCE);
 
         $canViewAdvances = (int) $actor->id === (int) $company->owner_user_id
             || $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_VIEW, $company, $branch);
@@ -113,15 +106,14 @@ class VehicleDriverController extends Controller
         return Inertia::render('branch/masters/vehicle-drivers/index', [
             'company' => $this->companyPayload($company),
             'branch' => $this->branchPayload($branch),
+            'defaultDate' => $defaultDate,
             'filters' => [
                 'q' => $q,
                 'status' => $status,
-                'date' => $attendanceOverview['date'],
             ],
             'permissions' => [
                 'can_assign' => $canMutateDrivers,
                 'can_remove' => $canMutateDrivers,
-                'can_mark_attendance' => $canMarkAttendance,
                 'can_record_advance' => $canMutateDrivers
                     && ((int) $actor->id === (int) $company->owner_user_id
                         || $this->authorizer->allowsCustomer($actor, PermissionCodes::TRIP_EDIT, $company, $branch)),
@@ -137,14 +129,6 @@ class VehicleDriverController extends Controller
                 'history_url' => route('branch.vehicle-drivers.history', [$row['vehicle_id']], absolute: false),
                 'vehicle_url' => route('branch.vehicles.show', [$row['vehicle_id']], absolute: false),
             ]), $rows),
-            'attendance' => [
-                'date' => $attendanceOverview['date'],
-                'summary' => $attendanceOverview['summary'],
-                'busy_driver_ids' => $attendanceOverview['busy_driver_ids'],
-                'rows' => array_map(fn (array $row): array => array_merge($row, [
-                    'clear_url' => route('branch.vehicle-drivers.attendance.clear', [$row['vehicle_id']], absolute: false),
-                ]), $attendanceOverview['rows']),
-            ],
             'driverAdvanceSummary' => $driverAdvanceSummary,
             'bankCashAccounts' => $bankCashAccounts,
             'driverOptions' => $driverOptions,
@@ -152,7 +136,6 @@ class VehicleDriverController extends Controller
             'urls' => [
                 'index' => route('branch.vehicle-drivers.index', absolute: false),
                 'assign_base' => '/vehicle-drivers',
-                'attendance_mark' => route('branch.vehicle-drivers.attendance.mark', absolute: false),
                 'driver_advance_store' => route('branch.driver-advances.store', absolute: false),
                 'parties_options' => route('branch.parties.options', absolute: false),
                 'parties_store' => route('branch.parties.store', absolute: false),
@@ -273,37 +256,6 @@ class VehicleDriverController extends Controller
         );
 
         return back()->with('success', 'Primary Driver removed. Assignment history preserved.');
-    }
-
-    public function markAttendance(Request $request, Company $company, Branch $branch): RedirectResponse
-    {
-        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-
-        $validated = $request->validate([
-            'vehicle_id' => ['required', 'uuid'],
-            'attendance_date' => ['required', 'date'],
-            'status' => ['required', Rule::enum(DriverAttendanceStatus::class)],
-            'temporary_driver_party_id' => ['nullable', 'uuid'],
-            'remarks' => ['nullable', 'string', 'max:1000'],
-        ]);
-
-        $this->attendance->mark($actor, $company, $branch, $validated);
-
-        return back()->with('success', 'Driver attendance updated.');
-    }
-
-    public function clearAttendance(Request $request, Vehicle $vehicle, Company $company, Branch $branch): RedirectResponse
-    {
-        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
-        $this->assertVehicle($company, $branch, $vehicle);
-
-        $validated = $request->validate([
-            'attendance_date' => ['required', 'date'],
-        ]);
-
-        $this->attendance->clear($actor, $company, $branch, $vehicle, (string) $validated['attendance_date']);
-
-        return back()->with('success', 'Attendance exception cleared (Present by assignment).');
     }
 
     private function assertCanView(User $actor, Company $company, Branch $branch): void

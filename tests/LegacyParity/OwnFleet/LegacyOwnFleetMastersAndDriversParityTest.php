@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * OwnFleet Parity Batch 2 — Masters, Vehicles, Tyre Layouts, Drivers, Assignments & Attendance Exceptions.
+ * OwnFleet Parity Batch 2 — Masters, Vehicles, Tyre Layouts, Drivers & Assignments.
  *
  * Covers executable legacy OwnFleet scenarios across:
  * - CustomerAndBrokerTenantSharingTest.php (LEG-OWN-00646..00647)
@@ -21,8 +21,6 @@ declare(strict_types=1);
  * - TripExpenseTypeManagementTest.php (LEG-OWN-00824..00836)
  * - VehicleManagementTest.php (LEG-OWN-00648..00653, 00656..00662, 00665..00666)
  * - DriverManagementModuleTest.php (LEG-OWN-00759..00760, 00762..00764, 00766..00771, 00773..00777, 00783..00789)
- * - AttendancePhaseOneTest.php (LEG-OWN-00975, 00981..00988, 00994..00995)
- * - AttendanceExceptionFlowTest.php (LEG-OWN-00924, 00926, 00928, 00933..00936)
  * - DriverAdvanceLedgerTest.php (LEG-OWN-00735..00736)
  * - PhaseOneCloseTest.php (LEG-OWN-00844..00845, 00848..00850, 00853, 00855..00856, 00858)
  */
@@ -47,8 +45,6 @@ use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\Master\Vehicle\VehicleService;
 use App\Domains\OwnFleet\Driver\DriverAdvanceService;
 use App\Domains\OwnFleet\Driver\VehicleDriverAssignmentService;
-use App\Domains\OwnFleet\Driver\VehicleDriverAttendanceService;
-use App\Domains\OwnFleet\Enums\DriverAttendanceStatus;
 use App\Domains\OwnFleet\Trip\OwnFleetOperationalOverview;
 use App\Domains\OwnFleet\Trip\TripService;
 use App\Domains\Rbac\Enums\PermissionDomain;
@@ -68,13 +64,11 @@ use App\Models\Station;
 use App\Models\User;
 use App\Models\Vehicle;
 use App\Models\VehicleDriverAssignment;
-use App\Models\VehicleDriverAttendance;
 use App\Support\Tenant\TenantContextHolder;
 use Carbon\CarbonImmutable;
 use Database\Seeders\IndiaGeographySeeder;
 use Database\Seeders\RbacSeeder;
 use Database\Seeders\SubscriptionCatalogueSeeder;
-use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -692,96 +686,6 @@ test('[LEG-OWN-00759..00760, 00762..00764, 00767..00771, 00773..00775, 00777, 00
         ->toThrow(ValidationException::class);
     $bounded = $assignments->assignPrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truckB, $limitedDriver->id, '2026-07-16', '2026-07-19');
     expect($bounded->assigned_to?->toDateString())->toBe('2026-07-19');
-});
-
-test('[LEG-OWN-00924, 00926, 00928, 00933..00936, 00975, 00981..00988, 00994..00995] driver attendance exceptions handle implicit present, substitute availability, trip busy checks, and roles', function () {
-    $ctx = tripWorkspace();
-    $assignments = app(VehicleDriverAssignmentService::class);
-    $attendance = app(VehicleDriverAttendanceService::class);
-    $today = CarbonImmutable::now('Asia/Kolkata')->toDateString();
-
-    $assignments->assignPrimaryDriver(
-        $ctx['member'],
-        $ctx['company'],
-        $ctx['branch'],
-        $ctx['vehicle'],
-        $ctx['primaryDriver']->id,
-        CarbonImmutable::now('Asia/Kolkata')->subDays(10)->toDateString(),
-    );
-
-    // Implicit Present appears in dailyOverview before marking any exception.
-    $overview = $attendance->dailyOverview($ctx['company'], $ctx['branch'], $today);
-    expect($overview['summary']['present'])->toBeGreaterThanOrEqual(1);
-
-    // Posting PRESENT explicitly is rejected (exceptions-only model).
-    expect(fn () => $attendance->mark($ctx['member'], $ctx['company'], $ctx['branch'], [
-        'vehicle_id' => $ctx['vehicle']->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::Present->value,
-    ]))->toThrow(ValidationException::class);
-
-    // Absent with substitute driver marks vehicle exception for that day only and tracks substitute in busy_driver_ids.
-    $marked = $attendance->mark($ctx['member'], $ctx['company'], $ctx['branch'], [
-        'vehicle_id' => $ctx['vehicle']->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::Absent->value,
-        'temporary_driver_party_id' => $ctx['substituteDriver']->id,
-        'remarks' => 'Personal leave',
-    ]);
-    expect($marked->temporary_driver_party_id)->toBe($ctx['substituteDriver']->id);
-
-    $absentOverview = $attendance->dailyOverview($ctx['company'], $ctx['branch'], $today);
-    expect($absentOverview['summary']['absent'])->toBeGreaterThanOrEqual(1)
-        ->and($absentOverview['busy_driver_ids'])->toHaveKey($ctx['substituteDriver']->id);
-
-    // Same driver cannot simultaneously act as substitute on another Own truck for the same day.
-    $truckType = OwnerCatalogueItem::query()->where('owner_user_id', $ctx['owner']->id)->where('catalogue_type', OwnerCatalogueType::TruckType->value)->firstOrFail();
-    $layout = OwnerTyreLayout::query()->where('owner_user_id', $ctx['owner']->id)->firstOrFail();
-    $truck2 = Vehicle::query()->create([
-        'company_id' => $ctx['company']->id,
-        'registration_number' => 'MH12ATT0002',
-        'is_active' => true,
-        'ownership' => VehicleOwnership::Own->value,
-        'truck_type_id' => $truckType->id,
-        'tyre_layout_id' => $layout->id,
-    ]);
-    $secondDriver = app(PartyService::class)->create($ctx['member'], $ctx['company'], null, [
-        'name' => 'Second Truck Driver',
-        'contact_number' => '9810002222',
-    ], [[
-        'role' => PartyRoleType::Driver->value,
-        'attributes' => ['driver_type' => 'permanent', 'license_number' => 'MH12ATT2222', 'joining_date' => '2026-01-01'],
-    ]], 'Second driver');
-    $assignments->assignPrimaryDriver($ctx['member'], $ctx['company'], $ctx['branch'], $truck2, $secondDriver->id, CarbonImmutable::now('Asia/Kolkata')->subDays(5)->toDateString());
-
-    expect(fn () => $attendance->mark($ctx['member'], $ctx['company'], $ctx['branch'], [
-        'vehicle_id' => $truck2->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::Absent->value,
-        'temporary_driver_party_id' => $ctx['substituteDriver']->id,
-    ]))->toThrow(ValidationException::class);
-
-    // Driver on an active open Trip appears in busy_driver_ids and is blocked as substitute.
-    $openTrip = tripCreatePendingTrip($ctx);
-    $busyOverview = $attendance->dailyOverview($ctx['company'], $ctx['branch'], $today);
-    expect($busyOverview['busy_driver_ids'])->toHaveKey($openTrip->driver_party_id);
-    expect(fn () => $attendance->mark($ctx['member'], $ctx['company'], $ctx['branch'], [
-        'vehicle_id' => $truck2->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::Absent->value,
-        'temporary_driver_party_id' => $openTrip->driver_party_id,
-    ]))->toThrow(ValidationException::class);
-
-    // Viewer cannot mutate attendance.
-    expect(fn () => $attendance->mark($ctx['viewer'], $ctx['company'], $ctx['branch'], [
-        'vehicle_id' => $ctx['vehicle']->id,
-        'attendance_date' => $today,
-        'status' => DriverAttendanceStatus::NoWorkDay->value,
-    ]))->toThrow(AuthorizationException::class);
-
-    // Clear restores implicit present and clears exception row.
-    $attendance->clear($ctx['member'], $ctx['company'], $ctx['branch'], $ctx['vehicle'], $today);
-    expect(VehicleDriverAttendance::query()->whereKey($marked->id)->whereNull('deleted_at')->exists())->toBeFalse();
 });
 
 test('[LEG-OWN-00735..00736, 00844..00845, 00848..00850, 00853, 00855..00856, 00858] driver advances and OwnFleet operational dashboard summary return live counts and balances', function () {

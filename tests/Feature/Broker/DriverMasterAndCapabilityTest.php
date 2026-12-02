@@ -213,8 +213,6 @@ test('broker-only subscriber gets driver master and party quick add while ownfle
 
     actAsDriverOperator($ctx);
     $this->get(route('branch.vehicle-drivers.index'))->assertForbidden();
-    actAsDriverOperator($ctx);
-    $this->post(route('branch.vehicle-drivers.attendance.mark'), [])->assertForbidden();
 
     // Soft-delete driver with mandatory audit remark returns to Driver Master
     actAsDriverOperator($ctx);

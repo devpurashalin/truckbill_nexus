@@ -42,8 +42,6 @@ final class PartyRoleDependencyGuard
         ['table' => 'trips', 'column' => 'substitute_driver_party_id', 'roles' => ['driver'], 'label' => 'trips'],
         ['table' => 'vehicles', 'column' => 'primary_driver_party_id', 'roles' => ['driver'], 'label' => 'vehicles (driver)'],
         ['table' => 'vehicle_driver_assignments', 'column' => 'driver_party_id', 'roles' => ['driver'], 'label' => 'vehicle driver assignments'],
-        ['table' => 'vehicle_driver_attendances', 'column' => 'primary_driver_party_id', 'roles' => ['driver'], 'label' => 'driver attendance'],
-        ['table' => 'vehicle_driver_attendances', 'column' => 'temporary_driver_party_id', 'roles' => ['driver'], 'label' => 'driver attendance'],
         ['table' => 'driver_advance_entries', 'column' => 'driver_party_id', 'roles' => ['driver'], 'label' => 'driver advances'],
         ['table' => 'partload_challans', 'column' => 'driver_party_id', 'roles' => ['driver'], 'label' => 'partload challans'],
         ['table' => 'partload_main_challans', 'column' => 'driver_party_id', 'roles' => ['driver'], 'label' => 'main challans'],

@@ -522,6 +522,7 @@ final class TripService
                     'status' => TripStatus::InProgress,
                     'starting_odometer' => $starting,
                     'departure_at' => $departure,
+                    'start_at' => $locked->start_at ?? $departure,
                 ])->save();
 
                 $this->audit->write(
@@ -541,7 +542,8 @@ final class TripService
     /**
      * @param  array{
      *     ending_odometer?: string|float|int|null,
-     *     actual_arrival_at?: string|null
+     *     actual_arrival_at?: string|null,
+     *     expected_end_at?: string|null
      * }  $payload
      */
     public function complete(Trip $trip, User $actor, array $payload): Trip
@@ -559,9 +561,12 @@ final class TripService
         $arrival = filled($payload['actual_arrival_at'] ?? null)
             ? $this->parseCompanyLocalDateTime((string) $payload['actual_arrival_at'], $timezone)
             : CarbonImmutable::now($timezone)->utc();
+        $expectedEndOverride = filled($payload['expected_end_at'] ?? null)
+            ? $this->parseCompanyLocalDateTime((string) $payload['expected_end_at'], $timezone)
+            : null;
 
-        return $this->auditedTransaction->run(function () use ($trip, $company, $branch, $ending, $arrival, $timezone): Trip {
-            return $this->withTenant($company, $branch, function () use ($trip, $ending, $arrival, $timezone): Trip {
+        return $this->auditedTransaction->run(function () use ($trip, $company, $branch, $ending, $arrival, $expectedEndOverride, $timezone): Trip {
+            return $this->withTenant($company, $branch, function () use ($trip, $ending, $arrival, $expectedEndOverride, $timezone): Trip {
                 $locked = Trip::query()->whereKey($trip->id)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
 
                 if ($locked->status !== TripStatus::InProgress) {
@@ -581,6 +586,11 @@ final class TripService
                             'actual_arrival_at' => 'Actual arrival date and time cannot be earlier than departure date and time.',
                         ]);
                     }
+                    if ($expectedEndOverride !== null && $expectedEndOverride->lt($departureUtc)) {
+                        throw ValidationException::withMessages([
+                            'expected_end_at' => 'End date cannot be earlier than trip start date.',
+                        ]);
+                    }
                 }
 
                 if (bccomp($ending, $this->storedDecimal($locked->starting_odometer, 1), 1) !== 1) {
@@ -591,14 +601,16 @@ final class TripService
 
                 $this->movements()->assertCompletionReconciliation($locked);
 
+                $effectiveExpectedEnd = $expectedEndOverride ?? $locked->expected_end_at;
                 $distance = bcsub($ending, $this->storedDecimal($locked->starting_odometer, 1), 1);
-                $timing = $this->classifyTiming($locked->expected_end_at, $arrival, $timezone);
+                $timing = $this->classifyTiming($effectiveExpectedEnd, $arrival, $timezone);
 
                 $before = $locked->toArray();
                 $locked->forceFill([
                     'status' => TripStatus::Completed,
                     'ending_odometer' => $ending,
                     'actual_arrival_at' => $arrival,
+                    'expected_end_at' => $effectiveExpectedEnd,
                     'trip_distance' => $distance,
                     'timing_performance' => $timing,
                 ])->save();

@@ -347,7 +347,6 @@ $makeExpiredOrGrace('${COMPANIES.graceSub}', true);
         $truck1 = Vehicle::query()->where('company_id', $ofCo->id)->where('registration_number', 'MH12OF0001')->first();
         if ($truck1 !== null) {
             \\App\\Models\\VehicleDriverAssignment::query()->where('vehicle_id', $truck1->id)->forceDelete();
-            \\App\\Models\\VehicleDriverAttendance::query()->where('vehicle_id', $truck1->id)->forceDelete();
             $truck1->forceFill(['primary_driver_party_id' => null])->save();
         }
         $cust = Party::query()->where('company_id', $ofCo->id)->where('name', 'E2E Billing Customer')->first();
@@ -621,7 +620,7 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
         ).toHaveCount(0);
     });
 
-    test('OwnFleet Vehicle Driver assignment, replacement history, attendance, conditional Party fields, and OwnFleet Bilty substitute driver', async ({
+    test('OwnFleet Vehicle Driver assignment, replacement history, conditional Party fields, and OwnFleet Bilty substitute driver', async ({
         page,
     }) => {
         test.setTimeout(180_000);
@@ -734,28 +733,6 @@ test.describe('Mandatory indicators, Vehicle Drivers, and Subscription Entitleme
             page.getByText('Primary Driver Assignment', { exact: true }),
         ).toBeVisible();
         await expect(page.getByText('E2E Driver Gamma').first()).toBeVisible();
-
-        // Attendance mark Absent + Substitute, then Reset to Present
-        await page.goto('/vehicle-drivers', { waitUntil: 'networkidle' });
-        const attRow = page
-            .locator('table')
-            .nth(1)
-            .locator('tbody tr')
-            .filter({ hasText: 'MH12OF0001' })
-            .first();
-        await attRow.getByRole('button', { name: 'Mark Exception' }).click();
-        await selectComboboxItem(
-            page,
-            'att_substitute_driver',
-            'E2E Driver Sub',
-        );
-        await page.getByRole('button', { name: 'Save Attendance' }).click();
-        await expect(attRow).toContainText('Absent · Substitute');
-        await expect(attRow).toContainText('E2E Driver Sub');
-
-        await attRow.getByRole('button', { name: 'Reset to Present' }).click();
-        await page.getByTestId('confirmation-confirm').click();
-        await expect(attRow).toContainText('Present (Assigned)');
 
         // OwnFleet Bilty: select MH12OF0001 -> auto-displays E2E Driver Gamma, toggle substitute -> creates Trip with E2E Driver Sub while keeping permanent driver intact
         await page.goto('/lorry-receipts/create', { waitUntil: 'networkidle' });

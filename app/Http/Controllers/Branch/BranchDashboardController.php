@@ -134,7 +134,7 @@ class BranchDashboardController extends Controller
                 'key' => 'vehicle_drivers',
                 'label' => 'Vehicle Drivers',
                 'href' => route('branch.vehicle-drivers.index', absolute: false),
-                'description' => 'OwnFleet primary driver assignments and daily attendance',
+                'description' => 'OwnFleet primary driver assignments and driver advances',
             ];
         }
 
