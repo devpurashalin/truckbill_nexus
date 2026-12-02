@@ -139,4 +139,38 @@ class AccountingReportController extends Controller
             ],
         ]);
     }
+
+    public function cashFlow(Request $request, Company $company, Branch $branch): Response
+    {
+        $actor = $this->activateBranchPanel($request, $company, $branch, $this->access);
+        $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW);
+        $this->workspace->bootstrap($company);
+
+        $from = $request->string('from_date')->toString() ?: null;
+        $to = $request->string('to_date')->toString() ?: null;
+        $report = $this->workspace->cashFlow($company, $from, $to, $branch);
+
+        $ledgers = array_map(fn (array $row): array => [
+            ...$row,
+            'ledger_url' => route('branch.accounting.ledgers.show', [
+                'glLedger' => $row['ledger_id'],
+                'from_date' => $report['from_date'],
+                'to_date' => $report['to_date'],
+            ], absolute: false),
+        ], $report['ledgers']);
+
+        return Inertia::render('accounting/reports/cash-flow', [
+            'filters' => [
+                'from_date' => $report['from_date'],
+                'to_date' => $report['to_date'],
+            ],
+            'report' => [
+                ...$report,
+                'ledgers' => $ledgers,
+            ],
+            'urls' => [
+                'index' => route('branch.accounting.reports.cash-flow', absolute: false),
+            ],
+        ]);
+    }
 }

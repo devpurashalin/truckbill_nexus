@@ -9,7 +9,8 @@ Updated: 2026-12-02 (local commits; no push)
 | 1           | Operational corrections (TDS UI, Broker Goods Type, Voucher Paid accounts, Bilty POD authority, Invoice Receive Payment, Company `tds_submission_day`) | `00cc507`            |
 | 2           | Company TDS period Open → Locked → Submitted                                                                                                           | `5af4184`            |
 | 3           | Accounting Dashboard KPIs; Account Groups; Financial Years; TDS Periods UI; Bank statement CSV import/match                                            | `4fa3eba`, `7c20f0f` |
-| 4 (partial) | Cost Centres master + voucher-line allocation + Cost Centre Summary                                                                                    | this batch           |
+| 4           | Cost Centres master + voucher-line allocation + Cost Centre Summary; Trial Balance drill-down                                                          | `3243b74`            |
+| 5 (partial) | Cash Flow Statement (Cash/Bank ledgers); ledger statement period totals                                                                                | this batch           |
 
 ## Authoritative surfaces
 
@@ -19,14 +20,14 @@ Updated: 2026-12-02 (local commits; no push)
 - TDS periods: `TdsPeriodService` (locking day = Company `tds_submission_day`)
 - Bank reconciliation: ledger clearing dates + optional CSV statement import (`BankStatementImportService`)
 - Cost Centres: `CostCentreService` (optional `accounting_voucher_lines.cost_centre_id`)
+- Cash Flow: `AccountingWorkspaceService::cashFlow`
 
-## Known remaining gaps (Stages 4–7)
+## Known remaining gaps (Stages 5–7)
 
 - Richer Cost Centre kinds auto-seeded from Branch / Vehicle / Trip
 - Full Tally-style voucher keyboard shortcut matrix polish
 - Dedicated Sales / Purchase / Journal / Payment / Receipt registers as separate routes (Day Book already filters by type)
-- Cash Flow / Funds Flow statements
-- Excel / PDF export packaging for every report
+- Funds Flow statement and export packaging for every report
 - Formal Accounting activation cutover certification pack + browser QA evidence matrix
 
 ## Financial verification posture

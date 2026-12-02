@@ -95,6 +95,7 @@ class AccountingWorkspaceController extends Controller
                 $this->link('trial_balance', 'Trial Balance', 'Closing debit and credit balances per ledger.', route('branch.accounting.reports.trial-balance', absolute: false)),
                 $this->link('profit_and_loss', 'Profit & Loss', 'Income and expenses for a period.', route('branch.accounting.reports.profit-and-loss', absolute: false)),
                 $this->link('balance_sheet', 'Balance Sheet', 'Assets, liabilities and capital as of a date.', route('branch.accounting.reports.balance-sheet', absolute: false)),
+                $this->link('cash_flow', 'Cash Flow', 'Cash and Bank opening, receipts, payments and closing.', route('branch.accounting.reports.cash-flow', absolute: false)),
                 $this->link('cash_book', 'Cash Book', 'Cash ledger movements and running balance.', route('branch.accounting.reports.cash-book', absolute: false)),
                 $this->link('bank_book', 'Bank Book', 'Bank ledger movements and running balance.', route('branch.accounting.reports.bank-book', absolute: false)),
                 $this->link('outstanding', 'Outstanding', 'Receivable and payable control accounts.', route('branch.accounting.reports.outstanding', absolute: false)),

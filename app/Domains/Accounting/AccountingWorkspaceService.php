@@ -327,6 +327,8 @@ final class AccountingWorkspaceService
             'ledger' => $ledger,
             'opening_debit' => $openingDebit,
             'opening_credit' => $openingCredit,
+            'period_debit' => $periodDebit,
+            'period_credit' => $periodCredit,
             'rows' => $rows,
             'unfiltered_count' => $unfilteredCount,
             'is_filtered' => $isFiltered,
@@ -624,6 +626,79 @@ final class AccountingWorkspaceService
             'total_equity' => $totalEquity,
             'net_profit' => $netProfit,
             'balanced' => bccomp($totalAssets, $rightSide, 2) === 0,
+        ];
+    }
+
+    /**
+     * Indirect-style cash movement summary from Cash and Bank ledgers.
+     *
+     * @return array{
+     *     from_date: string,
+     *     to_date: string,
+     *     opening_cash: numeric-string,
+     *     receipts: numeric-string,
+     *     payments: numeric-string,
+     *     net_change: numeric-string,
+     *     closing_cash: numeric-string,
+     *     ledgers: list<array{ledger_id: string, ledger_name: string, opening: numeric-string, receipts: numeric-string, payments: numeric-string, closing: numeric-string}>
+     * }
+     */
+    public function cashFlow(
+        Company $company,
+        ?string $fromDate = null,
+        ?string $toDate = null,
+        ?Branch $branch = null,
+    ): array {
+        $from = filled($fromDate)
+            ? CarbonImmutable::parse($fromDate)->toDateString()
+            : $this->periods->ensureCurrentFinancialYear($company)->starts_on->toDateString();
+        $to = filled($toDate)
+            ? CarbonImmutable::parse($toDate)->toDateString()
+            : CarbonImmutable::now('Asia/Kolkata')->toDateString();
+
+        $cashLedgers = $this->activeLedgers($company)->filter(function (GlLedger $ledger): bool {
+            $name = mb_strtolower($ledger->name);
+
+            return $ledger->nature === AccountNature::Asset
+                && (str_contains($name, 'cash') || str_contains($name, 'bank'));
+        });
+
+        $openingCash = '0.00';
+        $receipts = '0.00';
+        $payments = '0.00';
+        $closingCash = '0.00';
+        $ledgerRows = [];
+
+        foreach ($cashLedgers as $ledger) {
+            $statement = $this->ledgerStatement($company, $ledger, $from, $to, $branch);
+            $opening = bcsub($statement['opening_debit'], $statement['opening_credit'], 2);
+            $periodReceipts = $statement['period_debit'];
+            $periodPayments = $statement['period_credit'];
+            $closing = bcsub($statement['closing_debit'], $statement['closing_credit'], 2);
+            $openingCash = bcadd($openingCash, $opening, 2);
+            $receipts = bcadd($receipts, $periodReceipts, 2);
+            $payments = bcadd($payments, $periodPayments, 2);
+            $closingCash = bcadd($closingCash, $closing, 2);
+
+            $ledgerRows[] = [
+                'ledger_id' => $ledger->id,
+                'ledger_name' => $ledger->name,
+                'opening' => $opening,
+                'receipts' => $periodReceipts,
+                'payments' => $periodPayments,
+                'closing' => $closing,
+            ];
+        }
+
+        return [
+            'from_date' => $from,
+            'to_date' => $to,
+            'opening_cash' => $openingCash,
+            'receipts' => $receipts,
+            'payments' => $payments,
+            'net_change' => bcsub($receipts, $payments, 2),
+            'closing_cash' => $closingCash,
+            'ledgers' => $ledgerRows,
         ];
     }
 

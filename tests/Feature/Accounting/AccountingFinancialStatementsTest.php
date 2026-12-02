@@ -94,4 +94,10 @@ test('profit and loss and balance sheet reconcile from posted vouchers', functio
 
     $outstanding = $workspace->outstandingControlAccounts($ctx['company'], null, $ctx['branch']);
     expect($outstanding)->toBeArray();
+
+    $cashFlow = $workspace->cashFlow($ctx['company'], null, null, $ctx['branch']);
+    expect($cashFlow['receipts'])->toBe('15000.00')
+        ->and($cashFlow['payments'])->toBe('1200.00')
+        ->and($cashFlow['closing_cash'])->toBe('13800.00')
+        ->and($cashFlow['net_change'])->toBe('13800.00');
 });
