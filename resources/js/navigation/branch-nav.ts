@@ -178,8 +178,14 @@ export function buildBranchNavigation(
     const accountingItems = nav.accounting
         ? filterItems([
               item('Dashboard', '/accounting', LayoutDashboard),
+              item('Account Groups', '/accounting/account-groups', BookOpen, {
+                  match: ['/accounting/account-groups'],
+              }),
               item('Ledgers', '/accounting/ledgers', BookOpen, {
                   match: ['/accounting/ledgers'],
+              }),
+              item('Financial Years', '/accounting/periods', BookOpen, {
+                  match: ['/accounting/periods'],
               }),
               voucher('Payment Voucher', 'payment', CreditCard),
               voucher('Receipt Voucher', 'receipt', Wallet),
@@ -195,6 +201,9 @@ export function buildBranchNavigation(
                   Landmark,
                   { match: ['/accounting/reports/bank-reconciliation'] },
               ),
+              item('TDS Periods', '/accounting/tds-periods', Percent, {
+                  match: ['/accounting/tds-periods'],
+              }),
           ])
         : [];
 

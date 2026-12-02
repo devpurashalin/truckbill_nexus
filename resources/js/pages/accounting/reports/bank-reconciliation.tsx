@@ -1,10 +1,11 @@
-import { Head, router } from '@inertiajs/react';
+import { Form, Head, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
 } from '@/components/app-index-page';
+import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -20,6 +21,17 @@ type BrsRow = {
     debit: string;
     credit: string;
     reconciliation_date: string | null;
+};
+
+type StatementRow = {
+    id: string;
+    txn_date: string;
+    narration: string | null;
+    reference: string | null;
+    debit_amount: string;
+    credit_amount: string;
+    match_status: string;
+    matched_voucher_line_id: string | null;
 };
 
 type Props = {
@@ -39,13 +51,17 @@ type Props = {
         bank_balance: string;
         rows: BrsRow[];
     };
-    urls: { index: string; clear: string };
+    statementLines: StatementRow[];
+    permissions: { can_import: boolean };
+    urls: { index: string; clear: string; import: string };
 };
 
 export default function AccountingBankReconciliation({
     filters,
     bankLedgers,
     reconciliation,
+    statementLines,
+    permissions,
     urls,
 }: Props) {
     return (
@@ -142,6 +158,54 @@ export default function AccountingBankReconciliation({
                             Apply
                         </Button>
                     </AppIndexFilters>
+
+                    {permissions.can_import ? (
+                        <Form
+                            action={urls.import}
+                            method="post"
+                            encType="multipart/form-data"
+                            className="mb-4 grid gap-3 border-b pb-4 md:grid-cols-3"
+                        >
+                            {({ errors, processing }) => (
+                                <>
+                                    <input
+                                        type="hidden"
+                                        name="ledger_id"
+                                        value={filters.ledger_id}
+                                    />
+                                    <div className="space-y-1 md:col-span-2">
+                                        <Label htmlFor="statement">
+                                            Import bank statement (CSV)
+                                        </Label>
+                                        <Input
+                                            id="statement"
+                                            name="statement"
+                                            type="file"
+                                            accept=".csv,text/csv"
+                                            required
+                                        />
+                                        <p className="text-xs text-muted-foreground">
+                                            Headers such as Date, Narration,
+                                            Reference, Debit, Credit. Duplicate
+                                            imports are rejected.
+                                        </p>
+                                        <InputError
+                                            message={errors.statement}
+                                        />
+                                    </div>
+                                    <div className="flex items-end">
+                                        <Button
+                                            type="submit"
+                                            size="sm"
+                                            disabled={processing}
+                                        >
+                                            Import &amp; Match
+                                        </Button>
+                                    </div>
+                                </>
+                            )}
+                        </Form>
+                    ) : null}
 
                     <div className="grid gap-3 border-b p-4 text-sm md:grid-cols-4">
                         <div>
@@ -242,6 +306,71 @@ export default function AccountingBankReconciliation({
                             </tbody>
                         </table>
                     </div>
+
+                    {statementLines.length > 0 ? (
+                        <div className="mt-6">
+                            <h3 className="mb-2 text-sm font-medium">
+                                Imported statement lines
+                            </h3>
+                            <div className="overflow-x-auto">
+                                <table className="w-full min-w-[720px] text-left text-sm">
+                                    <thead className="border-b text-muted-foreground">
+                                        <tr>
+                                            <th className="px-3 py-2 font-medium">
+                                                Date
+                                            </th>
+                                            <th className="px-3 py-2 font-medium">
+                                                Narration
+                                            </th>
+                                            <th className="px-3 py-2 font-medium">
+                                                Reference
+                                            </th>
+                                            <th className="px-3 py-2 text-right font-medium">
+                                                Debit
+                                            </th>
+                                            <th className="px-3 py-2 text-right font-medium">
+                                                Credit
+                                            </th>
+                                            <th className="px-3 py-2 font-medium">
+                                                Match
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {statementLines.map((line) => (
+                                            <tr
+                                                key={line.id}
+                                                className="border-b last:border-0"
+                                            >
+                                                <td className="px-3 py-2">
+                                                    {line.txn_date}
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    {line.narration ?? '—'}
+                                                </td>
+                                                <td className="px-3 py-2">
+                                                    {line.reference ?? '—'}
+                                                </td>
+                                                <td className="px-3 py-2 text-right tabular-nums">
+                                                    {formatAmount(
+                                                        line.debit_amount,
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-2 text-right tabular-nums">
+                                                    {formatAmount(
+                                                        line.credit_amount,
+                                                    )}
+                                                </td>
+                                                <td className="px-3 py-2 capitalize">
+                                                    {line.match_status}
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    ) : null}
                 </AppIndexListCard>
             </AppIndexPage>
         </>

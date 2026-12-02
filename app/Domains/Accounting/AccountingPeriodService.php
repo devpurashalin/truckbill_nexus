@@ -46,6 +46,20 @@ final class AccountingPeriodService
         ]);
     }
 
+    /**
+     * @return list<AccountingPeriod>
+     */
+    public function listForCompany(Company $company): array
+    {
+        $this->ensureCurrentFinancialYear($company);
+
+        return AccountingPeriod::query()
+            ->where('company_id', $company->id)
+            ->orderByDesc('starts_on')
+            ->get()
+            ->all();
+    }
+
     public function periodForDate(Company $company, CarbonImmutable|string $date): AccountingPeriod
     {
         $day = $date instanceof CarbonImmutable

@@ -85,7 +85,9 @@ class AccountingWorkspaceController extends Controller
                 $canCreate ? $this->link('fund_transfer', 'Fund Transfer', 'Move money between cash and bank.', route('branch.accounting.fund-transfers.create', absolute: false)) : null,
             ]),
             $this->section('masters', 'Masters', [
+                $this->link('account_groups', 'Account Groups', 'Tally-style nested Account Groups.', route('branch.accounting.account-groups.index', absolute: false)),
                 $this->link('ledgers', 'Ledgers', 'Chart of accounts ledgers and their groups.', route('branch.accounting.ledgers.index', absolute: false)),
+                $this->link('periods', 'Financial Years', 'Open, close and reopen Indian Financial Years.', route('branch.accounting.periods.index', absolute: false)),
                 $canCreate ? $this->link('opening_balances', 'Opening Balances', 'Post opening ledger balances.', route('branch.accounting.opening-balances.create', absolute: false)) : null,
             ]),
             $this->section('reports', 'Financial Reports', $canReport ? [
@@ -99,6 +101,7 @@ class AccountingWorkspaceController extends Controller
             ] : []),
             $this->section('compliance', 'Compliance and Controls', [
                 $canReport ? $this->link('tax_summary', 'GST / TDS Summary', 'GST and TDS control account balances.', route('branch.accounting.reports.tax-summary', absolute: false)) : null,
+                $this->link('tds_periods', 'TDS Periods', 'Lock, submit and reopen monthly TDS liability periods.', route('branch.accounting.tds-periods.index', absolute: false)),
                 $canReport ? $this->link('reconciliation', 'Reconciliation', 'Compare operational documents with posted vouchers.', route('branch.accounting.reports.reconciliation', absolute: false)) : null,
                 $this->link('activation', 'Activation / Cutover', 'Accounting cutover status and catch-up posting.', route('branch.accounting.activation.show', absolute: false)),
             ]),

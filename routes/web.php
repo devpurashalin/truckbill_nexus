@@ -25,6 +25,7 @@ use App\Http\Controllers\Api\GeographyController;
 use App\Http\Controllers\Api\GeographyQuickCreateController;
 use App\Http\Controllers\Api\PublicLeadController;
 use App\Http\Controllers\Api\PublicLeadOnboardingController;
+use App\Http\Controllers\Branch\Accounting\AccountingAccountGroupController;
 use App\Http\Controllers\Branch\Accounting\AccountingActivationController;
 use App\Http\Controllers\Branch\Accounting\AccountingCashBankBookController;
 use App\Http\Controllers\Branch\Accounting\AccountingFundTransferController;
@@ -32,9 +33,11 @@ use App\Http\Controllers\Branch\Accounting\AccountingLedgerController;
 use App\Http\Controllers\Branch\Accounting\AccountingLedgerQuickCreateController;
 use App\Http\Controllers\Branch\Accounting\AccountingOpeningBalanceController;
 use App\Http\Controllers\Branch\Accounting\AccountingOutstandingController;
+use App\Http\Controllers\Branch\Accounting\AccountingPeriodController;
 use App\Http\Controllers\Branch\Accounting\AccountingReportController;
 use App\Http\Controllers\Branch\Accounting\AccountingVoucherController;
 use App\Http\Controllers\Branch\Accounting\AccountingWorkspaceController;
+use App\Http\Controllers\Branch\Accounting\TdsPeriodController;
 use App\Http\Controllers\Branch\BankCashAccountController;
 use App\Http\Controllers\Branch\BranchDashboardController;
 use App\Http\Controllers\Branch\BranchSettingsController;
@@ -490,6 +493,27 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/accounting/vouchers', [AccountingVoucherController::class, 'store'])->name('branch.accounting.vouchers.store');
             Route::get('/accounting/vouchers/{accountingVoucher}', [AccountingVoucherController::class, 'show'])->name('branch.accounting.vouchers.show');
             Route::post('/accounting/vouchers/{accountingVoucher}/reverse', [AccountingVoucherController::class, 'reverse'])->name('branch.accounting.vouchers.reverse');
+            Route::get('/accounting/account-groups', [AccountingAccountGroupController::class, 'index'])->name('branch.accounting.account-groups.index');
+            Route::post('/accounting/account-groups', [AccountingAccountGroupController::class, 'store'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.account-groups.store');
+            Route::get('/accounting/periods', [AccountingPeriodController::class, 'index'])->name('branch.accounting.periods.index');
+            Route::post('/accounting/periods/{accountingPeriod}/close', [AccountingPeriodController::class, 'close'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.periods.close');
+            Route::post('/accounting/periods/{accountingPeriod}/reopen', [AccountingPeriodController::class, 'reopen'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.periods.reopen');
+            Route::get('/accounting/tds-periods', [TdsPeriodController::class, 'index'])->name('branch.accounting.tds-periods.index');
+            Route::post('/accounting/tds-periods/{companyTdsPeriod}/lock', [TdsPeriodController::class, 'lock'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.tds-periods.lock');
+            Route::post('/accounting/tds-periods/{companyTdsPeriod}/submit', [TdsPeriodController::class, 'submit'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.tds-periods.submit');
+            Route::post('/accounting/tds-periods/{companyTdsPeriod}/reopen', [TdsPeriodController::class, 'reopen'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.tds-periods.reopen');
             Route::get('/accounting/ledgers', [AccountingLedgerController::class, 'index'])->name('branch.accounting.ledgers.index');
             Route::post('/accounting/ledgers/quick', [AccountingLedgerQuickCreateController::class, 'store'])->name('branch.accounting.ledgers.quick-store');
             Route::get('/accounting/ledgers/{glLedger}/pending-invoices', [AccountingVoucherController::class, 'pendingInvoices'])->name('branch.accounting.ledgers.pending-invoices');
@@ -503,6 +527,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/accounting/reports/bank-reconciliation/clear', [AccountingCashBankBookController::class, 'clearBankReconciliation'])
                 ->middleware('company.capability:accounting,mutate')
                 ->name('branch.accounting.reports.bank-reconciliation.clear');
+            Route::post('/accounting/reports/bank-reconciliation/import', [AccountingCashBankBookController::class, 'importBankStatement'])
+                ->middleware('company.capability:accounting,mutate')
+                ->name('branch.accounting.reports.bank-reconciliation.import');
             Route::get('/accounting/reports/outstanding', [AccountingOutstandingController::class, 'index'])->name('branch.accounting.reports.outstanding');
             Route::get('/accounting/reports/tax-summary', [AccountingOutstandingController::class, 'tax'])->name('branch.accounting.reports.tax-summary');
             Route::get('/accounting/reports/reconciliation', [AccountingActivationController::class, 'reconciliation'])->name('branch.accounting.reports.reconciliation');
