@@ -84,7 +84,7 @@ class AccountingCostCentreController extends Controller
                 ? $this->accountingReportExportUrls('cost_centre_summary', [
                     'from_date' => $from,
                     'to_date' => $to,
-                ])
+                ], 'cost_centres', $abilities['can_tally_export'])
                 : null,
         ]);
     }

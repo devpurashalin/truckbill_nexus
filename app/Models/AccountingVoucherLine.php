@@ -73,4 +73,10 @@ class AccountingVoucherLine extends Model
     {
         return $this->belongsTo(BrokerInvoice::class, 'broker_invoice_id');
     }
+
+    /** @return BelongsTo<CostCentre, $this> */
+    public function costCentre(): BelongsTo
+    {
+        return $this->belongsTo(CostCentre::class);
+    }
 }

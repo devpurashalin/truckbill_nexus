@@ -35,7 +35,12 @@ class AccountingLedgerController extends Controller
         $this->authorizeAccounting($actor, $company, $branch, $this->authorizer, PermissionCodes::BRANCH_ACCOUNTING_VIEW);
         $this->workspace->bootstrap($company);
 
+        $abilities = $this->accountingAbilities($actor, $company, $branch, $this->authorizer);
+
         return Inertia::render('accounting/ledgers/index', [
+            'export_urls' => $abilities['can_tally_export']
+                ? $this->accountingMasterExportUrls('ledgers')
+                : null,
             'ledgers' => $this->workspace->activeLedgers($company)->map(fn (GlLedger $ledger): array => [
                 'id' => $ledger->id,
                 'name' => $ledger->name,
@@ -69,6 +74,8 @@ class AccountingLedgerController extends Controller
             'voucher_url' => route('branch.accounting.vouchers.show', $row['voucher_id'], absolute: false),
         ], $statement['rows']);
 
+        $abilities = $this->accountingAbilities($actor, $company, $branch, $this->authorizer);
+
         return Inertia::render('accounting/ledgers/show', [
             'filters' => [
                 'from_date' => $from,
@@ -98,7 +105,7 @@ class AccountingLedgerController extends Controller
                 'from_date' => $from,
                 'to_date' => $to,
                 'q' => $search,
-            ]),
+            ], null, $abilities['can_tally_export']),
         ]);
     }
 }

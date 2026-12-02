@@ -1,5 +1,9 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
+import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -25,6 +29,7 @@ type Props = {
     natureOptions: Option[];
     parentOptions: Option[];
     urls: { store: string; workspace: string; ledgers: string };
+    export_urls?: AccountingReportExportUrls | null;
 };
 
 export default function AccountingAccountGroupsIndex({
@@ -33,6 +38,7 @@ export default function AccountingAccountGroupsIndex({
     natureOptions,
     parentOptions,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -42,6 +48,11 @@ export default function AccountingAccountGroupsIndex({
                     title="Account Groups"
                     toolbar={
                         <div className="flex flex-wrap items-center gap-2">
+                            {export_urls ? (
+                                <AccountingReportExportActions
+                                    exportUrls={export_urls}
+                                />
+                            ) : null}
                             <Button asChild size="sm" variant="outline">
                                 <Link href={urls.ledgers}>Ledgers</Link>
                             </Button>

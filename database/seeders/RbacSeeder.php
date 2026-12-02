@@ -217,6 +217,7 @@ class RbacSeeder extends Seeder
             [PermissionCodes::BRANCH_ACCOUNTING_REVERSE, 'accounting', 'voucher', 'Reverse Accounting Vouchers', 'Reverse posted accounting vouchers via controlled entries'],
             [PermissionCodes::BRANCH_ACCOUNTING_MASTER_MANAGE, 'accounting', 'masters', 'Manage Accounting Ledgers & Groups', 'Create and manage account groups and ledgers'],
             [PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL, 'accounting', 'financial', 'View Financial Statements', 'View sensitive financial statements and profit/loss'],
+            [PermissionCodes::BRANCH_ACCOUNTING_TALLY_EXPORT, 'accounting', 'export', 'Export for Tally', 'Export accounting masters and vouchers to TallyPrime-compatible Excel'],
         ]);
 
         $addGroup(PermissionDomain::Internal, [

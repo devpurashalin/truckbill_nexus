@@ -90,7 +90,7 @@ class AccountingVoucherController extends Controller
                     'from_date' => $filters['from_date'] ?? null,
                     'to_date' => $filters['to_date'] ?? null,
                     'voucher_type' => $filters['voucher_type'] ?? null,
-                ])
+                ], null, $abilities['can_tally_export'])
                 : null,
             'vouchers' => [
                 'data' => collect($page->items())->map(fn (AccountingVoucher $voucher): array => [

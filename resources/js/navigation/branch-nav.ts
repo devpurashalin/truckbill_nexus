@@ -12,6 +12,7 @@ import {
     Percent,
     Receipt,
     Settings,
+    Sheet,
     Ticket,
     Truck,
     UserCog,
@@ -187,6 +188,10 @@ export function buildBranchNavigation(
               item('Cost Centres', '/accounting/cost-centres', BookOpen, {
                   match: ['/accounting/cost-centres'],
               }),
+              nav.accounting_tally_export &&
+                  item('Tally Export', '/accounting/tally', Sheet, {
+                      match: ['/accounting/tally'],
+                  }),
               item('Financial Years', '/accounting/periods', BookOpen, {
                   match: ['/accounting/periods'],
               }),

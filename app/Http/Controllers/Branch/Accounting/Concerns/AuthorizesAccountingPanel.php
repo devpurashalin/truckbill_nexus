@@ -57,7 +57,7 @@ trait AuthorizesAccountingPanel
     /**
      * UI-facing abilities; every target route re-checks them server-side.
      *
-     * @return array{can_view: bool, can_create: bool, can_report: bool, can_view_financial: bool, can_mutate: bool}
+     * @return array{can_view: bool, can_create: bool, can_report: bool, can_view_financial: bool, can_mutate: bool, can_tally_export: bool}
      */
     protected function accountingAbilities(
         User $actor,
@@ -77,6 +77,7 @@ trait AuthorizesAccountingPanel
             'can_view_financial' => $allows(PermissionCodes::BRANCH_ACCOUNTING_REPORT_VIEW)
                 && $allows(PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL),
             'can_mutate' => $canMutate,
+            'can_tally_export' => $allows(PermissionCodes::BRANCH_ACCOUNTING_TALLY_EXPORT),
         ];
     }
 }

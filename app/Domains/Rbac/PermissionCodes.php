@@ -191,6 +191,8 @@ final class PermissionCodes
 
     public const BRANCH_ACCOUNTING_VIEW_FINANCIAL = 'branch.accounting.view_financial';
 
+    public const BRANCH_ACCOUNTING_TALLY_EXPORT = 'branch.accounting.tally.export';
+
     // Internal Team Functional Permissions
     public const INTERNAL_CRM_VIEW = 'internal.crm.view';
 
@@ -417,6 +419,7 @@ final class PermissionCodes
             self::BRANCH_ACCOUNTING_REVERSE,
             self::BRANCH_ACCOUNTING_MASTER_MANAGE,
             self::BRANCH_ACCOUNTING_VIEW_FINANCIAL,
+            self::BRANCH_ACCOUNTING_TALLY_EXPORT,
         ];
     }
 

@@ -989,6 +989,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
                     PermissionCodes::BRANCH_ACCOUNTING_REVERSE,
                     PermissionCodes::BRANCH_ACCOUNTING_MASTER_MANAGE,
                     PermissionCodes::BRANCH_ACCOUNTING_VIEW_FINANCIAL,
+                    PermissionCodes::BRANCH_ACCOUNTING_TALLY_EXPORT,
                 ],
             ],
             self::ROLE_OPERATOR => [

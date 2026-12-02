@@ -9,6 +9,7 @@ use App\Domains\Company\CompanyAccessService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
+use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\AccountGroup;
@@ -25,6 +26,7 @@ class AccountingAccountGroupController extends Controller
 {
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
+    use BuildsAccountingReportExportUrls;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -71,6 +73,9 @@ class AccountingAccountGroupController extends Controller
                 'workspace' => route('branch.accounting.workspace', absolute: false),
                 'ledgers' => route('branch.accounting.ledgers.index', absolute: false),
             ],
+            'export_urls' => $abilities['can_tally_export']
+                ? $this->accountingMasterExportUrls('account_groups')
+                : null,
         ]);
     }
 

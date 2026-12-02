@@ -1,9 +1,14 @@
 import { Head, Link } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
+import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
 import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
 
 type Props = {
+    export_urls?: AccountingReportExportUrls | null;
     ledgers: Array<{
         id: string;
         name: string;
@@ -12,14 +17,26 @@ type Props = {
     }>;
 };
 
-export default function AccountingLedgersIndex({ ledgers }: Props) {
+export default function AccountingLedgersIndex({
+    export_urls,
+    ledgers,
+}: Props) {
     return (
         <>
             <Head title="Ledgers" />
             <AppIndexPage>
                 <AppIndexListCard
                     title="Chart of Accounts — Ledgers"
-                    toolbar={<AccountingBackAction />}
+                    toolbar={
+                        <>
+                            {export_urls ? (
+                                <AccountingReportExportActions
+                                    exportUrls={export_urls}
+                                />
+                            ) : null}
+                            <AccountingBackAction />
+                        </>
+                    }
                 >
                     <div className="overflow-x-auto">
                         <table className="w-full min-w-[640px] text-left text-sm">
