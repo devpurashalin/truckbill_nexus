@@ -2,12 +2,14 @@
 
 namespace App\Domains\Accounting;
 
+use App\Domains\Accounting\Enums\AccountingPostingStatus;
 use App\Domains\Accounting\Enums\AccountingVoucherStatus;
 use App\Domains\Accounting\Enums\AccountingVoucherType;
 use App\Domains\Accounting\Enums\AccountNature;
 use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Models\AccountingPeriod;
+use App\Models\AccountingPostingLink;
 use App\Models\AccountingVoucher;
 use App\Models\AccountingVoucherLine;
 use App\Models\Branch;
@@ -30,6 +32,16 @@ use Illuminate\Validation\ValidationException;
  */
 final class AccountingWorkspaceService
 {
+    /**
+     * Year-end close vouchers are omitted from statements so historical profit and loss
+     * stays unchanged. A year-end opening voucher on or before the report start replaces
+     * earlier history so balance-sheet accounts open at the carried amounts without
+     * being added twice.
+     *
+     * @var array<string, array{exclude_ids: list<string>, opening_voucher_id: string|null, opening_on: string|null}>
+     */
+    private array $yearEndCarryCache = [];
+
     public function __construct(
         private readonly ChartOfAccountsBootstrapService $coa = new ChartOfAccountsBootstrapService,
         private readonly AccountingPeriodService $periods = new AccountingPeriodService,
@@ -227,13 +239,32 @@ final class AccountingWorkspaceService
             ? CarbonImmutable::parse($toDate)->endOfDay()
             : CarbonImmutable::now('Asia/Kolkata')->endOfDay();
 
+        $carry = $this->yearEndCarry($company, $from->toDateString());
+
         $openingQuery = AccountingVoucherLine::query()
             ->join('accounting_vouchers', 'accounting_vouchers.id', '=', 'accounting_voucher_lines.accounting_voucher_id')
             ->where('accounting_voucher_lines.company_id', $company->id)
             ->where('accounting_voucher_lines.gl_ledger_id', $ledger->id)
             ->where('accounting_vouchers.status', AccountingVoucherStatus::Posted->value)
-            ->whereNull('accounting_vouchers.deleted_at')
-            ->whereDate('accounting_vouchers.voucher_date', '<', $from->toDateString());
+            ->whereNull('accounting_vouchers.deleted_at');
+
+        if ($carry['opening_voucher_id'] !== null && $carry['opening_on'] !== null) {
+            $openingQuery->where(function ($query) use ($carry, $from): void {
+                $query->where('accounting_vouchers.id', $carry['opening_voucher_id'])
+                    ->orWhere(function ($query) use ($carry, $from): void {
+                        $query->whereDate('accounting_vouchers.voucher_date', '>=', $carry['opening_on'])
+                            ->whereDate('accounting_vouchers.voucher_date', '<', $from->toDateString());
+                        if ($carry['exclude_ids'] !== []) {
+                            $query->whereNotIn('accounting_vouchers.id', $carry['exclude_ids']);
+                        }
+                    });
+            });
+        } else {
+            $openingQuery->whereDate('accounting_vouchers.voucher_date', '<', $from->toDateString());
+            if ($carry['exclude_ids'] !== []) {
+                $openingQuery->whereNotIn('accounting_vouchers.id', $carry['exclude_ids']);
+            }
+        }
 
         if ($branch !== null) {
             $openingQuery->where(function ($query) use ($branch): void {
@@ -255,6 +286,9 @@ final class AccountingWorkspaceService
             ->whereNull('accounting_vouchers.deleted_at')
             ->whereDate('accounting_vouchers.voucher_date', '>=', $from->toDateString())
             ->whereDate('accounting_vouchers.voucher_date', '<=', $to->toDateString())
+            ->when($carry['exclude_ids'] !== [], function ($query) use ($carry) {
+                $query->whereNotIn('accounting_vouchers.id', $carry['exclude_ids']);
+            })
             ->orderBy('accounting_vouchers.voucher_date')
             ->orderBy('accounting_vouchers.created_at')
             ->select([
@@ -969,6 +1003,65 @@ final class AccountingWorkspaceService
         }
 
         return $rows;
+    }
+
+    /**
+     * @return array{exclude_ids: list<string>, opening_voucher_id: string|null, opening_on: string|null}
+     */
+    private function yearEndCarry(Company $company, string $fromDate): array
+    {
+        $cacheKey = $company->id.'|'.$fromDate;
+        if (isset($this->yearEndCarryCache[$cacheKey])) {
+            return $this->yearEndCarryCache[$cacheKey];
+        }
+
+        $links = AccountingPostingLink::query()
+            ->where('company_id', $company->id)
+            ->where('source_type', YearEndCloseService::SOURCE_TYPE)
+            ->whereIn('posting_purpose', [YearEndCloseService::PURPOSE_CLOSE, YearEndCloseService::PURPOSE_OPENING])
+            ->where('status', AccountingPostingStatus::Posted->value)
+            ->whereNotNull('accounting_voucher_id')
+            ->get(['accounting_voucher_id', 'posting_purpose']);
+
+        $excludeIds = array_values(array_unique(array_map(
+            static fn (mixed $id): string => (string) $id,
+            $links->pluck('accounting_voucher_id')->filter()->all(),
+        )));
+
+        $openingIds = array_values(array_map(
+            static fn (mixed $id): string => (string) $id,
+            $links
+                ->where('posting_purpose', YearEndCloseService::PURPOSE_OPENING)
+                ->pluck('accounting_voucher_id')
+                ->filter()
+                ->all(),
+        ));
+
+        $openingVoucherId = null;
+        $openingOn = null;
+        if ($openingIds !== []) {
+            $opening = AccountingVoucher::query()
+                ->where('company_id', $company->id)
+                ->whereIn('id', $openingIds)
+                ->whereDate('voucher_date', '<=', $fromDate)
+                ->orderByDesc('voucher_date')
+                ->orderByDesc('id')
+                ->first();
+
+            if ($opening !== null) {
+                $openingVoucherId = $opening->id;
+                $openingOn = $opening->voucher_date->toDateString();
+            }
+        }
+
+        $payload = [
+            'exclude_ids' => $excludeIds,
+            'opening_voucher_id' => $openingVoucherId,
+            'opening_on' => $openingOn,
+        ];
+        $this->yearEndCarryCache[$cacheKey] = $payload;
+
+        return $payload;
     }
 
     /**

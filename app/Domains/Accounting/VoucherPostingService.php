@@ -48,7 +48,8 @@ final class VoucherPostingService
      *     narration?: string|null,
      *     branch_id?: string|null,
      *     broker_invoice_id?: string|null,
-     *     reconciliation_date?: string|null
+     *     reconciliation_date?: string|null,
+     *     cost_centre_id?: string|null
      * }>  $lines
      * @param  array{
      *     voucher_type: AccountingVoucherType|string,

@@ -38,11 +38,14 @@ use App\Models\Party;
 use App\Models\SubscriptionInvoice;
 use App\Models\TransporterBookBalanceEntry;
 use App\Models\TransporterVoucher;
+use App\Models\Trip;
 use App\Models\TripExpense;
 use App\Models\TripInvoice;
 use App\Models\TripInvoicePayment;
 use App\Models\User;
+use App\Models\Vehicle;
 use App\Models\VendorExpensePayment;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 
 /**
@@ -57,6 +60,7 @@ final class OperationalAccountingPoster
         private readonly SystemLedgerResolver $ledgers = new SystemLedgerResolver,
         private readonly AccountingPeriodService $periods = new AccountingPeriodService,
         private readonly ChartOfAccountsBootstrapService $coa = new ChartOfAccountsBootstrapService,
+        private readonly CostCentreProvisioningService $costCentres = new CostCentreProvisioningService,
     ) {}
 
     public function shouldAutoPost(Company $company): bool
@@ -108,7 +112,7 @@ final class OperationalAccountingPoster
             ...$this->buildOutputGstCreditLines($company, $invoice->gst_rate_snapshot ?? [], $collectedGst),
         ];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -123,6 +127,9 @@ final class OperationalAccountingPoster
             lines: $lines,
             branch: $branch,
             allowControlledCorrection: $allowBypass,
+            journey: filled($invoice->lorry_receipt_id)
+                ? LorryReceipt::query()->where('company_id', $company->id)->whereKey($invoice->lorry_receipt_id)->first()
+                : null,
         );
     }
 
@@ -203,7 +210,7 @@ final class OperationalAccountingPoster
         }
         $lines[] = ['gl_ledger_id' => $receivable->id, 'debit_amount' => $zero, 'credit_amount' => $credit, 'narration' => 'Settle invoice '.$invoice->invoice_number];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -257,7 +264,7 @@ final class OperationalAccountingPoster
             $lines[] = ['gl_ledger_id' => $tdsPayable->id, 'debit_amount' => $zero, 'credit_amount' => $tds, 'narration' => 'Transporter TDS'];
         }
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -272,6 +279,8 @@ final class OperationalAccountingPoster
             lines: $lines,
             branch: $branch,
             allowControlledCorrection: $allowBypass,
+            vehicleId: $hire->vehicle_id,
+            journey: $hire->lorryReceipt,
         );
     }
 
@@ -351,7 +360,7 @@ final class OperationalAccountingPoster
                 : null,
         ]));
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -434,7 +443,7 @@ final class OperationalAccountingPoster
                 ['gl_ledger_id' => $expense->id, 'debit_amount' => $zero, 'credit_amount' => $abs, 'narration' => 'Custom Amount recovery'],
             ];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -546,7 +555,7 @@ final class OperationalAccountingPoster
                 ];
         }
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -642,7 +651,7 @@ final class OperationalAccountingPoster
             $creditNarration = 'Transporter payment '.$voucher->voucher_number;
         }
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -749,7 +758,7 @@ final class OperationalAccountingPoster
 
         $voucherDate = $entry->entry_date?->toDateString() ?? $entry->created_at?->toDateString() ?? now()->toDateString();
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -813,7 +822,7 @@ final class OperationalAccountingPoster
             ...$this->buildOutputGstCreditLines($company, $invoice->gst_rate_snapshot ?? [], $gst),
         ];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -887,7 +896,7 @@ final class OperationalAccountingPoster
         }
         $lines[] = ['gl_ledger_id' => $receivable->id, 'debit_amount' => $zero, 'credit_amount' => $credit, 'narration' => 'Settle invoice '.$invoice->invoice_number];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -941,7 +950,7 @@ final class OperationalAccountingPoster
             $creditNarration = 'Trip expense payment';
         }
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -959,6 +968,8 @@ final class OperationalAccountingPoster
             ],
             branch: $branch,
             allowControlledCorrection: $allowBypass,
+            vehicleId: $expense->trip->vehicle_id,
+            journey: $expense->trip,
         );
     }
 
@@ -995,7 +1006,7 @@ final class OperationalAccountingPoster
         $payable = $this->ledgers->requireByName($company, 'Vendor Payables');
         $cashOrBank = $this->resolveCashOrBank($company, $payment->bank_cash_account_id, $payment->payment_mode);
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1057,7 +1068,7 @@ final class OperationalAccountingPoster
             ];
         }
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1098,7 +1109,7 @@ final class OperationalAccountingPoster
         $cash = $this->ledgers->requireByName($company, 'Cash');
         $freightIncome = $this->ledgers->requireByName($company, 'Freight Income');
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1116,6 +1127,8 @@ final class OperationalAccountingPoster
             ],
             branch: $branch,
             allowControlledCorrection: $allowBypass,
+            vehicleId: $lr->vehicle_id,
+            journey: $lr,
         );
     }
 
@@ -1174,7 +1187,7 @@ final class OperationalAccountingPoster
             ...$this->splitOutputGstCredits($company, $gst),
         ];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1263,7 +1276,7 @@ final class OperationalAccountingPoster
             return;
         }
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1358,7 +1371,7 @@ final class OperationalAccountingPoster
             return;
         }
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1434,7 +1447,7 @@ final class OperationalAccountingPoster
         }
         $lines = [...$lines, ...$this->buildOutputGstCreditLines($company, $invoice->gst_rate_snapshot ?? [], $gst)];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1506,7 +1519,7 @@ final class OperationalAccountingPoster
         }
         $lines[] = ['gl_ledger_id' => $receivable->id, 'debit_amount' => $zero, 'credit_amount' => $credit, 'narration' => 'Settle Partload invoice '.$invoice->invoice_number];
 
-        $this->posting->postManual(
+        $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1565,7 +1578,7 @@ final class OperationalAccountingPoster
         }
         $lines[] = ['gl_ledger_id' => $bank->id, 'debit_amount' => $zero, 'credit_amount' => $grand, 'narration' => 'Platform subscription payment '.$invoice->invoice_number];
 
-        return $this->posting->postManual(
+        return $this->postOperational(
             company: $company,
             actor: $actor,
             header: [
@@ -1828,6 +1841,138 @@ final class OperationalAccountingPoster
             'is_system' => false,
             'is_active' => true,
         ]);
+    }
+
+    /**
+     * Branch, Vehicle, and Trip profitability reports roll up by cost-centre kind and
+     * parent hierarchy. Each income or expense line stores a single cost_centre_id — the
+     * most specific centre (Trip, then own Vehicle, then Branch) — so amounts are not
+     * duplicated across centres.
+     *
+     * @param  array{
+     *     voucher_type: AccountingVoucherType|string,
+     *     voucher_date: CarbonImmutable|string,
+     *     narration?: string|null,
+     *     challan_bsr_code?: string|null,
+     *     challan_serial_no?: string|null,
+     *     challan_tender_date?: string|null,
+     *     challan_head?: string|null,
+     *     branch_id?: string|null,
+     *     voucher_number?: string|null,
+     *     source_type?: string|null,
+     *     source_id?: string|null,
+     *     posting_purpose?: string|null,
+     * }  $header
+     * @param  list<array{
+     *     gl_ledger_id: string,
+     *     debit_amount?: numeric-string|float|int|string|null,
+     *     credit_amount?: numeric-string|float|int|string|null,
+     *     narration?: string|null,
+     *     branch_id?: string|null,
+     *     broker_invoice_id?: string|null,
+     *     reconciliation_date?: string|null,
+     *     cost_centre_id?: string|null,
+     * }>  $lines
+     */
+    private function postOperational(
+        Company $company,
+        User $actor,
+        array $header,
+        array $lines,
+        ?Branch $branch = null,
+        bool $allowControlledCorrection = false,
+        ?string $vehicleId = null,
+        Trip|LorryReceipt|null $journey = null,
+    ): AccountingVoucher {
+        return $this->posting->postManual(
+            company: $company,
+            actor: $actor,
+            header: $header,
+            lines: $this->allocateCostCentres($company, $lines, $branch, $vehicleId, $journey),
+            branch: $branch,
+            allowControlledCorrection: $allowControlledCorrection,
+        );
+    }
+
+    /**
+     * @param  list<array{
+     *     gl_ledger_id: string,
+     *     debit_amount?: numeric-string|float|int|string|null,
+     *     credit_amount?: numeric-string|float|int|string|null,
+     *     narration?: string|null,
+     *     branch_id?: string|null,
+     *     broker_invoice_id?: string|null,
+     *     reconciliation_date?: string|null,
+     *     cost_centre_id?: string|null,
+     * }>  $lines
+     * @return list<array{
+     *     gl_ledger_id: string,
+     *     debit_amount?: numeric-string|float|int|string|null,
+     *     credit_amount?: numeric-string|float|int|string|null,
+     *     narration?: string|null,
+     *     branch_id?: string|null,
+     *     broker_invoice_id?: string|null,
+     *     reconciliation_date?: string|null,
+     *     cost_centre_id?: string|null,
+     * }>
+     */
+    private function allocateCostCentres(
+        Company $company,
+        array $lines,
+        ?Branch $branch,
+        ?string $vehicleId,
+        Trip|LorryReceipt|null $journey,
+    ): array {
+        if ($lines === [] || ($branch === null && $vehicleId === null && $journey === null)) {
+            return $lines;
+        }
+
+        $centreId = null;
+        if ($journey !== null) {
+            $centreId = $this->costCentres->ensureForTrip($company, $journey)->id;
+        } elseif (filled($vehicleId)) {
+            $vehicle = Vehicle::query()
+                ->where('company_id', $company->id)
+                ->whereKey($vehicleId)
+                ->first();
+            if ($vehicle !== null && $vehicle->ownership === VehicleOwnership::Own) {
+                $centreId = $this->costCentres->ensureForVehicle($company, $vehicle)->id;
+            }
+        }
+
+        if ($centreId === null && $branch !== null) {
+            $centreId = $this->costCentres->ensureForBranch($company, $branch)->id;
+        }
+
+        if ($centreId === null) {
+            return $lines;
+        }
+
+        $ledgerIds = [];
+        foreach ($lines as $line) {
+            if ($line['gl_ledger_id'] !== '') {
+                $ledgerIds[] = $line['gl_ledger_id'];
+            }
+        }
+
+        $natures = GlLedger::query()
+            ->where('company_id', $company->id)
+            ->whereIn('id', array_values(array_unique($ledgerIds)))
+            ->pluck('nature', 'id');
+
+        foreach ($lines as $index => $line) {
+            if (filled($line['cost_centre_id'] ?? null)) {
+                continue;
+            }
+
+            $nature = $natures[$line['gl_ledger_id']] ?? null;
+            $natureValue = $nature instanceof AccountNature ? $nature : AccountNature::tryFrom((string) $nature);
+            if ($natureValue === AccountNature::Income || $natureValue === AccountNature::Expense) {
+                $lines[$index]['cost_centre_id'] = $centreId;
+            }
+        }
+
+        return $lines;
     }
 
     private function prepare(Company $company): void

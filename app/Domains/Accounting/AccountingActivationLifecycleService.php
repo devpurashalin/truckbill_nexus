@@ -79,6 +79,10 @@ final class AccountingActivationLifecycleService
                 $existing->forceFill(['last_expired_at' => null])->save();
             }
 
+            if ($this->isActive($company)) {
+                app(CostCentreProvisioningService::class)->seedForCompany($company);
+            }
+
             return $existing;
         }
 
@@ -99,6 +103,10 @@ final class AccountingActivationLifecycleService
             before: null,
             after: ['cutover_date' => $today],
         );
+
+        if ($this->isActive($company)) {
+            app(CostCentreProvisioningService::class)->seedForCompany($company);
+        }
 
         return $state;
     }

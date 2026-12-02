@@ -2,6 +2,7 @@
 
 namespace App\Domains\Company;
 
+use App\Domains\Accounting\CostCentreProvisioningService;
 use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Company\Enums\BranchGstMode;
 use App\Domains\Company\Enums\DataVisibility;
@@ -271,6 +272,8 @@ final class CompanyWorkspaceService
                 );
                 $branch->forceFill($payload)->save();
 
+                app(CostCentreProvisioningService::class)->syncBranchIfEnabled($company, $branch);
+
                 $this->auditWriter->write(
                     AuditAction::Updated,
                     Branch::class,
@@ -462,9 +465,11 @@ final class CompanyWorkspaceService
         $company = Company::query()->findOrFail($branch->company_id);
 
         return $this->auditedTransaction->run(function () use ($company, $branch, $remark): Branch {
-            return $this->withCompanyAuditContext($company, true, function () use ($branch, $remark): Branch {
+            return $this->withCompanyAuditContext($company, true, function () use ($company, $branch, $remark): Branch {
                 $before = $this->branchSnapshot($branch);
                 $branch->forceFill(['deactivated_at' => now()])->save();
+
+                app(CostCentreProvisioningService::class)->syncBranchIfEnabled($company, $branch);
 
                 $this->auditWriter->write(
                     AuditAction::Updated,
@@ -588,6 +593,8 @@ final class CompanyWorkspaceService
             before: null,
             after: $this->branchSnapshot($branch),
         );
+
+        app(CostCentreProvisioningService::class)->syncBranchIfEnabled($company, $branch);
 
         return $branch;
     }

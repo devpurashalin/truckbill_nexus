@@ -2,6 +2,7 @@
 
 namespace App\Domains\Master\Vehicle;
 
+use App\Domains\Accounting\CostCentreProvisioningService;
 use App\Domains\Master\Catalogue\Enums\OwnerCatalogueType;
 use App\Domains\Master\Exceptions\MasterDomainException;
 use App\Domains\Master\Party\Enums\DriverType;
@@ -124,6 +125,8 @@ final class VehicleService
                     after: $vehicle->toArray(),
                 );
 
+                app(CostCentreProvisioningService::class)->syncVehicleIfEnabled($company, $vehicle);
+
                 return $vehicle;
             });
         });
@@ -209,7 +212,10 @@ final class VehicleService
                     after: $vehicle->fresh()?->toArray(),
                 );
 
-                return $vehicle->fresh() ?? $vehicle;
+                $freshVehicle = $vehicle->fresh() ?? $vehicle;
+                app(CostCentreProvisioningService::class)->syncVehicleIfEnabled($company, $freshVehicle);
+
+                return $freshVehicle;
             });
         });
     }
@@ -224,9 +230,11 @@ final class VehicleService
         $this->access->assertCanDelete($actor, $company, $branch);
 
         $this->auditedTransaction->run(function () use ($actor, $company, $branch, $vehicle, $remark): void {
-            $this->access->withTenant($actor, $company, $branch, function () use ($vehicle, $remark): void {
+            $this->access->withTenant($actor, $company, $branch, function () use ($company, $vehicle, $remark): void {
                 $before = $vehicle->toArray();
                 $vehicle->delete();
+
+                app(CostCentreProvisioningService::class)->syncVehicleIfEnabled($company, $vehicle);
 
                 $this->audit->write(
                     AuditAction::Deleted,

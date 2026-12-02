@@ -11,6 +11,8 @@ use Illuminate\Support\Str;
 
 /**
  * @property CostCentreKind $kind
+ * @property string|null $source_type
+ * @property string|null $source_id
  */
 class CostCentre extends Model
 {
@@ -27,6 +29,8 @@ class CostCentre extends Model
         'name',
         'code',
         'kind',
+        'source_type',
+        'source_id',
         'is_active',
     ];
 

@@ -105,6 +105,8 @@ final class AccountingPeriodService
             ));
 
             try {
+                app(YearEndCloseService::class)->carryForward($period, $actor, $this);
+
                 $before = $period->toArray();
                 $period->forceFill([
                     'status' => AccountingPeriodStatus::Closed,

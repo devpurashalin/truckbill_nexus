@@ -2,6 +2,7 @@
 
 namespace App\Domains\OwnFleet\Trip;
 
+use App\Domains\Accounting\CostCentreProvisioningService;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Master\Party\Enums\PartyRoleType;
@@ -285,6 +286,8 @@ final class TripService
                         'planning_notes' => $planning['planning_notes'],
                         'created_by_user_id' => $actor->id,
                     ]);
+
+                    app(CostCentreProvisioningService::class)->syncTripIfEnabled($company, $trip);
 
                     if ($lorryReceipt->driver_party_id !== $driverId) {
                         $lorryReceipt->forceFill(['driver_party_id' => $driverId])->save();
@@ -721,7 +724,7 @@ final class TripService
         }
 
         return $this->auditedTransaction->run(function () use ($trip, $company, $branch, $remark): Trip {
-            return $this->withTenant($company, $branch, function () use ($trip, $remark): Trip {
+            return $this->withTenant($company, $branch, function () use ($company, $trip, $remark): Trip {
                 $locked = Trip::query()->whereKey($trip->id)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
 
                 if (! $locked->status->allowsCancel()) {
@@ -743,6 +746,8 @@ final class TripService
                     before: $before,
                     after: $locked->fresh()?->toArray(),
                 );
+
+                app(CostCentreProvisioningService::class)->syncTripIfEnabled($company, $locked);
 
                 return $locked->fresh() ?? $locked;
             });
