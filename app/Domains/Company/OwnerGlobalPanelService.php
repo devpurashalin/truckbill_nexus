@@ -130,7 +130,7 @@ final class OwnerGlobalPanelService
             'can_manage' => $canAccess && $company->isActive(),
             'urls' => [
                 'context' => route('workspace.context.company', ['company' => $company]),
-                'settings' => SafeInternalRedirect::route('owner.settings'),
+                'settings' => SafeInternalRedirect::route('owner.companies.settings', ['company' => $company]),
                 'branches' => SafeInternalRedirect::route('owner.branches.all', ['company' => $company->id]),
                 'subscription' => SafeInternalRedirect::route('owner.subscriptions.index', ['company' => $company->id]),
                 'audit' => SafeInternalRedirect::route('owner.audit.all', ['company' => $company->id]),
@@ -305,7 +305,10 @@ final class OwnerGlobalPanelService
             'urls' => [
                 'show' => $company === null
                     ? null
-                    : SafeInternalRedirect::route('owner.users.show', ['membership' => $membership]),
+                    : SafeInternalRedirect::route('owner.companies.users.show', [
+                        'company' => $company,
+                        'membership' => $membership,
+                    ]),
             ],
         ];
     }
@@ -591,7 +594,7 @@ final class OwnerGlobalPanelService
                 'context' => route('workspace.context.company', ['company' => $company]),
                 'subscription' => SafeInternalRedirect::route('owner.subscription'),
                 'purchase' => route('owner.companies.subscription.purchase', ['company' => $company]),
-                'company_settings' => SafeInternalRedirect::route('owner.settings'),
+                'company_settings' => SafeInternalRedirect::route('owner.companies.settings', ['company' => $company]),
             ],
         ];
     }

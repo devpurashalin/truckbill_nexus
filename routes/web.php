@@ -226,6 +226,42 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('owner.companies.subscription.checkout.simulate');
     Route::get('/management/audit', OwnerGlobalAuditController::class)->name('owner.audit.all');
 
+    /*
+    |--------------------------------------------------------------------------
+    | Owner Panel — explicit company context (no WorkspaceSession company)
+    |--------------------------------------------------------------------------
+    */
+    Route::get('/management/companies/{company}/settings', [OwnerSettingsController::class, 'show'])
+        ->name('owner.companies.settings');
+    Route::post('/management/companies/{company}/settings', [OwnerSettingsController::class, 'update'])
+        ->name('owner.companies.settings.update');
+    Route::get('/management/companies/{company}/settings/signature', [OwnerSettingsController::class, 'signature'])
+        ->name('owner.companies.settings.signature');
+
+    Route::get('/management/companies/{company}/users/{membership}', [OwnerUsersController::class, 'show'])
+        ->scopeBindings()
+        ->name('owner.companies.users.show');
+    Route::post('/management/companies/{company}/users/invite', [OwnerUsersController::class, 'invite'])
+        ->name('owner.companies.users.invite');
+    Route::post('/management/companies/{company}/branches/{branch}/users/invite', [OwnerUsersController::class, 'inviteForBranch'])
+        ->scopeBindings()
+        ->name('owner.companies.users.invite-for-branch');
+    Route::post('/management/companies/{company}/users/invitations/{invitation}/revoke', [OwnerUsersController::class, 'revokeInvitation'])
+        ->scopeBindings()
+        ->name('owner.companies.users.invitations.revoke');
+    Route::post('/management/companies/{company}/users/{membership}/deactivate', [OwnerUsersController::class, 'deactivateMembership'])
+        ->scopeBindings()
+        ->name('owner.companies.users.deactivate');
+    Route::post('/management/companies/{company}/users/{membership}/branches/{branch}/assign', [OwnerUsersController::class, 'assignBranch'])
+        ->scopeBindings()
+        ->name('owner.companies.users.assign-branch');
+    Route::post('/management/companies/{company}/users/{membership}/branches/{branch}/roles', [OwnerUsersController::class, 'assignRole'])
+        ->scopeBindings()
+        ->name('owner.companies.users.assign-role');
+    Route::post('/management/companies/{company}/users/roles/{roleAssignment}/revoke', [OwnerUsersController::class, 'revokeRole'])
+        ->scopeBindings()
+        ->name('owner.companies.users.roles.revoke');
+
     // Company-scoped management — company resolved from session (management.company).
     // Prefer explicit /management/companies/{company}/… routes for mutations when available.
     Route::middleware('management.company')->group(function () {

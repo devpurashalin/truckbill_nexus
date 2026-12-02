@@ -52,7 +52,7 @@ class OwnerUsersController extends Controller
         ]));
     }
 
-    public function show(Request $request, CompanyMembership $membership, Company $company): Response
+    public function show(Request $request, Company $company, CompanyMembership $membership): Response
     {
         ['scope' => $scope] = $this->authorizeOwnerPanel($request, $company, $this->access);
         $this->assertMembershipBelongsToCompany($company, $membership);
@@ -142,7 +142,9 @@ class OwnerUsersController extends Controller
             'links' => [
                 'index' => route('owner.users.all', ['company' => $company->id]),
                 'dashboard' => route('owner.home'),
-                'deactivate' => route('owner.users.deactivate', ['membership' => $membership,
+                'deactivate' => route('owner.companies.users.deactivate', [
+                    'company' => $company,
+                    'membership' => $membership,
                 ]),
             ],
         ]);
@@ -153,7 +155,7 @@ class OwnerUsersController extends Controller
         return $this->storeInvitation($request, $company, null);
     }
 
-    public function inviteForBranch(Request $request, Branch $branch, Company $company): RedirectResponse
+    public function inviteForBranch(Request $request, Company $company, Branch $branch): RedirectResponse
     {
         if ($branch->company_id !== $company->id) {
             abort(404);
@@ -162,7 +164,7 @@ class OwnerUsersController extends Controller
         return $this->storeInvitation($request, $company, $branch);
     }
 
-    public function revokeInvitation(Request $request, Invitation $invitation, Company $company): RedirectResponse
+    public function revokeInvitation(Request $request, Company $company, Invitation $invitation): RedirectResponse
     {
         ['user' => $user] = $this->authorizeOwnerPanel($request, $company, $this->access, requireFullScope: true);
 
@@ -185,7 +187,7 @@ class OwnerUsersController extends Controller
             ->with('success', 'Invitation revoked.');
     }
 
-    public function deactivateMembership(Request $request, CompanyMembership $membership, Company $company): RedirectResponse
+    public function deactivateMembership(Request $request, Company $company, CompanyMembership $membership): RedirectResponse
     {
         $this->authorizeOwnerPanel($request, $company, $this->access, requireFullScope: true);
         $this->assertMembershipBelongsToCompany($company, $membership);
@@ -205,7 +207,7 @@ class OwnerUsersController extends Controller
             ->with('success', 'Membership deactivated.');
     }
 
-    public function assignBranch(Request $request, CompanyMembership $membership, Branch $branch, Company $company): RedirectResponse
+    public function assignBranch(Request $request, Company $company, CompanyMembership $membership, Branch $branch): RedirectResponse
     {
         $this->authorizeOwnerPanel($request, $company, $this->access, requireFullScope: true);
         $this->assertMembershipBelongsToCompany($company, $membership);
@@ -225,11 +227,11 @@ class OwnerUsersController extends Controller
         }
 
         return redirect()
-            ->route('owner.users.show', ['membership' => $membership])
+            ->route('owner.companies.users.show', ['company' => $company, 'membership' => $membership])
             ->with('success', 'Branch access assigned.');
     }
 
-    public function assignRole(Request $request, CompanyMembership $membership, Branch $branch, Company $company): RedirectResponse
+    public function assignRole(Request $request, Company $company, CompanyMembership $membership, Branch $branch): RedirectResponse
     {
         ['user' => $user] = $this->authorizeOwnerPanel($request, $company, $this->access, requireFullScope: true);
         $this->assertMembershipBelongsToCompany($company, $membership);
@@ -272,7 +274,7 @@ class OwnerUsersController extends Controller
         }
 
         return redirect()
-            ->route('owner.users.show', ['membership' => $membership])
+            ->route('owner.companies.users.show', ['company' => $company, 'membership' => $membership])
             ->with('success', 'Branch role assigned.');
     }
 
@@ -295,7 +297,7 @@ class OwnerUsersController extends Controller
             ->with('success', 'Invitation created.');
     }
 
-    public function revokeRole(Request $request, BranchRoleAssignment $roleAssignment, Company $company): RedirectResponse
+    public function revokeRole(Request $request, Company $company, BranchRoleAssignment $roleAssignment): RedirectResponse
     {
         ['user' => $user] = $this->authorizeOwnerPanel($request, $company, $this->access, requireFullScope: true);
 
@@ -313,9 +315,11 @@ class OwnerUsersController extends Controller
             throw ValidationException::withMessages(['remark' => $e->getMessage()]);
         }
 
+        $membershipId = $roleAssignment->company_membership_id;
+        $membership = CompanyMembership::query()->findOrFail($membershipId);
+
         return redirect()
-            ->route('owner.users.show', ['membership' => $roleAssignment->company_membership_id,
-            ])
+            ->route('owner.companies.users.show', ['company' => $company, 'membership' => $membership])
             ->with('success', 'Branch role revoked.');
     }
 

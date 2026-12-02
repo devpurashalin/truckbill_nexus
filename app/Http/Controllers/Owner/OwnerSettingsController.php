@@ -67,7 +67,7 @@ class OwnerSettingsController extends Controller
                 'data_visibility' => $company->data_visibility?->value,
                 'timezone' => $company->timezone ?? 'Asia/Kolkata',
                 'signature_url' => $company->signature_file_id !== null
-                    ? route('owner.settings.signature', absolute: false)
+                    ? route('owner.companies.settings.signature', ['company' => $company], absolute: false)
                     : null,
                 'has_signature' => $company->signature_file_id !== null,
                 'owner' => $owner === null ? null : [
@@ -109,8 +109,8 @@ class OwnerSettingsController extends Controller
             ],
             'links' => [
                 'dashboard' => route('owner.home'),
-                'update' => route('owner.settings.update'),
-                'signature' => route('owner.settings.signature'),
+                'update' => route('owner.companies.settings.update', ['company' => $company]),
+                'signature' => route('owner.companies.settings.signature', ['company' => $company]),
             ],
         ]);
     }
@@ -214,7 +214,7 @@ class OwnerSettingsController extends Controller
         }
 
         return redirect()
-            ->route('owner.settings')
+            ->route('owner.companies.settings', ['company' => $company])
             ->with('success', 'Company profile updated.');
     }
 }
