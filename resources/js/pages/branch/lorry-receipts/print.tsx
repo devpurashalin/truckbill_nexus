@@ -1,11 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
-import {
-    printLayoutClass,
-    printLayoutDataAttributes,
-    type PrintTemplateProps,
-} from '@/lib/print-template';
-import { cn } from '@/lib/utils';
+import { PrintDocumentShell } from '@/components/print/print-document-shell';
+import type { PrintTemplateProps } from '@/lib/print-template';
 import {
     formatAmount,
     formatKgAsMt,
@@ -164,12 +160,9 @@ export default function LorryReceiptPrint({
     return (
         <>
             <Head title={`Print LR ${lorryReceipt.lr_number}`} />
-            <div
-                className={cn(
-                    'mx-auto max-w-4xl space-y-8 p-6 print:p-0',
-                    printLayoutClass(printTemplate),
-                )}
-                {...printLayoutDataAttributes(printTemplate)}
+            <PrintDocumentShell
+                printTemplate={printTemplate}
+                className="mx-auto max-w-4xl space-y-8 p-6 print:p-0"
             >
                 <div className="flex items-center justify-between gap-3 print:hidden">
                     <Button asChild variant="secondary">
@@ -530,7 +523,7 @@ export default function LorryReceiptPrint({
                         ) : null}
                     </article>
                 ))}
-            </div>
+            </PrintDocumentShell>
         </>
     );
 }
