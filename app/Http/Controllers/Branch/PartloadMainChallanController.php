@@ -11,10 +11,12 @@ use App\Domains\Partload\Exceptions\PartloadAuthorizationException;
 use App\Domains\Partload\Exceptions\PartloadConflictException;
 use App\Domains\Partload\Exceptions\PartloadDomainException;
 use App\Domains\Partload\MainChallan\PartloadMainChallanService;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
@@ -30,6 +32,7 @@ use Inertia\Response;
 class PartloadMainChallanController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -397,36 +400,42 @@ class PartloadMainChallanController extends Controller
             - (float) $main->to_pay_amount
             - (float) $main->cash_received;
 
-        return Inertia::render('partload/main-challans/print', [
-            'company' => [
-                'id' => $company->id,
-                'name' => $company->name,
-                'gstin' => $company->gstin,
-                'registered_address' => $company->registered_address,
-                'mobile' => $company->mobile,
-                'logo_url' => $company->logo_file_id !== null
-                    ? route('branch.company.logo', absolute: false)
-                    : null,
-                'signature_url' => $company->signature_file_id !== null
-                    ? route('branch.company.signature', absolute: false)
-                    : null,
+        return $this->renderPrintPage(
+            'partload/main-challans/print',
+            $company,
+            $branch,
+            PrintDocumentType::MainChallan,
+            [
+                'company' => [
+                    'id' => $company->id,
+                    'name' => $company->name,
+                    'gstin' => $company->gstin,
+                    'registered_address' => $company->registered_address,
+                    'mobile' => $company->mobile,
+                    'logo_url' => $company->logo_file_id !== null
+                        ? route('branch.company.logo', absolute: false)
+                        : null,
+                    'signature_url' => $company->signature_file_id !== null
+                        ? route('branch.company.signature', absolute: false)
+                        : null,
+                ],
+                'branch' => [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'address' => $branch->address,
+                    'contact_number' => $branch->contact_number,
+                ],
+                'mainChallan' => array_merge($this->detailPayload($main), [
+                    'dr_cr_label' => $main->toAccountParty !== null
+                        ? ($netSettlement >= 0 ? 'Cr' : 'Dr')
+                        : null,
+                    'net_settlement_amount' => number_format(abs($netSettlement), 2, '.', ''),
+                ]),
+                'urls' => [
+                    'show' => route('branch.partload.main-challans.show', $main, absolute: false),
+                ],
             ],
-            'branch' => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'address' => $branch->address,
-                'contact_number' => $branch->contact_number,
-            ],
-            'mainChallan' => array_merge($this->detailPayload($main), [
-                'dr_cr_label' => $main->toAccountParty !== null
-                    ? ($netSettlement >= 0 ? 'Cr' : 'Dr')
-                    : null,
-                'net_settlement_amount' => number_format(abs($netSettlement), 2, '.', ''),
-            ]),
-            'urls' => [
-                'show' => route('branch.partload.main-challans.show', $main, absolute: false),
-            ],
-        ]);
+        );
     }
 
     public function dispatch(Request $request, PartloadMainChallan $partloadMainChallan, Company $company, Branch $branch): RedirectResponse

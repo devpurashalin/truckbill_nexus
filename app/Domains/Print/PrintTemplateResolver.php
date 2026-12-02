@@ -32,11 +32,13 @@ final class PrintTemplateResolver
         Company $company,
         ?Branch $branch,
         string|PrintDocumentType $documentType,
+        ?string $systemDefaultKey = null,
     ): array {
         $type = $this->registry->normalizeType($documentType);
         $document = $this->registry->document($type);
+        $fallbackKey = $systemDefaultKey ?? $document['default'];
 
-        $templateKey = $this->resolveTemplateKey($company, $branch, $type, $document['default']);
+        $templateKey = $this->resolveTemplateKey($company, $branch, $type, $fallbackKey);
         $definition = $this->registry->templateDefinition($type, $templateKey)
             ?? $this->registry->templateDefinition($type, $document['default']);
 

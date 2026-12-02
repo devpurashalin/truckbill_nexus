@@ -13,6 +13,7 @@ use App\Domains\Accounting\GlLedgerService;
 use App\Domains\Accounting\VoucherPostingService;
 use App\Domains\Broker\Enums\BrokerInvoiceStatus;
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
@@ -20,6 +21,7 @@ use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
 use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingVoucher;
 use App\Models\Branch;
@@ -39,6 +41,7 @@ class AccountingVoucherController extends Controller
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
     use BuildsAccountingReportExportUrls;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -304,6 +307,7 @@ class AccountingVoucherController extends Controller
                 'index' => route('branch.accounting.vouchers.index', absolute: false),
                 'reverse' => route('branch.accounting.vouchers.reverse', $accountingVoucher, absolute: false),
             ],
+            'printTemplate' => $this->resolvedPrintTemplate($company, $branch, PrintDocumentType::AccountingVoucher),
         ]);
     }
 

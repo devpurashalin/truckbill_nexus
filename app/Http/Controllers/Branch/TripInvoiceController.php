@@ -11,11 +11,13 @@ use App\Domains\OwnFleet\Invoice\Exceptions\TripInvoiceConflictException;
 use App\Domains\OwnFleet\Invoice\Exceptions\TripInvoiceDomainException;
 use App\Domains\OwnFleet\Invoice\TripInvoicePaymentService;
 use App\Domains\OwnFleet\Invoice\TripInvoiceService;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\BrokerInvoicePayment;
@@ -43,6 +45,7 @@ use Inertia\Response;
 class TripInvoiceController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     private readonly CompanyCapabilityResolver $capabilities;
 
@@ -264,18 +267,24 @@ class TripInvoiceController extends Controller
 
         $snapshotGstin = data_get($tripInvoice->gst_rate_snapshot, 'supplier_gstin');
 
-        return Inertia::render('branch/trip-invoices/print', [
-            'invoice' => $this->presentInvoiceDetail($tripInvoice, $maySeeFreight),
-            'company' => [
-                'name' => $company->name,
-                // Prefer issued snapshot GSTIN so later Branch GST changes never rewrite prints.
-                'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
-                'signature_url' => $company->signature_file_id !== null
-                    ? route('branch.company.signature', absolute: false)
-                    : null,
+        return $this->renderPrintPage(
+            'branch/trip-invoices/print',
+            $company,
+            $branch,
+            PrintDocumentType::TripInvoice,
+            [
+                'invoice' => $this->presentInvoiceDetail($tripInvoice, $maySeeFreight),
+                'company' => [
+                    'name' => $company->name,
+                    // Prefer issued snapshot GSTIN so later Branch GST changes never rewrite prints.
+                    'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
+                    'signature_url' => $company->signature_file_id !== null
+                        ? route('branch.company.signature', absolute: false)
+                        : null,
+                ],
+                'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
             ],
-            'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
-        ]);
+        );
     }
 
     public function cancel(Request $request, TripInvoice $tripInvoice, Company $company, Branch $branch): RedirectResponse

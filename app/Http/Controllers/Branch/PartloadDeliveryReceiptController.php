@@ -10,10 +10,12 @@ use App\Domains\Partload\Enums\PartloadDeliveryPaymentMode;
 use App\Domains\Partload\Exceptions\PartloadAuthorizationException;
 use App\Domains\Partload\Exceptions\PartloadConflictException;
 use App\Domains\Partload\Exceptions\PartloadDomainException;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingPostingLink;
 use App\Models\AccountingVoucher;
@@ -34,6 +36,7 @@ use Inertia\Response;
 class PartloadDeliveryReceiptController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -322,31 +325,37 @@ class PartloadDeliveryReceiptController extends Controller
 
         $dr = $this->findOrFail($company, $branch, $partloadDeliveryReceipt);
 
-        return Inertia::render('partload/delivery-receipts/print', [
-            'company' => [
-                'id' => $company->id,
-                'name' => $company->name,
-                'gstin' => $company->gstin,
-                'registered_address' => $company->registered_address,
-                'mobile' => $company->mobile,
-                'logo_url' => $company->logo_file_id !== null
-                    ? route('branch.company.logo', absolute: false)
-                    : null,
-                'signature_url' => $company->signature_file_id !== null
-                    ? route('branch.company.signature', absolute: false)
-                    : null,
+        return $this->renderPrintPage(
+            'partload/delivery-receipts/print',
+            $company,
+            $branch,
+            PrintDocumentType::DeliveryReceipt,
+            [
+                'company' => [
+                    'id' => $company->id,
+                    'name' => $company->name,
+                    'gstin' => $company->gstin,
+                    'registered_address' => $company->registered_address,
+                    'mobile' => $company->mobile,
+                    'logo_url' => $company->logo_file_id !== null
+                        ? route('branch.company.logo', absolute: false)
+                        : null,
+                    'signature_url' => $company->signature_file_id !== null
+                        ? route('branch.company.signature', absolute: false)
+                        : null,
+                ],
+                'branch' => [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'address' => $branch->address,
+                    'contact_number' => $branch->contact_number,
+                ],
+                'deliveryReceipt' => $this->detailPayload($company, $dr),
+                'urls' => [
+                    'show' => route('branch.partload.delivery-receipts.show', $dr, absolute: false),
+                ],
             ],
-            'branch' => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'address' => $branch->address,
-                'contact_number' => $branch->contact_number,
-            ],
-            'deliveryReceipt' => $this->detailPayload($company, $dr),
-            'urls' => [
-                'show' => route('branch.partload.delivery-receipts.show', $dr, absolute: false),
-            ],
-        ]);
+        );
     }
 
     private function findOrFail(Company $company, Branch $branch, PartloadDeliveryReceipt $dr): PartloadDeliveryReceipt

@@ -16,9 +16,11 @@ use App\Domains\Broker\Voucher\TransporterVoucherService;
 use App\Domains\Broker\Voucher\VoucherPaymentService;
 use App\Domains\Broker\Voucher\VoucherPayoutExportService;
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
@@ -40,6 +42,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class TransporterVoucherController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -405,17 +408,23 @@ class TransporterVoucherController extends Controller
         $voucher = $this->vouchers->findForBranch($company, $branch, $voucher->id);
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
 
-        return Inertia::render('broker/vouchers/print', [
-            'company' => [
-                'name' => $company->name,
-                'gstin' => $company->gstin,
+        return $this->renderPrintPage(
+            'broker/vouchers/print',
+            $company,
+            $branch,
+            PrintDocumentType::VoucherPayment,
+            [
+                'company' => [
+                    'name' => $company->name,
+                    'gstin' => $company->gstin,
+                ],
+                'branch' => [
+                    'name' => $branch->name,
+                ],
+                'voucher' => $this->detailPayload($voucher, $maySeeFreight),
+                'sampleBanner' => 'Voucher payment receipt — retain for transporter records.',
             ],
-            'branch' => [
-                'name' => $branch->name,
-            ],
-            'voucher' => $this->detailPayload($voucher, $maySeeFreight),
-            'sampleBanner' => 'Voucher payment receipt — retain for transporter records.',
-        ]);
+        );
     }
 
     public function updateStatus(Request $request, TransporterVoucher $voucher, Company $company, Branch $branch): RedirectResponse

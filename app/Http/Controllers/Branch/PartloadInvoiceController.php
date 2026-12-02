@@ -7,9 +7,11 @@ use App\Domains\Partload\Exceptions\PartloadAuthorizationException;
 use App\Domains\Partload\Exceptions\PartloadConflictException;
 use App\Domains\Partload\Exceptions\PartloadDomainException;
 use App\Domains\Partload\Invoice\PartloadInvoiceService;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
@@ -27,6 +29,7 @@ use Inertia\Response;
 class PartloadInvoiceController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -258,56 +261,63 @@ class PartloadInvoiceController extends Controller
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $snapshotGstin = data_get($invoice->gst_rate_snapshot, 'supplier_gstin');
 
-        return Inertia::render('branch/partload/invoices/print', [
-            'invoice' => [
-                'id' => $invoice->id,
-                'invoice_number' => $invoice->invoice_number,
-                'invoice_date' => $invoice->invoice_date->format('d-m-Y'),
-                'status' => $invoice->status,
-                'payment_status' => $invoice->payment_status,
-                'billing_customer_name' => $invoice->billingCustomer?->name,
-                'billing_customer_gstin' => $invoice->billingCustomer?->gstin,
-                'taxable_total' => $this->freightPresentation->presentAmount($invoice->taxable_total, $maySeeFreight),
-                'gst_amount' => $this->freightPresentation->presentAmount($invoice->gst_amount, $maySeeFreight),
-                'invoice_total' => $this->freightPresentation->presentAmount($invoice->invoice_total, $maySeeFreight),
-                'amount_received' => $this->freightPresentation->presentAmount($invoice->amount_received, $maySeeFreight),
-                'customer_tds_amount' => $this->freightPresentation->presentAmount($invoice->customer_tds_amount, $maySeeFreight),
-                'balance_due' => $this->freightPresentation->presentAmount($invoice->balance_due, $maySeeFreight),
-                'gst_rate_snapshot' => $invoice->gst_rate_snapshot,
-                'lines' => $invoice->lines->map(fn (PartloadInvoiceLine $line): array => [
-                    'id' => $line->id,
-                    'description' => $line->description,
-                    'lr_number' => $line->lorryReceipt?->lr_number,
-                    'lr_date' => $line->lorryReceipt?->lr_date?->format('d-m-Y'),
-                    'from_station_name' => $line->lorryReceipt?->fromStation->name ?? $line->lorryReceipt?->from_text,
-                    'to_station_name' => $line->lorryReceipt?->toStation->name ?? $line->lorryReceipt?->to_text,
-                    'freight_amount' => $this->freightPresentation->presentAmount($line->freight_amount, $maySeeFreight),
-                    'charges_amount' => $this->freightPresentation->presentAmount($line->charges_amount, $maySeeFreight),
-                    'line_total' => $this->freightPresentation->presentAmount($line->line_total, $maySeeFreight),
-                ])->values()->all(),
-                'payments' => $invoice->payments->map(fn (PartloadInvoicePayment $p): array => [
-                    'id' => $p->id,
-                    'payment_date' => $p->payment_date->format('d-m-Y'),
-                    'amount_received' => $this->freightPresentation->presentAmount($p->amount_received, $maySeeFreight),
-                    'tds_amount' => $this->freightPresentation->presentAmount($p->tds_amount, $maySeeFreight),
-                    'deduction_amount' => $this->freightPresentation->presentAmount($p->deduction_amount, $maySeeFreight),
-                    'payment_mode' => $p->payment_mode,
-                    'reference' => $p->reference,
-                ])->values()->all(),
+        return $this->renderPrintPage(
+            'branch/partload/invoices/print',
+            $company,
+            $branch,
+            PrintDocumentType::CustomerInvoice,
+            [
+                'invoice' => [
+                    'id' => $invoice->id,
+                    'invoice_number' => $invoice->invoice_number,
+                    'invoice_date' => $invoice->invoice_date->format('d-m-Y'),
+                    'status' => $invoice->status,
+                    'payment_status' => $invoice->payment_status,
+                    'billing_customer_name' => $invoice->billingCustomer?->name,
+                    'billing_customer_gstin' => $invoice->billingCustomer?->gstin,
+                    'taxable_total' => $this->freightPresentation->presentAmount($invoice->taxable_total, $maySeeFreight),
+                    'gst_amount' => $this->freightPresentation->presentAmount($invoice->gst_amount, $maySeeFreight),
+                    'invoice_total' => $this->freightPresentation->presentAmount($invoice->invoice_total, $maySeeFreight),
+                    'amount_received' => $this->freightPresentation->presentAmount($invoice->amount_received, $maySeeFreight),
+                    'customer_tds_amount' => $this->freightPresentation->presentAmount($invoice->customer_tds_amount, $maySeeFreight),
+                    'balance_due' => $this->freightPresentation->presentAmount($invoice->balance_due, $maySeeFreight),
+                    'gst_rate_snapshot' => $invoice->gst_rate_snapshot,
+                    'lines' => $invoice->lines->map(fn (PartloadInvoiceLine $line): array => [
+                        'id' => $line->id,
+                        'description' => $line->description,
+                        'lr_number' => $line->lorryReceipt?->lr_number,
+                        'lr_date' => $line->lorryReceipt?->lr_date?->format('d-m-Y'),
+                        'from_station_name' => $line->lorryReceipt?->fromStation->name ?? $line->lorryReceipt?->from_text,
+                        'to_station_name' => $line->lorryReceipt?->toStation->name ?? $line->lorryReceipt?->to_text,
+                        'freight_amount' => $this->freightPresentation->presentAmount($line->freight_amount, $maySeeFreight),
+                        'charges_amount' => $this->freightPresentation->presentAmount($line->charges_amount, $maySeeFreight),
+                        'line_total' => $this->freightPresentation->presentAmount($line->line_total, $maySeeFreight),
+                    ])->values()->all(),
+                    'payments' => $invoice->payments->map(fn (PartloadInvoicePayment $p): array => [
+                        'id' => $p->id,
+                        'payment_date' => $p->payment_date->format('d-m-Y'),
+                        'amount_received' => $this->freightPresentation->presentAmount($p->amount_received, $maySeeFreight),
+                        'tds_amount' => $this->freightPresentation->presentAmount($p->tds_amount, $maySeeFreight),
+                        'deduction_amount' => $this->freightPresentation->presentAmount($p->deduction_amount, $maySeeFreight),
+                        'payment_mode' => $p->payment_mode,
+                        'reference' => $p->reference,
+                    ])->values()->all(),
+                ],
+                'company' => [
+                    'name' => $company->name,
+                    'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
+                    'signature_url' => $company->signature_file_id !== null
+                        ? route('branch.company.signature', absolute: false)
+                        : null,
+                ],
+                'urls' => [
+                    'show' => route('branch.partload.invoices.show', [$invoice], absolute: false),
+                    'index' => route('branch.partload.invoices.index', absolute: false),
+                ],
+                'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
             ],
-            'company' => [
-                'name' => $company->name,
-                'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
-                'signature_url' => $company->signature_file_id !== null
-                    ? route('branch.company.signature', absolute: false)
-                    : null,
-            ],
-            'urls' => [
-                'show' => route('branch.partload.invoices.show', [$invoice], absolute: false),
-                'index' => route('branch.partload.invoices.index', absolute: false),
-            ],
-            'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
-        ]);
+            'partload',
+        );
     }
 
     public function storePayment(Request $request, PartloadInvoice $partloadInvoice, Company $company, Branch $branch): RedirectResponse

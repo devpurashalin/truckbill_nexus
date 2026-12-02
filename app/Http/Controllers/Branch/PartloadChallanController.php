@@ -11,10 +11,12 @@ use App\Domains\Partload\Enums\PartloadChallanStatus;
 use App\Domains\Partload\Exceptions\PartloadAuthorizationException;
 use App\Domains\Partload\Exceptions\PartloadConflictException;
 use App\Domains\Partload\Exceptions\PartloadDomainException;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
@@ -32,6 +34,7 @@ use Inertia\Response;
 class PartloadChallanController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -383,31 +386,37 @@ class PartloadChallanController extends Controller
 
         $challan = $this->challans->findForBranch($company, $branch, $partloadChallan->id);
 
-        return Inertia::render('partload/challans/print', [
-            'company' => [
-                'id' => $company->id,
-                'name' => $company->name,
-                'gstin' => $company->gstin,
-                'registered_address' => $company->registered_address,
-                'mobile' => $company->mobile,
-                'logo_url' => $company->logo_file_id !== null
-                    ? route('branch.company.logo', absolute: false)
-                    : null,
-                'signature_url' => $company->signature_file_id !== null
-                    ? route('branch.company.signature', absolute: false)
-                    : null,
+        return $this->renderPrintPage(
+            'partload/challans/print',
+            $company,
+            $branch,
+            PrintDocumentType::Challan,
+            [
+                'company' => [
+                    'id' => $company->id,
+                    'name' => $company->name,
+                    'gstin' => $company->gstin,
+                    'registered_address' => $company->registered_address,
+                    'mobile' => $company->mobile,
+                    'logo_url' => $company->logo_file_id !== null
+                        ? route('branch.company.logo', absolute: false)
+                        : null,
+                    'signature_url' => $company->signature_file_id !== null
+                        ? route('branch.company.signature', absolute: false)
+                        : null,
+                ],
+                'branch' => [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                    'address' => $branch->address,
+                    'contact_number' => $branch->contact_number,
+                ],
+                'challan' => $this->detailPayload($challan),
+                'urls' => [
+                    'show' => route('branch.partload.challans.show', $challan, absolute: false),
+                ],
             ],
-            'branch' => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-                'address' => $branch->address,
-                'contact_number' => $branch->contact_number,
-            ],
-            'challan' => $this->detailPayload($challan),
-            'urls' => [
-                'show' => route('branch.partload.challans.show', $challan, absolute: false),
-            ],
-        ]);
+        );
     }
 
     public function dispatch(Request $request, PartloadChallan $partloadChallan, Company $company, Branch $branch): RedirectResponse

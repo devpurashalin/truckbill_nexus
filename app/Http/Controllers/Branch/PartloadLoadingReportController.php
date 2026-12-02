@@ -8,10 +8,12 @@ use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Master\Vehicle\VehicleOptionQuery;
 use App\Domains\Partload\Challan\PartloadChallanService;
 use App\Domains\Partload\Enums\PartloadInwardDisposition;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
@@ -33,6 +35,7 @@ use Inertia\Response;
 class PartloadLoadingReportController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -277,38 +280,44 @@ class PartloadLoadingReportController extends Controller
                 ->value('name');
         }
 
-        return Inertia::render('partload/loading-reports/print', [
-            'company' => [
-                'id' => $company->id,
-                'name' => $company->name,
-                'gstin' => $company->gstin,
-                'registered_address' => $company->registered_address,
-                'mobile' => $company->mobile,
-                'logo_url' => $company->logo_file_id !== null
-                    ? route('branch.company.logo', absolute: false)
-                    : null,
-            ],
-            'branch' => [
-                'id' => $branch->id,
-                'name' => $branch->name,
-            ],
-            'printData' => [
-                'from_station_name' => $fromStation->name,
-                'to_station_name' => $toStation->name,
-                'vehicle_registration' => $vehicle->registration_number,
-                'driver_name' => $driverName ?? '-',
-                'date' => (string) $validated['date'],
-                'remark' => $validated['remark'] ?? null,
-                'groups' => array_values($grouped),
-                'grand_total' => [
-                    'nugs' => $grandNugs,
-                    'weight' => $grandWeight,
+        return $this->renderPrintPage(
+            'partload/loading-reports/print',
+            $company,
+            $branch,
+            PrintDocumentType::LoadingReport,
+            [
+                'company' => [
+                    'id' => $company->id,
+                    'name' => $company->name,
+                    'gstin' => $company->gstin,
+                    'registered_address' => $company->registered_address,
+                    'mobile' => $company->mobile,
+                    'logo_url' => $company->logo_file_id !== null
+                        ? route('branch.company.logo', absolute: false)
+                        : null,
+                ],
+                'branch' => [
+                    'id' => $branch->id,
+                    'name' => $branch->name,
+                ],
+                'printData' => [
+                    'from_station_name' => $fromStation->name,
+                    'to_station_name' => $toStation->name,
+                    'vehicle_registration' => $vehicle->registration_number,
+                    'driver_name' => $driverName ?? '-',
+                    'date' => (string) $validated['date'],
+                    'remark' => $validated['remark'] ?? null,
+                    'groups' => array_values($grouped),
+                    'grand_total' => [
+                        'nugs' => $grandNugs,
+                        'weight' => $grandWeight,
+                    ],
+                ],
+                'urls' => [
+                    'create' => route('branch.partload.loading-reports.create', absolute: false),
                 ],
             ],
-            'urls' => [
-                'create' => route('branch.partload.loading-reports.create', absolute: false),
-            ],
-        ]);
+        );
     }
 
     private function assertPermission(User $actor, Company $company, Branch $branch, string $code): void

@@ -1,6 +1,12 @@
 import { Head, Link } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import {
+    printLayoutClass,
+    printLayoutDataAttributes,
+    type PrintTemplateProps,
+} from '@/lib/print-template';
+import { cn } from '@/lib/utils';
+import {
     formatAmount,
     formatKgAsMt,
     formatPercent,
@@ -121,6 +127,7 @@ type Props = {
     copies?: PrintCopy[];
     gstSummary?: GstSummary | null;
     urls: { show: string };
+    printTemplate?: PrintTemplateProps;
 };
 
 export default function LorryReceiptPrint({
@@ -130,6 +137,7 @@ export default function LorryReceiptPrint({
     copies,
     gstSummary,
     urls,
+    printTemplate,
 }: Props) {
     const activeCopies: PrintCopy[] =
         copies && copies.length > 0
@@ -156,7 +164,13 @@ export default function LorryReceiptPrint({
     return (
         <>
             <Head title={`Print LR ${lorryReceipt.lr_number}`} />
-            <div className="mx-auto max-w-4xl space-y-8 p-6 print:p-0">
+            <div
+                className={cn(
+                    'mx-auto max-w-4xl space-y-8 p-6 print:p-0',
+                    printLayoutClass(printTemplate),
+                )}
+                {...printLayoutDataAttributes(printTemplate)}
+            >
                 <div className="flex items-center justify-between gap-3 print:hidden">
                     <Button asChild variant="secondary">
                         <Link href={urls.show}>Back</Link>

@@ -15,7 +15,6 @@ use App\Domains\Master\Party\Enums\PartyRoleType;
 use App\Domains\Master\Party\PartyOptionQuery;
 use App\Domains\Partload\Enums\PartloadFreightPaymentTerm;
 use App\Domains\Print\Enums\PrintDocumentType;
-use App\Domains\Print\PrintTemplateResolver;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
@@ -24,6 +23,7 @@ use App\Domains\Tax\EffectiveGstConfigurationResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsBiltyForm;
 use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingPostingLink;
 use App\Models\AccountingVoucher;
@@ -47,6 +47,7 @@ class PartloadBiltyController extends Controller
     use AuthorizesBranchPanel;
     use PresentsBiltyForm;
     use PresentsDocumentDrawer;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -445,23 +446,20 @@ class PartloadBiltyController extends Controller
 
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $shell = $this->biltyPrintShellData($lorryReceipt, $company, $branch, $maySeeFreight);
-        $printTemplate = app(PrintTemplateResolver::class)->resolve(
+
+        return $this->renderPrintPage(
+            'partload/bilties/print',
             $company,
             $branch,
             PrintDocumentType::Bilty,
-        );
-        $inertiaPage = $printTemplate['inertia_page'] !== ''
-            ? $printTemplate['inertia_page']
-            : 'partload/bilties/print';
-
-        return Inertia::render($inertiaPage, [
-            ...$shell,
-            'printTemplate' => $printTemplate,
-            'lorryReceipt' => $this->serializeBiltyDetail($lorryReceipt, $this->freightPresentation, $maySeeFreight),
-            'urls' => [
-                'show' => route('branch.partload.bilties.show', [$lorryReceipt], absolute: false),
+            [
+                ...$shell,
+                'lorryReceipt' => $this->serializeBiltyDetail($lorryReceipt, $this->freightPresentation, $maySeeFreight),
+                'urls' => [
+                    'show' => route('branch.partload.bilties.show', [$lorryReceipt], absolute: false),
+                ],
             ],
-        ]);
+        );
     }
 
     /**

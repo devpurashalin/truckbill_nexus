@@ -9,9 +9,11 @@ use App\Domains\Broker\Exceptions\BrokerDomainException;
 use App\Domains\Broker\Invoice\BrokerInvoiceService;
 use App\Domains\Broker\Invoice\Enums\BrokerInvoicePaymentStatus;
 use App\Domains\Company\CompanyAccessService;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\BankCashAccount;
 use App\Models\Branch;
@@ -31,6 +33,7 @@ use Inertia\Response;
 class BrokerInvoiceController extends Controller
 {
     use AuthorizesBranchPanel;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -302,18 +305,24 @@ class BrokerInvoiceController extends Controller
 
         $snapshotGstin = data_get($brokerInvoice->gst_rate_snapshot, 'supplier_gstin');
 
-        return Inertia::render('broker/invoices/print', [
-            'invoice' => $this->detailPayload($brokerInvoice, $maySeeFreight),
-            'company' => [
-                'name' => $company->name,
-                // Prefer issued snapshot GSTIN so later Branch GST changes never rewrite prints.
-                'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
-                'signature_url' => $company->signature_file_id !== null
-                    ? route('branch.company.signature', absolute: false)
-                    : null,
+        return $this->renderPrintPage(
+            'broker/invoices/print',
+            $company,
+            $branch,
+            PrintDocumentType::CustomerInvoice,
+            [
+                'invoice' => $this->detailPayload($brokerInvoice, $maySeeFreight),
+                'company' => [
+                    'name' => $company->name,
+                    // Prefer issued snapshot GSTIN so later Branch GST changes never rewrite prints.
+                    'gstin' => filled($snapshotGstin) ? (string) $snapshotGstin : $company->gstin,
+                    'signature_url' => $company->signature_file_id !== null
+                        ? route('branch.company.signature', absolute: false)
+                        : null,
+                ],
+                'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
             ],
-            'sampleBanner' => 'SAMPLE / NON-PRODUCTION — Not a legally operative tax invoice.',
-        ]);
+        );
     }
 
     public function cancel(Request $request, BrokerInvoice $brokerInvoice, Company $company, Branch $branch): RedirectResponse

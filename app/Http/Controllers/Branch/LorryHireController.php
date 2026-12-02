@@ -21,10 +21,12 @@ use App\Domains\Consignment\Enums\FreightRateType;
 use App\Domains\Consignment\Enums\LrStatus;
 use App\Domains\Consignment\Enums\LrWorkflowContext;
 use App\Domains\Consignment\Support\FreightRateTypeCatalog;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsLorryHireForm;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\BrokerAdjustment;
@@ -51,6 +53,7 @@ class LorryHireController extends Controller
 {
     use AuthorizesBranchPanel;
     use PresentsLorryHireForm;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -899,27 +902,33 @@ class LorryHireController extends Controller
             abort(404, 'Memo is not assigned for this Bilty.');
         }
 
-        return Inertia::render('broker/deliveries/memo-print', [
-            'company' => [
-                'name' => $company->name,
-                'gstin' => $company->gstin,
+        return $this->renderPrintPage(
+            'broker/deliveries/memo-print',
+            $company,
+            $branch,
+            PrintDocumentType::MemoPod,
+            [
+                'company' => [
+                    'name' => $company->name,
+                    'gstin' => $company->gstin,
+                ],
+                'branch' => [
+                    'name' => $branch->name,
+                ],
+                'memo' => [
+                    'memo_number' => $delivery->memo_number,
+                    'memo_date' => ($delivery->memo_date ?? $delivery->delivery_date)?->format('d-m-Y'),
+                    'pod_number' => $delivery->pod_number,
+                    'lr_number' => $lr->lr_number,
+                    'lr_date' => $lr->lr_date?->format('d-m-Y'),
+                    'customer_name' => $lr->billingCustomer?->name,
+                    'vehicle_registration' => $hire->vehicle?->registration_number,
+                    'from_station' => $this->loadingStationLabel($lr),
+                    'to_station' => $this->unloadingStationLabel($lr),
+                    'hire_number' => $hire->hire_number,
+                ],
             ],
-            'branch' => [
-                'name' => $branch->name,
-            ],
-            'memo' => [
-                'memo_number' => $delivery->memo_number,
-                'memo_date' => ($delivery->memo_date ?? $delivery->delivery_date)?->format('d-m-Y'),
-                'pod_number' => $delivery->pod_number,
-                'lr_number' => $lr->lr_number,
-                'lr_date' => $lr->lr_date?->format('d-m-Y'),
-                'customer_name' => $lr->billingCustomer?->name,
-                'vehicle_registration' => $hire->vehicle?->registration_number,
-                'from_station' => $this->loadingStationLabel($lr),
-                'to_station' => $this->unloadingStationLabel($lr),
-                'hire_number' => $hire->hire_number,
-            ],
-        ]);
+        );
     }
 
     public function print(
@@ -936,16 +945,22 @@ class LorryHireController extends Controller
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $summary = $this->calculations->summarize($hire);
 
-        return Inertia::render('broker/lorry-hires/print', [
-            'company' => [
-                'name' => $company->name,
-                'gstin' => $company->gstin,
+        return $this->renderPrintPage(
+            'broker/lorry-hires/print',
+            $company,
+            $branch,
+            PrintDocumentType::LorryHire,
+            [
+                'company' => [
+                    'name' => $company->name,
+                    'gstin' => $company->gstin,
+                ],
+                'branch' => [
+                    'name' => $branch->name,
+                ],
+                'lorryHire' => $this->detailPayload($hire, $maySeeFreight, $summary),
+                'sampleBanner' => 'Operational good hire statement — not a tax voucher.',
             ],
-            'branch' => [
-                'name' => $branch->name,
-            ],
-            'lorryHire' => $this->detailPayload($hire, $maySeeFreight, $summary),
-            'sampleBanner' => 'Operational good hire statement — not a tax voucher.',
-        ]);
+        );
     }
 }

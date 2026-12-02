@@ -27,6 +27,7 @@ use App\Domains\OwnFleet\Invoice\Enums\TripInvoiceStatus;
 use App\Domains\OwnFleet\Trip\Exceptions\TripAuthorizationException;
 use App\Domains\OwnFleet\Trip\OwnFleetBiltyTripOrchestrator;
 use App\Domains\OwnFleet\Trip\TripService;
+use App\Domains\Print\Enums\PrintDocumentType;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Entitlement\CompanyCapabilities;
@@ -35,6 +36,7 @@ use App\Domains\Subscription\Entitlement\CoreModuleEntitlementResolver;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Branch\Concerns\PresentsBiltyForm;
 use App\Http\Controllers\Branch\Concerns\PresentsDocumentDrawer;
+use App\Http\Controllers\Branch\Concerns\ResolvesBranchPrintTemplate;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
 use App\Models\Company;
@@ -62,6 +64,7 @@ class LorryReceiptController extends Controller
     use AuthorizesBranchPanel;
     use PresentsBiltyForm;
     use PresentsDocumentDrawer;
+    use ResolvesBranchPrintTemplate;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -716,13 +719,19 @@ class LorryReceiptController extends Controller
         $maySeeFreight = $this->freightPresentation->viewerMaySeeFreight($actor, $company, $branch);
         $shell = $this->biltyPrintShellData($lorryReceipt, $company, $branch, $maySeeFreight);
 
-        return Inertia::render('branch/lorry-receipts/print', [
-            ...$shell,
-            'lorryReceipt' => $this->detailPayload($lorryReceipt, $maySeeFreight),
-            'urls' => [
-                'show' => route('branch.lorry-receipts.show', [$lorryReceipt], absolute: false),
+        return $this->renderPrintPage(
+            'branch/lorry-receipts/print',
+            $company,
+            $branch,
+            PrintDocumentType::Bilty,
+            [
+                ...$shell,
+                'lorryReceipt' => $this->detailPayload($lorryReceipt, $maySeeFreight),
+                'urls' => [
+                    'show' => route('branch.lorry-receipts.show', [$lorryReceipt], absolute: false),
+                ],
             ],
-        ]);
+        );
     }
 
     private function requestOrigin(Request $request): ?string
