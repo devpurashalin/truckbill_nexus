@@ -9,6 +9,7 @@ use App\Domains\Company\CompanyAccessService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
+use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -25,6 +26,7 @@ class AccountingCostCentreController extends Controller
 {
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
+    use BuildsAccountingReportExportUrls;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -78,6 +80,12 @@ class AccountingCostCentreController extends Controller
                 'index' => route('branch.accounting.cost-centres.index', absolute: false),
                 'workspace' => route('branch.accounting.workspace', absolute: false),
             ],
+            'export_urls' => $abilities['can_report']
+                ? $this->accountingReportExportUrls('cost_centre_summary', [
+                    'from_date' => $from,
+                    'to_date' => $to,
+                ])
+                : null,
         ]);
     }
 

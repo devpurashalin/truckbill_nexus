@@ -1,6 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -30,6 +34,7 @@ type Props = {
         balanced: boolean;
     };
     urls: { index: string };
+    export_urls: AccountingReportExportUrls;
 };
 
 export default function AccountingTrialBalance({
@@ -37,6 +42,7 @@ export default function AccountingTrialBalance({
     rows,
     totals,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -44,7 +50,14 @@ export default function AccountingTrialBalance({
             <AppIndexPage>
                 <AppIndexListCard
                     title="Trial Balance"
-                    toolbar={<AccountingBackAction />}
+                    toolbar={
+                        <>
+                            <AccountingReportExportActions
+                                exportUrls={export_urls}
+                            />
+                            <AccountingBackAction />
+                        </>
+                    }
                 >
                     <AppIndexFilters
                         onSubmit={(event) => {

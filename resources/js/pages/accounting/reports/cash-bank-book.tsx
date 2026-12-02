@@ -1,6 +1,10 @@
 import { Head, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -31,6 +35,7 @@ type Props = {
     closing_credit: string;
     rows: Row[];
     urls: { index: string };
+    export_urls: AccountingReportExportUrls;
 };
 
 export default function AccountingCashBankBook({
@@ -43,6 +48,7 @@ export default function AccountingCashBankBook({
     closing_credit,
     rows,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -50,7 +56,14 @@ export default function AccountingCashBankBook({
             <AppIndexPage>
                 <AppIndexListCard
                     title={`${title} · ${ledgerName}`}
-                    toolbar={<AccountingBackAction />}
+                    toolbar={
+                        <>
+                            <AccountingReportExportActions
+                                exportUrls={export_urls}
+                            />
+                            <AccountingBackAction />
+                        </>
+                    }
                 >
                     <AppIndexFilters
                         onSubmit={(event) => {

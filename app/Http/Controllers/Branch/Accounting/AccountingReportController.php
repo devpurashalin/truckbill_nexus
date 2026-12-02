@@ -7,6 +7,7 @@ use App\Domains\Company\CompanyAccessService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
+use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -19,6 +20,7 @@ class AccountingReportController extends Controller
 {
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
+    use BuildsAccountingReportExportUrls;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -64,6 +66,10 @@ class AccountingReportController extends Controller
             'urls' => [
                 'index' => route('branch.accounting.reports.trial-balance', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('trial_balance', [
+                'from_date' => $from,
+                'to_date' => $to,
+            ]),
         ]);
     }
 
@@ -117,6 +123,12 @@ class AccountingReportController extends Controller
             'urls' => [
                 'index' => route('branch.accounting.reports.profit-and-loss', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('profit_and_loss', [
+                'from_date' => $report['from_date'],
+                'to_date' => $report['to_date'],
+                'report_branch_id' => $targetBranch->id ?? null,
+                'scope' => $scope,
+            ]),
         ]);
     }
 
@@ -137,6 +149,9 @@ class AccountingReportController extends Controller
             'urls' => [
                 'index' => route('branch.accounting.reports.balance-sheet', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('balance_sheet', [
+                'as_of' => $report['as_of'],
+            ]),
         ]);
     }
 
@@ -171,6 +186,10 @@ class AccountingReportController extends Controller
             'urls' => [
                 'index' => route('branch.accounting.reports.cash-flow', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('cash_flow', [
+                'from_date' => $report['from_date'],
+                'to_date' => $report['to_date'],
+            ]),
         ]);
     }
 
@@ -193,6 +212,10 @@ class AccountingReportController extends Controller
             'urls' => [
                 'index' => route('branch.accounting.reports.funds-flow', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('funds_flow', [
+                'from_date' => $report['from_date'],
+                'to_date' => $report['to_date'],
+            ]),
         ]);
     }
 }

@@ -1,6 +1,10 @@
 import { Form, Head, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -40,6 +44,7 @@ type Props = {
     kindOptions: Option[];
     parentOptions: Option[];
     urls: { store: string; index: string; workspace: string };
+    export_urls?: AccountingReportExportUrls | null;
 };
 
 export default function AccountingCostCentresIndex({
@@ -50,6 +55,7 @@ export default function AccountingCostCentresIndex({
     kindOptions,
     parentOptions,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -57,7 +63,16 @@ export default function AccountingCostCentresIndex({
             <AppIndexPage>
                 <AppIndexListCard
                     title="Cost Centres"
-                    toolbar={<AccountingBackAction href={urls.workspace} />}
+                    toolbar={
+                        <>
+                            {export_urls ? (
+                                <AccountingReportExportActions
+                                    exportUrls={export_urls}
+                                />
+                            ) : null}
+                            <AccountingBackAction href={urls.workspace} />
+                        </>
+                    }
                 >
                     {permissions.can_create ? (
                         <Form

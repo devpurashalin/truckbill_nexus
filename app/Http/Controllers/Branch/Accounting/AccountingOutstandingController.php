@@ -7,6 +7,7 @@ use App\Domains\Company\CompanyAccessService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
+use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -19,6 +20,7 @@ class AccountingOutstandingController extends Controller
 {
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
+    use BuildsAccountingReportExportUrls;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -96,6 +98,11 @@ class AccountingOutstandingController extends Controller
                     : route('branch.accounting.reports.outstanding', absolute: false),
                 'tds_periods' => route('branch.accounting.tds-periods.index', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls($kind === 'tax' ? 'tax_summary' : 'outstanding', [
+                'as_of' => $asOf,
+                'from_date' => $request->string('from_date')->toString() ?: null,
+                'to_date' => $request->string('to_date')->toString() ?: null,
+            ]),
         ], $extraProps));
     }
 }

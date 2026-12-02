@@ -1,6 +1,10 @@
 import { Form, Head, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -54,6 +58,7 @@ type Props = {
     statementLines: StatementRow[];
     permissions: { can_import: boolean };
     urls: { index: string; clear: string; import: string };
+    export_urls: AccountingReportExportUrls;
 };
 
 export default function AccountingBankReconciliation({
@@ -63,6 +68,7 @@ export default function AccountingBankReconciliation({
     statementLines,
     permissions,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -70,7 +76,14 @@ export default function AccountingBankReconciliation({
             <AppIndexPage>
                 <AppIndexListCard
                     title={`Bank Reconciliation Statement (BRS) · ${reconciliation.ledger_name}`}
-                    toolbar={<AccountingBackAction />}
+                    toolbar={
+                        <>
+                            <AccountingReportExportActions
+                                exportUrls={export_urls}
+                            />
+                            <AccountingBackAction />
+                        </>
+                    }
                 >
                     <AppIndexFilters
                         onSubmit={(event) => {

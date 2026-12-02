@@ -1,6 +1,10 @@
 import { Head, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -53,6 +57,7 @@ type Props = {
         balance_side: string;
     }>;
     urls: { index: string; show: string };
+    export_urls: AccountingReportExportUrls;
 };
 
 export default function AccountingLedgerShow({
@@ -67,6 +72,7 @@ export default function AccountingLedgerShow({
     bill_to_bill,
     rows,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -75,10 +81,15 @@ export default function AccountingLedgerShow({
                 <AppIndexListCard
                     title={`Ledger · ${ledger.name}`}
                     toolbar={
-                        <AccountingBackAction
-                            href={urls.index}
-                            label="Back to Ledgers"
-                        />
+                        <>
+                            <AccountingReportExportActions
+                                exportUrls={export_urls}
+                            />
+                            <AccountingBackAction
+                                href={urls.index}
+                                label="Back to Ledgers"
+                            />
+                        </>
                     }
                 >
                     <AppIndexFilters

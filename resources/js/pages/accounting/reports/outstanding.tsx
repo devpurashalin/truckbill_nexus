@@ -1,6 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -76,6 +80,7 @@ type Props = {
     gstr1?: Gstr1Summary | null;
     kind?: string;
     urls: { index: string; tds_periods?: string };
+    export_urls: AccountingReportExportUrls;
 };
 
 export default function AccountingOutstanding({
@@ -86,6 +91,7 @@ export default function AccountingOutstanding({
     gstr1,
     kind,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -95,6 +101,9 @@ export default function AccountingOutstanding({
                     title={title}
                     toolbar={
                         <div className="flex flex-wrap items-center gap-2">
+                            <AccountingReportExportActions
+                                exportUrls={export_urls}
+                            />
                             {kind === 'tax' && urls.tds_periods ? (
                                 <Button asChild size="sm" variant="outline">
                                     <Link href={urls.tds_periods}>

@@ -2,6 +2,10 @@ import { Head, Link, router } from '@inertiajs/react';
 import { Eye, Plus } from 'lucide-react';
 import type { FormEvent } from 'react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
+import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
 import { AppIconAction } from '@/components/app-icon-action';
 import {
     AppIndexFilters,
@@ -47,6 +51,7 @@ type Props = {
         };
     };
     urls: { index: string; create: string; workspace: string };
+    export_urls?: AccountingReportExportUrls | null;
     errors?: Partial<Record<keyof Filters, string>>;
 };
 
@@ -74,6 +79,7 @@ export default function AccountingDayBook({
     permissions,
     vouchers,
     urls,
+    export_urls,
     errors = {},
 }: Props) {
     const hasActiveFilters = Object.values(filters).some(Boolean);
@@ -110,6 +116,11 @@ export default function AccountingDayBook({
                     title={`${pageTitle}${selectedYearLabel ? ` · FY ${selectedYearLabel}` : ''}`}
                     toolbar={
                         <>
+                            {export_urls ? (
+                                <AccountingReportExportActions
+                                    exportUrls={export_urls}
+                                />
+                            ) : null}
                             <AccountingBackAction href={urls.workspace} />
                             {permissions.can_create ? (
                                 <Link

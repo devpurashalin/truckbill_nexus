@@ -7,6 +7,7 @@ use App\Domains\Company\CompanyAccessService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
+use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\Branch;
@@ -20,6 +21,7 @@ class AccountingLedgerController extends Controller
 {
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
+    use BuildsAccountingReportExportUrls;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -91,6 +93,12 @@ class AccountingLedgerController extends Controller
                 'index' => route('branch.accounting.ledgers.index', absolute: false),
                 'show' => route('branch.accounting.ledgers.show', $glLedger, absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('ledger_statement', [
+                'ledger_id' => $glLedger->id,
+                'from_date' => $from,
+                'to_date' => $to,
+                'q' => $search,
+            ]),
         ]);
     }
 }

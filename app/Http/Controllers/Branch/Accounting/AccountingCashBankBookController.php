@@ -9,6 +9,7 @@ use App\Domains\Company\CompanyAccessService;
 use App\Domains\Rbac\PermissionAuthorizer;
 use App\Domains\Rbac\PermissionCodes;
 use App\Http\Controllers\Branch\Accounting\Concerns\AuthorizesAccountingPanel;
+use App\Http\Controllers\Branch\Accounting\Concerns\BuildsAccountingReportExportUrls;
 use App\Http\Controllers\Branch\Concerns\AuthorizesBranchPanel;
 use App\Http\Controllers\Controller;
 use App\Models\AccountingVoucherLine;
@@ -24,6 +25,7 @@ class AccountingCashBankBookController extends Controller
 {
     use AuthorizesAccountingPanel;
     use AuthorizesBranchPanel;
+    use BuildsAccountingReportExportUrls;
 
     public function __construct(
         private readonly CompanyAccessService $access,
@@ -100,6 +102,12 @@ class AccountingCashBankBookController extends Controller
                 'clear' => route('branch.accounting.reports.bank-reconciliation.clear', absolute: false),
                 'import' => route('branch.accounting.reports.bank-reconciliation.import', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('bank_reconciliation', [
+                'ledger_id' => $selectedLedger->id,
+                'from_date' => $reconciliation['from_date'],
+                'to_date' => $reconciliation['to_date'],
+                'status' => $statusFilter,
+            ]),
         ]);
     }
 
@@ -212,6 +220,11 @@ class AccountingCashBankBookController extends Controller
                     ? route('branch.accounting.reports.cash-book', absolute: false)
                     : route('branch.accounting.reports.bank-book', absolute: false),
             ],
+            'export_urls' => $this->accountingReportExportUrls('cash_bank_book', [
+                'book' => $ledgerName === 'Bank' ? 'bank' : 'cash',
+                'from_date' => $from,
+                'to_date' => $to,
+            ]),
         ]);
     }
 }

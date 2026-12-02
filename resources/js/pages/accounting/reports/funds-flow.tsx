@@ -1,6 +1,10 @@
 import { Head, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -27,16 +31,29 @@ type Props = {
         balanced: boolean;
     };
     urls: { index: string };
+    export_urls: AccountingReportExportUrls;
 };
 
-export default function AccountingFundsFlow({ filters, report, urls }: Props) {
+export default function AccountingFundsFlow({
+    filters,
+    report,
+    urls,
+    export_urls,
+}: Props) {
     return (
         <>
             <Head title="Funds Flow Statement" />
             <AppIndexPage>
                 <AppIndexListCard
                     title="Funds Flow Statement"
-                    toolbar={<AccountingBackAction />}
+                    toolbar={
+                        <>
+                            <AccountingReportExportActions
+                                exportUrls={export_urls}
+                            />
+                            <AccountingBackAction />
+                        </>
+                    }
                 >
                     <AppIndexFilters
                         onSubmit={(event) => {

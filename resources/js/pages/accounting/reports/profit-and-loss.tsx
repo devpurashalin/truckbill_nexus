@@ -1,6 +1,10 @@
 import { Head, router } from '@inertiajs/react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
 import {
+    AccountingReportExportActions,
+    type AccountingReportExportUrls,
+} from '@/components/accounting/accounting-report-export-actions';
+import {
     AppIndexFilters,
     AppIndexListCard,
     AppIndexPage,
@@ -31,6 +35,7 @@ type Props = {
         net_profit: string;
     };
     urls: { index: string };
+    export_urls: AccountingReportExportUrls;
 };
 
 export default function AccountingProfitAndLoss({
@@ -38,6 +43,7 @@ export default function AccountingProfitAndLoss({
     branches = [],
     report,
     urls,
+    export_urls,
 }: Props) {
     return (
         <>
@@ -45,7 +51,14 @@ export default function AccountingProfitAndLoss({
             <AppIndexPage>
                 <AppIndexListCard
                     title="Profit and Loss"
-                    toolbar={<AccountingBackAction />}
+                    toolbar={
+                        <>
+                            <AccountingReportExportActions
+                                exportUrls={export_urls}
+                            />
+                            <AccountingBackAction />
+                        </>
+                    }
                 >
                     <AppIndexFilters
                         onSubmit={(event) => {

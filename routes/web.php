@@ -36,6 +36,7 @@ use App\Http\Controllers\Branch\Accounting\AccountingOpeningBalanceController;
 use App\Http\Controllers\Branch\Accounting\AccountingOutstandingController;
 use App\Http\Controllers\Branch\Accounting\AccountingPeriodController;
 use App\Http\Controllers\Branch\Accounting\AccountingReportController;
+use App\Http\Controllers\Branch\Accounting\AccountingReportExportController;
 use App\Http\Controllers\Branch\Accounting\AccountingVoucherController;
 use App\Http\Controllers\Branch\Accounting\AccountingWorkspaceController;
 use App\Http\Controllers\Branch\Accounting\TdsPeriodController;
@@ -523,6 +524,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::post('/accounting/ledgers/quick', [AccountingLedgerQuickCreateController::class, 'store'])->name('branch.accounting.ledgers.quick-store');
             Route::get('/accounting/ledgers/{glLedger}/pending-invoices', [AccountingVoucherController::class, 'pendingInvoices'])->name('branch.accounting.ledgers.pending-invoices');
             Route::get('/accounting/ledgers/{glLedger}', [AccountingLedgerController::class, 'show'])->name('branch.accounting.ledgers.show');
+            Route::get('/accounting/reports/export', [AccountingReportExportController::class, 'export'])->name('branch.accounting.reports.export');
             Route::get('/accounting/reports/trial-balance', [AccountingReportController::class, 'trialBalance'])->name('branch.accounting.reports.trial-balance');
             Route::get('/accounting/reports/profit-and-loss', [AccountingReportController::class, 'profitAndLoss'])->name('branch.accounting.reports.profit-and-loss');
             Route::get('/accounting/reports/balance-sheet', [AccountingReportController::class, 'balanceSheet'])->name('branch.accounting.reports.balance-sheet');
