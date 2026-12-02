@@ -12,7 +12,7 @@ Updated: 2026-12-02 (local commits; no push)
 | 4     | Cost Centres master + voucher-line allocation + Cost Centre Summary; Trial Balance drill-down                                                                                                   | `3243b74`                                  |
 | 5     | Cash Flow; Funds Flow; GST/TDS → TDS Periods link; Voucher Registers via Day Book type filter                                                                                                   | `fe07abc`, `2f44355`                       |
 | 7     | Excel/CSV/print-HTML exports; Branch/Vehicle/Trip cost-centre provisioning; year-end carry; keyboard shortcuts; Broker bill-wise allocation; customer advances; `view_financial` statement gate | `f4bb61b`, `c09b78c`, `d81c19b`, `0037536` |
-| 7+    | Native TallyPrime XLSX export (`TallyExportService`), workspace, history, Export for Tally UI | local (pending commit) |
+| 7+    | Native TallyPrime XLSX export (`TallyExportService`), workspace, history, Export for Tally UI                                                                                                   | local (pending commit)                     |
 
 Stage 6 is not a separate commit series. The items previously listed as Stage 7 polish are the Stage 7 row above. Certification: `docs/implementation/ACCOUNTING_STAGE7_ACCEPTANCE_REPORT.md`.
 

@@ -189,8 +189,8 @@ test('LEG-BRO-00325 owner can upload digital signature on company profile update
         'signature_file' => $file,
     ]);
 
-    $this->post(route('owner.settings.update'), $payload)
-        ->assertRedirect(route('owner.settings'));
+    $this->post(ownerParityCompanySettingsUpdate($company), $payload)
+        ->assertRedirect(ownerParityCompanySettings($company));
 
     $fresh = $company->fresh();
     expect($fresh->signature_file_id)->not->toBeNull();
@@ -198,7 +198,7 @@ test('LEG-BRO-00325 owner can upload digital signature on company profile update
     $stored = StoredFile::query()->findOrFail($fresh->signature_file_id);
     expect(Storage::disk($stored->disk)->exists($stored->path))->toBeTrue();
 
-    $this->get(route('owner.settings.signature'))
+    $this->get(ownerParityCompanySettingsSignature($company))
         ->assertOk()
         ->assertHeader('X-Content-Type-Options', 'nosniff');
 });
@@ -210,22 +210,22 @@ test('LEG-BRO-00326 company settings and signature endpoint reflect configured s
     companyParityLogin($owner);
     enterManagementCompany($company)->assertRedirect();
 
-    $this->get(route('owner.settings'))
+    $this->get(ownerParityCompanySettings($company))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->where('company.signature_url', null)
             ->where('company.has_signature', false));
 
-    $this->get(route('owner.settings.signature'))->assertNotFound();
+    $this->get(ownerParityCompanySettingsSignature($company))->assertNotFound();
 
-    $this->post(route('owner.settings.update'), array_merge(companyParityProfilePayload(), [
+    $this->post(ownerParityCompanySettingsUpdate($company), array_merge(companyParityProfilePayload(), [
         'signature_file' => UploadedFile::fake()->image('sig.png', 180, 60),
-    ]))->assertRedirect(route('owner.settings'));
+    ]))->assertRedirect(ownerParityCompanySettings($company));
 
-    $this->get(route('owner.settings'))
+    $this->get(ownerParityCompanySettings($company))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
-            ->where('company.signature_url', route('owner.settings.signature', absolute: false))
+            ->where('company.signature_url', route('owner.companies.settings.signature', ['company' => $company], absolute: false))
             ->where('company.has_signature', true));
 });
 
@@ -343,12 +343,12 @@ test('LEG-BRO-00329 company creation and bank cash master validate IFSC format',
 });
 
 test('LEG-BRO-00330 branch member without owner privileges is forbidden from owner settings', function (): void {
-    ['member' => $member] = companyParityWorkspace();
+    ['member' => $member, 'company' => $company] = companyParityWorkspace();
 
     companyParityLogin($member);
 
-    $this->get(route('owner.settings'))->assertForbidden();
-    $this->post(route('owner.settings.update'), companyParityProfilePayload())->assertForbidden();
+    $this->get(ownerParityCompanySettings($company))->assertForbidden();
+    $this->post(ownerParityCompanySettingsUpdate($company), companyParityProfilePayload())->assertForbidden();
 });
 
 // =========================================================================
@@ -427,7 +427,7 @@ test('LEG-BRO-00339 owner settings displays complete company profile details for
     companyParityLogin($owner);
     enterManagementCompany($company)->assertRedirect();
 
-    $this->get(route('owner.settings'))
+    $this->get(ownerParityCompanySettings($company))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('owner/settings')
@@ -500,10 +500,10 @@ test('LEG-BRO-00346 owner updates company profile fields with required audit rem
     companyParityLogin($owner);
     enterManagementCompany($company)->assertRedirect();
 
-    $this->post(route('owner.settings.update'), companyParityProfilePayload([
+    $this->post(ownerParityCompanySettingsUpdate($company), companyParityProfilePayload([
         'name' => 'Updated Co Name',
         'remark' => 'Name update parity',
-    ]))->assertRedirect(route('owner.settings'));
+    ]))->assertRedirect(ownerParityCompanySettings($company));
 
     expect($company->fresh()->name)->toBe('Updated Co Name');
 });
@@ -515,10 +515,10 @@ test('LEG-BRO-00347..00349 company settings never expose or mutate inline subscr
 
     $beforeCount = CompanySubscription::query()->where('company_id', $company->id)->count();
 
-    $this->post(route('owner.settings.update'), array_merge(companyParityProfilePayload(), [
+    $this->post(ownerParityCompanySettingsUpdate($company), array_merge(companyParityProfilePayload(), [
         'lr_credits' => 999,
         'subscription_status' => 'active',
-    ]))->assertRedirect(route('owner.settings'));
+    ]))->assertRedirect(ownerParityCompanySettings($company));
 
     expect(CompanySubscription::query()->where('company_id', $company->id)->count())->toBe($beforeCount)
         ->and(Schema::hasColumn('companies', 'lr_credits'))->toBeFalse();
@@ -571,18 +571,18 @@ test('LEG-BRO-00351..00356 owner lists creates validates and updates branches fo
 
     $branch = Branch::query()->where('company_id', $company->id)->where('name', 'Pune Depot')->firstOrFail();
 
-    $this->get(route('owner.branches.show', ['branch' => $branch]))
+    $this->get(ownerParityCompanyBranchShow($company, $branch))
         ->assertOk()
         ->assertInertia(fn ($page) => $page->component('owner/branches/show')->where('branch.name', 'Pune Depot'));
 
-    $this->post(route('owner.branches.update', ['branch' => $branch]), [
+    $this->post(ownerParityCompanyBranchUpdate($company, $branch), [
         'name' => 'Pune Hub Updated',
         'remark' => 'Update branch name',
         'is_head_office' => false,
         'gst_mode' => 'inherit_company',
         'contact_number' => '9876509999',
         'address' => 'Updated Chakan Address',
-    ])->assertRedirect(route('owner.branches.show', ['branch' => $branch]));
+    ])->assertRedirect(ownerParityCompanyBranchShow($company, $branch));
 
     expect($branch->fresh()->name)->toBe('Pune Hub Updated')
         ->and($branch->fresh()->contact_number)->toBe('9876509999');
@@ -650,7 +650,7 @@ test('LEG-BRO-00371 owner settings locks GST scheme when invoices exist in curre
         companyParityLogin($owner);
         enterManagementCompany($company)->assertRedirect();
 
-        $this->get(route('owner.settings'))
+        $this->get(ownerParityCompanySettings($company))
             ->assertOk()
             ->assertInertia(fn ($page) => $page
                 ->where('gstSchemeLocked', true)
@@ -671,7 +671,7 @@ test('LEG-BRO-00372 owner settings keeps GST scheme unlocked when no invoices ex
         companyParityLogin($owner);
         enterManagementCompany($company)->assertRedirect();
 
-        $this->get(route('owner.settings'))
+        $this->get(ownerParityCompanySettings($company))
             ->assertOk()
             ->assertInertia(fn ($page) => $page->where('gstSchemeLocked', false));
     } finally {
@@ -688,12 +688,12 @@ test('LEG-BRO-00373 company settings update rejects GST scheme change when activ
         companyParityLogin($owner);
         enterManagementCompany($company)->assertRedirect();
 
-        $this->from(route('owner.settings'))
-            ->post(route('owner.settings.update'), companyParityProfilePayload([
+        $this->from(ownerParityCompanySettings($company))
+            ->post(ownerParityCompanySettingsUpdate($company), companyParityProfilePayload([
                 'tax_liability' => TaxLiability::Rcm->value,
                 'remark' => 'Attempt GST scheme switch mid-FY',
             ]))
-            ->assertRedirect(route('owner.settings'))
+            ->assertRedirect(ownerParityCompanySettings($company))
             ->assertSessionHasErrors('gst_registration_type');
 
         expect($company->fresh()->tax_liability)->toBe(TaxLiability::Fcm);
@@ -710,11 +710,11 @@ test('LEG-BRO-00374 company settings update allows GST scheme change when no act
         companyParityLogin($owner);
         enterManagementCompany($company)->assertRedirect();
 
-        $this->post(route('owner.settings.update'), companyParityProfilePayload([
+        $this->post(ownerParityCompanySettingsUpdate($company), companyParityProfilePayload([
             'gst_registration_type' => GstRegistrationType::Composition->value,
             'tax_liability' => TaxLiability::Rcm->value,
             'remark' => 'No FY invoices change allowed',
-        ]))->assertRedirect(route('owner.settings'));
+        ]))->assertRedirect(ownerParityCompanySettings($company));
 
         expect($company->fresh()->gst_registration_type)->toBe(GstRegistrationType::Composition)
             ->and($company->fresh()->tax_liability)->toBe(TaxLiability::Rcm);
@@ -734,7 +734,7 @@ test('LEG-BRO-00375..00378 owner company settings view edit update and cross-com
     companyParityLogin($wsA['owner']);
     enterManagementCompany($wsA['company'])->assertRedirect();
 
-    $this->get(route('owner.settings'))
+    $this->get(ownerParityCompanySettings($wsA['company']))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('owner/settings')
@@ -742,12 +742,12 @@ test('LEG-BRO-00375..00378 owner company settings view edit update and cross-com
             ->has('gstRates')
             ->has('options.gst_registration_types'));
 
-    $this->post(route('owner.settings.update'), companyParityProfilePayload([
+    $this->post(ownerParityCompanySettingsUpdate($wsA['company']), companyParityProfilePayload([
         'name' => 'Settings Co A Renamed',
         'contact_person' => 'Updated Signatory',
         'remark' => 'Update company settings parity',
     ]))
-        ->assertRedirect(route('owner.settings'))
+        ->assertRedirect(ownerParityCompanySettings($wsA['company']))
         ->assertSessionHas('success', 'Company profile updated.');
 
     expect($wsA['company']->fresh()->name)->toBe('Settings Co A Renamed')

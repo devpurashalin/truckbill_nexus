@@ -24,7 +24,9 @@ function item(
  * Authoritative Owner Panel navigation — global lists and explicit-company URLs.
  * No workspace company session is required for administration.
  */
-export function buildOwnerNavigation(options: { ownsAnyCompany: boolean }): NavCategory[] {
+export function buildOwnerNavigation(options: {
+    ownsAnyCompany: boolean;
+}): NavCategory[] {
     if (!options.ownsAnyCompany) {
         return [
             {
@@ -83,15 +85,10 @@ export function buildOwnerNavigation(options: { ownsAnyCompany: boolean }): NavC
                         '/management/companies/',
                     ],
                 ),
-                item(
-                    'Payment History',
+                item('Payment History', '/management/subscriptions', Receipt, [
                     '/management/subscriptions',
-                    Receipt,
-                    [
-                        '/management/subscriptions',
-                        '/management/companies/',
-                    ],
-                ),
+                    '/management/companies/',
+                ]),
             ],
         },
         {

@@ -928,16 +928,16 @@ test('LEG-PAR-01224 company and branch persist gst exemption limit', function ()
     $rate18 = GstRate::query()->where('rate_percent', '18.000')->firstOrFail();
     parOpsActAsOwner($ctx);
 
-    $this->post(route('owner.settings.update'), [
+    $this->post(ownerParityCompanySettingsUpdate($ctx['company']), [
         'name' => $ctx['company']->name,
         'remark' => 'Set company GST exemption limit',
         'gst_exemption_limit' => 1500,
-    ])->assertRedirect(route('owner.settings'));
+    ])->assertRedirect(ownerParityCompanySettings($ctx['company']));
 
     expect((string) $ctx['company']->fresh()->gst_exemption_limit)->toBe('1500.00');
 
     parOpsActAsOwner($ctx);
-    $this->post(route('owner.branches.update', ['branch' => $ctx['branch']]), [
+    $this->post(ownerParityCompanyBranchUpdate($ctx['company'], $ctx['branch']), [
         'name' => $ctx['branch']->name,
         'remark' => 'Set branch GST exemption limit',
         'is_head_office' => (bool) $ctx['branch']->is_head_office,
@@ -947,7 +947,7 @@ test('LEG-PAR-01224 company and branch persist gst exemption limit', function ()
         'gstin' => '23AGIPD3853A1Z1',
         'gst_rate_id' => $rate18->id,
         'gst_exemption_limit' => 2000,
-    ])->assertRedirect(route('owner.branches.show', ['branch' => $ctx['branch']]));
+    ])->assertRedirect(ownerParityCompanyBranchShow($ctx['company'], $ctx['branch']));
 
     expect((string) $ctx['branch']->fresh()->gst_exemption_limit)->toBe('2000.00');
 });

@@ -8,13 +8,13 @@ Operational Branch workspace session rules are unchanged.
 
 ## Canonical explicit routes (`owner.companies.*`)
 
-| Surface | Route name | Pattern |
-| --- | --- | --- |
-| Settings | `owner.companies.settings` | `/management/companies/{company}/settings` |
-| Users (membership) | `owner.companies.users.*` | `/management/companies/{company}/users/...` |
-| Branches | `owner.companies.branches.*` | `/management/companies/{company}/branches/...` |
-| Subscription | `owner.companies.subscription*` | `/management/companies/{company}/subscription/...` |
-| Audit | `owner.companies.audit` | redirects to `owner.audit.all?company=` |
+| Surface            | Route name                      | Pattern                                            |
+| ------------------ | ------------------------------- | -------------------------------------------------- |
+| Settings           | `owner.companies.settings`      | `/management/companies/{company}/settings`         |
+| Users (membership) | `owner.companies.users.*`       | `/management/companies/{company}/users/...`        |
+| Branches           | `owner.companies.branches.*`    | `/management/companies/{company}/branches/...`     |
+| Subscription       | `owner.companies.subscription*` | `/management/companies/{company}/subscription/...` |
+| Audit              | `owner.companies.audit`         | redirects to `owner.audit.all?company=`            |
 
 Global lists (`owner.users.all`, `owner.branches.all`, `owner.subscriptions.index`) use query filters only — they do not write workspace session.
 

@@ -459,11 +459,11 @@ test('[LEG-OWN-00493, 00495, 00948..00953, 00956..00958, 00963..00965, 00967] co
     // Upload, preserve, reject invalid file, and remove signature via OwnerSettingsController.
     ownFleetOwnerHttpAs($ctx['owner'], $ctx['company']);
     $validSig = UploadedFile::fake()->image('sig.png', 160, 60);
-    $this->post(route('owner.settings.update'), [
+    $this->post(ownerParityCompanySettingsUpdate($ctx['company']), [
         'name' => $ctx['company']->name,
         'remark' => 'Upload signature',
         'signature_file' => $validSig,
-    ])->assertRedirect(route('owner.settings'));
+    ])->assertRedirect(ownerParityCompanySettings($ctx['company']));
 
     $sigId = $ctx['company']->fresh()->signature_file_id;
     expect($sigId)->not->toBeNull()
@@ -471,17 +471,17 @@ test('[LEG-OWN-00493, 00495, 00948..00953, 00956..00958, 00963..00965, 00967] co
 
     // Updating without file keeps existing signature.
     ownFleetOwnerHttpAs($ctx['owner'], $ctx['company']);
-    $this->post(route('owner.settings.update'), [
+    $this->post(ownerParityCompanySettingsUpdate($ctx['company']), [
         'name' => $ctx['company']->name,
         'remark' => 'No signature change',
-    ])->assertRedirect(route('owner.settings'));
+    ])->assertRedirect(ownerParityCompanySettings($ctx['company']));
     expect($ctx['company']->fresh()->signature_file_id)->toBe($sigId);
 
     // Unsupported signature mime rejected.
     ownFleetOwnerHttpAs($ctx['owner'], $ctx['company']);
     $badFile = UploadedFile::fake()->create('bad.pdf', 50, 'application/pdf');
-    $this->from(route('owner.settings'))
-        ->post(route('owner.settings.update'), [
+    $this->from(ownerParityCompanySettings($ctx['company']))
+        ->post(ownerParityCompanySettingsUpdate($ctx['company']), [
             'name' => $ctx['company']->name,
             'remark' => 'Invalid mime',
             'signature_file' => $badFile,
@@ -490,11 +490,11 @@ test('[LEG-OWN-00493, 00495, 00948..00953, 00956..00958, 00963..00965, 00967] co
 
     // Removing signature clears reference.
     ownFleetOwnerHttpAs($ctx['owner'], $ctx['company']);
-    $this->post(route('owner.settings.update'), [
+    $this->post(ownerParityCompanySettingsUpdate($ctx['company']), [
         'name' => $ctx['company']->name,
         'remark' => 'Remove signature',
         'remove_signature' => true,
-    ])->assertRedirect(route('owner.settings'));
+    ])->assertRedirect(ownerParityCompanySettings($ctx['company']));
     expect($ctx['company']->fresh()->signature_file_id)->toBeNull();
 });
 

@@ -20,9 +20,9 @@ XLSX generation uses `OfficeOpenXmlSpreadsheetWriter` (native OOXML via `ZipArch
 
 ## Import certification status
 
-| Check | Status |
-| --- | --- |
-| Automated XLSX / worksheet / header validation | Implemented (Pest) |
+| Check                                                                               | Status                                             |
+| ----------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Automated XLSX / worksheet / header validation                                      | Implemented (Pest)                                 |
 | Disposable TallyPrime company import (masters, 8 voucher types, bill-wise, GST/TDS) | **Pending** — requires licensed TallyPrime install |
 
 Do not claim native import certification until the Product Owner records a successful disposable-company import run.

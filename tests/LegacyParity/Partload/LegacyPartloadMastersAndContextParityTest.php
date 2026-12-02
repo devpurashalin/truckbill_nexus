@@ -292,7 +292,7 @@ it('initializes branch defaults, updates print config and sequence prefixes, and
 
     // LEG-PAR-01112: test_branch_settings_update_persists_initials_and_print_config
     parMasterActAs($ctx['owner'], $ctx['company'], $newBranch);
-    $this->post(route('owner.branches.update', ['branch' => $newBranch]), [
+    $this->post(ownerParityCompanyBranchUpdate($ctx['company'], $newBranch), [
         'name' => 'Settings Check Branch',
         'remark' => 'Configure bilty print copy rules',
         'is_head_office' => false,
@@ -311,7 +311,7 @@ it('initializes branch defaults, updates print config and sequence prefixes, and
                 'foc' => false,
             ],
         ],
-    ])->assertRedirect(route('owner.branches.show', ['branch' => $newBranch]));
+    ])->assertRedirect(ownerParityCompanyBranchShow($ctx['company'], $newBranch));
 
     $freshBranch = $newBranch->fresh();
     expect($freshBranch?->bilty_print_config['copies']['driver'] ?? null)->toBeFalse()
@@ -362,7 +362,7 @@ it('exposes head office branch on create/edit pages and enforces single head off
 
     // LEG-PAR-01115: test_edit_page_includes_head_office_branch_id_for_company
     parMasterActAs($ctx['owner'], $ctx['company'], $headBranch);
-    $this->get(route('owner.branches.show', ['branch' => $secondBranch]))
+    $this->get(ownerParityCompanyBranchShow($ctx['company'], $secondBranch))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('owner/branches/show')
@@ -380,12 +380,12 @@ it('exposes head office branch on create/edit pages and enforces single head off
 
     // LEG-PAR-01117: test_existing_head_office_branch_can_remain_head_office_on_update
     parMasterActAs($ctx['owner'], $ctx['company'], $headBranch);
-    $this->post(route('owner.branches.update', ['branch' => $headBranch]), [
+    $this->post(ownerParityCompanyBranchUpdate($ctx['company'], $headBranch), [
         'name' => $headBranch->name.' Updated',
         'remark' => 'Keep existing HO flag intact',
         'is_head_office' => true,
         'gst_mode' => 'inherit_company',
-    ])->assertRedirect(route('owner.branches.show', ['branch' => $headBranch]));
+    ])->assertRedirect(ownerParityCompanyBranchShow($ctx['company'], $headBranch));
 
     expect((bool) $headBranch->fresh()?->is_head_office)->toBeTrue();
 });
@@ -405,7 +405,7 @@ it('controls access to owner branch show page (LEG-PAR-01130..01131)', function 
 
     // LEG-PAR-01130: test_user_with_view_permission_can_open_branch_show
     parMasterActAs($ctx['owner'], $ctx['company'], $ctx['branch']);
-    $this->get(route('owner.branches.show', ['branch' => $ctx['branch']]))
+    $this->get(ownerParityCompanyBranchShow($ctx['company'], $ctx['branch']))
         ->assertOk()
         ->assertInertia(fn (Assert $page) => $page
             ->component('owner/branches/show')
@@ -413,7 +413,7 @@ it('controls access to owner branch show page (LEG-PAR-01130..01131)', function 
 
     // LEG-PAR-01131: test_user_without_view_permission_cannot_open_branch_show
     parMasterActAs($nonOwner, $ctx['company'], $ctx['branch']);
-    $this->get(route('owner.branches.show', ['branch' => $ctx['branch']]))
+    $this->get(ownerParityCompanyBranchShow($ctx['company'], $ctx['branch']))
         ->assertForbidden();
 });
 
@@ -696,12 +696,12 @@ it('enforces view permissions across master show/index screens and user/company 
         ->firstOrFail();
 
     parMasterActAs($ctx['owner'], $ctx['company'], $ctx['branch']);
-    $this->get(route('owner.users.show', ['membership' => $memberMembership]))->assertOk();
+    $this->get(ownerParityCompanyUserShow($ctx['company'], $memberMembership))->assertOk();
     parMasterActAs($ctx['owner'], $ctx['company'], $ctx['branch']);
-    $this->get(route('owner.users.show', ['membership' => $otherMembership]))->assertNotFound();
+    $this->get(ownerParityCompanyUserShow($otherCompany, $otherMembership))->assertForbidden();
 
     parMasterActAs($viewer, $ctx['company'], $ctx['branch']);
-    $this->get(route('owner.users.show', ['membership' => $memberMembership]))->assertForbidden();
+    $this->get(ownerParityCompanyUserShow($ctx['company'], $memberMembership))->assertForbidden();
 
     // CompanyShowTest: LEG-PAR-01203 / LEG-PAR-01204
     $superAdmin = parMasterInternalViewer();

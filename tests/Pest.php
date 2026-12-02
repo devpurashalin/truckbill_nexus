@@ -3,6 +3,7 @@
 use App\Models\Branch;
 use App\Models\City;
 use App\Models\Company;
+use App\Models\CompanyMembership;
 use App\Models\State;
 use App\Models\User;
 use App\Support\Workspace\WorkspaceSession;
@@ -141,6 +142,36 @@ function seedBranchSession(Company $company, Branch $branch): void
         WorkspaceSession::BRANCH_KEY => $branch->id,
         WorkspaceSession::VERSION_KEY => 1,
     ]);
+}
+
+function ownerParityCompanySettings(Company $company): string
+{
+    return route('owner.companies.settings', $company);
+}
+
+function ownerParityCompanySettingsUpdate(Company $company): string
+{
+    return route('owner.companies.settings.update', $company);
+}
+
+function ownerParityCompanySettingsSignature(Company $company): string
+{
+    return route('owner.companies.settings.signature', $company);
+}
+
+function ownerParityCompanyBranchShow(Company $company, Branch $branch): string
+{
+    return route('owner.companies.branches.show', ['company' => $company, 'branch' => $branch]);
+}
+
+function ownerParityCompanyBranchUpdate(Company $company, Branch $branch): string
+{
+    return route('owner.companies.branches.update', ['company' => $company, 'branch' => $branch]);
+}
+
+function ownerParityCompanyUserShow(Company $company, CompanyMembership $membership): string
+{
+    return route('owner.companies.users.show', ['company' => $company, 'membership' => $membership]);
 }
 
 function loginOwnerPanelCustomer(User $user, string $password = 'owner-secret'): TestResponse

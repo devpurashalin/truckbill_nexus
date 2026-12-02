@@ -1,10 +1,7 @@
 import { Head } from '@inertiajs/react';
 import { useCallback, useState } from 'react';
 import { AccountingBackAction } from '@/components/accounting/accounting-back-action';
-import {
-    AppIndexListCard,
-    AppIndexPage,
-} from '@/components/app-index-page';
+import { AppIndexListCard, AppIndexPage } from '@/components/app-index-page';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -120,9 +117,7 @@ export default function AccountingTallyExportIndex({
             <AppIndexPage>
                 <AppIndexListCard
                     title="Tally Export"
-                    toolbar={
-                        <AccountingBackAction href={urls.workspace} />
-                    }
+                    toolbar={<AccountingBackAction href={urls.workspace} />}
                 >
                     <div className="mb-6 space-y-4 rounded-lg border p-4 text-sm">
                         <p>
@@ -227,8 +222,9 @@ export default function AccountingTallyExportIndex({
                                 </li>
                                 <li>
                                     New: {preview.new_voucher_count} · Modified:{' '}
-                                    {preview.modified_voucher_count} · Previously
-                                    exported: {preview.previously_exported_count}
+                                    {preview.modified_voucher_count} ·
+                                    Previously exported:{' '}
+                                    {preview.previously_exported_count}
                                 </li>
                             </ul>
                             {preview.warnings.length > 0 ? (
@@ -241,7 +237,7 @@ export default function AccountingTallyExportIndex({
                         </div>
                     ) : null}
 
-                    <h3 className="mb-2 mt-8 text-sm font-medium">
+                    <h3 className="mt-8 mb-2 text-sm font-medium">
                         Export history
                     </h3>
                     <ul className="space-y-2 text-sm">

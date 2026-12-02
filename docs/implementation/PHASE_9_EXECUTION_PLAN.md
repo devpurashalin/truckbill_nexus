@@ -8,14 +8,14 @@ In-app centre, recipient rules, templates, SMS / WhatsApp / Email adapters, call
 
 ## Delivery batches (proposed)
 
-| Batch | Scope |
-| --- | --- |
-| 9A | DB: in-app notifications, communication requests, credit ledger; domain events + after-commit dispatch |
-| 9B | Notification Centre UI (bell, list, read state) |
-| 9C | Email adapter (extend Laravel Mail); SMS / WhatsApp adapter interfaces + fakes |
-| 9D | Templates (Internal Admin) + Owner communication settings (explicit company select) |
-| 9E | Manual share on operational documents; credit reservation + callbacks |
-| 9F | Certification tests + browser evidence |
+| Batch | Scope                                                                                                  |
+| ----- | ------------------------------------------------------------------------------------------------------ |
+| 9A    | DB: in-app notifications, communication requests, credit ledger; domain events + after-commit dispatch |
+| 9B    | Notification Centre UI (bell, list, read state)                                                        |
+| 9C    | Email adapter (extend Laravel Mail); SMS / WhatsApp adapter interfaces + fakes                         |
+| 9D    | Templates (Internal Admin) + Owner communication settings (explicit company select)                    |
+| 9E    | Manual share on operational documents; credit reservation + callbacks                                  |
+| 9F    | Certification tests + browser evidence                                                                 |
 
 ## Dependencies
 

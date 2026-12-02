@@ -1,9 +1,4 @@
-import {
-    ChevronDown,
-    FileSpreadsheet,
-    Printer,
-    Sheet,
-} from 'lucide-react';
+import { ChevronDown, FileSpreadsheet, Printer, Sheet } from 'lucide-react';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -33,10 +28,12 @@ export function AccountingReportExportActions({
         return null;
     }
 
-    const singleLink = [hasExcel, hasPdf, hasTally].filter(Boolean).length === 1;
+    const singleLink =
+        [hasExcel, hasPdf, hasTally].filter(Boolean).length === 1;
 
     if (singleLink) {
-        const href = exportUrls.tally ?? exportUrls.excel ?? exportUrls.pdf ?? '#';
+        const href =
+            exportUrls.tally ?? exportUrls.excel ?? exportUrls.pdf ?? '#';
         const label = exportUrls.tally
             ? 'Export for Tally'
             : exportUrls.excel
