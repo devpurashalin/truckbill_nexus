@@ -8,6 +8,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { SidebarTrigger } from '@/components/ui/sidebar';
+import { NotificationBell } from '@/components/notification-bell';
 import { UserMenuContent } from '@/components/user-menu-content';
 import { useInitials } from '@/hooks/use-initials';
 import type { BreadcrumbItem as BreadcrumbItemType } from '@/types';
@@ -85,7 +86,9 @@ export function AppTopbar({
             </div>
 
             {user ? (
-                <DropdownMenu>
+                <>
+                    <NotificationBell />
+                    <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <button
                             type="button"
@@ -111,6 +114,7 @@ export function AppTopbar({
                         <UserMenuContent user={user} />
                     </DropdownMenuContent>
                 </DropdownMenu>
+                </>
             ) : (
                 <Link href="/login" className="text-sm font-medium">
                     Log in

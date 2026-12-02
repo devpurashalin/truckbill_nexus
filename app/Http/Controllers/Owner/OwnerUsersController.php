@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Owner;
 
+use App\Domains\Communications\CommunicationEventDispatcher;
 use App\Domains\Company\CompanyAccessService;
 use App\Domains\Company\CompanyWorkspaceService;
 use App\Domains\Company\Exceptions\CompanyDomainException;
@@ -219,6 +220,21 @@ class OwnerUsersController extends Controller
             $this->workspace->deactivateMembership($membership, $validated['remark']);
         } catch (CompanyDomainException|InvalidArgumentException $e) {
             throw ValidationException::withMessages(['remark' => $e->getMessage()]);
+        }
+
+        $membership->loadMissing('user');
+        if ($membership->user !== null) {
+            app(CommunicationEventDispatcher::class)->dispatchInAppAfterCommit(
+                recipients: [$membership->user],
+                eventCode: 'user.membership.deactivated',
+                category: 'user_management',
+                title: 'Company access deactivated',
+                body: sprintf('Your access to %s was deactivated.', $company->name),
+                company: $company,
+                routeName: 'owner.users.manage',
+                routeParams: ['user' => $membership->user->id],
+                dedupeKey: 'membership-deactivate:'.$membership->id,
+            );
         }
 
         return $this->redirectAfterMembershipChange($company, $membership, 'Membership deactivated.');

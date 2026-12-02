@@ -13,6 +13,7 @@ use App\Domains\Subscription\Entitlement\CompanyCapabilities;
 use App\Domains\Subscription\Entitlement\CompanyCapabilityResolver;
 use App\Models\Branch;
 use App\Models\Company;
+use App\Models\InAppNotification;
 use App\Models\User;
 use App\Support\Workspace\WorkspaceSession;
 use Illuminate\Http\Request;
@@ -83,10 +84,7 @@ class HandleInertiaRequests extends Middleware
             ],
             'tds_preview' => $request->session()->get('tds_preview'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
-            'notifications' => $user === null ? null : [
-                'unread_count' => app(InAppNotificationService::class)->unreadCount($user),
-                'index_url' => route('notifications.index'),
-            ],
+            'notifications' => $user === null ? null : $this->notificationShare($user),
             'workspace' => $this->workspaceShare($request, $user),
         ];
     }
@@ -181,6 +179,46 @@ class HandleInertiaRequests extends Middleware
             'create_company_url' => route('owner.companies.create'),
             'capabilities' => $capabilityPayload,
             'navigation' => $branchNavigation,
+        ];
+    }
+
+    /**
+     * @return array{
+     *     unread_count: int,
+     *     index_url: string,
+     *     mark_all_read_url: string,
+     *     recent: list<array<string, mixed>>
+     * }
+     */
+    private function notificationShare(User $user): array
+    {
+        $service = app(InAppNotificationService::class);
+
+        return [
+            'unread_count' => $service->unreadCount($user),
+            'index_url' => route('notifications.index'),
+            'mark_all_read_url' => route('notifications.mark-all-read'),
+            'recent' => $service->recent($user, 8)->map(function (InAppNotification $row): array {
+                $sourceUrl = null;
+                if ($row->route_name !== null && $row->route_name !== '') {
+                    try {
+                        $sourceUrl = route($row->route_name, $row->route_params ?? [], absolute: false);
+                    } catch (\Throwable) {
+                        $sourceUrl = null;
+                    }
+                }
+
+                return [
+                    'id' => $row->id,
+                    'category' => $row->category,
+                    'title' => $row->title,
+                    'body' => $row->body,
+                    'read_at' => $row->read_at?->toIso8601String(),
+                    'created_at' => $row->created_at?->toIso8601String(),
+                    'source_url' => $sourceUrl,
+                    'mark_read_url' => route('notifications.mark-read', ['notification' => $row]),
+                ];
+            })->values()->all(),
         ];
     }
 }
