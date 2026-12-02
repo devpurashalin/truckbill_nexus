@@ -6,34 +6,34 @@ Owner Panel administration resolves **Company** and **Branch** from **route mode
 
 Operational Branch workspace session rules are unchanged.
 
-## Root cause (User Manage deadlock)
+## Canonical explicit routes (`owner.companies.*`)
 
-`owner.users.show` lived under `management.company` at `/management/company/users/{membership}` while the global Users grid linked there **without** setting a management company session → redirect to company picker (“Select a company…”).
+| Surface | Route name | Pattern |
+| --- | --- | --- |
+| Settings | `owner.companies.settings` | `/management/companies/{company}/settings` |
+| Users (membership) | `owner.companies.users.*` | `/management/companies/{company}/users/...` |
+| Branches | `owner.companies.branches.*` | `/management/companies/{company}/branches/...` |
+| Subscription | `owner.companies.subscription*` | `/management/companies/{company}/subscription/...` |
+| Audit | `owner.companies.audit` | redirects to `owner.audit.all?company=` |
 
-## Corrective pattern
-
-Canonical explicit routes:
-
-- `owner.companies.users.show` → `GET /management/companies/{company}/users/{membership}`
-- `owner.companies.settings` → `GET /management/companies/{company}/settings`
-- Matching `POST` routes for settings updates and membership mutations (`owner.companies.users.*`)
-
-Global list URLs (`owner.users.all`) use query filters only — they do not write workspace session.
+Global lists (`owner.users.all`, `owner.branches.all`, `owner.subscriptions.index`) use query filters only — they do not write workspace session.
 
 ## Legacy session-scoped routes
 
-`/management/company/*` routes under `management.company` remain for backward compatibility with existing tests and bookmarks. New UI and APIs must use `owner.companies.*` names.
+`/management/company/*` and `/management/subscription/*` under `management.company` remain for backward compatibility. New navigation and presenters must use `owner.companies.*`.
 
-## Pending audit surfaces
+## Navigation
 
-Migrate remaining session-only targets to explicit company routes:
+`resources/js/navigation/owner-nav.ts` no longer gates Configuration or subscription children on `hasActiveCompany`.
 
-- Subscription overview (`owner.subscription`)
-- Company branches index (`owner.branches`)
-- Company audit (`owner.audit`)
-- Print Templates (to be added under `owner.companies.{company}.print-templates`)
+## Pending
+
+- Print Templates (`owner.companies.{company}.print-templates`)
+- User-centric workspace (`/management/users/{user}`)
 - Notification settings (Phase 9)
 
 ## Verification
 
-`tests/Feature/OwnerSessionlessUserManagementTest.php` — Manage User without `enterManagementCompany()`.
+- `tests/Feature/OwnerSessionlessUserManagementTest.php`
+- `tests/Feature/OwnerSessionlessPanelTest.php`
+- `tests/Feature/OwnerPanelManagementTest.php` (legacy session paths + explicit URLs)

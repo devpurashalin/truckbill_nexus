@@ -159,8 +159,10 @@ class OwnerBranchesController extends Controller
         return $this->persistBranch($request, $company);
     }
 
-    public function show(Request $request, Branch $branch, Company $company): Response
+    public function show(Request $request): Response
     {
+        $company = $this->routeCompany($request);
+        $branch = $this->routeBranch($request);
         ['scope' => $scope] = $this->authorizeOwnerPanel($request, $company, $this->access);
         $this->assertBranchBelongsToCompany($company, $branch);
 
@@ -238,17 +240,19 @@ class OwnerBranchesController extends Controller
                 'actor_id' => $entry->actor_id,
             ])->values(),
             'links' => [
-                'index' => route('owner.branches'),
-                'update' => route('owner.branches.update', ['branch' => $branch]),
-                'deactivate' => route('owner.branches.deactivate', ['branch' => $branch]),
+                'index' => route('owner.branches.all', ['company' => $company->id]),
+                'update' => route('owner.companies.branches.update', ['company' => $company, 'branch' => $branch]),
+                'deactivate' => route('owner.companies.branches.deactivate', ['company' => $company, 'branch' => $branch]),
                 'enter' => route('workspace.branches.enter', ['company' => $company, 'branch' => $branch]),
-                'users' => route('owner.users'),
+                'users' => route('owner.users.all', ['company' => $company->id]),
             ],
         ]);
     }
 
-    public function update(Request $request, Branch $branch, Company $company): RedirectResponse
+    public function update(Request $request): RedirectResponse
     {
+        $company = $this->routeCompany($request);
+        $branch = $this->routeBranch($request);
         ['user' => $user] = $this->authorizeOwnerPanel($request, $company, $this->access, requireFullScope: true);
         $this->assertBranchBelongsToCompany($company, $branch);
 
@@ -308,12 +312,14 @@ class OwnerBranchesController extends Controller
         }
 
         return redirect()
-            ->route('owner.branches.show', ['branch' => $branch])
+            ->route('owner.companies.branches.show', ['company' => $company, 'branch' => $branch])
             ->with('success', 'Branch updated.');
     }
 
-    public function deactivate(Request $request, Branch $branch, Company $company): RedirectResponse
+    public function deactivate(Request $request): RedirectResponse
     {
+        $company = $this->routeCompany($request);
+        $branch = $this->routeBranch($request);
         ['user' => $user] = $this->authorizeOwnerPanel($request, $company, $this->access, requireFullScope: true);
         $this->assertBranchBelongsToCompany($company, $branch);
 
@@ -328,7 +334,7 @@ class OwnerBranchesController extends Controller
         }
 
         return redirect()
-            ->route('owner.branches')
+            ->route('owner.branches.all', ['company' => $company->id])
             ->with('success', 'Branch deactivated.');
     }
 
@@ -337,6 +343,34 @@ class OwnerBranchesController extends Controller
         if ($branch->company_id !== $company->id) {
             abort(404);
         }
+    }
+
+    private function routeCompany(Request $request): Company
+    {
+        $company = $request->route('company');
+        if ($company instanceof Company) {
+            return $company;
+        }
+
+        if (is_string($company) && $company !== '') {
+            return Company::query()->whereKey($company)->firstOrFail();
+        }
+
+        abort(404);
+    }
+
+    private function routeBranch(Request $request): Branch
+    {
+        $branch = $request->route('branch');
+        if ($branch instanceof Branch) {
+            return $branch;
+        }
+
+        if (is_string($branch) && $branch !== '') {
+            return Branch::query()->whereKey($branch)->firstOrFail();
+        }
+
+        abort(404);
     }
 
     private function persistBranch(Request $request, Company $company): RedirectResponse

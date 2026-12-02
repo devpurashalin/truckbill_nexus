@@ -277,20 +277,7 @@ class OwnerSubscriptionController extends Controller
             ])->values()->all(),
             'entitlement_note' => 'Branch changes remain limited while a paid subscription is in grace or restricted status.',
             'payment_gate_note' => 'Checkout uses Razorpay Test Mode in this environment. Live charges are not enabled.',
-            'links' => [
-                'dashboard' => route('owner.home'),
-                'purchase' => route('owner.companies.subscription.purchase', $company),
-                'renew_page' => route('owner.companies.subscription.purchase', ['company' => $company, 'mode' => 'renewal']),
-                'credits' => route('owner.subscription.credits'),
-                'payments' => route('owner.subscription.payments'),
-                'invoices' => route('owner.subscription.invoices'),
-                'cancel' => route('owner.subscription.cancel'),
-                'withdraw_cancel' => route('owner.subscription.cancel.withdraw'),
-                'checkout' => ($activeOrDraft !== null && in_array($activeOrDraft->status, ['draft', 'pending_payment'], true))
-                    ? route('owner.subscription.checkout', $activeOrDraft)
-                    : null,
-                'renew' => route('owner.subscription.renew'),
-            ],
+            'links' => $this->subscriptionManagementLinks($company, $activeOrDraft),
             'payment_gateway' => $this->gateway->name(),
             'razorpay_test_ready' => $this->paymentAuth->isRazorpayTestModeAvailable(),
         ]);
@@ -308,7 +295,7 @@ class OwnerSubscriptionController extends Controller
 
         if ($intent->status === 'paid') {
             return redirect()
-                ->route('owner.subscription.invoices')
+                ->route('owner.companies.subscription.invoices', $company)
                 ->with('success', 'This payment has already been verified and fulfilled.');
         }
 
@@ -329,7 +316,7 @@ class OwnerSubscriptionController extends Controller
 
         if (! in_array($subscription->status, ['draft', 'pending_payment', 'active'], true)) {
             return redirect()
-                ->route('owner.subscription')
+                ->route('owner.companies.subscription', $company)
                 ->withErrors(['checkout' => 'Subscription is not payable in its current status.']);
         }
 
@@ -346,7 +333,7 @@ class OwnerSubscriptionController extends Controller
             );
         } catch (SubscriptionDomainException $e) {
             return redirect()
-                ->route('owner.subscription')
+                ->route('owner.companies.subscription', $company)
                 ->withErrors(['checkout' => $e->getMessage()]);
         }
 
@@ -442,12 +429,12 @@ class OwnerSubscriptionController extends Controller
             $this->checkout->verifyOwnerCallback($user, $company, $intent, $validated);
         } catch (SubscriptionDomainException $e) {
             return redirect()
-                ->route('owner.subscription.checkout', $subscription)
+                ->route('owner.companies.subscription.legacy-checkout', ['company' => $company, 'subscription' => $subscription])
                 ->withErrors(['checkout' => $e->getMessage()]);
         }
 
         return redirect()
-            ->route('owner.subscription')
+            ->route('owner.companies.subscription', $company)
             ->with('success', 'Payment verified. Subscription updated from server-side verification.');
     }
 
@@ -488,7 +475,7 @@ class OwnerSubscriptionController extends Controller
         }
 
         return redirect()
-            ->route('owner.subscription')
+            ->route('owner.companies.subscription', $company)
             ->with('success', 'Simulated Test Mode capture verified (fake gateway).');
     }
 
@@ -521,7 +508,7 @@ class OwnerSubscriptionController extends Controller
         }
 
         return redirect()
-            ->route('owner.subscription')
+            ->route('owner.companies.subscription', $company)
             ->with('success', 'Cancellation scheduled for the common renewal date.');
     }
 
@@ -544,7 +531,7 @@ class OwnerSubscriptionController extends Controller
         }
 
         return redirect()
-            ->route('owner.subscription')
+            ->route('owner.companies.subscription', $company)
             ->with('success', 'Pending cancellation withdrawn.');
     }
 
@@ -569,7 +556,7 @@ class OwnerSubscriptionController extends Controller
             'company' => $this->companyPayload($company),
             'ownerPanelScope' => $scope,
             'gate_note' => 'Payments are verified on the server before entitlement activation. Approved tax invoices become downloadable once internally approved.',
-            'payments' => $intents->map(function (PaymentIntent $intent) use ($invoicesByIntent): array {
+            'payments' => $intents->map(function (PaymentIntent $intent) use ($invoicesByIntent, $company): array {
                 /** @var SubscriptionInvoice|null $invoice */
                 $invoice = $invoicesByIntent->get($intent->id);
                 $isApproved = $invoice !== null && $invoice->isApprovedForCustomer();
@@ -591,15 +578,15 @@ class OwnerSubscriptionController extends Controller
                     'invoice_number' => $isApproved
                         ? ($invoice->invoice_number ?? $invoice->approved_number)
                         : null,
-                    'invoice_url' => $isApproved ? route('owner.subscription.invoices.show', $invoice) : null,
-                    'invoice_download_url' => $isApproved ? route('owner.subscription.invoices.download', $invoice) : null,
+                    'invoice_url' => $isApproved ? route('owner.companies.subscription.invoices.show', ['company' => $company, 'invoice' => $invoice]) : null,
+                    'invoice_download_url' => $isApproved ? route('owner.companies.subscription.invoices.download', ['company' => $company, 'invoice' => $invoice]) : null,
                     'created_at' => $intent->created_at?->toIso8601String(),
                 ];
             })->values()->all(),
             'links' => [
-                'overview' => route('owner.subscription'),
+                'overview' => route('owner.companies.subscription', $company),
                 'purchase' => route('owner.companies.subscription.purchase', $company),
-                'invoices' => route('owner.subscription.invoices'),
+                'invoices' => route('owner.companies.subscription.invoices', $company),
             ],
         ]);
     }
@@ -619,7 +606,7 @@ class OwnerSubscriptionController extends Controller
             'company' => $this->companyPayload($company),
             'ownerPanelScope' => $scope,
             'issuer_note' => 'Subscription tax invoices become viewable and downloadable once reviewed and approved with a Billing Profile and Invoice Number.',
-            'invoices' => $invoices->map(function (SubscriptionInvoice $invoice): array {
+            'invoices' => $invoices->map(function (SubscriptionInvoice $invoice) use ($company): array {
                 $isApproved = $invoice->isApprovedForCustomer();
 
                 return [
@@ -641,14 +628,14 @@ class OwnerSubscriptionController extends Controller
                     'email_status' => $isApproved ? $invoice->email_status : null,
                     'approved_at' => $isApproved ? $invoice->approved_at?->toIso8601String() : null,
                     'created_at' => $invoice->created_at?->toIso8601String(),
-                    'preview_url' => $isApproved ? route('owner.subscription.invoices.show', $invoice) : null,
-                    'download_url' => $isApproved ? route('owner.subscription.invoices.download', $invoice) : null,
-                    'email_url' => $isApproved ? route('owner.subscription.invoices.email', $invoice) : null,
+                    'preview_url' => $isApproved ? route('owner.companies.subscription.invoices.show', ['company' => $company, 'invoice' => $invoice]) : null,
+                    'download_url' => $isApproved ? route('owner.companies.subscription.invoices.download', ['company' => $company, 'invoice' => $invoice]) : null,
+                    'email_url' => $isApproved ? route('owner.companies.subscription.invoices.email', ['company' => $company, 'invoice' => $invoice]) : null,
                 ];
             })->values()->all(),
             'links' => [
-                'overview' => route('owner.subscription'),
-                'payments' => route('owner.subscription.payments'),
+                'overview' => route('owner.companies.subscription', $company),
+                'payments' => route('owner.companies.subscription.payments', $company),
             ],
         ]);
     }
@@ -663,9 +650,9 @@ class OwnerSubscriptionController extends Controller
             'ownerPanelScope' => $scope,
             'document' => $this->invoiceDocuments->presentation($invoice),
             'links' => [
-                'invoices' => route('owner.subscription.invoices'),
-                'download' => route('owner.subscription.invoices.download', $invoice),
-                'email' => route('owner.subscription.invoices.email', $invoice),
+                'invoices' => route('owner.companies.subscription.invoices', $company),
+                'download' => route('owner.companies.subscription.invoices.download', ['company' => $company, 'invoice' => $invoice]),
+                'email' => route('owner.companies.subscription.invoices.email', ['company' => $company, 'invoice' => $invoice]),
             ],
         ]);
     }
@@ -748,7 +735,7 @@ class OwnerSubscriptionController extends Controller
             'quotas' => $this->quotaPayloads($quotaCounters, consumedKey: true),
             'presentation_note' => 'Credits are non-cash balances in their ledger units.',
             'links' => [
-                'overview' => route('owner.subscription'),
+                'overview' => route('owner.companies.subscription', $company),
             ],
         ]);
     }
@@ -876,8 +863,8 @@ class OwnerSubscriptionController extends Controller
                 'quote' => route('owner.companies.subscription.quote', $company),
                 'purchase' => route('owner.companies.subscription.store', $company),
                 'company_settings' => route('owner.companies.index'),
-                'payments' => route('owner.subscription.payments'),
-                'invoices' => route('owner.subscription.invoices'),
+                'payments' => route('owner.companies.subscription.payments', $company),
+                'invoices' => route('owner.companies.subscription.invoices', $company),
                 'subscriptions' => route('owner.subscriptions.index'),
             ],
         ]);
@@ -1108,5 +1095,26 @@ class OwnerSubscriptionController extends Controller
             'partload' => 'Partload credits',
             default => $ledgerType.' units',
         };
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function subscriptionManagementLinks(Company $company, ?CompanySubscription $activeOrDraft = null): array
+    {
+        return [
+            'dashboard' => route('owner.home'),
+            'purchase' => route('owner.companies.subscription.purchase', $company),
+            'renew_page' => route('owner.companies.subscription.purchase', ['company' => $company, 'mode' => 'renewal']),
+            'credits' => route('owner.companies.subscription.credits', $company),
+            'payments' => route('owner.companies.subscription.payments', $company),
+            'invoices' => route('owner.companies.subscription.invoices', $company),
+            'cancel' => route('owner.companies.subscription.cancel', $company),
+            'withdraw_cancel' => route('owner.companies.subscription.cancel.withdraw', $company),
+            'checkout' => ($activeOrDraft !== null && in_array($activeOrDraft->status, ['draft', 'pending_payment'], true))
+                ? route('owner.companies.subscription.legacy-checkout', ['company' => $company, 'subscription' => $activeOrDraft])
+                : null,
+            'renew' => route('owner.companies.subscription.renew', $company),
+        ];
     }
 }

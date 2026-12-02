@@ -15,7 +15,6 @@ use App\Models\User;
 use App\Support\Audit\AuditEntry;
 use App\Support\Tenant\TenantContextHolder;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Testing\TestResponse;
 
 beforeEach(function () {
     TenantContextHolder::clear();
@@ -44,34 +43,16 @@ function createManagedOwnerWorkspace(string $name = 'Managed Co'): array
     return compact('owner', 'company', 'headOffice');
 }
 
-function loginOwnerPanelCustomer(User $user, string $password = 'owner-secret'): TestResponse
-{
-    if (auth()->check()) {
-        test()->post(route('logout'));
-    }
-
-    $response = test()->post(route('login.store'), [
-        'email' => $user->email,
-        'password' => $password,
-    ]);
-    $response->assertRedirect();
-    foreach ($response->headers->getCookies() as $cookie) {
-        test()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
-    }
-
-    return $response;
-}
-
 test('owner can update company profile name with remark', function () {
     ['owner' => $owner, 'company' => $company] = createManagedOwnerWorkspace();
 
     loginOwnerPanelCustomer($owner);
     enterManagementCompany($company)->assertRedirect();
 
-    $this->post(route('owner.settings.update'), [
+    $this->post(route('owner.companies.settings.update', $company), [
         'name' => 'Renamed Logistics',
         'remark' => 'Legal trading name update',
-    ])->assertRedirect(route('owner.settings'));
+    ])->assertRedirect(route('owner.companies.settings', $company));
 
     expect($company->fresh()->name)->toBe('Renamed Logistics');
 });
@@ -136,7 +117,10 @@ test('owner can invite revoke deactivate membership and assign branch role', fun
     loginOwnerPanelCustomer($owner);
     enterManagementCompany($company)->assertRedirect();
 
-    $this->post(route('owner.users.invite-for-branch', ['branch' => $headOffice]), [
+    $this->post(route('owner.companies.users.invite-for-branch', [
+        'company' => $company,
+        'branch' => $headOffice,
+    ]), [
         'email' => 'pending.revoke@example.com',
     ])->assertRedirect(route('owner.users.all', ['company' => $company->id]));
 
@@ -177,7 +161,10 @@ test('owner can invite revoke deactivate membership and assign branch role', fun
     ]), [
         'role_id' => $role->id,
         'remark' => 'Grant clerk',
-    ])->assertRedirect(route('owner.users.show', ['membership' => $membership]));
+    ])->assertRedirect(route('owner.companies.users.show', [
+        'company' => $company,
+        'membership' => $membership,
+    ]));
 
     $roleAssignment = BranchRoleAssignment::query()
         ->where('company_membership_id', $membership->id)
@@ -221,8 +208,14 @@ test('owner cannot deactivate own membership or escalate member via owner routes
     loginOwnerPanelCustomer($owner);
     enterManagementCompany($company)->assertRedirect();
 
-    $this->from(route('owner.users.show', ['membership' => $ownerMembership]))
-        ->post(route('owner.users.deactivate', ['membership' => $ownerMembership]), [
+    $this->from(route('owner.companies.users.show', [
+        'company' => $company,
+        'membership' => $ownerMembership,
+    ]))
+        ->post(route('owner.companies.users.deactivate', [
+            'company' => $company,
+            'membership' => $ownerMembership,
+        ]), [
             'remark' => 'Self deactivate',
         ])
         ->assertSessionHasErrors('remark');

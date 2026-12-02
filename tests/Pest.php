@@ -4,6 +4,7 @@ use App\Models\Branch;
 use App\Models\City;
 use App\Models\Company;
 use App\Models\State;
+use App\Models\User;
 use App\Support\Workspace\WorkspaceSession;
 use Database\Seeders\IndiaGeographySeeder;
 use Illuminate\Testing\TestResponse;
@@ -140,4 +141,22 @@ function seedBranchSession(Company $company, Branch $branch): void
         WorkspaceSession::BRANCH_KEY => $branch->id,
         WorkspaceSession::VERSION_KEY => 1,
     ]);
+}
+
+function loginOwnerPanelCustomer(User $user, string $password = 'owner-secret'): TestResponse
+{
+    if (auth()->check()) {
+        test()->post(route('logout'));
+    }
+
+    $response = test()->post(route('login.store'), [
+        'email' => $user->email,
+        'password' => $password,
+    ]);
+    $response->assertRedirect();
+    foreach ($response->headers->getCookies() as $cookie) {
+        test()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
+    }
+
+    return $response;
 }

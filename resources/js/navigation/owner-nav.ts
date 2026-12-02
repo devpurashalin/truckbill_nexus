@@ -2,14 +2,12 @@ import {
     Building2,
     CreditCard,
     FileSearch,
-    FileText,
     GitBranch,
     LayoutDashboard,
     Package,
     Receipt,
     Settings,
     Users,
-    Wallet,
 } from 'lucide-react';
 import type { NavCategory, NavLink } from '@/navigation/types';
 
@@ -23,13 +21,10 @@ function item(
 }
 
 /**
- * Authoritative Owner Panel navigation. Company-scoped subscription/settings
- * routes require an active company context; global lists remain available.
+ * Authoritative Owner Panel navigation — global lists and explicit-company URLs.
+ * No workspace company session is required for administration.
  */
-export function buildOwnerNavigation(options: {
-    ownsAnyCompany: boolean;
-    hasActiveCompany: boolean;
-}): NavCategory[] {
+export function buildOwnerNavigation(options: { ownsAnyCompany: boolean }): NavCategory[] {
     if (!options.ownsAnyCompany) {
         return [
             {
@@ -45,7 +40,7 @@ export function buildOwnerNavigation(options: {
         ];
     }
 
-    const categories: NavCategory[] = [
+    return [
         {
             id: 'overview',
             label: 'Overview',
@@ -62,11 +57,11 @@ export function buildOwnerNavigation(options: {
                 ]),
                 item('Branches', '/management/branches', GitBranch, [
                     '/management/branches',
-                    '/management/company/branches',
+                    '/management/companies/',
                 ]),
                 item('Users', '/management/users', Users, [
                     '/management/users',
-                    '/management/company/users',
+                    '/management/companies/',
                 ]),
             ],
         },
@@ -77,70 +72,49 @@ export function buildOwnerNavigation(options: {
             items: [
                 item('Subscriptions', '/management/subscriptions', CreditCard, [
                     '/management/subscriptions',
-                    '/management/subscription',
+                    '/management/companies/',
                 ]),
-                ...(options.hasActiveCompany
-                    ? [
-                          item(
-                              'Modules & Add-ons',
-                              '/management/subscription/purchase',
-                              Package,
-                              ['/management/subscription/purchase'],
-                          ),
-                          item(
-                              'Credits',
-                              '/management/subscription/credits',
-                              Wallet,
-                              ['/management/subscription/credits'],
-                          ),
-                          item(
-                              'Invoices',
-                              '/management/subscription/invoices',
-                              FileText,
-                              ['/management/subscription/invoices'],
-                          ),
-                      ]
-                    : []),
+                item(
+                    'Modules & Add-ons',
+                    '/management/subscription/purchase',
+                    Package,
+                    [
+                        '/management/subscription/purchase',
+                        '/management/companies/',
+                    ],
+                ),
                 item(
                     'Payment History',
-                    '/management/subscription/payments',
+                    '/management/subscriptions',
                     Receipt,
-                    ['/management/subscription/payments'],
+                    [
+                        '/management/subscriptions',
+                        '/management/companies/',
+                    ],
                 ),
             ],
         },
-    ];
-
-    if (options.hasActiveCompany) {
-        categories.push({
+        {
             id: 'configuration',
             label: 'Configuration',
             icon: Settings,
             items: [
-                item(
-                    'Company Settings',
-                    '/management/company/settings',
-                    Settings,
-                    [
-                        '/management/company/settings',
-                        '/management/company/signature',
-                    ],
-                ),
+                item('Company Settings', '/management/companies', Settings, [
+                    '/management/companies/',
+                    '/settings',
+                ]),
             ],
-        });
-    }
-
-    categories.push({
-        id: 'administration',
-        label: 'Administration',
-        icon: FileSearch,
-        items: [
-            item('Audit Logs', '/management/audit', FileSearch, [
-                '/management/audit',
-                '/management/company/audit',
-            ]),
-        ],
-    });
-
-    return categories;
+        },
+        {
+            id: 'administration',
+            label: 'Administration',
+            icon: FileSearch,
+            items: [
+                item('Audit Logs', '/management/audit', FileSearch, [
+                    '/management/audit',
+                    '/management/companies/',
+                ]),
+            ],
+        },
+    ];
 }

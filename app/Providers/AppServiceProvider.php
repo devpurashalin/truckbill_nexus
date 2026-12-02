@@ -13,6 +13,10 @@ use App\Domains\Subscription\Payments\Gateway\PaymentGatewayAuthorization;
 use App\Domains\Subscription\Payments\Gateway\RazorpayClient;
 use App\Domains\Subscription\Payments\Gateway\RazorpaySdkClient;
 use App\Domains\Subscription\Support\SubscriptionClock;
+use App\Models\Branch;
+use App\Models\BranchRoleAssignment;
+use App\Models\CompanyMembership;
+use App\Models\Invitation;
 use App\Models\User;
 use App\Policies\UserPolicy;
 use App\Support\Cache\RequestScopedMemo;
@@ -26,6 +30,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\ParallelTesting;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Razorpay\Api\Api;
@@ -88,6 +93,22 @@ class AppServiceProvider extends ServiceProvider
         $this->configureParallelTestIsolation();
 
         Gate::policy(User::class, UserPolicy::class);
+
+        Route::bind('membership', fn (string $value): CompanyMembership => CompanyMembership::query()
+            ->whereKey($value)
+            ->firstOrFail());
+
+        Route::bind('branch', fn (string $value): Branch => Branch::query()
+            ->whereKey($value)
+            ->firstOrFail());
+
+        Route::bind('invitation', fn (string $value): Invitation => Invitation::query()
+            ->whereKey($value)
+            ->firstOrFail());
+
+        Route::bind('roleAssignment', fn (string $value): BranchRoleAssignment => BranchRoleAssignment::query()
+            ->whereKey($value)
+            ->firstOrFail());
 
         // Super Admin is a protected system privilege, independent of Permission Master.
         // Owner designation remains a company-level designation and is never granted here.

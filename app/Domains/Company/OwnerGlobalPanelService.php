@@ -132,7 +132,7 @@ final class OwnerGlobalPanelService
                 'context' => route('workspace.context.company', ['company' => $company]),
                 'settings' => SafeInternalRedirect::route('owner.companies.settings', ['company' => $company]),
                 'branches' => SafeInternalRedirect::route('owner.branches.all', ['company' => $company->id]),
-                'subscription' => SafeInternalRedirect::route('owner.subscriptions.index', ['company' => $company->id]),
+                'subscription' => SafeInternalRedirect::route('owner.companies.subscription', ['company' => $company]),
                 'audit' => SafeInternalRedirect::route('owner.audit.all', ['company' => $company->id]),
                 'users' => SafeInternalRedirect::route('owner.users.all', ['company' => $company->id]),
                 'create_branch' => $company->isActive()
@@ -526,7 +526,10 @@ final class OwnerGlobalPanelService
             'urls' => [
                 'show' => $company === null
                     ? null
-                    : SafeInternalRedirect::route('owner.branches.show', ['branch' => $branch]),
+                    : SafeInternalRedirect::route('owner.companies.branches.show', [
+                        'company' => $company,
+                        'branch' => $branch,
+                    ]),
                 'company_context' => $company === null
                     ? null
                     : route('workspace.context.company', ['company' => $company]),
@@ -592,7 +595,7 @@ final class OwnerGlobalPanelService
             'notes' => $lifecycle['notes'],
             'urls' => [
                 'context' => route('workspace.context.company', ['company' => $company]),
-                'subscription' => SafeInternalRedirect::route('owner.subscription'),
+                'subscription' => SafeInternalRedirect::route('owner.companies.subscription', ['company' => $company]),
                 'purchase' => route('owner.companies.subscription.purchase', ['company' => $company]),
                 'company_settings' => SafeInternalRedirect::route('owner.companies.settings', ['company' => $company]),
             ],

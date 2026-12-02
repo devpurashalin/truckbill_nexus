@@ -32,20 +32,18 @@ test('owner can open manage user without management company session', function (
     ]);
     $membership = $workspace->addMembership($company, $member, 'Join');
 
-    test()->actingAs($owner);
-    test()->withoutMiddleware(EnsureEmailIsVerified::class);
+    loginOwnerPanelCustomer($owner);
+    $this->withoutMiddleware(EnsureEmailIsVerified::class);
 
     $this->get(route('owner.users.all'))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->has('memberships.data.0.urls.show'));
 
-    $showUrl = route('owner.companies.users.show', [
+    $this->get(route('owner.companies.users.show', [
         'company' => $company,
         'membership' => $membership,
-    ]);
-
-    $this->get($showUrl)
+    ]))
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('owner/users/show')
@@ -56,16 +54,18 @@ test('owner can open manage user without management company session', function (
 });
 
 test('non-owner cannot open another company manage user url', function (): void {
-    $ownerA = User::factory()->customer()->create(['email_verified_at' => now()]);
+    $ownerA = User::factory()->customer()->create([
+        'password' => Hash::make('owner-secret'),
+        'email_verified_at' => now(),
+    ]);
     $ownerB = User::factory()->customer()->create(['email_verified_at' => now()]);
     $workspace = app(CompanyWorkspaceService::class);
-    $companyA = $workspace->createCompany($ownerA, 'Co A');
     $companyB = $workspace->createCompany($ownerB, 'Co B');
     $member = User::factory()->customer()->create(['email_verified_at' => now()]);
     $membershipB = $workspace->addMembership($companyB, $member, 'Join');
 
-    test()->actingAs($ownerA);
-    test()->withoutMiddleware(EnsureEmailIsVerified::class);
+    loginOwnerPanelCustomer($ownerA);
+    $this->withoutMiddleware(EnsureEmailIsVerified::class);
 
     $this->get(route('owner.companies.users.show', [
         'company' => $companyB,

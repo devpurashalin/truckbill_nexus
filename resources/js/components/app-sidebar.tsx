@@ -151,14 +151,12 @@ export function AppSidebar() {
         scopeId = activeCompanyId;
         categories = buildOwnerNavigation({
             ownsAnyCompany,
-            hasActiveCompany: Boolean(activeCompanyId),
         });
     } else {
         navWorkspace = 'owner';
         scopeId = null;
         categories = buildOwnerNavigation({
             ownsAnyCompany: false,
-            hasActiveCompany: false,
         });
     }
 

@@ -239,28 +239,60 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('owner.companies.settings.signature');
 
     Route::get('/management/companies/{company}/users/{membership}', [OwnerUsersController::class, 'show'])
-        ->scopeBindings()
         ->name('owner.companies.users.show');
     Route::post('/management/companies/{company}/users/invite', [OwnerUsersController::class, 'invite'])
         ->name('owner.companies.users.invite');
     Route::post('/management/companies/{company}/branches/{branch}/users/invite', [OwnerUsersController::class, 'inviteForBranch'])
-        ->scopeBindings()
         ->name('owner.companies.users.invite-for-branch');
     Route::post('/management/companies/{company}/users/invitations/{invitation}/revoke', [OwnerUsersController::class, 'revokeInvitation'])
-        ->scopeBindings()
         ->name('owner.companies.users.invitations.revoke');
     Route::post('/management/companies/{company}/users/{membership}/deactivate', [OwnerUsersController::class, 'deactivateMembership'])
-        ->scopeBindings()
         ->name('owner.companies.users.deactivate');
     Route::post('/management/companies/{company}/users/{membership}/branches/{branch}/assign', [OwnerUsersController::class, 'assignBranch'])
-        ->scopeBindings()
         ->name('owner.companies.users.assign-branch');
     Route::post('/management/companies/{company}/users/{membership}/branches/{branch}/roles', [OwnerUsersController::class, 'assignRole'])
-        ->scopeBindings()
         ->name('owner.companies.users.assign-role');
     Route::post('/management/companies/{company}/users/roles/{roleAssignment}/revoke', [OwnerUsersController::class, 'revokeRole'])
-        ->scopeBindings()
         ->name('owner.companies.users.roles.revoke');
+
+    Route::get('/management/companies/{company}/branches', [OwnerBranchesController::class, 'index'])
+        ->name('owner.companies.branches.index');
+    Route::get('/management/companies/{company}/branches/{branch}', [OwnerBranchesController::class, 'show'])
+        ->name('owner.companies.branches.show');
+    Route::post('/management/companies/{company}/branches/{branch}', [OwnerBranchesController::class, 'update'])
+        ->name('owner.companies.branches.update');
+    Route::post('/management/companies/{company}/branches/{branch}/deactivate', [OwnerBranchesController::class, 'deactivate'])
+        ->name('owner.companies.branches.deactivate');
+
+    Route::get('/management/companies/{company}/subscription', [OwnerSubscriptionController::class, 'overview'])
+        ->name('owner.companies.subscription');
+    Route::get('/management/companies/{company}/subscription/credits', [OwnerSubscriptionController::class, 'credits'])
+        ->name('owner.companies.subscription.credits');
+    Route::get('/management/companies/{company}/subscription/payments', [OwnerSubscriptionController::class, 'payments'])
+        ->name('owner.companies.subscription.payments');
+    Route::get('/management/companies/{company}/subscription/invoices', [OwnerSubscriptionController::class, 'invoices'])
+        ->name('owner.companies.subscription.invoices');
+    Route::get('/management/companies/{company}/subscription/invoices/{invoice}', [OwnerSubscriptionController::class, 'invoiceShow'])
+        ->name('owner.companies.subscription.invoices.show');
+    Route::get('/management/companies/{company}/subscription/invoices/{invoice}/download', [OwnerSubscriptionController::class, 'invoiceDownload'])
+        ->name('owner.companies.subscription.invoices.download');
+    Route::post('/management/companies/{company}/subscription/invoices/{invoice}/email', [OwnerSubscriptionController::class, 'invoiceEmail'])
+        ->name('owner.companies.subscription.invoices.email');
+    Route::post('/management/companies/{company}/subscription/cancel', [OwnerSubscriptionController::class, 'requestCancellation'])
+        ->name('owner.companies.subscription.cancel');
+    Route::post('/management/companies/{company}/subscription/cancel/withdraw', [OwnerSubscriptionController::class, 'withdrawCancellation'])
+        ->name('owner.companies.subscription.cancel.withdraw');
+    Route::get('/management/companies/{company}/subscription/checkout/{subscription}', [OwnerSubscriptionController::class, 'checkout'])
+        ->name('owner.companies.subscription.legacy-checkout');
+    Route::post('/management/companies/{company}/subscription/checkout/{subscription}/verify', [OwnerSubscriptionController::class, 'verifyCheckout'])
+        ->name('owner.companies.subscription.legacy-checkout.verify');
+    Route::post('/management/companies/{company}/subscription/checkout/{subscription}/simulate', [OwnerSubscriptionController::class, 'simulateCheckout'])
+        ->name('owner.companies.subscription.legacy-checkout.simulate');
+    Route::post('/management/companies/{company}/subscription/renew', [OwnerSubscriptionController::class, 'renew'])
+        ->name('owner.companies.subscription.renew');
+
+    Route::get('/management/companies/{company}/audit', OwnerAuditController::class)
+        ->name('owner.companies.audit');
 
     // Company-scoped management — company resolved from session (management.company).
     // Prefer explicit /management/companies/{company}/… routes for mutations when available.
