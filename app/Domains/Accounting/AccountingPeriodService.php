@@ -53,11 +53,11 @@ final class AccountingPeriodService
     {
         $this->ensureCurrentFinancialYear($company);
 
-        return AccountingPeriod::query()
+        return array_values(AccountingPeriod::query()
             ->where('company_id', $company->id)
             ->orderByDesc('starts_on')
             ->get()
-            ->all();
+            ->all());
     }
 
     public function periodForDate(Company $company, CarbonImmutable|string $date): AccountingPeriod

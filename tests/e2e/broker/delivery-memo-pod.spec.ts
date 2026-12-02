@@ -238,17 +238,22 @@ test.describe('Delivery and Memo / POD workflow', () => {
         await fillMemo(dialog, memoNumber);
         await expect(
             dialog.getByTestId('memo-pod-mark-delivered-note'),
-        ).toHaveCount(0);
+        ).toBeVisible();
         await dialog.getByRole('button', { name: 'Review Memo / POD' }).click();
         const review = page.getByRole('dialog', {
             name: /^Confirm Memo \/ POD — 1 Bilty$/,
         });
+        await expect(
+            review.getByTestId('memo-pod-review-delivery'),
+        ).toContainText('Delivered');
         await review
             .getByRole('button', { name: 'Assign Memo / POD', exact: true })
             .click();
 
         await expect(
-            page.getByText(`Memo / POD ${memoNumber} assigned to 1 Bilty.`),
+            page.getByText(
+                `Memo / POD ${memoNumber} assigned to 1 Bilty; marked delivered.`,
+            ),
         ).toBeVisible({ timeout: 20_000 });
         await expect(infoValue(page, 'Delivery Status')).toContainText(
             'Delivered',
@@ -258,7 +263,7 @@ test.describe('Delivery and Memo / POD workflow', () => {
         await expect(assignMemoButton(page)).toHaveCount(0);
     });
 
-    test('Memo / POD assigned on its own keeps the Bilty In Progress', async ({
+    test('Memo / POD assigned on its own marks the Bilty Delivered', async ({
         page,
     }) => {
         test.setTimeout(240_000);
@@ -275,14 +280,16 @@ test.describe('Delivery and Memo / POD workflow', () => {
             .click();
 
         await expect(
-            page.getByText(`Memo / POD ${memoNumber} assigned to 1 Bilty.`),
+            page.getByText(
+                `Memo / POD ${memoNumber} assigned to 1 Bilty; marked delivered.`,
+            ),
         ).toBeVisible({ timeout: 20_000 });
         await expect(infoValue(page, 'Delivery Status')).toContainText(
-            'In Progress',
+            'Delivered',
         );
         await expect(infoValue(page, 'Memo / POD')).toContainText(memoNumber);
         await expect(assignMemoButton(page)).toHaveCount(0);
-        await expect(markDeliveredButton(page)).toBeVisible();
+        await expect(markDeliveredButton(page)).toHaveCount(0);
     });
 
     test('bulk Memo / POD shows the Selected Bilties table with totals and keeps delivery status', async ({
@@ -356,7 +363,7 @@ test.describe('Delivery and Memo / POD workflow', () => {
         ).toHaveCount(2);
         await expect(
             bulkReview.getByTestId('memo-pod-review-delivery'),
-        ).toContainText('Delivery status unchanged');
+        ).toContainText('Delivered');
         await expect(
             bulkReview.getByTestId('memo-pod-review-totals'),
         ).toContainText('1,44,000.00');
@@ -364,13 +371,15 @@ test.describe('Delivery and Memo / POD workflow', () => {
             .getByRole('button', { name: 'Assign Memo / POD', exact: true })
             .click();
         await expect(
-            page.getByText(`Memo / POD ${memoNumber} assigned to 2 Bilties.`),
+            page.getByText(
+                `Memo / POD ${memoNumber} assigned to 2 Bilties; marked delivered.`,
+            ),
         ).toBeVisible({ timeout: 20_000 });
 
         for (const hire of [first, second]) {
             await page.goto(hire.hirePath);
             await expect(infoValue(page, 'Delivery Status')).toContainText(
-                'In Progress',
+                'Delivered',
             );
             await expect(infoValue(page, 'Memo / POD')).toContainText(
                 memoNumber,

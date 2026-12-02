@@ -229,6 +229,7 @@ test('immediate voucher deduction and cash or bank accounting postings remain in
         'account_kind' => 'bank',
         'is_active' => true,
     ]);
+    $cashAccount = brokerCashAccount($ctx, 'Invariant Operating Cash');
 
     $vouchers = app(TransporterVoucherService::class);
     $netPayable = (string) $hire->fresh()->outstanding_amount;
@@ -254,7 +255,8 @@ test('immediate voucher deduction and cash or bank accounting postings remain in
     $outstandingAfterCreation = (string) $hire->fresh()->outstanding_amount;
     expect($cashVoucher->status)->toBe(VoucherStatus::InProgress)
         ->and((string) $hire->fresh()->paid_amount)->toBe('0.00')
-        ->and($outstandingAfterCreation)->toBe(bcsub($netPayable, '3500.00', 2));
+        ->and($outstandingAfterCreation)->toBe(bcsub($netPayable, '3500.00', 2))
+        ->and($cashVoucher->bank_cash_account_id)->toBeNull();
     assertLorryHirePayableInvariant($hire->fresh());
 
     // 3. Transition Pending -> In Progress must NOT change operational outstanding.
@@ -269,7 +271,9 @@ test('immediate voucher deduction and cash or bank accounting postings remain in
         ->and((string) $hire->fresh()->paid_amount)->toBe('2000.00');
     assertLorryHirePayableInvariant($hire->fresh());
 
-    $vouchers->transitionStatus($cashVoucher, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->transitionStatus($cashVoucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
     expect((string) $hire->fresh()->outstanding_amount)->toBe($outstandingAfterCreation)
         ->and((string) $hire->fresh()->paid_amount)->toBe('3500.00')
         ->and(AccountingPostingLink::query()
@@ -295,12 +299,15 @@ test('voucher release on cancellation negative adjusted amount and linked bilty 
         'source_type' => 'test_seed',
         'source_id' => (string) Str::uuid(),
     ]);
+    $cashAccount = brokerCashAccount($ctx, 'Invariant Cancel Cash');
     $paidCash = $vouchers->createForLorryHire($cancelHire->fresh(), $ctx['member'], [
         'amount' => '1200.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    $vouchers->transitionStatus($paidCash, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->transitionStatus($paidCash, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
     $vouchers->createForLorryHire($cancelHire->fresh(), $ctx['member'], [
         'amount' => '300.00',
         'payment_type' => VoucherPaymentType::Partial->value,
@@ -321,7 +328,9 @@ test('voucher release on cancellation negative adjusted amount and linked bilty 
         'payment_type' => VoucherPaymentType::Final->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    $vouchers->transitionStatus($fullCash, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->transitionStatus($fullCash, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
     assertLorryHirePayableInvariant($negHire->fresh());
 
     brokerDeliverLr($negHire->lorryReceipt, $ctx, 'MEMO-NEG-1');
@@ -348,7 +357,9 @@ test('voucher release on cancellation negative adjusted amount and linked bilty 
         'payment_type' => VoucherPaymentType::Final->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    $vouchers->transitionStatus($paidB, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->transitionStatus($paidB, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
 
     $group = app(LinkedBiltyGroupService::class)->createGroup($ctx['member'], $ctx['company'], $ctx['branch'], [
         'vehicle_id' => $market['vehicle']->id,
@@ -373,7 +384,9 @@ test('voucher release on cancellation negative adjusted amount and linked bilty 
     assertLorryHirePayableInvariant($hireA->fresh());
     assertLorryHirePayableInvariant($hireB->fresh());
 
-    $combined->transitionStatus($combinedPayment, $ctx['member'], VoucherStatus::Paid);
+    $combined->transitionStatus($combinedPayment, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
     assertLorryHirePayableInvariant($hireA->fresh());
     assertLorryHirePayableInvariant($hireB->fresh());
 });

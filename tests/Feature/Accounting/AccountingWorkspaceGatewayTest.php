@@ -43,7 +43,7 @@ it('groups every authorized accounting screen for a full accounting role', funct
     ] as $code) {
         tripGrant('customer.admin', $code);
     }
-    accountingActAs($ctx, $ctx['member']);
+    accountingActAs($ctx, $ctx['member'], 'member-secret');
 
     $this->get(route('branch.accounting.workspace'))
         ->assertOk()
@@ -54,7 +54,7 @@ it('groups every authorized accounting screen for a full accounting role', funct
             ->where('sections', function ($sections): bool {
                 $keys = accountingGatewayLinkKeys(collect($sections)->toArray());
 
-                expect(array_keys($keys))->toBe(['transactions', 'masters', 'reports', 'compliance'])
+                expect(array_keys($keys))->toBe(['transactions', 'registers', 'masters', 'reports', 'compliance'])
                     ->and($keys['transactions'])->toBe([
                         'day_book',
                         'voucher_contra',
@@ -67,17 +67,35 @@ it('groups every authorized accounting screen for a full accounting role', funct
                         'voucher_debit_note',
                         'fund_transfer',
                     ])
-                    ->and($keys['masters'])->toBe(['ledgers', 'opening_balances'])
+                    ->and($keys['registers'])->toBe([
+                        'reg_sales',
+                        'reg_purchase',
+                        'reg_payment',
+                        'reg_receipt',
+                        'reg_journal',
+                        'reg_contra',
+                        'reg_credit_note',
+                        'reg_debit_note',
+                    ])
+                    ->and($keys['masters'])->toBe([
+                        'account_groups',
+                        'ledgers',
+                        'cost_centres',
+                        'periods',
+                        'opening_balances',
+                    ])
                     ->and($keys['reports'])->toBe([
                         'trial_balance',
                         'profit_and_loss',
                         'balance_sheet',
+                        'cash_flow',
+                        'funds_flow',
                         'cash_book',
                         'bank_book',
                         'outstanding',
                         'ledger_statements',
                     ])
-                    ->and($keys['compliance'])->toBe(['tax_summary', 'reconciliation', 'activation']);
+                    ->and($keys['compliance'])->toBe(['tax_summary', 'tds_periods', 'reconciliation', 'activation']);
 
                 $payment = collect($sections[0]['links'])->firstWhere('key', 'voucher_payment');
                 expect($payment['href'])->toBe(route('branch.accounting.vouchers.create', ['voucher_type' => 'payment'], absolute: false));
@@ -89,7 +107,7 @@ it('groups every authorized accounting screen for a full accounting role', funct
 it('shows only view-level screens to a role without voucher or report permission', function (): void {
     $ctx = tripWorkspace(['broker'], ['accounting']);
     tripGrant('customer.viewer', PermissionCodes::BRANCH_ACCOUNTING_VIEW);
-    accountingActAs($ctx, $ctx['viewer']);
+    accountingActAs($ctx, $ctx['viewer'], 'viewer-secret');
 
     $this->get(route('branch.accounting.workspace'))
         ->assertOk()
@@ -100,14 +118,14 @@ it('shows only view-level screens to a role without voucher or report permission
             ->where('sections', function ($sections): bool {
                 expect(accountingGatewayLinkKeys(collect($sections)->toArray()))->toBe([
                     'transactions' => ['day_book'],
-                    'masters' => ['ledgers'],
-                    'compliance' => ['activation'],
+                    'masters' => ['account_groups', 'ledgers', 'cost_centres', 'periods'],
+                    'compliance' => ['tds_periods', 'activation'],
                 ]);
 
                 return true;
             }));
 
-    accountingActAs($ctx, $ctx['viewer']);
+    accountingActAs($ctx, $ctx['viewer'], 'viewer-secret');
     $this->get(route('branch.accounting.vouchers.index'))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('permissions.can_create', false));
@@ -116,14 +134,14 @@ it('shows only view-level screens to a role without voucher or report permission
 it('denies the gateway when the company lacks the accounting add-on', function (): void {
     $ctx = tripWorkspace(['broker']);
     tripGrant('customer.admin', PermissionCodes::BRANCH_ACCOUNTING_VIEW);
-    accountingActAs($ctx, $ctx['member']);
+    accountingActAs($ctx, $ctx['member'], 'member-secret');
 
     $this->get(route('branch.accounting.workspace'))->assertForbidden();
 });
 
 it('denies the gateway to an entitled company member without accounting view permission', function (): void {
     $ctx = tripWorkspace(['broker'], ['accounting']);
-    accountingActAs($ctx, $ctx['viewer']);
+    accountingActAs($ctx, $ctx['viewer'], 'viewer-secret');
 
     $this->get(route('branch.accounting.workspace'))->assertForbidden();
 });
@@ -132,13 +150,13 @@ it('preselects the voucher type requested from the gateway', function (): void {
     $ctx = tripWorkspace(['broker'], ['accounting']);
     tripGrant('customer.admin', PermissionCodes::BRANCH_ACCOUNTING_VIEW);
     tripGrant('customer.admin', PermissionCodes::BRANCH_ACCOUNTING_VOUCHER_CREATE);
-    accountingActAs($ctx, $ctx['member']);
+    accountingActAs($ctx, $ctx['member'], 'member-secret');
 
     $this->get(route('branch.accounting.vouchers.create', ['voucher_type' => 'receipt']))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('defaultVoucherType', 'receipt'));
 
-    accountingActAs($ctx, $ctx['member']);
+    accountingActAs($ctx, $ctx['member'], 'member-secret');
     $this->get(route('branch.accounting.vouchers.create', ['voucher_type' => 'not-a-type']))
         ->assertOk()
         ->assertInertia(fn (AssertableInertia $page) => $page->where('defaultVoucherType', 'journal'));

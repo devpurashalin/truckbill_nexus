@@ -178,13 +178,16 @@ test('complete broker journey handles negative freight adjustments, vouchers, de
     expect((float) $shortage->amount)->toBe(500.0)
         ->and((float) $hire->fresh()->outstanding_amount)->toBe((float) $hire->freight_total - 500.0);
 
+    $cashAccount = brokerCashAccount($ctx, 'Gap Closure Cash');
     $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire->fresh(), $ctx['member'], [
         'amount' => '3000.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
         'voucher_date' => now()->toDateString(),
     ]);
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
 
     $lr = brokerDeliverLr($hire->lorryReceipt()->firstOrFail(), $ctx, 'MEMO-900');
     expect($lr->status)->toBe(LrStatus::Delivered);

@@ -283,12 +283,15 @@ test('after partial payment edits may raise the payable but not cut it below wha
     $hire = editHireCreate($ctx, editHireLr($ctx));
     $vouchers = app(TransporterVoucherService::class);
 
+    $cashAccount = brokerCashAccount($ctx, 'Edit Partial Cash');
     $voucher = $vouchers->createForLorryHire($hire, $ctx['member'], [
         'amount' => '8000.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    $vouchers->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
     $service = app(LorryHireRevisionService::class);
 
     expect(fn () => $service->revise($hire->fresh(), $ctx['member'], editHirePayload($hire, [], [

@@ -60,6 +60,7 @@ use Database\Seeders\TdsReferenceRulesSeeder;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia as Assert;
 
 require_once __DIR__.'/../../Support/BrokerLorryHireHelpers.php';
@@ -219,6 +220,30 @@ function freightParityPayVoucher(
 ): TransporterVoucher {
     $vouchers = app(TransporterVoucherService::class);
 
+    if (
+        $bankCashAccountId === null
+        && in_array($mode, [VoucherPaymentMode::Cash, VoucherPaymentMode::Bank], true)
+    ) {
+        $bankCashAccountId = $mode === VoucherPaymentMode::Cash
+            ? brokerCashAccount($ctx, 'Freight Parity Cash')->id
+            : BankCashAccount::query()->firstOrCreate(
+                [
+                    'company_id' => $ctx['company']->id,
+                    'branch_id' => $ctx['branch']->id,
+                    'name' => 'Freight Parity Bank',
+                    'account_kind' => 'bank',
+                ],
+                [
+                    'id' => (string) Str::uuid(),
+                    'bank_name' => 'Demo Bank',
+                    'account_number' => 'PARITY0001',
+                    'ifsc' => 'DEMO0001234',
+                    'account_holder_name' => 'Parity Holder',
+                    'is_active' => true,
+                ],
+            )->id;
+    }
+
     $voucher = $vouchers->createForLorryHire($hire->fresh(), $ctx['member'], [
         'amount' => $amount,
         'payment_type' => $type->value,
@@ -233,7 +258,15 @@ function freightParityPayVoucher(
     }
 
     if ($voucher->status === VoucherStatus::InProgress) {
-        $voucher = $vouchers->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+        $paymentDetails = $bankCashAccountId !== null
+            ? ['bank_cash_account_id' => $bankCashAccountId]
+            : [];
+        $voucher = $vouchers->transitionStatus(
+            $voucher,
+            $ctx['member'],
+            VoucherStatus::Paid,
+            $paymentDetails,
+        );
     }
 
     return $voucher->fresh();
@@ -1122,7 +1155,9 @@ test('LEG-BRO-00158 voucher payment adjusts from transporter book balance and re
         ->and($bookBalances->availableBalance($ctx['company'], $ctx['branch'], $hire->transporter_party_id))->toBe('1500.00');
 
     $voucher = TransporterVoucher::query()->where('lorry_hire_id', $hire->id)->firstOrFail();
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $voucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
     expect($hire->fresh()->outstanding_amount)->toBe('8800.00')
         ->and($hire->fresh()->paid_amount)->toBe('1000.00');
 });
@@ -1310,7 +1345,7 @@ test('LEG-BRO-00167 LEG-BRO-00168 LEG-BRO-00169 LEG-BRO-00170 bulk and single me
     expect(BrokerDelivery::query()->whereIn('lorry_receipt_id', [$bulkHireA->lorry_receipt_id, $otherHire->lorry_receipt_id])->count())->toBe(0);
 
     // LEG-BRO-00167 + LEG-BRO-00170: real multi-LR bulk memo assigns common memo & date to every selected Bilty.
-    // Rules §36 (PO delivery / memo independence): assignment alone keeps the Bilty In Progress.
+    // Approved operational rule: assigning Memo / POD also marks undelivered Bilties Delivered.
     freightParityActAs($ctx, 'member');
     $this->post(route('branch.broker.deliveries.memo'), [
         'lorry_receipt_ids' => [$bulkHireA->lorry_receipt_id, $bulkHireB->lorry_receipt_id],
@@ -1322,8 +1357,8 @@ test('LEG-BRO-00167 LEG-BRO-00168 LEG-BRO-00169 LEG-BRO-00170 bulk and single me
         $receipt = $bulkHire->lorryReceipt->fresh(['delivery']);
         expect($receipt->delivery?->memo_number)->toBe('MEMO-BULK-201')
             ->and($receipt->delivery?->memo_date?->toDateString())->toBe('2026-10-02')
-            ->and($receipt->delivery?->delivery_date)->toBeNull()
-            ->and($receipt->status)->toBe(LrStatus::InProgress);
+            ->and($receipt->delivery?->delivery_date?->toDateString())->toBe('2026-10-02')
+            ->and($receipt->status)->toBe(LrStatus::Delivered);
     }
 
     // LEG-BRO-00168: omitting memo_date defaults to company current date

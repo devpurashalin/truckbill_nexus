@@ -785,6 +785,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
 
         if ($companyName === self::COMPANY_A_NAME) {
             $bank = $this->ensureBank($company, $head, 'demo-bank:'.$company->id.':broker', 'Demo Broker Settlement Account');
+            $cash = $this->ensureCash($company, $head, 'demo-cash:'.$company->id.':broker', 'Demo Broker Cash Account');
             $access->activateContext($owner, $company, $head);
             $this->ensureBrokerOperationalFixtures(
                 $lorryReceipts,
@@ -804,6 +805,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 $consigneeParty,
                 $catalogues,
                 $bank,
+                $cash,
             );
             $this->ensureLorryHireCustomAmountFixture(
                 $lorryReceipts,
@@ -1764,6 +1766,47 @@ class LocalDemoWorkspaceSeeder extends Seeder
     }
 
     /**
+     * Earlier seeds named the cash account after its fixture key; those rows are renamed in place.
+     */
+    private function ensureCash(
+        Company $company,
+        Branch $branch,
+        string $fixtureKey,
+        string $name = 'Demo Cash Account',
+    ): BankCashAccount {
+        $legacyNames = array_values(array_unique([
+            $fixtureKey,
+            'Demo Cash Account '.$fixtureKey,
+        ]));
+
+        $existing = BankCashAccount::query()
+            ->where('company_id', $company->id)
+            ->where('account_kind', 'cash')
+            ->whereIn('name', array_merge([$name], $legacyNames))
+            ->orderByRaw('CASE WHEN name = ? THEN 0 ELSE 1 END', [$name])
+            ->first();
+
+        if ($existing !== null) {
+            if ($existing->name !== $name) {
+                $existing->update(['name' => $name]);
+            }
+
+            $this->retireLegacyCashNames($company, $existing, $legacyNames, $name);
+
+            return $existing->fresh() ?? $existing;
+        }
+
+        return BankCashAccount::query()->create([
+            'id' => (string) Str::uuid(),
+            'company_id' => $company->id,
+            'branch_id' => $branch->id,
+            'account_kind' => 'cash',
+            'name' => $name,
+            'is_active' => true,
+        ]);
+    }
+
+    /**
      * A duplicate row still stored under the fixture key cannot share the display name.
      *
      * @param  list<string>  $legacyNames
@@ -1784,6 +1827,35 @@ class LocalDemoWorkspaceSeeder extends Seeder
             $taken = BankCashAccount::query()
                 ->where('company_id', $company->id)
                 ->where('account_kind', 'bank')
+                ->where('name', $replacement)
+                ->where('id', '!=', $leftover->id)
+                ->exists();
+            if ($taken) {
+                $replacement .= ' '.substr((string) $leftover->id, 0, 4);
+            }
+            $leftover->update(['name' => $replacement]);
+        }
+    }
+
+    /**
+     * @param  list<string>  $legacyNames
+     */
+    private function retireLegacyCashNames(Company $company, BankCashAccount $kept, array $legacyNames, string $name): void
+    {
+        $leftovers = BankCashAccount::query()
+            ->where('company_id', $company->id)
+            ->where('account_kind', 'cash')
+            ->whereIn('name', $legacyNames)
+            ->where('id', '!=', $kept->id)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($leftovers as $index => $leftover) {
+            $suffix = $index === 0 ? 'earlier' : 'earlier '.($index + 1);
+            $replacement = $name.' ('.$suffix.')';
+            $taken = BankCashAccount::query()
+                ->where('company_id', $company->id)
+                ->where('account_kind', 'cash')
                 ->where('name', $replacement)
                 ->where('id', '!=', $leftover->id)
                 ->exists();
@@ -2972,6 +3044,7 @@ class LocalDemoWorkspaceSeeder extends Seeder
         Party $consignee,
         array $catalogues,
         BankCashAccount $bankAccount,
+        BankCashAccount $cashAccount,
     ): void {
         $fixtureRoot = 'demo-broker:'.$company->id;
         $linkedMarker = 'demo-broker-linked:'.$company->id;
@@ -3162,9 +3235,12 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 'amount' => '2000.00',
                 'payment_type' => VoucherPaymentType::Advance->value,
                 'payment_mode' => VoucherPaymentMode::Cash->value,
+                'bank_cash_account_id' => $cashAccount->id,
                 'remark' => $advanceKey,
             ]);
-            $vouchers->transitionStatus($cashAdvance, $owner, VoucherStatus::Paid);
+            $vouchers->transitionStatus($cashAdvance, $owner, VoucherStatus::Paid, [
+                'bank_cash_account_id' => $cashAccount->id,
+            ]);
         }
 
         $bankKey = 'demo-broker-voucher-bank:'.$company->id;
@@ -3317,12 +3393,15 @@ class LocalDemoWorkspaceSeeder extends Seeder
                 'amount' => '500.00',
                 'payment_type' => VoucherPaymentType::Advance->value,
                 'payment_mode' => VoucherPaymentMode::Cash->value,
+                'bank_cash_account_id' => $cashAccount->id,
                 'voucher_date' => $linkedGroup->group_date?->toDateString() ?? CarbonImmutable::now()->subDay()->toDateString(),
                 'remark' => 'demo-broker-linked-pay:'.$company->id,
                 'idempotency_key' => 'demo-broker-linked-pay:'.$company->id,
             ]);
 
-            $combinedPayments->transitionStatus($combinedPayment, $owner, VoucherStatus::Paid);
+            $combinedPayments->transitionStatus($combinedPayment, $owner, VoucherStatus::Paid, [
+                'bank_cash_account_id' => $cashAccount->id,
+            ]);
         }
     }
 

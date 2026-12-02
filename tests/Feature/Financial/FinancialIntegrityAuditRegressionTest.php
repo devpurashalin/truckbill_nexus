@@ -100,13 +100,16 @@ test('linked bilty negative balance adjustment reverses cleanly when freight inc
         ]],
     ]);
 
+    $cashAccount = brokerCashAccount($ctx, 'Integrity Audit Cash');
     foreach ([$hireOne, $hireTwo] as $hire) {
         $v = app(TransporterVoucherService::class)->createForLorryHire($hire->fresh(), $ctx['member'], [
             'amount' => '9700.00',
             'payment_type' => VoucherPaymentType::Final->value,
             'payment_mode' => VoucherPaymentMode::Cash->value,
         ]);
-        app(TransporterVoucherService::class)->transitionStatus($v, $ctx['member'], VoucherStatus::Paid);
+        app(TransporterVoucherService::class)->transitionStatus($v, $ctx['member'], VoucherStatus::Paid, [
+            'bank_cash_account_id' => $cashAccount->id,
+        ]);
     }
 
     app(LinkedBiltyGroupService::class)->createGroup($ctx['member'], $ctx['company'], $ctx['branch'], [

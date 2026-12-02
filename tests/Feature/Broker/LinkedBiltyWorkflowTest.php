@@ -644,17 +644,34 @@ test('combined payment rejects over-payment, missing hires, mixed payees and mis
     lbwActAs($ctx);
     $this->post(route('branch.broker.linked-bilties.pay.store', [$group]), lbwPayPayload('10000.01'))
         ->assertSessionHasErrors('amount');
+    // Pending Bank Combined Payments may omit Bank Account at create; Mark as Paid still requires it.
     lbwActAs($ctx);
-    $this->post(route('branch.broker.linked-bilties.pay.store', [$group]), lbwPayPayload('100', ['payment_mode' => VoucherPaymentMode::Bank->value]))
-        ->assertSessionHasErrors(['bank_cash_account_id' => 'Select the bank account.']);
+    $this->post(
+        route('branch.broker.linked-bilties.pay.store', [$group]),
+        lbwPayPayload('100', [
+            'payment_mode' => VoucherPaymentMode::Bank->value,
+            'idempotency_key' => (string) Str::uuid(),
+        ]),
+    )->assertSessionHasNoErrors();
+    $bankPayment = LinkedBiltyGroupPayment::query()->where('linked_bilty_group_id', $group->id)->sole();
+    expect($bankPayment->bank_cash_account_id)->toBeNull()
+        ->and($bankPayment->payment_mode)->toBe(VoucherPaymentMode::Bank);
+
+    lbwActAs($ctx);
+    $this->post(route('branch.broker.linked-bilties.payments.status', [$group, $bankPayment]), [
+        'status' => VoucherStatus::InProgress->value,
+    ])->assertSessionHasNoErrors();
+    lbwActAs($ctx);
+    $this->post(route('branch.broker.linked-bilties.payments.status', [$group, $bankPayment]), [
+        'status' => VoucherStatus::Paid->value,
+    ])->assertSessionHasErrors(['bank_cash_account_id' => 'Select the Bank Account used for this payment.']);
 
     $other = brokerCreateTransporterAndMarketVehicle($ctx)['transporter'];
     LorryHire::query()->whereKey($hireB->id)->update(['transporter_party_id' => $other->id]);
     lbwActAs($ctx);
-    $this->post(route('branch.broker.linked-bilties.pay.store', [$group]), lbwPayPayload('100'))
-        ->assertSessionHasErrors('amount');
-
-    expect(TransporterVoucher::query()->whereIn('lorry_hire_id', [$hireA->id, $hireB->id])->count())->toBe(0);
+    $this->post(route('branch.broker.linked-bilties.pay.store', [$group]), lbwPayPayload('100', [
+        'idempotency_key' => (string) Str::uuid(),
+    ]))->assertSessionHasErrors('amount');
 });
 
 test('another company cannot open or pay a Linked Bilty', function () {
@@ -684,6 +701,8 @@ test('combined payment status moves every voucher together and posts once', func
     lbwHire($ctx, $receipts[0]);
     lbwHire($ctx, $receipts[1]);
 
+    $cashAccount = brokerCashAccount($ctx, 'Linked Combined Cash');
+
     lbwActAs($ctx);
     $this->post(route('branch.broker.linked-bilties.pay.store', [$group]), lbwPayPayload('2500'))->assertSessionHasNoErrors();
     $payment = LinkedBiltyGroupPayment::query()->where('linked_bilty_group_id', $group->id)->sole();
@@ -698,13 +717,17 @@ test('combined payment status moves every voucher together and posts once', func
             ->where('payments.0.next_status', VoucherStatus::Paid->value));
 
     lbwActAs($ctx);
-    $this->post(route('branch.broker.linked-bilties.payments.status', [$group, $payment]), ['status' => VoucherStatus::Paid->value])
-        ->assertSessionHasNoErrors();
+    $this->post(route('branch.broker.linked-bilties.payments.status', [$group, $payment]), [
+        'status' => VoucherStatus::Paid->value,
+        'bank_cash_account_id' => $cashAccount->id,
+    ])->assertSessionHasNoErrors();
 
     expect(TransporterVoucher::query()->where('linked_bilty_group_payment_id', $payment->id)->pluck('status')->unique()->all())
         ->toEqual([VoucherStatus::Paid]);
 
     lbwActAs($ctx);
-    $this->post(route('branch.broker.linked-bilties.payments.status', [$group, $payment]), ['status' => VoucherStatus::Paid->value])
-        ->assertSessionHasErrors('status');
+    $this->post(route('branch.broker.linked-bilties.payments.status', [$group, $payment]), [
+        'status' => VoucherStatus::Paid->value,
+        'bank_cash_account_id' => $cashAccount->id,
+    ])->assertSessionHasErrors('status');
 });

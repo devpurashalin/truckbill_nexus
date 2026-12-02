@@ -460,7 +460,7 @@ class TransporterVoucherController extends Controller
      */
     private function bankCashAccountOptions(Company $company, Branch $branch): array
     {
-        return BankCashAccount::query()
+        return array_values(BankCashAccount::query()
             ->where('company_id', $company->id)
             ->where(function ($query) use ($branch): void {
                 $query->whereNull('branch_id')->orWhere('branch_id', $branch->id);
@@ -472,8 +472,7 @@ class TransporterVoucherController extends Controller
                 'id' => $account->id,
                 'name' => $account->name,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     private function assertPermission(User $actor, Company $company, Branch $branch, string $code): void

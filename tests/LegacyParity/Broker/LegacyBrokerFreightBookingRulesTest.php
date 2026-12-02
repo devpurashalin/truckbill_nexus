@@ -170,7 +170,9 @@ test('LEG-BRO-00011 legacy balance as on date excludes payments after cutoff', f
         'payment_mode' => VoucherPaymentMode::Cash->value,
         'voucher_date' => '2025-01-20',
     ]);
-    $vouchers->transitionStatus($first, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->transitionStatus($first, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $first->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     $second = $vouchers->createForLorryHire($hire->fresh(), $ctx['member'], [
         'amount' => '200.00',
@@ -178,7 +180,9 @@ test('LEG-BRO-00011 legacy balance as on date excludes payments after cutoff', f
         'payment_mode' => VoucherPaymentMode::Cash->value,
         'voucher_date' => '2025-02-10',
     ]);
-    $vouchers->transitionStatus($second, $ctx['member'], VoucherStatus::Paid);
+    $vouchers->transitionStatus($second, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $second->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     $hire = $hire->fresh(['vouchers']);
     $summaryJan = $calc->dispatchPaymentSummary($hire, '2025-01-31');

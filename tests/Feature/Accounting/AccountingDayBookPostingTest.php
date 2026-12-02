@@ -15,6 +15,7 @@ use App\Domains\Subscription\Enums\SubscriptionModule;
 use App\Models\AccountingPeriod;
 use App\Models\AccountingPostingLink;
 use App\Models\AccountingVoucher;
+use App\Models\BankCashAccount;
 use App\Models\BrokerInvoice;
 use App\Models\LorryHire;
 use App\Models\OwnerCatalogueItem;
@@ -61,7 +62,7 @@ function dayBookPostedVoucher(string $sourceType, string $sourceId, string $purp
  */
 function dayBookVoucherIds(array $ctx, array $query = []): array
 {
-    accountingActAs($ctx, $ctx['member']);
+    accountingActAs($ctx, $ctx['member'], 'member-secret');
     $ids = [];
 
     test()->get(route('branch.accounting.vouchers.index', $query))
@@ -97,13 +98,25 @@ test('operational source events post balanced vouchers that the day book lists w
         'payment_date' => now()->toDateString(),
     ]);
 
+    $cashAccount = BankCashAccount::query()->create([
+        'company_id' => $ctx['company']->id,
+        'branch_id' => $ctx['branch']->id,
+        'name' => 'Day Book Test Cash',
+        'account_kind' => 'cash',
+        'is_active' => true,
+    ]);
     $transporterVoucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $ctx['member'], [
         'amount' => '1000.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
         'voucher_date' => now()->toDateString(),
     ]);
-    $transporterVoucher = app(TransporterVoucherService::class)->transitionStatus($transporterVoucher, $ctx['member'], VoucherStatus::Paid);
+    $transporterVoucher = app(TransporterVoucherService::class)->transitionStatus(
+        $transporterVoucher,
+        $ctx['member'],
+        VoucherStatus::Paid,
+        ['bank_cash_account_id' => $cashAccount->id],
+    );
 
     tripActivate($ctx['company'], $ctx['branch']);
     $toll = OwnerCatalogueItem::factory()->create([
@@ -179,13 +192,13 @@ test('day book rejects inverted date ranges and financial years from another com
         'status' => AccountingPeriodStatus::Open,
     ]);
 
-    accountingActAs($ctx, $ctx['member']);
+    accountingActAs($ctx, $ctx['member'], 'member-secret');
     $this->get(route('branch.accounting.vouchers.index', [
         'from_date' => '2026-11-10',
         'to_date' => '2026-11-01',
     ]))->assertSessionHasErrors('to_date');
 
-    accountingActAs($ctx, $ctx['member']);
+    accountingActAs($ctx, $ctx['member'], 'member-secret');
     $this->get(route('branch.accounting.vouchers.index', [
         'financial_year_id' => $foreignYear->id,
     ]))->assertSessionHasErrors('financial_year_id');

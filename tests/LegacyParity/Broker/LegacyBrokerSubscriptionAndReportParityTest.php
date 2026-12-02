@@ -480,7 +480,9 @@ test('[LEG-BRO-00304, 00306..00308, 00311..00315, 00318..00319, 00321, 00324] op
         'payment_mode' => VoucherPaymentMode::Cash->value,
         'voucher_date' => now()->toDateString(),
     ]);
-    app(TransporterVoucherService::class)->transitionStatus($paidVoucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($paidVoucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $paidVoucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     $lr1->goodsRows()->firstOrFail()->update(['actual_weight' => '12.345', 'charged_weight' => '12.345']);
     $hire1->goodsLines()->firstOrFail()->update(['loading_weight' => '12.345']);

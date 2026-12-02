@@ -839,13 +839,6 @@ final class LorryHireService
         }
     }
 
-    private function companyTimezone(Company $company): string
-    {
-        $timezone = $company->timezone ?? null;
-
-        return is_string($timezone) && $timezone !== '' ? $timezone : 'Asia/Kolkata';
-    }
-
     /**
      * @template TReturn
      *

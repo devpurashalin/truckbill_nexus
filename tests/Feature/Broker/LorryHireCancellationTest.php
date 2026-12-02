@@ -77,12 +77,15 @@ test('cancel with settle yes transfers only paid cash voucher amount to book', f
     tripActivate($ctx['company'], $ctx['branch']);
     $hire = brokerCreateLorryHire($ctx);
 
+    $cashAccount = brokerCashAccount($ctx, 'Cancel Settle Cash');
     $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $ctx['member'], [
         'amount' => '2500.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
 
     $service = app(LorryHireCancellationService::class);
     $preview = $service->preview($hire->fresh());
@@ -384,12 +387,15 @@ test('cancel soft-deletes pending voucher but keeps paid voucher history', funct
         'payment_mode' => VoucherPaymentMode::Bank->value,
     ]);
 
+    $cashAccount = brokerCashAccount($ctx, 'Cancel History Cash');
     $paid = app(TransporterVoucherService::class)->createForLorryHire($hire->fresh(), $ctx['member'], [
         'amount' => '500.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    app(TransporterVoucherService::class)->transitionStatus($paid, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($paid, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
 
     app(LorryHireCancellationService::class)->cancel($hire->fresh(), $ctx['member'], [
         'reason' => 'Release reservations',
@@ -407,12 +413,15 @@ test('cancel settle yes does not create duplicate book entries on repeat preview
     $hire = brokerCreateLorryHire($ctx);
     $service = app(LorryHireCancellationService::class);
 
+    $cashAccount = brokerCashAccount($ctx, 'Cancel Idempotent Cash');
     $voucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $ctx['member'], [
         'amount' => '1500.00',
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $cashAccount->id,
+    ]);
 
     $service->cancel($hire->fresh(), $ctx['member'], [
         'reason' => 'Once',

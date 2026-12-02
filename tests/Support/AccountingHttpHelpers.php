@@ -1,17 +1,23 @@
 <?php
 
+use App\Domains\Auth\WebSessionService;
 use App\Models\CustomerWebSession;
 use App\Models\User;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 
 if (! function_exists('accountingActAs')) {
     /**
-     * Authenticated Branch Panel session via real login + workspace context switch.
+     * Authenticated Branch Panel session with company/branch workspace context.
+     *
+     * Uses actingAs (not Fortify login) so repeated accounting HTTP assertions are not
+     * blocked by the login rate limiter.
      *
      * @param  array<string, mixed>  $ctx
      */
     function accountingActAs(array $ctx, User $user, string $password = 'owner-secret'): void
     {
+        unset($password);
+
         if (auth()->check()) {
             auth()->logout();
         }
@@ -19,20 +25,11 @@ if (! function_exists('accountingActAs')) {
         test()->flushSession();
         CustomerWebSession::query()->where('user_id', $user->id)->delete();
 
-        $login = test()->withoutMiddleware(PreventRequestForgery::class)->post(route('login.store'), [
-            'email' => $user->email,
-            'password' => $password,
-        ]);
-        $login->assertRedirect();
-        foreach ($login->headers->getCookies() as $cookie) {
-            test()->withUnencryptedCookie($cookie->getName(), $cookie->getValue());
-        }
+        test()->actingAs($user);
+        session()->forget(WebSessionService::SESSION_VERSION_KEY);
+        seedBranchSession($ctx['company'], $ctx['branch']);
 
-        test()->withoutMiddleware(PreventRequestForgery::class)
-            ->post(route('workspace.context.branch', [
-                'company' => $ctx['company'],
-                'branch' => $ctx['branch'],
-            ]))
-            ->assertRedirect();
+        test()->withoutMiddleware(PreventRequestForgery::class);
+        test()->assertAuthenticatedAs($user);
     }
 }

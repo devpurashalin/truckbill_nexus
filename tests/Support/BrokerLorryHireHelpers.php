@@ -10,6 +10,9 @@ use App\Domains\Master\Party\PartyService;
 use App\Domains\Master\Vehicle\Enums\VehicleOwnership;
 use App\Domains\Rbac\PermissionCodes;
 use App\Domains\Subscription\Enums\SubscriptionModule;
+use App\Models\BankCashAccount;
+use App\Models\Branch;
+use App\Models\Company;
 use App\Models\LorryHire;
 use App\Models\LorryReceipt;
 use App\Models\Party;
@@ -435,5 +438,28 @@ if (! function_exists('brokerGoodsPayloadFromLr')) {
         }
 
         return $payload;
+    }
+}
+
+if (! function_exists('brokerCashAccount')) {
+    /**
+     * Active Cash Account in the company / branch scope for realized Cash payments.
+     *
+     * @param  array{company: Company, branch: Branch}  $ctx
+     */
+    function brokerCashAccount(array $ctx, string $name = 'Test Cash Account'): BankCashAccount
+    {
+        return BankCashAccount::query()->firstOrCreate(
+            [
+                'company_id' => $ctx['company']->id,
+                'branch_id' => $ctx['branch']->id,
+                'name' => $name,
+                'account_kind' => 'cash',
+            ],
+            [
+                'id' => (string) Str::uuid(),
+                'is_active' => true,
+            ],
+        );
     }
 }

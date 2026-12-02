@@ -363,9 +363,9 @@ final class LorryReceiptService
             ->all();
 
         return [
-            'customers' => $customers,
-            'transporters' => $transporters,
-            'vehicles' => $vehicles,
+            'customers' => array_values($customers),
+            'transporters' => array_values($transporters),
+            'vehicles' => array_values($vehicles),
         ];
     }
 

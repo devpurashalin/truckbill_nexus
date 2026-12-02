@@ -53,7 +53,7 @@ class TdsPeriodController extends Controller
                     'period_month' => $refreshed->period_month,
                     'period_year' => $refreshed->period_year,
                     'status' => $refreshed->status->value,
-                    'locks_on' => $refreshed->locks_on?->toDateString(),
+                    'locks_on' => $refreshed->locks_on->toDateString(),
                     'total_deducted' => (string) $refreshed->total_deducted,
                     'total_adjustments' => (string) $refreshed->total_adjustments,
                     'tds_payable' => (string) $refreshed->tds_payable,

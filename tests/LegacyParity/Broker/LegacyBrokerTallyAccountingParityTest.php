@@ -499,7 +499,9 @@ test('LEG-BRO-00037 and LEG-BRO-00044 adjust in advance debits payable and credi
         'voucher_date' => now('Asia/Kolkata')->toDateString(),
     ]);
     $voucher = app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::InProgress);
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $voucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     $link = AccountingPostingLink::query()
         ->where('company_id', $ctx['company']->id)
@@ -529,7 +531,9 @@ test('LEG-BRO-00038 fuel pump payment credits pump liability ledger and never cr
         'voucher_date' => now('Asia/Kolkata')->toDateString(),
     ]);
     $voucher = app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::InProgress);
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $voucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     $link = AccountingPostingLink::query()
         ->where('company_id', $ctx['company']->id)
@@ -867,7 +871,9 @@ test('LEG-BRO-00048 multi bank ledger selection posts receipts and voucher payme
         'voucher_date' => now('Asia/Kolkata')->toDateString(),
     ]);
     $trVoucher = app(TransporterVoucherService::class)->transitionStatus($trVoucher, $ctx['member'], VoucherStatus::InProgress);
-    app(TransporterVoucherService::class)->transitionStatus($trVoucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($trVoucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $trVoucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     $payLink = AccountingPostingLink::query()
         ->where('company_id', $ctx['company']->id)
@@ -1397,7 +1403,9 @@ test('LEG-BRO-00067 broker settlement statement calculation and print view refle
         'voucher_date' => now('Asia/Kolkata')->toDateString(),
     ]);
     $voucher = app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::InProgress);
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $voucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     // 35000 base hire + 2000 custom = 37000; TDS 1% of 35000 = 350; minus 1500 shortage = 35150 net_payable; minus 15000 paid = 20150 due.
     tallyLogin($ctx['member']);

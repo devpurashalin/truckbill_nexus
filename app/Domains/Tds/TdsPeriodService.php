@@ -197,7 +197,7 @@ final class TdsPeriodService
      */
     public function reopen(CompanyTdsPeriod $period, User $actor, array $payload): CompanyTdsPeriod
     {
-        $remark = trim((string) ($payload['remark'] ?? ''));
+        $remark = trim($payload['remark']);
         if ($remark === '') {
             throw ValidationException::withMessages([
                 'remark' => 'Enter an audit remark to reopen this TDS period.',

@@ -12,6 +12,7 @@ use Illuminate\Support\Str;
  * @property Carbon $starts_on
  * @property Carbon $ends_on
  * @property AccountingPeriodStatus $status
+ * @property Carbon|null $closed_at
  */
 class AccountingPeriod extends Model
 {

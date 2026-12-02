@@ -153,9 +153,10 @@ final class CostCentreService
             ->groupBy('cost_centres.id', 'cost_centres.name', 'cost_centres.kind')
             ->orderBy('cost_centres.name')
             ->selectRaw('cost_centres.id as cost_centre_id, cost_centres.name, cost_centres.kind, coalesce(sum(accounting_voucher_lines.debit_amount),0) as debit_total, coalesce(sum(accounting_voucher_lines.credit_amount),0) as credit_total')
+            ->toBase()
             ->get();
 
-        return $rows->map(function ($row): array {
+        return array_values($rows->map(function (object $row): array {
             $debit = number_format((float) $row->debit_total, 2, '.', '');
             $credit = number_format((float) $row->credit_total, 2, '.', '');
 
@@ -167,6 +168,6 @@ final class CostCentreService
                 'credit' => $credit,
                 'net' => bcsub($debit, $credit, 2),
             ];
-        })->all();
+        })->all());
     }
 }

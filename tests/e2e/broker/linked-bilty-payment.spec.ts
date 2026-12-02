@@ -55,6 +55,13 @@ test.describe('Broker Linked Bilty', () => {
         await expect(
             statusDialog.getByTestId('voucher-status-vouchers'),
         ).toBeVisible();
+        const accountTrigger = statusDialog.locator(
+            '#voucher_status_bank_cash_account_id-trigger',
+        );
+        if (await accountTrigger.count()) {
+            await accountTrigger.click();
+            await page.getByRole('option').first().click();
+        }
         await statusDialog
             .getByRole('button', { name: 'Confirm Status Change' })
             .click();

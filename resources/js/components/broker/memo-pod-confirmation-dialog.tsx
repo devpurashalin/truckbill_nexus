@@ -1,4 +1,4 @@
-import { CircleCheck, FileText, Info } from 'lucide-react';
+import { CircleCheck, FileText } from 'lucide-react';
 import { ConfirmationBadge } from '@/components/form-confirmation/confirmation-badges';
 import { ConfirmationDataTable } from '@/components/form-confirmation/confirmation-data-table';
 import { ConfirmationDialog } from '@/components/form-confirmation/confirmation-dialog';
@@ -69,18 +69,14 @@ export function MemoPodConfirmationDialog({
         <ConfirmationDialog
             open={open}
             onOpenChange={onOpenChange}
-            tone={review.markDelivered ? 'delivery' : 'create'}
+            tone="delivery"
             size={count > BILTY_PAGE_SIZE ? 'fullscreen' : 'xl'}
             title={
                 review.markDelivered
                     ? `Confirm Delivery & Memo / POD — ${biltyLabel}`
                     : `Confirm Memo / POD — ${biltyLabel}`
             }
-            description={
-                review.markDelivered
-                    ? 'The Bilties are marked Delivered on the Memo Date and the Memo / POD is assigned in one step.'
-                    : 'Only the Memo / POD is assigned; delivery status does not change.'
-            }
+            description="Undelivered Bilties are marked Delivered on the Memo Date when the Memo / POD is assigned. Already Delivered Bilties keep their delivery date."
             confirmLabel={
                 review.markDelivered
                     ? 'Mark Delivered & Assign'
@@ -133,10 +129,7 @@ export function MemoPodConfirmationDialog({
                         ]}
                     />
                 </ConfirmationSection>
-                <DeliveryOutcome
-                    markDelivered={review.markDelivered}
-                    memoDate={memoDate}
-                />
+                <DeliveryOutcome memoDate={memoDate} />
             </div>
 
             <ConfirmationDataTable
@@ -236,59 +229,32 @@ export function MemoPodConfirmationDialog({
     );
 }
 
-function DeliveryOutcome({
-    markDelivered,
-    memoDate,
-}: {
-    markDelivered: boolean;
-    memoDate: string;
-}) {
+function DeliveryOutcome({ memoDate }: { memoDate: string }) {
     return (
         <ConfirmationSection
             title="Delivery Status"
-            icon={markDelivered ? CircleCheck : Info}
-            tone={markDelivered ? 'success' : 'neutral'}
+            icon={CircleCheck}
+            tone="success"
         >
-            {markDelivered ? (
-                <div
-                    className="space-y-2"
-                    data-testid="memo-pod-review-delivery"
-                >
-                    <ConfirmationStatusChange
-                        current={
-                            <ConfirmationBadge tone="info">
-                                In Progress
-                            </ConfirmationBadge>
-                        }
-                        next={
-                            <ConfirmationBadge
-                                tone="success"
-                                icon={CircleCheck}
-                            >
-                                Delivered
-                            </ConfirmationBadge>
-                        }
-                        effectiveDate={memoDate}
-                    />
-                    <p className="text-sm text-muted-foreground">
-                        Every selected Bilty becomes Delivered and invoiceable.
-                    </p>
-                </div>
-            ) : (
-                <div
-                    className="space-y-2"
-                    data-testid="memo-pod-review-delivery"
-                >
-                    <ConfirmationBadge tone="neutral">
-                        Delivery status unchanged
-                    </ConfirmationBadge>
-                    <p className="text-sm text-muted-foreground">
-                        The Memo / POD groups these Bilties for invoicing.
-                        Delivered Bilties keep their delivery date; the others
-                        stay undelivered until Mark as Delivered.
-                    </p>
-                </div>
-            )}
+            <div className="space-y-2" data-testid="memo-pod-review-delivery">
+                <ConfirmationStatusChange
+                    current={
+                        <ConfirmationBadge tone="info">
+                            In Progress
+                        </ConfirmationBadge>
+                    }
+                    next={
+                        <ConfirmationBadge tone="success" icon={CircleCheck}>
+                            Delivered
+                        </ConfirmationBadge>
+                    }
+                    effectiveDate={memoDate}
+                />
+                <p className="text-sm text-muted-foreground">
+                    Undelivered Bilties become Delivered and invoiceable.
+                    Already Delivered Bilties keep their existing delivery date.
+                </p>
+            </div>
         </ConfirmationSection>
     );
 }

@@ -519,7 +519,9 @@ test('[LEG-BRO-00279] lorry hire edit keeps tds locked and computes negative adj
         'payment_type' => VoucherPaymentType::Advance->value,
         'payment_mode' => VoucherPaymentMode::Cash->value,
     ]);
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $voucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     brokerDeliverLr($lr, $ctx);
 

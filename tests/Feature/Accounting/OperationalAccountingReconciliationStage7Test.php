@@ -302,6 +302,13 @@ test('STAGE7-ACCT-004 paid advance vouchers, custom amounts, freight adjustments
     app(AccountingActivationLifecycleService::class)->activateCutover($brokerCtx['company']->fresh(), $brokerCtx['owner'], null, $brokerCtx['branch']);
 
     $hire = brokerCreateLorryHire($brokerCtx); // freight = 7500.00, net_payable = 7500.00
+    $cashAccount = BankCashAccount::query()->create([
+        'company_id' => $brokerCtx['company']->id,
+        'branch_id' => $brokerCtx['branch']->id,
+        'name' => 'Stage7 Recon Cash',
+        'account_kind' => 'cash',
+        'is_active' => true,
+    ]);
     $advVoucher = app(TransporterVoucherService::class)->createForLorryHire($hire, $brokerCtx['member'], [
         'amount' => '2000.00',
         'payment_type' => VoucherPaymentType::Advance->value,
@@ -309,7 +316,12 @@ test('STAGE7-ACCT-004 paid advance vouchers, custom amounts, freight adjustments
         'voucher_date' => now()->toDateString(),
     ]);
     $advVoucher = app(TransporterVoucherService::class)->transitionStatus($advVoucher, $brokerCtx['member'], VoucherStatus::InProgress);
-    app(TransporterVoucherService::class)->transitionStatus($advVoucher, $brokerCtx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus(
+        $advVoucher,
+        $brokerCtx['member'],
+        VoucherStatus::Paid,
+        ['bank_cash_account_id' => $cashAccount->id],
+    );
 
     $hire->load('goodsLines');
     app(LorryHireRevisionService::class)->revise(

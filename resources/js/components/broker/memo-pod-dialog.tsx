@@ -243,15 +243,13 @@ export function MemoPodDialog({
                                         {context.customer_name ?? '—'}
                                     </strong>
                                 </p>
-                                {markDelivered ? (
-                                    <p
-                                        className="text-xs font-medium text-emerald-700"
-                                        data-testid="memo-pod-mark-delivered-note"
-                                    >
-                                        The Bilty is marked Delivered on the
-                                        Memo Date when you confirm.
-                                    </p>
-                                ) : null}
+                                <p
+                                    className="text-xs font-medium text-emerald-700"
+                                    data-testid="memo-pod-mark-delivered-note"
+                                >
+                                    Undelivered Bilties are marked Delivered on
+                                    the Memo Date when you confirm.
+                                </p>
                             </div>
 
                             <div

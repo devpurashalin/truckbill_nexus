@@ -172,7 +172,7 @@ final class BankStatementImportService
      */
     public function recentLines(Company $company, GlLedger $ledger, int $limit = 50): array
     {
-        return BankStatementLine::query()
+        return array_values(BankStatementLine::query()
             ->where('company_id', $company->id)
             ->where('gl_ledger_id', $ledger->id)
             ->whereNull('deleted_at')
@@ -190,7 +190,7 @@ final class BankStatementImportService
                 'match_status' => $line->match_status,
                 'matched_voucher_line_id' => $line->matched_voucher_line_id,
             ])
-            ->all();
+            ->all());
     }
 
     /**
@@ -304,6 +304,9 @@ final class BankStatementImportService
         return $map;
     }
 
+    /**
+     * @return numeric-string
+     */
     private function money(mixed $value): string
     {
         if ($value === null || trim((string) $value) === '') {
@@ -315,6 +318,9 @@ final class BankStatementImportService
         return number_format((float) $normalized, 2, '.', '');
     }
 
+    /**
+     * @return numeric-string
+     */
     private function signedMoney(mixed $value): string
     {
         return $this->money($value);

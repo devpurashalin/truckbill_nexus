@@ -63,13 +63,7 @@ final class AccountingWorkspaceService
         $asOf = CarbonImmutable::now('Asia/Kolkata')->toDateString();
         $pnl = $this->profitAndLoss($company, $fyStart, $asOf, $branch);
 
-        $net = static function (string $debit, string $credit): string {
-            return bccomp($debit, $credit, 2) >= 0
-                ? bcsub($debit, $credit, 2)
-                : bcsub($credit, $debit, 2);
-        };
-
-        $balance = function (string $name) use ($company, $fyStart, $asOf, $branch, $net): string {
+        $balance = function (string $name) use ($company, $fyStart, $asOf, $branch): string {
             $ledger = GlLedger::query()
                 ->where('company_id', $company->id)
                 ->where('name', $name)
@@ -80,7 +74,7 @@ final class AccountingWorkspaceService
             }
             $statement = $this->ledgerStatement($company, $ledger, $fyStart, $asOf, $branch);
 
-            return $net($statement['closing_debit'], $statement['closing_credit']);
+            return $this->absoluteNet($statement['closing_debit'], $statement['closing_credit']);
         };
 
         $directExpenses = '0.00';
@@ -90,7 +84,7 @@ final class AccountingWorkspaceService
                 continue;
             }
             $statement = $this->ledgerStatement($company, $ledger, $fyStart, $asOf, $branch);
-            $amount = $net($statement['closing_debit'], $statement['closing_credit']);
+            $amount = $this->absoluteNet($statement['closing_debit'], $statement['closing_credit']);
             $groupName = $ledger->accountGroup?->name;
             if ($groupName === 'Indirect Expenses') {
                 $indirectExpenses = bcadd($indirectExpenses, $amount, 2);
@@ -110,11 +104,11 @@ final class AccountingWorkspaceService
             ['key' => 'bank', 'label' => 'Bank Balance', 'amount' => $balance('Bank'), 'href' => route('branch.accounting.reports.bank-book', absolute: false)],
             ['key' => 'receivable', 'label' => 'Accounts Receivable', 'amount' => $balance('Customer Receivables'), 'href' => route('branch.accounting.reports.outstanding', absolute: false)],
             ['key' => 'payable', 'label' => 'Accounts Payable', 'amount' => $balance('Transporter Payables'), 'href' => route('branch.accounting.reports.outstanding', absolute: false)],
-            ['key' => 'revenue', 'label' => 'Revenue', 'amount' => $pnl['total_income'] ?? '0.00', 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'revenue', 'label' => 'Revenue', 'amount' => $pnl['total_income'], 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
             ['key' => 'direct_expenses', 'label' => 'Direct Expenses', 'amount' => $directExpenses, 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
             ['key' => 'indirect_expenses', 'label' => 'Indirect Expenses', 'amount' => $indirectExpenses, 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
-            ['key' => 'gross_profit', 'label' => 'Gross Profit', 'amount' => bcsub($pnl['total_income'] ?? '0.00', $directExpenses, 2), 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
-            ['key' => 'net_profit', 'label' => 'Net Profit', 'amount' => $pnl['net_profit'] ?? '0.00', 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'gross_profit', 'label' => 'Gross Profit', 'amount' => bcsub($pnl['total_income'], $directExpenses, 2), 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
+            ['key' => 'net_profit', 'label' => 'Net Profit', 'amount' => $pnl['net_profit'], 'href' => route('branch.accounting.reports.profit-and-loss', absolute: false)],
             ['key' => 'gst', 'label' => 'GST Liability', 'amount' => $gstLiability, 'href' => route('branch.accounting.reports.tax-summary', absolute: false)],
             ['key' => 'tds_payable', 'label' => 'TDS Payable', 'amount' => $balance('TDS Payable'), 'href' => route('branch.accounting.reports.tax-summary', absolute: false)],
             ['key' => 'tds_receivable', 'label' => 'TDS Receivable', 'amount' => $balance('TDS Receivable'), 'href' => route('branch.accounting.reports.tax-summary', absolute: false)],
@@ -205,6 +199,8 @@ final class AccountingWorkspaceService
      *         balance_side: string,
      *         voucher_id: string
      *     }>,
+     *     period_debit: numeric-string,
+     *     period_credit: numeric-string,
      *     unfiltered_count: int,
      *     is_filtered: bool,
      *     is_negative_cash: bool,
@@ -912,6 +908,20 @@ final class AccountingWorkspaceService
             $asOf,
             $branch,
         );
+    }
+
+    /**
+     * Absolute net of a ledger balance pair (debit-heavy or credit-heavy).
+     *
+     * @param  numeric-string  $debit
+     * @param  numeric-string  $credit
+     * @return numeric-string
+     */
+    private function absoluteNet(string $debit, string $credit): string
+    {
+        return bccomp($debit, $credit, 2) >= 0
+            ? bcsub($debit, $credit, 2)
+            : bcsub($credit, $debit, 2);
     }
 
     /**

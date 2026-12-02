@@ -98,7 +98,9 @@ test('[LEG-BRO-00236] admin can create voucher payment and updates lorry hire re
     $freshHire = $hire->fresh();
     expect((float) $freshHire->outstanding_amount)->toBe(round($outstandingBefore - 2000.0, 2));
 
-    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid);
+    app(TransporterVoucherService::class)->transitionStatus($voucher, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $voucher->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
 
     $freshHire = $hire->fresh();
     expect((float) $freshHire->paid_amount)->toBe(2000.0)
@@ -318,7 +320,10 @@ test('[LEG-BRO-00244] admin voucher update recalculates lorry hire balances and 
     expect((float) $voucher->fresh()->amount)->toBe(2500.0)
         ->and((float) app(TransporterVoucherService::class)->allocatableAmount($hire->fresh()))->toBe(round($netPayable - 2500.0, 2));
 
-    app(TransporterVoucherService::class)->transitionStatus($voucher->fresh(), $ctx['member'], VoucherStatus::Paid);
+    $payable = $voucher->fresh();
+    app(TransporterVoucherService::class)->transitionStatus($payable, $ctx['member'], VoucherStatus::Paid, [
+        'bank_cash_account_id' => $payable->bank_cash_account_id ?? brokerCashAccount($ctx)->id,
+    ]);
     expect((float) $hire->fresh()->paid_amount)->toBe(2500.0)
         ->and((float) $hire->fresh()->outstanding_amount)->toBe(round($netPayable - 2500.0, 2));
 

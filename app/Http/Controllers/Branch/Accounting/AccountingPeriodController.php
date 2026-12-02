@@ -40,18 +40,21 @@ class AccountingPeriodController extends Controller
             || $this->authorizer->allowsCustomer($actor, PermissionCodes::BRANCH_ACCOUNTING_APPROVE, $company, $branch)
         );
 
-        $rows = collect($this->periods->listForCompany($company))->map(fn (AccountingPeriod $period): array => [
-            'id' => $period->id,
-            'label' => $period->label,
-            'starts_on' => $period->starts_on->toDateString(),
-            'ends_on' => $period->ends_on->toDateString(),
-            'status' => $period->status->value,
-            'closed_at' => $period->closed_at?->toIso8601String(),
-            'urls' => [
-                'close' => route('branch.accounting.periods.close', $period, absolute: false),
-                'reopen' => route('branch.accounting.periods.reopen', $period, absolute: false),
-            ],
-        ])->values()->all();
+        $rows = [];
+        foreach ($this->periods->listForCompany($company) as $period) {
+            $rows[] = [
+                'id' => $period->id,
+                'label' => $period->label,
+                'starts_on' => $period->starts_on->toDateString(),
+                'ends_on' => $period->ends_on->toDateString(),
+                'status' => $period->status->value,
+                'closed_at' => $period->closed_at?->toIso8601String(),
+                'urls' => [
+                    'close' => route('branch.accounting.periods.close', $period, absolute: false),
+                    'reopen' => route('branch.accounting.periods.reopen', $period, absolute: false),
+                ],
+            ];
+        }
 
         return Inertia::render('accounting/periods/index', [
             'periods' => $rows,
